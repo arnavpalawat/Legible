@@ -282,7 +282,7 @@ def ensure_store(whop: Whop | None = None, *, dry_run: bool = False, ours_dir: P
                 raise
     if prod is None:  # maybe created earlier but the state file was lost: match on route
         for p in whop.list_all("/products", {"account_id": OUR_COMPANY}):
-            if p.get("route") == spec["product"]["route"] or p.get("title") == spec["product"]["title"]:
+            if p.get("route") == spec["product"]["route"]:  # not title: variant copies share it
                 prod = p
                 break
     if prod is None:
