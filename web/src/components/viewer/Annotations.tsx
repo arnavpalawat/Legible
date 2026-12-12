@@ -343,7 +343,7 @@ export function ClickPopover({
   );
 
   const below = box.top + box.height - view.top + 12;
-  const above = box.top - view.top - 12;
+  const above = box.top - view.top - 40; // clears the annotation label drawn above the target
 
   // Prefer the side with room so the card never covers the clicked element it describes.
   const POPOVER_H = 210;

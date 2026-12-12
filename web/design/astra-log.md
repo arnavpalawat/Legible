@@ -1,3 +1,13 @@
+# gpt-6.3-astra design log
+
+Every prompt sent to gpt-6.3-astra (OpenAI Responses API, reasoning effort high) while building `web/`, and its
+full response, in order. Written by `web/design/astra.py`; the API key is read from the environment and never logged.
+Prompts longer than 6000 characters are truncated here. Screenshots sent with the critique prompts are not embedded.
+
+Entries: 1 design direction; 2A-2F code generation (tokens and shell, Overview, Page view, Fixes, Agent runs,
+Agent-ready and checkout); 3 critique round 1; 4 critique round 2. The engineer's fixes after each critique are
+in the git history (`git log -- web/`).
+
 
 
 ---
