@@ -18,14 +18,25 @@ PAGE_HTML = """<!doctype html><html><head><title>Demo Studio</title></head><body
 <p>Start your plan today.</p>
 </body></html>"""
 
+# Same shape as bench/fixpass/catalogs/*.json, so the fix pass's checks accept it when they are importable.
 CATALOG = {
-    "store": "demo-studio", "site_url": "https://demo-studio.whop.site/",
-    "products": [{"title": "Demo Studio", "description": "Design assets for small studios. Shared design files."}],
+    "store": "demo-studio", "source": "fake", "company_id": "", "company_route": "demo-studio",
+    "site_url": "https://demo-studio.whop.site/",
+    "products": [
+        {"id": "prod_solo", "title": "Solo", "route": "solo", "headline": "",
+         "description": "Design assets for small studios. One individual seat. 7 day free trial."},
+        {"id": "prod_team", "title": "Team", "route": "team", "headline": "",
+         "description": "Design assets for small studios. Includes 3 team seats. Shared design files."},
+    ],
     "plans": [
-        {"plan_id": "plan_solo", "plan_title": "Solo", "price": 24.0, "seats": 1, "trial_days": 7,
-         "description": "One seat. 7 day free trial."},
-        {"plan_id": "plan_team", "plan_title": "Team", "price": 199.0, "seats": 3,
-         "description": "3 team seats. Shared design files."},
+        {"plan_id": "plan_solo", "product_id": "prod_solo", "product_title": "Solo", "plan_title": "",
+         "description": "", "price": 24.0, "currency": "usd", "billing": "renewal", "billing_period_days": 30,
+         "trial_days": 7, "visibility": "visible", "checkout_url": "https://whop.com/checkout/plan_solo",
+         "product_url": "https://whop.com/demo-studio/solo"},
+        {"plan_id": "plan_team", "product_id": "prod_team", "product_title": "Team", "plan_title": "",
+         "description": "", "price": 199.0, "currency": "usd", "billing": "renewal", "billing_period_days": 365,
+         "trial_days": 0, "visibility": "visible", "checkout_url": "https://whop.com/checkout/plan_team",
+         "product_url": "https://whop.com/demo-studio/team"},
     ],
 }
 
