@@ -68,3 +68,14 @@ def test_cli_refuses_to_overwrite(tmp_path):
     assert out.read_bytes() == before
     assert predict.main(args + ["--force"]) == 0
     assert json.loads(out.read_text())["schema"] == 1
+
+
+def test_table_md_renders_every_section_and_hypothesis(tmp_path):
+    from adtest import predict
+    from adtest.tests.helpers import make_prereg
+
+    pred, *_ = make_prereg(tmp_path)
+    md = predict.table_md(pred)
+    for u in pred["units"]:
+        assert f"| {u['name']} |" in md
+    assert "H4 hero link clicks" in md and "H5 packs" in md and "TRIBE, which page is stronger" in md

@@ -170,7 +170,7 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
                       ("Design hypothesis only: Foveacast does NOT predict that gaze reaches the hero CTA "
                        "in either variant. If B still gets clearly more clicks there, that counts against "
                        "the gaze model's CTA-level prediction, and the report says so.")),
-            "test": "difference of proportions, Newcombe 95% CI; Fisher exact p reported",
+            "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary); Fisher exact p reported",
             "min_n_per_arm": p(0.05, 0.15),
             "min_n_assumption": "5% in A vs 15% in B, alpha 0.05, power 0.8",
         },
@@ -178,7 +178,7 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
             "metric": "share of visitors whose 'packs' section was on screen for >= 1 s",
             "direction": "b>a",
             "basis": "B points to the packs from the first screen and shows a price there",
-            "test": "difference of proportions, Newcombe 95% CI",
+            "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary)",
             "min_n_per_arm": p(0.5, 0.7),
             "min_n_assumption": "50% in A vs 70% in B, alpha 0.05, power 0.8",
         },
@@ -281,6 +281,48 @@ def write(pred: dict, out: Path) -> str:
     return digest
 
 
+def table_md(pred: dict) -> str:
+    """The predictions as markdown, for section 3 of PREREGISTRATION.md."""
+    pv = pred["predictions"]["per_variant"]
+    f = lambda x: "n/a" if x is None else f"{x:.3f}"  # noqa: E731
+    L = ["Predicted gaze per section (mean Foveacast saliency of the section's own crop), and whether",
+         "gaze reaches the section's primary call to action:", "",
+         "| section | top px (A / B) | A 1s / 3s / 7s | B 1s / 3s / 7s | CTA reached A (1s/3s/7s) | CTA reached B |",
+         "|---|---|---|---|---|---|"]
+    yn = lambda d: "/".join({True: "y", False: "n", None: "-"}[d.get(w)] for w in WINDOWS)  # noqa: E731
+    for ua, ub in zip(pv["a"]["units"], pv["b"]["units"]):
+        L.append(f"| {ua['name']} | {ua['top_px']} / {ub['top_px']} | "
+                 + " / ".join(f(ua["gaze_mean"][w]) for w in WINDOWS) + " | "
+                 + " / ".join(f(ub["gaze_mean"][w]) for w in WINDOWS)
+                 + f" | {yn(ua['gaze_hits_cta'])} | {yn(ub['gaze_hits_cta'])} |")
+    L += ["", "Predicted section rankings (most time first):", ""]
+    for v in ("a", "b"):
+        r = pv[v]["ranking"]
+        L.append(f"- **{v.upper()}** gaze {PRIMARY_WINDOW} (primary): {' > '.join(r[f'gaze_{PRIMARY_WINDOW}'])}")
+        for w in WINDOWS:
+            if w != PRIMARY_WINDOW:
+                L.append(f"  - gaze {w}: {' > '.join(r[f'gaze_{w}'])}")
+        L.append(f"  - position only (reference): {' > '.join(r['position_baseline'])}")
+        t = r["tribe"]
+        if isinstance(t, dict):
+            for c, rk in t.items():
+                L.append(f"  - TRIBE {c} (exploratory): {' > '.join(rk) if isinstance(rk, list) else rk}")
+        else:
+            L.append(f"  - TRIBE: {t}")
+    ab = pred["predictions"]["a_vs_b"]
+    L += ["", "A vs B:", ""]
+    h = ab["hero_shop_click"]
+    L.append(f"- **H4 hero link clicks, B > A** (min n {h['min_n_per_arm']} per arm). Model backs the "
+             f"direction: **{'yes' if h['model_backs_direction'] else 'no'}**. {h['basis']}")
+    k = ab["packs_reach"]
+    L.append(f"- **H5 packs on screen >= 1 s, B > A** (min n {k['min_n_per_arm']} per arm). {k['basis']}.")
+    c = ab["add_to_cart"]
+    L.append(f"- **H6 add to cart:** descriptive only (would need {c['min_n_per_arm']} per arm).")
+    L.append("- **TRIBE, which page is stronger:** " + "; ".join(
+        f"{k2}: {v2}" for k2, v2 in ab["tribe_page_higher"].items()))
+    return "\n".join(L)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m adtest.predict", description=__doc__.split("\n\n")[0])
     ap.add_argument("--scan-a", default="adtest/scans/a/scan_result.json")
@@ -290,7 +332,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prereg-doc", default="adtest/PREREGISTRATION.md")
     ap.add_argument("--out", default="adtest/prereg/predictions.json")
     ap.add_argument("--force", action="store_true", help="overwrite an existing predictions.json")
+    ap.add_argument("--table", metavar="PREDICTIONS_JSON",
+                    help="print the predictions in that file as markdown (for PREREGISTRATION.md) and exit")
     a = ap.parse_args(argv)
+    if a.table:
+        print(table_md(json.loads(Path(a.table).read_text())))
+        return 0
     out = Path(a.out)
     if out.exists() and not a.force:
         print(f"{out} exists. Predictions are written once, before traffic; pass --force only if "
