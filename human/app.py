@@ -123,9 +123,9 @@ if analyze and url:
 
     # --- Diagnosis ---
     with st.status("💡 Generating recommendations…", expanded=True) as status:
-        from human.analysis.recommendations import diagnose_page
+        from human.analysis.recommendations import diagnose_page_v2
 
-        diagnosis = diagnose_page(url, sections, elements, saliency_results)
+        diagnosis = diagnose_page_v2(url, sections, elements, saliency_results)
         status.update(
             label=f"✅ Diagnosis complete — Grade: {diagnosis.grade}",
             state="complete",
@@ -176,6 +176,7 @@ if analyze and url:
             "first_impression": "⚡ First Impression",
             "cta": "🎯 CTA Visibility",
             "flow": "🔄 Content Flow",
+            "trust": "🛡️ Trust & Credibility",
             "general": "📋 General",
         }
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from human.analysis.saliency import SectionSaliency
-from human.capture.models import InteractiveElement, Section
+from human.capture.models import D1SectionAnalysis, InteractiveElement, Section
 
 
 Severity = Literal["critical", "warning", "info"]
@@ -593,3 +593,68 @@ def diagnose_page(
         scores=scores,
         recommendations=recs,
     )
+
+
+def _detection_to_recommendation(det) -> Recommendation:
+    """Convert a UxDetection into a Recommendation."""
+    return Recommendation(
+        title=det.title,
+        description=det.description,
+        severity=det.severity,
+        category=det.category,
+        section_idx=det.section_idx,
+        metric=det.metric,
+    )
+
+
+def diagnose_page_v2(
+    url: str,
+    sections: list[Section],
+    elements: list[InteractiveElement],
+    saliency_results: list[SectionSaliency],
+    d1_analyses: list[D1SectionAnalysis] | None = None,
+) -> PageDiagnosis:
+    """Enhanced diagnosis integrating all detection modules.
+
+    Runs the base ``diagnose_page`` for core scoring, then appends detections
+    from foveacast_rules, d1_rules, and cross_model modules.
+    """
+    from human.analysis.detections import cross_model, d1_rules, foveacast_rules
+
+    # Base diagnosis
+    diagnosis = diagnose_page(url, sections, elements, saliency_results)
+
+    # Collect existing titles to avoid duplicates
+    existing_titles = {r.title for r in diagnosis.recommendations}
+
+    # Foveacast detections
+    fov_dets = foveacast_rules.detect_all(sections, elements, saliency_results)
+    for det in fov_dets:
+        if det.title not in existing_titles:
+            diagnosis.recommendations.append(_detection_to_recommendation(det))
+            existing_titles.add(det.title)
+
+    # D1 rule-based detections
+    d1_dets = d1_rules.detect_all(sections, elements, saliency_results)
+    for det in d1_dets:
+        if det.title not in existing_titles:
+            diagnosis.recommendations.append(_detection_to_recommendation(det))
+            existing_titles.add(det.title)
+
+    # Cross-model detections (require D1 semantic data)
+    if d1_analyses:
+        cross_dets = cross_model.detect_all(
+            sections, elements, saliency_results, d1_analyses,
+        )
+        for det in cross_dets:
+            if det.title not in existing_titles:
+                diagnosis.recommendations.append(_detection_to_recommendation(det))
+                existing_titles.add(det.title)
+
+    # Re-sort by severity
+    severity_order = {"critical": 0, "warning": 1, "info": 2}
+    diagnosis.recommendations.sort(
+        key=lambda r: severity_order.get(r.severity, 3),
+    )
+
+    return diagnosis
