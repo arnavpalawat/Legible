@@ -176,7 +176,8 @@ No instructions to the reader ("choose", "pick", "select", "click", "buy", "get 
 
 THE CONTROL: the same size (within {checks.CONTROL_SIZE_SLACK} added words of the fix) in exactly the same \
 spots (the same "find" strings as the fix), carrying a DIFFERENT fact that is already in the catalog and is \
-irrelevant to the failure. It must not repeat any word or number the fix adds. It obeys all the hard rules.
+irrelevant to the failure. It must not repeat any word or number the fix adds. It adds NO numbers, prices or \
+counts (not even "one") and names NO plan: a neutral, qualitative product detail. It obeys all the hard rules.
 
 ANSWER with one JSON object and nothing else:
 {{"diagnosis": "<one or two sentences: why visitors fail, from the page and traces>",
