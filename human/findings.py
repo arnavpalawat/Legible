@@ -8,16 +8,106 @@ Honesty rules (project-context §7):
 - Foveacast and TRIBE detections are model predictions about people: claim "prediction". Never eye-tracking.
 - D1 rules check the page's structure (counts, positions): claim "heuristic".
 - When TRIBE ran on the synthetic fallback (no GPU), TRIBE-based detections are dropped, not reported.
+- TRIBE composites are sets of cortical parcels (human/config.py COMPOSITE_PARCELS): "engagement" is visual cortex
+  V1-V4/MT, "reward" is orbitofrontal/medial prefrontal, and so on. A TRIBE finding says which regions the model
+  predicts are more or less active, never an emotion ("Emotional Flatline", "Price Pain" are reverse inference).
+  The detection modules keep their own titles; this adapter rewrites title, detail and metric (tribe_wording).
+- Low-signal detections that fire on nearly every section of every page are dropped (LOW_SIGNAL).
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from suggest.schema import Anchor, Finding
 
 logger = logging.getLogger(__name__)
+
+# Detections dropped before they become findings, with the reason. Checked against the four real scans of
+# Dec 12 (codementor, cryptovault, designforge, glowup): typography_readability fired on 6-21 sections per page,
+# every page, because it flags any section wider than 900px. That is section width, not text line length, and as a
+# full-width box it can be containment-merged with almost anything.
+LOW_SIGNAL: dict[str, str] = {
+    "d1_rule.typography_readability": "flags every section wider than 900px; measures box width, not line length",
+}
+
+# TRIBE composite -> the cortical regions it is made of (human/config.py COMPOSITE_PARCELS). Short form for titles.
+REGION_SHORT: dict[str, str] = {
+    "attention": "fronto-parietal (FEF, IPS, TPJ)",
+    "engagement": "visual cortex (V1-V4, MT)",
+    "reward": "orbitofrontal/medial prefrontal (OFC, vmPFC)",
+    "decision": "lateral prefrontal/cingulate (dlPFC, ACC)",
+}
+_KEY_ALIAS = {"att": "attention", "eng": "engagement", "rew": "reward", "dec": "decision"}
+_KEY_LABEL = {"att_exhaust": "first section with low fronto-parietal", "gaze_decay": "first section with low gaze",
+              "wasted": "key content after it"}
+
+# TRIBE detection -> the activity pattern it checks, in region terms. {attention} etc. are filled from REGION_SHORT.
+TRIBE_PATTERN: dict[str, str] = {
+    "tribe.decision_conflict": "high {decision}, low {reward}",
+    "tribe.trust_deficit": "high {decision}, below-average {reward}",
+    "tribe.reward_anticipation_failure": "{engagement} active, {reward} near baseline",
+    "tribe.cognitive_overload_spike": "a spike in {decision} while {engagement} falls",
+    "tribe.attention_exhaustion": "{attention} high early on the page, low by the end",
+    "tribe.emotional_flatline": "{engagement} near baseline across the whole page",
+    "tribe.price_pain": "at the price: {decision} above baseline, {reward} below",
+    "tribe.anchoring_failure": "at the crossed-out price: {reward} near baseline",
+    "tribe.fake_urgency": "at urgency wording: {decision} above baseline, {reward} below",
+    "tribe.auto_scroll": "{engagement} active, {attention} low",
+    "tribe.reward_decay": "{reward} peaks early, then drops in later sections",
+    "tribe.visual_expectation_violation": "a mid-page spike in {engagement}",
+    "tribe.post_cta_hesitation": "at the buy button: high {decision}, below-average {reward}",
+    "tribe.dmn_intrusion": "{attention} and {engagement} low, {reward} near baseline, {decision} below average",
+    "tribe.audio_visual_conflict": "{engagement} oscillating quickly",
+    "tribe.section_transition_disorientation": "{attention} spikes at section boundaries",
+    "tribe_cross.looks_good_doesnt_convert": "strong predicted gaze with {reward} active and high {decision}",
+    "tribe_cross.info_invisible_brain_confirmed":
+        "key info gets little predicted gaze; {decision} above baseline, {reward} below",
+    "tribe_cross.dark_pattern_brain_impact": "at a flagged page pattern: {decision} and {reward} relative to baseline",
+    "tribe_cross.optimal_page_length": "predicted gaze and {attention} both drop before key content",
+}
+
+
+def _region_key(key: str) -> str:
+    """'first_third_att' -> 'first third fronto-parietal (FEF, IPS, TPJ)'; non-composite keys pass through."""
+    if key in _KEY_LABEL:
+        return _KEY_LABEL[key]
+    parts = key.split("_")
+    if not any(_KEY_ALIAS.get(p, p) in REGION_SHORT for p in parts):
+        return key
+    return " ".join(REGION_SHORT.get(_KEY_ALIAS.get(p, p), p) for p in parts)
+
+
+def tribe_metric(metric: str) -> str:
+    """Composite names in a TRIBE metric string -> the regions they are made of. Interpretive labels are cut."""
+    metric = re.sub(r",?\s*impact=\w+", "", metric or "")
+    return re.sub(r"([A-Za-z_]+)=", lambda m: _region_key(m.group(1)) + "=", metric)
+
+
+def tribe_wording(detection_id: str, metric: str, section_name: str = "") -> tuple[str, str, str]:
+    """(title, detail, metric) for a TRIBE-derived detection, in terms of predicted regional activity."""
+    pattern = TRIBE_PATTERN.get(detection_id, "a pattern of activity in the regions named in the metric")
+    pattern = pattern.format(**REGION_SHORT)
+    title = f"Predicted activity: {pattern}"
+    where = f" in section '{section_name}'" if section_name else ""
+    detail = (f"Model prediction for an average viewer{where}: {pattern}. TRIBE predicts activity of these "
+              "cortical regions; it does not measure emotion, intention or decision.")
+    return title, detail, tribe_metric(metric)
+
+
+def is_tribe_source(source: str | None) -> bool:
+    return source in ("tribe", "tribe_cross")
+
+
+def is_reportable(finding: dict, *, tribe_real: bool) -> bool:
+    """For a Finding dict read from a file (human_findings.json, suggestions.json): False for LOW_SIGNAL detections,
+    and for TRIBE-derived ones unless TRIBE ran on real data."""
+    did = (finding.get("evidence") or {}).get("detection_id") or ""
+    if did in LOW_SIGNAL:
+        return False
+    return tribe_real or not (is_tribe_source(finding.get("source")) or did.startswith("tribe"))
 
 # detection_id -> shared issue type. Unlisted ids map to "other".
 ISSUE_OF: dict[str, str] = {
@@ -88,33 +178,43 @@ def detection_to_finding(det: Any, url: str, sections: list[Any]) -> Finding:
     src = det.source
     who = _WHO_OF_SOURCE.get(src, "Model")
     sec = f":{det.section_idx}" if det.section_idx is not None else ""
+    title, detail, metric = det.title, det.description, det.metric
+    if is_tribe_source(src):
+        title, detail, metric = tribe_wording(det.detection_id, det.metric,
+                                              _section_name(sections, det.section_idx))
+    summary = (f"{title} ({metric})" if is_tribe_source(src) and metric
+               else title if is_tribe_source(src)
+               else f"{who}: {title}" + (f" ({metric})" if metric else ""))
     return Finding(
         finding_id=f"human:{det.detection_id}{sec}",
         side="human",
         issue=ISSUE_OF.get(det.detection_id, "other"),
-        title=det.title,
-        detail=det.description,
+        title=title,
+        detail=detail,
         severity=det.severity,
         claim=_CLAIM_OF_SOURCE.get(src, "prediction"),  # type: ignore[arg-type]
         source=src,
         anchor=Anchor(page_url=url, bbox=_bbox(sections, det.section_idx),
                       section_name=_section_name(sections, det.section_idx)),
-        evidence={"detection_id": det.detection_id, "category": det.category, "metric": det.metric,
+        evidence={"detection_id": det.detection_id, "category": det.category, "metric": metric,
                   "section_idx": det.section_idx},
-        summary=f"{who}: {det.title}" + (f" ({det.metric})" if det.metric else ""),
+        summary=summary,
         confidence=float(det.confidence),
     )
 
 
 def detections_to_findings(detections: list[Any], url: str, sections: list[Any], *,
                            tribe_real: bool = False) -> list[Finding]:
-    """Map detections, dropping TRIBE-based ones when TRIBE ran on synthetic data. Exact repeats (same id, section,
-    title and metric) collapse; a second distinct detection with the same id and section gets a numbered id."""
+    """Map detections, dropping TRIBE-based ones when TRIBE ran on synthetic data and LOW_SIGNAL ones always. Exact
+    repeats (same id, section, title and metric) collapse; a second distinct detection with the same id and section
+    gets a numbered id."""
     out: list[Finding] = []
     seen: dict[str, int] = {}
     exact: set[tuple] = set()
     for det in detections:
-        if det.source in ("tribe", "tribe_cross") and not tribe_real:
+        if is_tribe_source(det.source) and not tribe_real:
+            continue
+        if det.detection_id in LOW_SIGNAL:
             continue
         key = (det.detection_id, det.section_idx, det.title, det.metric)
         if key in exact:

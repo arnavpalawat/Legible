@@ -33,16 +33,24 @@ def _args() -> argparse.Namespace:
     return ap.parse_known_args(sys.argv[1:])[0]
 
 
+def human_note(p: rl.PageInputs) -> str:
+    """One line on what the human side of this report is, and isn't."""
+    if not p.human:
+        return "Humans: no human scan for this page yet."
+    gaze = "predicted gaze (Foveacast) below" if p.heatmaps else "no predicted-gaze heatmap saved with this scan"
+    stim = rl.tribe_stimulus(p.human)
+    brain = ("the TRIBE brain model ran on real data" + (f" from a thin input ({stim})" if stim else "")
+             + "; it predicts activity of brain regions, not emotions" if rl.tribe_real(p.human) else "nothing from the TRIBE brain model is shown, because it did not run on real data for this scan")
+    return f"Humans: {gaze}; {brain}. Predictions about an average viewer, not measurements of real visitors."
+
+
 def header(p: rl.PageInputs, top: list[dict]) -> None:
     st.title("Legible store report")
     st.markdown(f"**{p.url or 'unknown page'}**")
-    c1, c2, c3 = st.columns(3)
-    hs = rl.human_score(p.human)
-    c1.metric("Humans (predicted)", f"{hs:.0f}/100" if hs is not None else "no scan yet",
-              help="Predicted response of an average viewer (Foveacast gaze, TRIBE brain composites, scroll). "
-                   "A model of people, not measured on real visitors.")
+    st.caption(human_note(p))
+    c1, c2 = st.columns(2)
     a = rl.agent_summary(p.agent)
-    c2.metric("AI shoppers", f"{a['succeeded']}/{a['runs']} runs succeeded" if a["runs"] else "no runs",
+    c1.metric("AI shoppers", f"{a['succeeded']}/{a['runs']} runs succeeded" if a["runs"] else "no runs",
               help="Observed behavior: benchmark runs of AI shoppers on this store.")
     bits = []
     if a["median_turns"] is not None:
@@ -50,9 +58,9 @@ def header(p: rl.PageInputs, top: list[dict]) -> None:
     if a["agent_score"] is not None:
         bits.append(f"agent score {a['agent_score']:g}" + (f" ({a['agent_score_from']})"
                                                          if a["agent_score_from"] else ""))
-    c2.caption(" · ".join(bits))
-    with c3:
-        st.caption("Top fix" + (" (SAMPLE)" if p.suggestions_are_sample else ""))
+    c1.caption(" · ".join(bits))
+    with c2:
+        st.caption("Top fix")
         st.markdown(f"**{top[0]['title']}**" if top else "No fixes found")
 
 
@@ -65,18 +73,22 @@ def how_they_see_it(p: rl.PageInputs) -> None:
     left, right = st.columns(2)
     with left:
         st.subheader("How humans see it")
-        if p.human:
-            st.image(rl.draw_boxes(shot, rl.human_section_boxes(p.human), page_width=width),
-                     caption="Page sections from the human scan. Red = weak section by the scan's scores.",
-                     width="stretch")
+        if p.heatmaps:
             for label, path in p.heatmaps:
-                st.image(str(path), caption=f"Predicted gaze, where the eye is likely to go ({label}). "
-                                            "Foveacast model, not eye-tracking.", width="stretch")
-            if not p.heatmaps:
-                st.caption("No predicted-gaze heatmap saved with this scan.")
+                st.image(str(path), caption=f"{rl.GAZE_CAPTION} ({label})", width="stretch")
+        elif p.human:
+            st.image(rl.draw_boxes(shot, rl.human_section_boxes(p.human), page_width=width),
+                     caption="Page sections from the human scan.", width="stretch")
+            st.caption("No predicted-gaze heatmap saved with this scan.")
         else:
             st.image(shot, width="stretch")
             st.caption("No human scan for this page yet.")
+        if series := rl.tribe_series(p.human):
+            st.line_chart(series, x="seconds", y=[k for k in series if k != "seconds"])
+            stim = rl.tribe_stimulus(p.human)
+            st.caption("Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, "
+                       "z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement or an emotion."
+                       + (f" Input was thin: {stim}." if stim else ""))
     with right:
         st.subheader("How AI shoppers see it")
         st.image(rl.draw_boxes(shot, rl.click_boxes(p.agent), page_width=width),
@@ -110,9 +122,8 @@ def agent_runs(p: rl.PageInputs) -> None:
 
 def fixes(p: rl.PageInputs, sugg: list[dict]) -> None:
     st.header("Fixes")
-    if p.suggestions_are_sample:
-        st.warning("SAMPLE DATA: these suggestions are an illustrative sample (suggestions.sample.json), not "
-                   "measurements of this page.")
+    if not rl.shared_suggestions(sugg):
+        st.info(rl.NO_SHARED)
     if not sugg:
         st.caption("No fixes found for this page.")
         return
@@ -120,7 +131,7 @@ def fixes(p: rl.PageInputs, sugg: list[dict]) -> None:
     for s in sugg:
         with st.container(border=True):
             st.markdown(f"#### {s.get('title', '')}")
-            st.markdown(rl.badges(s, p.suggestions_are_sample))
+            st.markdown(rl.badges(s))
             st.markdown(f"**Fix:** {s.get('fix', '')}")
             anchor = s.get("anchor") or {}
             if anchor.get("element_text") or anchor.get("section_name"):
@@ -141,11 +152,7 @@ def agent_ready(p: rl.PageInputs) -> None:
 def main() -> None:
     st.set_page_config(page_title="Legible store report", layout="wide")
     a = _args()
-    has_sample = (Path(a.dir) / "suggestions.sample.json").exists()
-    force_sample = has_sample and st.sidebar.toggle(
-        "Show sample fixes", value=False, help="Illustrative suggestions (suggestions.sample.json), not measured.")
-    p = rl.load_page(a.dir, human=a.human, agent=a.agent, suggestions=a.suggestions, screenshot=a.screenshot,
-                     sample=True if force_sample else None)
+    p = rl.load_page(a.dir, human=a.human, agent=a.agent, suggestions=a.suggestions, screenshot=a.screenshot)
     if not p.agent and not p.human:
         st.error(f"No scan files found in {a.dir}.")
         return

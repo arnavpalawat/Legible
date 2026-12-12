@@ -38,7 +38,7 @@
 
 "WhopBench" below means the Whop slice of the general benchmark.
 
-**Pitch line:** "Your store has two kinds of visitors now. We show you how both of them see it, and fix it for both." Swarm version: "We sent 240 AI shoppers into your store. Here's where they got lost, and why."
+**Pitch line:** "Your store has two kinds of visitors now. We show you how both of them see it, and fix it for both." Swarm version: "We sent AI shoppers into your store through the browser and through its MCP. Same success, a fifth of the tokens." (Measured Dec 12: 22 runs per channel, one model, claude-sonnet-5-5, 100% success on both; tokens 15.9k vs 78.9k, time 9.9s vs 14.3s, cost $0.35 vs $1.02 total. Turns are *pending a rerun*: median MCP 5.0 vs browser 4.5, so don't claim fewer turns yet.)
 
 ---
 
@@ -380,9 +380,9 @@ flowchart TB
 |---|---|---|
 | 0:00–0:20 | **Problem.** "Whop tells you *where* buyers leave, not *why*. And more and more of your buyers aren't people at all." | A real creator's funnel with the drop highlighted; then an agent trying to shop the store and failing |
 | 0:20–0:50 | **Human visitor.** "We predict how an average viewer's brain responds to your page, and where their eyes go." | Saliency overlay; TRIBE timeline dipping at the pricing block |
-| 0:50–1:30 | **Agent visitor.** "We sent 240 AI shoppers into your store. Here's where they got lost. One click makes your store agent-ready, and the same swarm over MCP finishes in a fraction of the turns." | Agent-ready screen; WhopBench table with turns dropping from browser to MCP |
+| 0:50–1:30 | **Agent visitor.** "We sent AI shoppers into your store, through the browser and through the store's MCP. One click makes your store agent-ready: same success, a fifth of the tokens, faster, at about a third of the cost." | Agent-ready screen; WhopBench table with tokens, time and cost dropping from browser to MCP (Dec 12: 22 runs per channel, claude-sonnet-5-5, 100% success both; 15.9k vs 78.9k tokens, 9.9s vs 14.3s, $0.35 vs $1.02 total). Turns claim *pending a rerun* (median MCP 5.0 vs browser 4.5) |
 | 1:30–2:05 | **Agent brain.** "We read an open model's preference for every button as it shops, then test each line of your page by removing it. This line is what moved its choice. Take it out and the choice flips." | Side by side: human heatmap and the agent brain map (effect of each line on the choice); the removal flips the decision, the matched control doesn't |
-| 2:05–2:40 | **Fix.** "Readable fixes that help both visitors. Same loop, re-scored." | Before/after: Human +X, Agent turns −Y across all models |
+| 2:05–2:40 | **Fix.** "Readable fixes that help both visitors. Same loop, re-scored." | Before/after: predicted-gaze map and agent runs re-scored (no human 0–100 score; turns claim *pending a rerun*) |
 | 2:40–3:00 | **Real creator + business.** "Built with [creator], [result]. $19/mo on Whop." | Creator quote or screenshot (Forward Deployed evidence); pricing |
 
 ### Live judging (10am–12pm): what to stress per judge

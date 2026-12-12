@@ -1,4 +1,5 @@
 import json
+import re
 
 from human.analysis.detections import UxDetection
 from human.capture.models import BoundingBox, Section
@@ -75,3 +76,44 @@ def test_build_accepts_report_shaped_human_file_and_bad_urls(tmp_path):
     out = tmp_path / "s.json"
     build_main(["--page", URL, "--human-findings", str(tmp_path / "h.json"), "--out", str(out)])
     assert len(json.loads(out.read_text())["suggestions"]) == 1
+
+
+def test_tribe_findings_name_regions_not_emotions():
+    from human.config import COMPOSITE_PARCELS
+    from human.findings import REGION_SHORT, TRIBE_PATTERN
+
+    assert set(REGION_SHORT) == set(COMPOSITE_PARCELS)
+    d = det("tribe.emotional_flatline", "tribe", sec=None, sev="critical")
+    d.title, d.description = "Emotional Flatline", "Visual cortex engagement is flat; ~79% purchase intent"
+    d.metric = "engagement_mean=0.01σ, engagement_std=0.20"
+    p = det("tribe.price_pain", "tribe")
+    p.title, p.metric = "Price Pain Response", "decision=0.10σ, reward=-0.90σ"
+    x = det("tribe_cross.dark_pattern_brain_impact", "tribe_cross")
+    x.title, x.metric = "Dark Pattern Brain Impact: Manipulation Detected", "decision=0.1σ, impact=manipulation_detected"
+    fs = detections_to_findings([d, p, x], URL, SECTIONS, tribe_real=True)
+    banned = ("emotion", "flatline", "pain", "purchase intent", "manipulation", "engagement", "reward", "trust")
+    for f in fs:
+        text = " ".join([f.title, f.detail, f.summary, str(f.evidence["metric"])]).lower()
+        assert f.title.startswith("Predicted activity: "), f.title
+        assert not [w for w in banned if w in text.replace("does not measure emotion", "")], text
+    assert "visual cortex (V1-V4, MT)" in fs[0].title
+    assert "orbitofrontal" in fs[1].summary and "Programs" in fs[1].detail
+    # every TRIBE detection id in the detection modules has a region-worded pattern
+    import inspect
+
+    from human.analysis.detections import tribe_cross_model, tribe_rules
+    ids = set(re.findall(r'detection_id="(tribe[a-z_]*\.[a-z_]+)"',
+                         inspect.getsource(tribe_rules) + inspect.getsource(tribe_cross_model)))
+    assert ids and ids <= set(TRIBE_PATTERN), ids - set(TRIBE_PATTERN)
+
+
+def test_low_signal_d1_detections_are_dropped():
+    """typography_readability fires on every section wider than 900px (6-21 per page on all four real scans)."""
+    from human.findings import LOW_SIGNAL
+
+    wide = [Section(name=f"s{i}", bbox=BoundingBox(0, 600 * i, 1280, 600), index=i) for i in range(5)]
+    dets = [det("d1_rule.typography_readability", "d1_rule", sec=i, sev="info") for i in range(5)]
+    dets.append(det("d1_rule.pricing_confusion", "d1_rule", sec=2))
+    fs = detections_to_findings(dets, URL, wide)
+    assert "d1_rule.typography_readability" in LOW_SIGNAL
+    assert [f.evidence["detection_id"] for f in fs] == ["d1_rule.pricing_confusion"]

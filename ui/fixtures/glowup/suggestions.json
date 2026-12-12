@@ -1,7 +1,33 @@
 {
   "page_url": "https://glowup-fitness.whop.site/",
-  "generated_at": "2026-12-12T07:15:16+00:00",
+  "generated_at": "2026-12-12T07:53:49+00:00",
   "suggestions": [
+    {
+      "suggestion_id": "s1:other",
+      "issue": "other",
+      "title": "Small Touch Targets",
+      "fix": "",
+      "affects": [
+        "human"
+      ],
+      "severity": "warning",
+      "priority": 40,
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": ""
+      },
+      "why": {
+        "human": [
+          "Page structure check: Small Touch Targets (undersized_elements=3)"
+        ]
+      },
+      "finding_ids": [
+        "human:d1_rule.accessibility_violations"
+      ],
+      "verified": null
+    },
     {
       "suggestion_id": "s0:checkout_friction",
       "issue": "checkout_friction",
@@ -27,9 +53,95 @@
         "agent:friction:glowup-fitness/progressive-program:mcp:claude-sonnet-5-5"
       ],
       "verified": null
+    },
+    {
+      "suggestion_id": "s2:cta_unclear",
+      "issue": "cta_unclear",
+      "title": "Microcopy Blindness",
+      "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
+      "affects": [
+        "human"
+      ],
+      "severity": "info",
+      "priority": 20,
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": [
+          0,
+          0,
+          1280,
+          81
+        ],
+        "section_name": "Section 0",
+        "element_text": ""
+      },
+      "why": {
+        "human": [
+          "Predicted gaze: Microcopy Blindness (small_elements=1, 3s_mean=0.0346)"
+        ]
+      },
+      "finding_ids": [
+        "human:foveacast.microcopy_blindness:0"
+      ],
+      "verified": null
     }
   ],
   "findings": [
+    {
+      "finding_id": "human:foveacast.microcopy_blindness:0",
+      "side": "human",
+      "issue": "cta_unclear",
+      "title": "Microcopy Blindness",
+      "detail": "Small text near the CTA (like 'cancel anytime' or 'free shipping') receives no visual attention. This reassurance text may be too small or low-contrast to read. Increase size or add visual emphasis.",
+      "severity": "info",
+      "claim": "prediction",
+      "source": "foveacast",
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": [
+          0,
+          0,
+          1280,
+          81
+        ],
+        "section_name": "Section 0",
+        "element_text": ""
+      },
+      "evidence": {
+        "detection_id": "foveacast.microcopy_blindness",
+        "category": "cta",
+        "metric": "small_elements=1, 3s_mean=0.0346",
+        "section_idx": 0
+      },
+      "summary": "Predicted gaze: Microcopy Blindness (small_elements=1, 3s_mean=0.0346)",
+      "fix": "",
+      "confidence": 1.0
+    },
+    {
+      "finding_id": "human:d1_rule.accessibility_violations",
+      "side": "human",
+      "issue": "other",
+      "title": "Small Touch Targets",
+      "detail": "3 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+      "severity": "warning",
+      "claim": "heuristic",
+      "source": "d1_rule",
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": ""
+      },
+      "evidence": {
+        "detection_id": "d1_rule.accessibility_violations",
+        "category": "layout",
+        "metric": "undersized_elements=3",
+        "section_idx": null
+      },
+      "summary": "Page structure check: Small Touch Targets (undersized_elements=3)",
+      "fix": "",
+      "confidence": 1.0
+    },
     {
       "finding_id": "agent:friction:glowup-fitness/progressive-program:mcp:claude-sonnet-5-5",
       "side": "agent",
