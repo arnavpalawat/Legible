@@ -1,32 +1,64 @@
-# assistant/: Bilt agentic shopping assistant (Bilt track)
+# assistant/: Threshold, a home concierge on Bilt (Bilt track demo)
 
-A member asks something like "I'm moving in Saturday. Stock my kitchen under $150 and find dinner nearby." The assistant:
+A concept for the Bilt hackathon track, not a Bilt product. A member who rents or owns a home says something like:
 
-1. Reads the member's context through the Bilt Member MCP: lease, points, Bilt Cash and offers.
-2. Builds a cart from our catalog (`catalog.json`).
-3. Opens **Bilt Checkout** (staging, hosted one-time payment) with those line items, and the member pays on Bilt's page.
+> "I'm hosting four friends Saturday. Book dinner near home and get the house ready, under $150."
 
-It runs on Claude (`claude-opus-5-5`) with a manual tool loop.
+The concierge then:
 
-**Nothing that changes the account happens without the member's OK.** Bilt actions and `start_checkout` each pause for confirmation. That covers the six known write tools and any Bilt tool that isn't clearly a read, so it fails closed. A declined action never reaches Bilt. The checkout URL carries a one-time launch code, so it is opened in the browser and never printed or shown to the model. The assistant says "paid" only when `checkout_status` reads `COMPLETED` from Bilt.
+1. **Reads the member's context** from the Bilt Member MCP: home, points and tier, Bilt Cash and what expires soonest, cards.
+2. **Finds dinner near home.** It searches Bilt dining partners, prefers the best points offer, checks live availability and skips venues Bilt can't book. It proposes a slot, and `make_reservation` runs only after the member approves the exact request in the UI.
+3. **Builds a cart** from our home shop (`catalog.json`: hosting, guest room, home, kitchen) within the budget. It then opens **Bilt Checkout** (staging, hosted one-time payment). The member pays on Bilt's own page.
+
+![Approving a reservation](design/screens/02-approve-reservation_1440.png)
+
+The screenshots in `design/screens/` use made-up data and a scripted model: see `design/fixture-server.ts` and `design/shoot.py` (Modal).
 
 ## Run
 
+From the repo root:
+
 ```bash
-npm install                     # at the repo root (npm workspaces)
-ant auth login                  # or set ANTHROPIC_API_KEY
-# .env.local at the repo root:  BILT_CHECKOUT_CLIENT_SECRET=<from the track guide PDF>  (without it, checkout is a mock)
-cd assistant
-npm run chat -- --replay ../bilt-cassette.json      # recorded Bilt data; write tools mocked
-node ../mcp/src/bilt-auth.ts login && npm run chat  # live Bilt account (real actions after you confirm)
+npm install
+# .env.local at the repo root: ANTHROPIC_API_KEY=...  BILT_CHECKOUT_CLIENT_SECRET=...  (no checkout secret = mock checkout)
+npm run demo -- --replay                # recorded Bilt reads (bilt-cassette.json); Bilt writes mocked and logged
+node mcp/src/bilt-auth.ts login         # once every few days, for live mode
+npm run demo                            # live Bilt account: writes run for real, only after you click Approve
 ```
 
-Staging checkout takes only Adyen test cards (listed in Bilt's docs).
+- The demo opens at `http://localhost:5178`. Options: `--port <n>`, `--mock-checkout`, `--no-open`, and `--replay <file>`.
+- Staging checkout takes Adyen test cards only, e.g. Visa `4111 1111 1111 1111`, `03/30`, `737`.
+- It must run on the laptop, because Bilt's member OAuth redirect allows only localhost.
 
-`npm test` covers the loop with a scripted fake Claude, the Bilt replay server and a fake Bilt Checkout API, so it needs no credentials.
+## How it's built
+
+- **`src/server.ts`** is the entry point. It loads `.env.local` and connects to Bilt, live or replay. It also picks staging or mock checkout and serves the built UI on both loopbacks, never on the network.
+- **`src/demo.ts`** holds the conversation state and the HTTP API: SSE events, chat, confirm, reset, checkout launch and status. It keeps every secret on the server.
+- **`src/agent.ts`** is the Claude tool loop (`claude-opus-5-5`), shared with the terminal chat (`npm run chat`).
+- **`src/bilt-client.ts`** is the Bilt connection:
+  - live: the token is refreshed every 12 minutes, calls are spaced 1.1 s apart with a cap of 50/min, and identical reads are cached for 2 minutes;
+  - replay: the replay server answers. A read recorded with other arguments is served as the nearest recording and labeled as such.
+- **`src/context.ts`** turns Bilt results into the member-context and dining panels. It shows the city and state only, never the street address or card numbers.
+- **`src/gaps.ts`** is the UI's "What Bilt could add" list. The full write-up is `docs/bilt-gaps.md`.
+- **`web/`** is the React + Vite + Tailwind UI. `npm run demo` builds it into `web/dist`.
+
+## Safety
+
+These are tested in `test/demo.test.ts`.
+
+- **Nothing changes the account without an explicit approve:**
+  - Every Bilt write, and any Bilt tool that isn't clearly a read, waits for the member. So does every checkout.
+  - The approve is single use, bound to one pending id, and must be the boolean `true`.
+  - A decline, a timeout (10 minutes) or a reset all count as no.
+  - The approved input is deep-frozen, so the request that's sent is the one the member saw.
+- **Launch codes stay on the server.** The UI opens `/api/checkout/launch`, which redirects to Bilt's page. The URL never reaches the browser's JavaScript, the model or the logs. A launch code is single use, so a second click mints a new one for the same session (same `Idempotency-Key` and `orderId`).
+- **"Paid" means Bilt's session read says `COMPLETED`.** Bilt's return URL only triggers a status read; its parameters are ignored.
+- **The API answers only its own origin.** It requires a localhost `Host` header (against DNS rebinding) and same-origin JSON on POST (against CSRF). It refuses cross-site navigations to the launch route.
+- **Replay never touches Bilt.** Writes are mocked and appended to `<cassette>.writes.jsonl`.
+
+`npm test` runs the loop, the server over real HTTP, and the checkout client against fakes, so it needs no credentials.
 
 ## Not done yet
 
-- **One real staging session.** The Checkout client follows Bilt's published spec, and the staging endpoints answer (401 without credentials). It hasn't run with the hackathon secret. It also needs confirming that our own line items are accepted (`docs/bilt-track.md`).
-- **Webhooks.** These are Bilt's source of truth for payment. They need a public HTTPS receiver; for now we read the session status instead.
-- **UI.** This is a terminal chat. Bilt's member OAuth only allows `localhost:45454` redirects, so the demo runs on a laptop either way.
+- **Webhooks.** These are Bilt's source of truth for payment, and they need a public HTTPS receiver. We read the session status instead.
+- **What `make_reservation` returns for redirect-booking platforms** is unknown, because we never call writes in testing. The UI shows the exact request and reports whatever Bilt returns; see `docs/bilt-gaps.md` #3.
