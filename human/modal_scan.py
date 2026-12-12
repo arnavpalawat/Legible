@@ -151,7 +151,7 @@ def tribe_predict(screenshot: bytes, scroll_log: list[list[float]]) -> dict:
             "timeline": "default", "subject": "default",
         }]), audio_only=True)
         preds, segments = model.predict(events=events, verbose=False)
-        starts = [float(getattr(s, "start", i)) for i, s in enumerate(segments)]
+        starts = [float(s.start) for s in segments]  # no silent fallback: a missing start fails the call
         buf = io.BytesIO()
         np.save(buf, np.asarray(preds, dtype=np.float32))
         cache.commit()
@@ -322,6 +322,9 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
             gpu_available=tribe_data["real_tribe"], tribe_real=tribe_data["real_tribe"],
         )
         result["capture"]["screenshot_path"] = "screenshot.png"  # relative to scan_result.json
+        if tribe_data["real_tribe"]:
+            result["meta"]["tribe_stimulus"] = (
+                "video only: full-page screenshot panned along the scroll log, silent audio, no text")
         if tribe_data["tribe_error"]:
             result["meta"]["tribe_error"] = tribe_data["tribe_error"][:2000]
         write_scan_result(result, out / "scan_result.json")
