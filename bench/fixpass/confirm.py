@@ -30,7 +30,7 @@ import re
 import random
 import sys
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from bench import static_site
@@ -377,13 +377,51 @@ def prereg(task_id: str) -> Path:
 # Runs
 # ---------------------------------------------------------------------------
 
-def _arm_tasks(task: dict, urls: dict[str, str]) -> tuple[list[dict], dict]:
+def _arm_tasks(task: dict, urls: dict[str, str], sha: str = "") -> tuple[list[dict], dict]:
+    """Arm copies of *task*. Every row records its arm ("arm" and "variant") and the sha256 of the pre-registered
+    fix + control the confirm ran ("fix_sha256"), so a counted run can be bound to the pre-registration (loop/)."""
     tasks, extra = [], {}
     for arm, url in urls.items():
         t = dict(task, task_id=f"{task['task_id']}~{arm}", url=url)
         tasks.append(t)
-        extra[t["task_id"]] = {"arm": arm, "base_task": task["task_id"]}
+        extra[t["task_id"]] = {"arm": arm, "variant": arm, "base_task": task["task_id"], "fix_sha256": sha}
     return tasks, extra
+
+
+def stamp_rows(task_id: str) -> int:
+    """Backfill variant / fix_sha256 / ts on confirm rows written before rows carried them (run dirs are bound to
+    one fix by fix.sha256, checked before this). ts comes from the run's run.json mtime ("ts_source"). Returns the
+    number of rows changed."""
+    out = OUT / "confirm" / slug(task_id)
+    marker = out / "fix.sha256"
+    if not marker.exists():
+        return 0
+    sha = marker.read_text().strip()
+    changed = 0
+    for part in ("main", "regression", "model2"):
+        log = out / part / "runs.jsonl"
+        if not log.exists():
+            continue
+        rows = runner.load_rows(log)
+        for r in rows:
+            add = {}
+            if "variant" not in r and r.get("arm"):
+                add["variant"] = r["arm"]
+            if not r.get("fix_sha256"):
+                add["fix_sha256"] = sha
+            if not r.get("ts"):
+                rj = out / part / r["task_id"].replace("/", "__") / "browser" / r["model"] / f"r{r['repeat']}" / "run.json"
+                if rj.exists():
+                    add["ts"] = datetime.fromtimestamp(rj.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
+                    add["ts_source"] = "run.json mtime"
+            if add:
+                r.update(add)
+                changed += 1
+        if changed:
+            tmp = log.with_suffix(".jsonl.tmp")
+            tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            tmp.replace(log)
+    return changed
 
 
 def _site(task: dict, fx: dict) -> tuple[dict[str, str], dict[str, bytes] | None, Path | None]:
@@ -419,7 +457,7 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
     urls, files, _ = _site(task, fx)
     out = OUT / "confirm" / slug(task_id)
     titles, ptitles = screen.plan_titles(), screen.product_titles()
-    arms, extra = _arm_tasks(task, urls)
+    arms, extra = _arm_tasks(task, urls, fix_sha(fx))
     want = parts.split(",")
     if "main" in want:
         runner.run_grid(arms, repeats=n_per_arm(task_id), models=[MODEL], out=out / "main", site_files=files,
@@ -427,7 +465,7 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
     if "regression" in want:
         reg_tasks, reg_extra = [], {}
         for t in other_tasks(task):
-            ts, ex = _arm_tasks(t, {a: urls[a] for a in ("original", "fix")})
+            ts, ex = _arm_tasks(t, {a: urls[a] for a in ("original", "fix")}, fix_sha(fx))
             reg_tasks += ts
             reg_extra.update(ex)
         if reg_tasks:
@@ -484,6 +522,7 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
 def analyze(task_id: str) -> dict:
     task = task_by_id(task_id)
     _bind_runs(task_id, load_fix(task_id), create=False)
+    stamp_rows(task_id)
     out = OUT / "confirm" / slug(task_id)
     rows = {k: screen.regrade(runner.load_rows(out / k / "runs.jsonl"), all_tasks())
             for k in ("main", "regression", "model2")}

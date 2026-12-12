@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from pathlib import Path
 
 from bench import harness
@@ -286,6 +287,7 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
                 grade_plan_title(t, res, (titles or {}).get(t["store"], [t["plan_title"]]),
                                  (product_titles or {}).get(t["store"], []))
             row = res.to_dict()
+            row["ts"] = datetime.now(timezone.utc).isoformat(timespec="seconds")  # when the run finished (UTC)
             if cart is not None:
                 row["cart_seen"] = cart
             row["fact_family"] = t.get("fact_family", "")

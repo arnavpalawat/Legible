@@ -66,6 +66,28 @@ def test_runs_are_bound_to_the_fix_they_measured(tmp_path, monkeypatch):
         confirm._bind_runs("s/t", b, create=True)
 
 
+def test_arm_rows_carry_variant_and_fix_sha():
+    tasks, extra = confirm._arm_tasks({"task_id": "s/t", "url": "u"}, {"original": "a", "fix": "b"}, "abc")
+    assert [t["task_id"] for t in tasks] == ["s/t~original", "s/t~fix"]
+    assert extra["s/t~fix"] == {"arm": "fix", "variant": "fix", "base_task": "s/t", "fix_sha256": "abc"}
+
+
+def test_stamp_rows_backfills_from_the_bound_fix(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(confirm, "OUT", tmp_path)
+    fx = {"fix": [{"find": "x", "replace": "x y"}], "control": [{"find": "x", "replace": "x z"}]}
+    confirm._bind_runs("s/t", fx, create=True)
+    log = tmp_path / "confirm" / "s__t" / "main" / "runs.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps({"task_id": "s/t~fix", "model": "m", "repeat": 0, "arm": "fix"}) + "\n")
+    rj = log.parent / "s__t~fix" / "browser" / "m" / "r0" / "run.json"
+    rj.parent.mkdir(parents=True)
+    rj.write_text("{}")
+    assert confirm.stamp_rows("s/t") == 1
+    row = json.loads(log.read_text())
+    assert row["variant"] == "fix" and row["fix_sha256"] == confirm.fix_sha(fx) and row["ts"].endswith("+00:00")
+
+
 def test_control_may_not_use_the_failure_familys_words():
     guard = confirm._with_family_guard({"fact_family": "seats"}, None)
     assert guard.control([{"find": "A.", "replace": "A. Built for small teams."}])
