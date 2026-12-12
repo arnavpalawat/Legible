@@ -252,6 +252,12 @@ class SectionScores:
     scroll_score: float  # 0-100 from scroll behavior
     overall_score: float  # weighted combination
     is_weak: bool  # overall < 40
+    # New fields (backward-compatible defaults)
+    gaze_confidence: float = 1.0
+    brain_confidence: float = 1.0
+    scroll_confidence: float = 1.0
+    section_type: str = "default"
+    fusion_weights: dict = field(default_factory=dict)  # actual weights used
 
 
 @dataclass
@@ -285,3 +291,7 @@ class PageBehaviorCompilation:
     best_section: str
     behavior_summary: str
     section_profiles: list[UnifiedSectionProfile] = field(default_factory=list)
+    # New fields (backward-compatible defaults)
+    flow_components: dict = field(default_factory=dict)  # smoothness, momentum, recovery, cta_proximity
+    score_partial: bool = False  # True when brain layer was unavailable
+    fusion_metadata: dict = field(default_factory=dict)  # normalization params, weight rationale
