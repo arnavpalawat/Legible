@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -40,7 +41,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("-o", "--out", default="site", help="folder to write (index.html and data/)")
     ap.add_argument("--data", default=str(_DATA), help="folder holding index.json and <slug>/report.json")
-    ap.add_argument("--scan-api", default="", help="address of the scan service (human/modal_web.py); turns on the scan button")
+    ap.add_argument("--scan-api", default=os.environ.get("LEGIBLE_SCAN_API", ""),
+                    help="address of the scan service (human/modal_web.py); turns on the scan button. Default: $LEGIBLE_SCAN_API")
     a = ap.parse_args()
     print(assemble(Path(a.out).resolve(), Path(a.data), a.scan_api))
 

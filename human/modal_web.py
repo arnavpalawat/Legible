@@ -9,8 +9,10 @@ it, so a result is shown only when the scan's meta.tribe_real is true.
 
 Every scan rents an H100 and the page is public, so:
 - Whop stores only. The address that is scanned is rebuilt from the parsed host or route, never passed through.
-- One scan at a time, and DAILY_CAP new scans a day.
+- One scan at a time, DAILY_CAP new scans a day, and no new scan once the day's scans have cost about DAILY_USD.
 - A store already scanned today gets that scan back.
+- Off switch, no redeploy needed:  .venv/bin/modal run human/modal_web.py::switch --off   (and --no-off to turn back on)
+  `modal app stop legible-try` takes the door down altogether.
 """
 
 from __future__ import annotations
@@ -29,6 +31,10 @@ for _p in (str(ROOT), "/root/repo"):  # ui.report_lib and human.findings: on the
         sys.path.insert(0, _p)
 
 DAILY_CAP = 10
+DAILY_USD = 15.0
+# shortcut: cost is estimated as the scan's whole wall time at the H100 rate plus its CPU container, not read from
+# Modal billing, so it overstates (the GPU only runs for part of a scan); use Modal's billing API if this must be exact
+USD_PER_MINUTE = 0.08
 # The page's own addresses (production and Netlify previews), and a local copy while developing.
 ORIGINS = r"https://([a-z0-9]+--)?legibleperi\.netlify\.app|http://localhost(:\d+)?"
 _IGNORE = ["**/__pycache__", "**/.venv", "**/test_output", "notebooks", "research", "tests"]
@@ -86,6 +92,11 @@ def shape(files: dict[str, bytes], url: str) -> dict | None:
     }
 
 
+def spent(day_jobs: list[dict], now: float) -> float:
+    """About what the day's scans have cost so far; a scan still running counts up to now."""
+    return sum((j.get("finished", now) - j["started"]) / 60 * USD_PER_MINUTE for j in day_jobs)
+
+
 def status_of(job_id: str) -> dict:
     job = jobs.get("job:" + job_id)
     if job is None:
@@ -110,7 +121,7 @@ def status_of(job_id: str) -> dict:
         if result is None:
             print(f"scan {job_id} wrote no result:\n{files.get('log.txt', b'').decode(errors='replace')[-3000:]}")
         done = {"status": "done", "result": result} if result else {"status": "failed", "error": "The scan could not read this page."}
-    jobs.put("job:" + job_id, {**job, **done})
+    jobs.put("job:" + job_id, {**job, **done, "finished": time.time()})
     return {"host": host, **done}
 
 
@@ -131,6 +142,8 @@ def web():
         url = store_url(str(body.get("url", ""))[:300])
         if not url:
             raise HTTPException(400, "Only Whop stores can be scanned: yourstore.whop.site or whop.com/yourstore.")
+        if jobs.get("off"):
+            raise HTTPException(503, "Scans are switched off right now.")
         today = time.strftime("%Y-%m-%d", time.gmtime())
         seen = jobs.get("url:" + url)
         if seen and seen["day"] == today and status_of(seen["id"])["status"] != "failed":
@@ -139,11 +152,12 @@ def web():
         running = jobs.get("running")
         if running and status_of(running)["status"] == "running":
             raise HTTPException(429, "Another scan is running. Try again in a few minutes.")
-        if jobs.get("day:" + today, 0) >= DAILY_CAP:
+        ids = jobs.get("day:" + today, [])
+        if len(ids) >= DAILY_CAP or spent([jobs.get("job:" + i) for i in ids], time.time()) >= DAILY_USD:
             raise HTTPException(429, "Today's scans are used up. Try again tomorrow.")
         call = scan.spawn(url, True)
         jobs.update({"job:" + call.object_id: {"url": url, "started": time.time()}, "running": call.object_id,
-                     "url:" + url: {"id": call.object_id, "day": today}, "day:" + today: jobs.get("day:" + today, 0) + 1})
+                     "url:" + url: {"id": call.object_id, "day": today}, "day:" + today: [*ids, call.object_id]})
         return {"id": call.object_id}
 
     @api.get("/scan/{job_id}")
@@ -151,3 +165,10 @@ def web():
         return status_of(job_id)
 
     return api
+
+
+@app.local_entrypoint()
+def switch(off: bool = True):
+    """Turn new scans off or back on without redeploying. Scans already running finish."""
+    jobs.put("off", off)
+    print("New scans are", "OFF" if off else "ON")

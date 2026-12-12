@@ -51,3 +51,9 @@ def test_a_finished_scan_gives_the_series_only_when_the_brain_model_was_real():
     human["meta"]["tribe_real"] = False
     assert mw.shape({"scan_result.json": json.dumps(human).encode()}, "https://x.whop.site/")["tribe"] is None
     assert mw.shape({"log.txt": b"Traceback"}, "https://x.whop.site/") is None
+
+
+def test_spend_counts_finished_scans_and_the_one_still_running():
+    day = [{"started": 0, "finished": 600}, {"started": 1000}]  # ten minutes done, five minutes into the next
+    assert mw.spent(day, now=1300) == pytest.approx(15 * mw.USD_PER_MINUTE)
+    assert mw.DAILY_USD / mw.USD_PER_MINUTE < mw.DAILY_CAP * 50  # the budget, not the count, stops a day of worst-case (50 min) scans

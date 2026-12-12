@@ -1,10 +1,16 @@
 # Hosts the Whop store MCP: https://<site>/mcp/<whop-store-slug> (see README.md).
 # Monorepo: on Netlify, set the site's package directory to `mcp`; the base stays the repo root.
 [build]
-  # `npm install` runs automatically (workspaces). Publish only mcp/public: never a folder that
+  # `npm install` runs automatically (workspaces). Publish only mcp/site: never a folder that
   # could include the repo root, which can hold local secrets (.env.local, .env.bilt-tokens).
-  command = "echo 'no build step'"
-  publish = "mcp/public" # relative to the base directory (repo root)
+  # The home page is the brain page (ui/show.html) next to the report data it reads; ui.show copies both into
+  # mcp/site (stdlib only, gitignored). To turn on the page's "Scan this store" button, set LEGIBLE_SCAN_API below
+  # to the address `modal deploy human/modal_web.py` prints.
+  command = "python3 -m ui.show -o mcp/site"
+  publish = "mcp/site" # relative to the base directory (repo root)
+
+# [build.environment]
+#   LEGIBLE_SCAN_API = "https://<workspace>--legible-try-web.modal.run"
 
 [functions]
   node_bundler = "esbuild"
