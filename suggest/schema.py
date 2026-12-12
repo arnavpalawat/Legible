@@ -19,7 +19,8 @@ Severity = Literal["critical", "warning", "info"]
 #   prediction   - a model's prediction about people (Foveacast gaze, TRIBE brain response). Not measured on real people.
 #   behavior     - what an agent actually did in benchmark runs (Claude, any closed model).
 #   intervention - we changed the page and measured the change (brain removal/edit test on Qwen, or a before/after rerun).
-Claim = Literal["prediction", "behavior", "intervention"]
+#   heuristic    - a rule checked the page's structure (counts, positions), no model of people or agents.
+Claim = Literal["heuristic", "prediction", "behavior", "intervention"]
 
 # Shared issue types. Both sides map their own detections onto these; merging only joins findings of the same type.
 IssueType = Literal[
