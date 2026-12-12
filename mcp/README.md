@@ -28,9 +28,10 @@ The server needs **no Whop API key**: it uses Whop's public products, variants, 
 | `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
 
 - Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
-- `/mcp/<slug>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- `/mcp/<store>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- **Per-call log:** send `x-run-id: <id>` (or `?run_id=<id>`) and every tool call writes one JSON line: `{ts, run_id, store, tool, args, result_bytes, latency_ms, error}`. On Netlify it goes to the function log as `MCPLOG {json}` (filter on the prefix). Locally, `npm run dev` prints the same lines and, if `MCP_LOG_FILE` is set, appends them to that JSONL file. Only the run id is taken from headers, and args are store queries and Whop ids.
 - **Local:** `npm run dev`, then `claude mcp add --transport http whop-tpnetrading http://localhost:8787/mcp/tpnetrading`.
-- **Live check:** `npm run smoke [slug]` runs every tool against the real store.
+- **Live check:** `npm run smoke [store]` runs every tool against the real store.
 - **Netlify:** the `mcp` package is its own Netlify site (`mcp/netlify.toml`, function in `mcp/netlify/functions/`). Local: `npx netlify-cli dev --filter @legible/mcp`. Deploy: `npx netlify-cli deploy --prod --filter @legible/mcp`. In the Netlify UI, set the package directory to `mcp`.
 
 ## Bilt record-and-replay MCP

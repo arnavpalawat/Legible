@@ -6,6 +6,7 @@ import { createStoreServer, loadStore } from "./store-server.ts";
 import { agentsMd } from "./agents-md.ts";
 import { createWhop, type Whop } from "./whop.ts";
 import { createResolver, parseStoreRef, StoreNotFound, type Resolver } from "./resolve.ts";
+import { runIdFrom, type LogSink } from "./log.ts";
 
 const PATH = /^\/mcp\/([^/]{1,100})(\/agents\.md|\/llms\.txt)?\/?$/;
 const USAGE = "Use /mcp/<whop-route> (whop.com/<route>), /mcp/<sub>.whop.site, or /mcp/biz_<company-id>.";
@@ -19,7 +20,12 @@ function resolverFor(whop: Whop) {
   return r;
 }
 
-export async function handle(req: Request, whop: Whop = sharedWhop): Promise<Response> {
+export interface HandleOptions {
+  /** Where per-call log lines go; default `MCPLOG {json}` on stdout (the Netlify function log). */
+  log?: LogSink;
+}
+
+export async function handle(req: Request, whop: Whop = sharedWhop, { log }: HandleOptions = {}): Promise<Response> {
   const url = new URL(req.url);
   const m = PATH.exec(url.pathname);
   const ref = m && parseStoreRef(m[1]);
@@ -39,7 +45,7 @@ export async function handle(req: Request, whop: Whop = sharedWhop): Promise<Res
   }
 
   // Stateless: a fresh server and transport per request, so it runs in serverless functions.
-  const server = createStoreServer(ref, whop, { resolver, base });
+  const server = createStoreServer(ref, whop, { resolver, base, runId: runIdFrom(req, url), log });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);
