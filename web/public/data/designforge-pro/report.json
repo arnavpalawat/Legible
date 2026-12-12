@@ -1145,7 +1145,7 @@
    "sources": [
     "brain"
    ],
-   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page (planned first 15 runs each: 8, 0 and 5 wrong; 30 more each added after): 42% before, 0% after the fix, 33% with a same-size control edit (45 runs each)",
+   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page, the batch planned before any run (Fisher p = 0.002 fix vs original, 0.46 control vs original; with 30 more runs each added after: 42%, 0% and 33%, p = 3.4e-7): 53% before, 0% after the fix, 33% with a same-size control edit (15 runs each)",
    "where_label": "The full asset library with a commercial-use license, month to month."
   },
   {
