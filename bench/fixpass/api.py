@@ -34,7 +34,13 @@ def store_for_url(store_url: str) -> dict:
         slug = host[: -len(".whop.site")]
         path = C.CATALOG_DIR / f"{slug}.json"
         if not path.exists():
-            C.save(C.from_whop(slug, C.TEST_STORES.get(slug, slug), store_url))
+            if slug in C.CART_STORES:
+                C.save(C.from_cart_page(slug, store_url))
+            else:
+                try:
+                    C.save(C.from_whop(slug, C.TEST_STORES.get(slug, slug), store_url))
+                except Exception:  # noqa: BLE001 - not a Whop company: a cart store reads its own page bundle
+                    C.save(C.from_cart_page(slug, store_url))
         return C.load(slug)
     ours = G.REPO / "bench" / "fixpass" / "ours" / "catalog.json"
     if ours.exists():
