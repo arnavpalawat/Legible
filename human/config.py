@@ -39,28 +39,61 @@ FSAVERAGE5_TOTAL_VERTICES = 20_484
 # ---------------------------------------------------------------------------
 
 CompositeName = Literal["attention", "engagement", "reward", "decision"]
+SubCompositeName = Literal[
+    "dan", "van",                   # attention sub-composites
+    "dmn", "visual",                # engagement sub-composites
+    "vmpfc_ofc", "subcortical_proxy",  # reward sub-composites
+    "dlpfc", "cingulate_medial",    # decision sub-composites
+]
 
-# Maps each composite to the HCP-MMP1 parcel labels that define it.
-# These are bilateral — atlas loader will resolve L_ and R_ prefixes.
-COMPOSITE_PARCELS: dict[CompositeName, list[str]] = {
-    "attention": [
-        "FEF", "LIPv", "LIPd", "VIP", "MIP",
-        "7Am", "7Pm", "TPOJ1", "TPOJ2", "TPOJ3",
-        "PFm", "46",
-    ],
-    "engagement": [
-        "V1", "V2", "V3", "V4", "MT", "MST",
-        "FFC", "PHA1", "PHA2", "PHA3", "VVC",
-    ],
-    "reward": [
-        "10r", "10v", "10d", "OFC", "pOFC",
-        "11l", "13l", "25", "s32", "p32", "9m",
-    ],
-    "decision": [
-        "46", "p9-46v", "a9-46v", "8C", "8Av",
-        "33pr", "p24pr", "d32",
-    ],
+# ---------------------------------------------------------------------------
+# Sub-composite parcel definitions (research-grounded, HCP-MMP1)
+# ---------------------------------------------------------------------------
+
+# Each composite is built from sub-composites; the main COMPOSITE_PARCELS
+# is derived as the union of all sub-parcels per composite (flattened).
+COMPOSITE_SUB_PARCELS: dict[CompositeName, dict[str, list[str]]] = {
+    "attention": {
+        "dan": [
+            "FEF", "PEF", "LIPv", "LIPd", "VIP", "MIP",
+            "7Am", "7Pm", "7PL", "IPS1", "V6A", "V7",
+        ],
+        "van": ["TPOJ1", "TPOJ2", "PFm", "IFJa", "IFJp", "IFSa"],
+    },
+    "engagement": {
+        "dmn": [
+            "10r", "10v", "9m", "d32", "p32", "POS1", "POS2",
+            "v23ab", "d23ab", "31pv", "31pd", "PGi", "PGs",
+            "TGd", "TE1a",
+        ],
+        "visual": ["V3", "V4", "V8", "FFC", "VVC", "PIT", "MT", "MST"],
+    },
+    "reward": {
+        "vmpfc_ofc": [
+            "10r", "10v", "OFC", "pOFC", "11l", "13l", "25", "s32", "p32",
+        ],
+        "subcortical_proxy": ["AVI", "AAIC", "PoI1", "a24", "p24"],
+    },
+    "decision": {
+        "dlpfc": [
+            "46", "p9-46v", "a9-46v", "9-46d", "i6-8", "s6-8", "8Ad", "8BL",
+        ],
+        "cingulate_medial": ["a32pr", "p32pr", "SCEF", "6ma", "8BM"],
+    },
 }
+
+# Main COMPOSITE_PARCELS: union of all sub-parcels per composite.
+COMPOSITE_PARCELS: dict[CompositeName, list[str]] = {
+    comp: sorted(set(p for subs in sub_dict.values() for p in subs))
+    for comp, sub_dict in COMPOSITE_SUB_PARCELS.items()
+}
+
+# ---------------------------------------------------------------------------
+# DAN correction for engagement (mind-wandering discount)
+# ---------------------------------------------------------------------------
+
+DAN_CORRECTION_THRESHOLD: float = -0.5   # z-score units
+DAN_CORRECTION_WEIGHT: float = 0.5       # discount factor applied to DMN when DAN is low
 
 # ---------------------------------------------------------------------------
 # Signal processing
@@ -110,6 +143,32 @@ class CompositeTimeseries:
     reward: object  # ndarray (T,) float32
     decision: object  # ndarray (T,) float32
     timestamps: object  # ndarray (T,) float32
+
+
+@dataclass(frozen=True)
+class SubCompositeTimeseries:
+    """Sub-composite z-scored timeseries for all 8 sub-scores."""
+
+    # Attention sub-composites
+    dan: object  # ndarray (T,) float32
+    van: object  # ndarray (T,) float32
+
+    # Engagement sub-composites
+    dmn: object  # ndarray (T,) float32 — DAN-corrected
+    visual: object  # ndarray (T,) float32
+
+    # Reward sub-composites
+    vmpfc_ofc: object  # ndarray (T,) float32
+    subcortical_proxy: object  # ndarray (T,) float32
+
+    # Decision sub-composites
+    dlpfc: object  # ndarray (T,) float32
+    cingulate_medial: object  # ndarray (T,) float32
+
+    timestamps: object  # ndarray (T,) float32
+
+    # Optional laterality indices per composite (L-R)/(L+R)
+    laterality: dict[str, object] | None = None  # {composite_name: ndarray (T,)}
 
 
 # ---------------------------------------------------------------------------
