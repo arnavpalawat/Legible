@@ -3,7 +3,7 @@
  "store": {
   "slug": "designforge-pro",
   "name": "DesignForge Pro",
-  "url": "https://designforge-pro.whop.site",
+  "url": "https://designforge-pro.whop.site/",
   "host": "designforge-pro.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site"
  },
@@ -20,9 +20,9 @@
    "name": "Section 0",
    "bbox": {
     "x": 0,
-    "y": 0,
+    "y": 65,
     "w": 1280,
-    "h": 65
+    "h": 513.59375
    }
   },
   {
@@ -32,21 +32,11 @@
     "x": 0,
     "y": 65,
     "w": 1280,
-    "h": 513.59375
-   }
-  },
-  {
-   "idx": 2,
-   "name": "Section 2",
-   "bbox": {
-    "x": 0,
-    "y": 65,
-    "w": 1280,
     "h": 1540.5625
    }
   },
   {
-   "idx": 3,
+   "idx": 2,
    "name": "Design assets and starter materials for independent and team workflows",
    "bbox": {
     "x": 256,
@@ -56,7 +46,7 @@
    }
   },
   {
-   "idx": 4,
+   "idx": 3,
    "name": "pricing",
    "bbox": {
     "x": 0,
@@ -66,20 +56,30 @@
    }
   },
   {
-   "idx": 5,
-   "name": "Plans",
+   "idx": 4,
+   "name": "Section 4",
    "bbox": {
-    "x": 304,
-    "y": 659.59375,
-    "w": 672,
-    "h": 77.59375
+    "x": 64,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Section 5",
+   "bbox": {
+    "x": 358,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
    }
   },
   {
    "idx": 6,
    "name": "Section 6",
    "bbox": {
-    "x": 64,
+    "x": 652,
     "y": 777.1875,
     "w": 270,
     "h": 423.375
@@ -89,7 +89,7 @@
    "idx": 7,
    "name": "Section 7",
    "bbox": {
-    "x": 358,
+    "x": 946,
     "y": 777.1875,
     "w": 270,
     "h": 423.375
@@ -99,57 +99,17 @@
    "idx": 8,
    "name": "Section 8",
    "bbox": {
-    "x": 652,
-    "y": 777.1875,
-    "w": 270,
-    "h": 423.375
-   }
-  },
-  {
-   "idx": 9,
-   "name": "Section 9",
-   "bbox": {
-    "x": 946,
-    "y": 777.1875,
-    "w": 270,
-    "h": 423.375
-   }
-  },
-  {
-   "idx": 10,
-   "name": "Section 10",
-   "bbox": {
     "x": 0,
     "y": 1281.5625,
     "w": 1280,
     "h": 324
-   }
-  },
-  {
-   "idx": 11,
-   "name": "About DesignForge Pro",
-   "bbox": {
-    "x": 304,
-    "y": 1361.5625,
-    "w": 672,
-    "h": 164
-   }
-  },
-  {
-   "idx": 12,
-   "name": "Section 12",
-   "bbox": {
-    "x": 0,
-    "y": 1605.5625,
-    "w": 1280,
-    "h": 85
    }
   }
  ],
  "human": {
   "has_scan": true,
   "stale_scan": false,
-  "scanned_at": "2026-12-12T09:57:25.765240+00:00",
+  "scanned_at": "2026-12-12T19:53:18.710955+00:00",
   "tribe": {
    "seconds": [
     5.0,
@@ -160,70 +120,107 @@
     10.0,
     11.0,
     12.0,
-    13.0
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0
    ],
    "regions": [
     {
      "name": "fronto-parietal (FEF, IPS, TPJ)",
      "values": [
-      -0.2988,
-      -0.3871,
-      -0.5009,
-      -0.54,
-      -0.413,
-      -0.0906,
-      0.3617,
-      0.8001,
-      1.0685
+      -0.2978,
+      -0.7881,
+      -1.0173,
+      -0.9523,
+      -0.7188,
+      -0.3987,
+      0.1026,
+      0.5207,
+      0.5202,
+      -0.1073,
+      -0.4533,
+      -0.253,
+      0.917,
+      2.943
      ]
     },
     {
      "name": "visual cortex (V1-V4, MT)",
      "values": [
+      0.0962,
+      -0.1346,
+      -0.2966,
+      -0.4959,
+      -0.3455,
+      0.0912,
+      0.6974,
+      1.2774,
+      1.6108,
+      1.2312,
       0.1202,
-      0.2041,
-      0.3174,
-      0.389,
-      0.3573,
-      0.1746,
-      -0.1628,
-      -0.5614,
-      -0.8384
+      -0.5843,
+      -1.3658,
+      -2.0636
      ]
     },
     {
      "name": "orbitofrontal/medial prefrontal (OFC, vmPFC)",
      "values": [
-      0.7936,
-      0.6821,
-      0.4832,
-      0.2475,
-      0.021,
-      -0.1983,
-      -0.444,
-      -0.7031,
-      -0.8819
+      0.0521,
+      0.0354,
+      -0.03,
+      -0.1691,
+      -0.2714,
+      -0.1747,
+      -0.0855,
+      -0.0846,
+      -0.2079,
+      -0.3017,
+      -0.4477,
+      -1.1107,
+      0.2263,
+      2.8573
      ]
     },
     {
      "name": "lateral prefrontal/cingulate (dlPFC, ACC)",
      "values": [
-      -0.0517,
-      -0.1906,
-      -0.3856,
-      -0.5027,
-      -0.4266,
-      -0.1396,
-      0.2584,
-      0.617,
-      0.8214
+      -0.1843,
+      -0.2811,
+      -0.3602,
+      -0.4207,
+      -0.4477,
+      -0.2689,
+      -0.115,
+      -0.1142,
+      -0.2805,
+      -0.3472,
+      -0.2722,
+      -0.5443,
+      0.764,
+      3.108
      ]
     }
    ],
    "stimulus": "video only (the full-page screenshot panned along the scroll log), with no separate audio or text input to the model",
    "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
   },
-  "n_findings": 3
+  "n_findings": 4,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "real_model",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "TRIBE v2, run on this page",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
  },
  "agent": {
   "summary": {
@@ -243,7 +240,7 @@
     "on_success": 4,
     "on_failure": 0,
     "outcome": "success",
-    "section_idx": 7,
+    "section_idx": 5,
     "runs": [
      "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r0",
      "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r1",
@@ -263,7 +260,7 @@
     "on_success": 0,
     "on_failure": 3,
     "outcome": "failure",
-    "section_idx": 9,
+    "section_idx": 7,
     "runs": [
      "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r0",
      "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r2",
@@ -1173,36 +1170,58 @@
    "where_label": "See all features"
   },
   {
-   "id": "s2:other",
+   "id": "s4:trust_missing",
    "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
-   "fix": "",
-   "detail": "Model prediction for an average viewer in section 'Section 2': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+   "fix": "Put reviews, guarantees or refund terms next to the buy button.",
+   "detail": "Model prediction for an average viewer in section 'Section 0': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 42,
-   "where": "Section 2",
+   "where": "Section 0",
    "bbox": {
     "x": 0,
     "y": 65,
     "w": 1280,
-    "h": 1540.5625
+    "h": 513.59375
    },
    "evidence": {
     "human": [
-     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.21σ, visual cortex (V1-V4, MT)=-0.05σ)",
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=-0.11σ)",
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=0.02σ)"
+    ]
+   },
+   "claims": [
+    "prediction"
+   ],
+   "sources": [
+    "tribe"
+   ],
+   "verified": null,
+   "where_label": "Top of the page"
+  },
+  {
+   "id": "s2:checkout_friction",
+   "title": "Small tap targets",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
+   "detail": "1 interactive element has a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
      "Page structure check: Small tap targets (1 undersized element)"
     ]
    },
    "claims": [
-    "heuristic",
-    "prediction"
+    "heuristic"
    ],
    "sources": [
-    "d1_rule",
-    "tribe"
+    "d1_rule"
    ],
    "verified": null,
-   "where_label": "Most of the page"
+   "where_label": ""
   },
   {
    "id": "s3:plans_hard_to_compare",
@@ -1212,7 +1231,7 @@
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
-   "where": "Section 2",
+   "where": "Section 1",
    "bbox": {
     "x": 0,
     "y": 65,
