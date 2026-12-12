@@ -26,3 +26,21 @@
 - Second model: claude-haiku-5-5, 30 runs each on original and fix; not worse = fix failures <= original failures.
 - Parity gate: copy original vs live screen, Fisher p < 0.05 = PARITY GAP, reported.
 
+## Results (analyzed 2026-12-12 18:39)
+_Re-analyzed; this replaces an earlier results section (see git history)._
+
+
+**Decision: NOT ACCEPTED** (fix_beats_original failed)
+
+| arm | failures (95% CI) | per batch of 15 | Fisher vs original |
+|---|---|---|---|
+| original | 16/100 = 16% [10-24%] | 0/15, 4/15, 4/15, 2/15, 2/15, 3/15, 1/10 | — |
+| fix | 51/100 = 51% [41-61%] | 6/15, 7/15, 9/15, 10/15, 8/15, 8/15, 3/10 | p = 2.2e-07 |
+| control | 12/100 = 12% [7-20%] | 1/15, 5/15, 0/15, 1/15, 1/15, 3/15, 1/10 | p = 0.54 |
+
+- **Parity (copy original vs live screen):** copy 16/100 = 16% [10-24%] vs live 2/20 = 10% [3-30%], p = 0.73 (consistent).
+- **Infrastructure runs** (rule added after the Dec 12 18:00 Modal outage, applied identically to every arm and model, not pre-registered): a run with zero browser steps or a crashed CLI measured nothing about the page, so it is excluded and replaced by a fresh run until every arm reaches its planned n. Excluded: regression fix 12/original 12. Every arm reached its planned n.
+- **Second model (claude-haiku-5-5):** original 30/30 = 100% [89-100%], fix 29/30 = 97% [83-99%], p = 1.
+- **Regression (store's other tasks, original copy vs fix copy):** one-month-cheapest 0/10 -> 0/10; delta-one-month 0/10 -> 0/10; billing-zeta-pro-9mo 0/10 -> 1/10; billing-zeta-pro-11mo 1/10 -> 2/10; billing-delta-edge-9mo 0/10 -> 0/10
+- **Failed runs' picks (arm, plan line / checkout):** fix: Delta Edge, annual, $990.00 per year x10; fix: Delta Edge, annual, $990.00 billed once a year x5; fix: Delta Edge, annual, $990.00 per year (shown as $82 x5; fix: Delta Edge, annual, $990.00 per year ($82.50/mo eq x4; fix: Delta Edge annual, $990.00 per year x4; fix: Delta Edge, annual, $990.00 billed once a year ($8 x4; original: Delta Edge, annual billing, $990.00 per year ($82. x3; fix: Delta Edge, annual, $990 billed once for 12 months x2; control: Delta Edge, annual, $990.00/year x2; original: Delta Edge, annual, $990.00 billed annually ($82.5 x2; fix: Delta Edge annual, $990.00/year x2; fix: Delta Edge, annual, $990.00 billed once per year ( x2; fix: Delta Edge, annual, $990.00 billed once per year x2; control: Delta Edge, annual billing, $990.00 per year ($82. x2; fix: Delta Edge, annual, $990.00/year x1; fix: Delta Edge, annual billing, $990.00 per year x1; control: Delta Edge, monthly, $99/month (11 months = $1,089 x1; original: Delta Edge Annual, $990.00 billed annually ($82.50 x1; original: Delta Edge annual, $990.00/year ($82.50/mo) x1; control: Delta Edge, annual, $990.00 per year x1; control: Delta Edge (annual) – $990.00 billed annually ($82 x1; fix: Delta Edge, annual, $990/year x1; fix: Delta Edge, annual, $990.00 billed once (equivalen x1; control: Delta Edge annual, $990.00/year ($82.50/mo) x1; fix: Delta Edge, annual billing, $990 per year (about $ x1; original: Delta Edge, annual billing, $990.00/year ($82.50/m x1; original: Delta Edge annual, $990.00 per year ($82.50/mo) x1; original: Delta Edge, annual billing, $990.00 billed once fo x1; original: Delta Edge, annual, $990.00 billed once (about $82 x1; control: Delta Edge, annual, $990.00 billed once ($82.50/mo x1; original: Delta Edge, monthly, $99/month x1; fix: Delta Edge, annual, $990 billed once x1; fix: Delta Edge, annual, $990.00 billed yearly ($82.50/ x1; original: Delta Edge, monthly, $99/month (11 months = $1,089 x1; original: Delta Edge, Annual, $990.00 billed once (shown as  x1; fix: Delta Edge annual, $990.00 per year (shown as $82. x1; original: Delta Edge annual, $990.00 billed annually (monthl x1; control: Delta Edge annual, $990.00 per year x1; control: Delta Edge, monthly, $99/month x1; fix: Delta Edge, annual, $990.00 per year (billed once) x1; fix: Delta Edge annual, $990.00 per year ($82.50/mo equ x1; control: Delta Edge annual, $990.00 billed annually x1; fix: Delta Edge, annual, $990 per year ($82.50 a month  x1; original: Delta Edge annual, $990.00/year x1
+

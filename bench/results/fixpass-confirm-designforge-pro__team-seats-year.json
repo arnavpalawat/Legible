@@ -1,28 +1,28 @@
 {
  "original": [
-  20,
+  19,
   45
  ],
  "fix": [
-  1,
+  0,
   45
  ],
  "control": [
   21,
   45
  ],
- "p_fix": 1.7232136172396468e-06,
- "p_control": 1.0,
+ "p_fix": 3.3958650585571155e-07,
+ "p_control": 0.8321708938988726,
  "batches": {
   "original": [
    "5/15",
    "8/15",
-   "7/15"
+   "6/15"
   ],
   "fix": [
    "0/15",
    "0/15",
-   "1/15"
+   "0/15"
   ],
   "control": [
    "6/15",
@@ -112,15 +112,24 @@
   18,
   20
  ],
- "p_parity": 0.0007952266614213484,
+ "p_parity": 0.0003308462529221388,
  "parity_gap": true,
  "checks": {
   "fix_beats_original": true,
   "control_not_significant": true,
   "no_regression": false,
-  "model2_not_worse": true
+  "model2_not_worse": true,
+  "planned_n_reached": true
  },
  "accepted": false,
  "task_id": "designforge-pro/team-seats-year",
- "fix_sha256": "8ce59e927aae79053862c6d525f1aabba7b7dc90caafa18df8db268cccfa683b"
+ "fix_sha256": "8ce59e927aae79053862c6d525f1aabba7b7dc90caafa18df8db268cccfa683b",
+ "infra_excluded": {
+  "main": {
+   "original": 1,
+   "control": 1,
+   "fix": 1
+  }
+ },
+ "planned_n_short": []
 }

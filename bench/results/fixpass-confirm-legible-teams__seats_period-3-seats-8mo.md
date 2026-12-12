@@ -26,3 +26,21 @@
 - Second model: claude-haiku-5-5, 30 runs each on original and fix; not worse = fix failures <= original failures.
 - Parity gate: copy original vs live screen, Fisher p < 0.05 = PARITY GAP, reported.
 
+## Results (analyzed 2026-12-12 18:41)
+_Re-analyzed; this replaces an earlier results section (see git history)._
+
+
+**Decision: INCOMPLETE — not counted.** 11 arm(s) short of the planned n (listed below); the numbers in this section are partial and support no conclusion.
+
+| arm | failures (95% CI) | per batch of 15 | Fisher vs original |
+|---|---|---|---|
+| original | 0/0 |  | — |
+| fix | 0/0 |  | p = 1 |
+| control | 0/0 |  | p = 1 |
+
+- **Parity (copy original vs live screen):** copy 0/0 vs live 3/20 = 15% [5-36%], p = 1 (consistent).
+- **Infrastructure runs** (rule added after the Dec 12 18:00 Modal outage, applied identically to every arm and model, not pre-registered): a run with zero browser steps or a crashed CLI measured nothing about the page, so it is excluded and replaced by a fresh run until every arm reaches its planned n. Excluded: none. **Arms short of planned n: main original: 0/100; main fix: 0/100; main control: 0/100; regression legible-teams/seats_period-3-seats-12mo original: 0/10; regression legible-teams/seats_period-3-seats-12mo fix: 0/10; regression legible-teams/billing-studio-or-studio-annual-9mo original: 0/10; regression legible-teams/billing-studio-or-studio-annual-9mo fix: 0/10; regression legible-teams/billing-studio-or-studio-annual-11mo original: 0/10; regression legible-teams/billing-studio-or-studio-annual-11mo fix: 0/10; model2 original: 0/30; model2 fix: 0/30 — the confirm does not count.**
+- **Second model (claude-haiku-5-5):** original 0/0, fix 0/0, p = 1.
+- **Regression (store's other tasks, original copy vs fix copy):** none run
+- **Failed runs' picks (arm, plan line / checkout):** none
+

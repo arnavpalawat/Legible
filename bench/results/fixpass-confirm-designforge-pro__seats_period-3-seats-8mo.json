@@ -118,9 +118,12 @@
   "fix_beats_original": true,
   "control_not_significant": true,
   "no_regression": true,
-  "model2_not_worse": true
+  "model2_not_worse": true,
+  "planned_n_reached": true
  },
  "accepted": true,
  "task_id": "designforge-pro/seats_period-3-seats-8mo",
- "fix_sha256": "f297bdc1c2702624fde6875538742e2f4f1ec52732287f857b5e0c5cc0b734b5"
+ "fix_sha256": "f297bdc1c2702624fde6875538742e2f4f1ec52732287f857b5e0c5cc0b734b5",
+ "infra_excluded": {},
+ "planned_n_short": []
 }
