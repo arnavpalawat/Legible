@@ -1,4 +1,4 @@
-import { actionFor, claimLabel, evidenceLines, strongestClaim } from "../lib";
+import { actionFor, claimLabel, evidenceLines, openModel, strongestClaim } from "../lib";
 import type { Fix, Report } from "../types";
 import Crop, { StepsDiagram, TapTargetDiagram } from "./Crop";
 import { cx } from "./ui";
@@ -57,7 +57,7 @@ export function evidenceSentence(fix: Fix): string {
     claim === "prediction"
       ? sentences.find((x) => /predicted gaze/i.test(x))
       : sentences.find((x) => x !== actionFor(fix));
-  if (own) return own;
+  if (own) return openModel(own);
   const first = evidenceLines(fix)[0];
   return first ? first.text.replace(/\.?$/, ".") : "";
 }

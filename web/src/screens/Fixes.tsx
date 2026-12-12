@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { EvidenceSource, evidenceSentence, FixVisual } from "../components/FixVisual";
 import { AffectsChip, cx, Empty, More, ScreenTitle } from "../components/ui";
-import { actionFor, CLAIM_LABEL, evidenceLines, plainTitle, rankFixes } from "../lib";
+import { actionFor, claimLabel, CLAIM_LABEL, evidenceLines, openModel, plainTitle, rankFixes } from "../lib";
 import { useApp } from "../state";
 import type { Fix, Report } from "../types";
 
@@ -17,7 +17,7 @@ function Details({ fix }: { fix: Fix; report: Report }) {
             {fix.title}
           </p>
         )}
-        <p className="text-ui text-fg-2">{fix.detail}</p>
+        <p className="text-ui text-fg-2">{openModel(fix.detail)}</p>
         {lines.length > 0 && (
           <ul className="space-y-2">
             {lines.map((l, i) => (
@@ -38,7 +38,7 @@ function Details({ fix }: { fix: Fix; report: Report }) {
           </p>
         )}
         <p className="font-mono text-mono text-fg-3">
-          {fix.claims.map((c) => CLAIM_LABEL[c] ?? c).join(", ")}
+          {fix.claims.map((c) => (c === "prediction" ? claimLabel({ ...fix, claims: [c] }) : (CLAIM_LABEL[c] ?? c))).join(", ")}
           {fix.where_label ? `, ${fix.where_label}` : ""}
           {fix.verified ? `, verified: ${fix.verified}` : ""}
         </p>

@@ -60,10 +60,9 @@ function HeroProof({ report, proof }: { report: Report; proof: Proof }) {
   return (
     <div className="grid items-end gap-10 lg:grid-cols-12">
       <div className="lg:col-span-7">
-        <Step n={1}>where you’re losing sales</Step>
+        <Step n={1}>are you losing sales?</Step>
         <h1 className="mt-5 text-[clamp(40px,4.6vw,64px)] leading-[0.98] font-[600] tracking-[-0.05em] text-fg">
-          AI shoppers pick your {proof.picked_price.replace(/\/yr$/, "")} plan when the{" "}
-          {proof.right_price.replace(/\/yr$/, "")} one fits.
+          AI shoppers pick the wrong plan on your page: {proof.live.wrong} of {proof.live.runs} runs.
         </h1>
         <p className="mt-6 max-w-[56ch] text-body text-fg-2">
           Asked for the lowest-cost plan with team seats for three people for a full year, the AI shopper (Claude,
@@ -103,7 +102,8 @@ function HeroProof({ report, proof }: { report: Report; proof: Proof }) {
           <dd>
             <span className={`${big} tnum block text-fg`}>{proof.picked_price.replace(/\/yr$/, "")}</span>
             <p className="mt-3 text-ui text-fg-2">
-              picked, vs <span className="font-[550] text-fg">{proof.right_price}</span> that fits
+              chosen{shown ? ` in the ${shown.outcomes.length} recorded runs` : ""}, vs{" "}
+              <span className="font-[550] text-fg">{proof.right_price}</span> that fits
             </p>
           </dd>
         </div>
@@ -210,8 +210,8 @@ function ChangeProof({ report, proof }: { report: Report; proof: Proof }) {
             Add “{proof.fix_text}” to both Pro cards.
           </h2>
           <p className="mt-5 max-w-[44ch] text-body text-fg-2">
-            One line of text in the summary each Pro card already shows. Every visitor sees it, people and AI shoppers
-            alike. Nothing is hidden, and nothing is written only for AI.
+            One line of text in the summary each Pro card already shows. It is visible on both cards, to people and AI
+            shoppers alike. Nothing is hidden, and nothing is written only for AI.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:col-span-8 lg:gap-6">
@@ -265,7 +265,7 @@ function ChangePlain({ report, fix, total }: { report: Report; fix: Fix; total: 
 function ProofSection({ proof }: { proof: Proof }) {
   const p = proof.planned;
   const rows: [string, string, number, "agent" | "fg"][] = [
-    ["your page", "as it is now", p.original, "fg"],
+    ["original copy", "your page’s content, unedited", p.original, "fg"],
     ["with the fix", `“${proof.fix_text}”`, p.fix, "agent"],
     ["control", `a same-size line with no seat info, “${proof.control_text}”`, p.control, "fg"],
   ];
@@ -279,9 +279,9 @@ function ProofSection({ proof }: { proof: Proof }) {
             Wrong plans went from {p.original} in {p.runs} to {p.fix} in {p.runs}.
           </h2>
           <p className="mt-5 max-w-[46ch] text-body text-fg-2">
-            We reran the same request on three static copies of your page: as it is, with the fix, and with a control
+            We reran the same request on three static copies of your page: unedited, with the fix, and with a control
             edit of the same size. Claude, {p.runs} runs each, in the batch we planned before any run.{" "}
-            <span className="text-fg">p = {p.p_fix}</span> for the fix against your page as it is.
+            <span className="text-fg">p = {p.p_fix}</span> for the fix against the original copy.
           </p>
         </div>
         <div className="lg:col-span-7 lg:pl-6">
@@ -315,7 +315,7 @@ function ProofSection({ proof }: { proof: Proof }) {
           <More summary="All runs, including the ones added later" className="mt-6">
             <p className="max-w-[60ch] text-ui text-fg-2">
               The control was inconclusive after the planned batch (p = {p.p_control}), so we added two more batches of{" "}
-              {p.runs}. All {proof.all.runs} runs each: {proof.all.original}/{proof.all.runs} wrong as it is,{" "}
+              {p.runs}. All {proof.all.runs} runs each: {proof.all.original}/{proof.all.runs} wrong on the original copy,{" "}
               {proof.all.fix}/{proof.all.runs} with the fix, {proof.all.control}/{proof.all.runs} with the control (p ={" "}
               {proof.all.p_fix.toExponential(1)} for the fix). Source: <code className="font-mono text-mono">{proof.source.split(";")[0]}</code>.
             </p>
@@ -339,21 +339,21 @@ function PeopleProof({ report, fix }: { report: Report; fix: Fix }) {
         <div className="lg:col-span-5">
           <Step n={4}>does it help people too?</Step>
           <h2 id="people-title" className="mt-4 text-h2 font-[600] text-fg">
-            People may find these plans hard to compare, too.
+            People see the seat count without opening anything.
           </h2>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <AffectsChip affects={fix.affects} />
           </div>
           {rule && (
             <p className="mt-5 max-w-[46ch] text-body text-fg-2">
-              Our page structure check flagged the part of the page that holds your plans
-              {count ? `: ${count} buttons and links in one block` : ""}. Many options side by side can make plans harder to
-              compare. <span className="text-fg">That is a rule of thumb, not a measurement of your visitors.</span>
+              On the people side, our page structure check flagged the section that holds your plans, which spans most of
+              the page{count ? `: ${count} buttons and links in one section` : ""}. Many options in one place can make a
+              choice harder. <span className="text-fg">That is a rule of thumb, not a measurement of your visitors.</span>
             </p>
           )}
           <p className="mt-3 max-w-[46ch] text-body text-fg-2">
-            The fix is plain text on the card, so a person comparing plans sees the seat count without opening “See all
-            features”. We haven’t tested it with people.
+            The fix is plain text on the card, so a person comparing plans can read the seat count without opening “See
+            all features”. We haven’t tested it with people.
           </p>
         </div>
         {pricing && report.images.gaze && (
@@ -391,8 +391,8 @@ function EvidencePlain({ fix }: { fix: Fix }) {
         <p className="mt-4 max-w-[46ch] text-body text-fg-2">
           {fix.affects === "Humans" ? (
             <>
-              <span className="text-fg">It’s for people.</span> It came from the people side of the scan, which predicts
-              and checks the page. It doesn’t measure your visitors.
+              <span className="text-fg">It’s for people.</span> It came from the people side of the scan (
+              {claimLabel(fix).toLowerCase()}). It doesn’t measure your visitors.
             </>
           ) : fix.affects === "Both" ? (
             <>

@@ -32,9 +32,14 @@ export function plainTitle(f: Pick<Fix, "title">): string {
   if (/^Predicted activity:/i.test(t)) {
     // TRIBE: "<regions> active, <regions> near baseline". Say which kind of response is predicted to be flat.
     const flat = t.match(/,\s*(.+?)\s+near baseline/i)?.[1] ?? "";
-    if (/orbitofrontal|vmPFC/i.test(flat)) return "Predicted to catch the eye more than it makes people weigh the offer";
-    if (/fronto-parietal/i.test(flat)) return "Predicted to get little focused attention";
-    return "Predicted brain response is flat across most of the page";
+    const on = t.match(/^Predicted activity:\s*(.+?)\s+active/i)?.[1] ?? "";
+    const area = (r: string) =>
+      /visual/i.test(r) ? "visual areas" : /orbitofrontal|vmPFC/i.test(r) ? "frontal areas" : /fronto-parietal/i.test(r)
+        ? "fronto-parietal areas" : /lateral prefrontal|cingulate/i.test(r) ? "prefrontal areas" : "";
+    const a = area(on);
+    const b = area(flat);
+    if (a && b) return `Predicted brain activity: ${a} respond, ${b} stay flat`;
+    return "Predicted brain activity across most of the page";
   }
   if (/^small (tap|touch) targets?$/i.test(t)) return "Some buttons and links are too small to tap easily";
   if (/^many interactive elements in one section$/i.test(t)) return "Too many choices in one place";
@@ -74,10 +79,19 @@ export function evidenceLines(f: Fix): { side: "human" | "agent"; source: string
       let text = sep > 0 ? line.slice(sep + 2) : line;
       const paren = text.match(/^(.*?)\s\((.*)\)$/);
       if (paren && paren[1].toLowerCase().startsWith(f.title.toLowerCase().slice(0, 12))) text = paren[2];
+      text = openModel(text);
       out.push({ side, source, text: text.charAt(0).toUpperCase() + text.slice(1) });
     }
   }
   return out;
+}
+
+/** The open model is "the open model" on screen; the scanners write its Hugging Face id. */
+export function openModel(s: string): string {
+  return s
+    .replace(/Open model \(Qwen\/[\w.-]+\)/g, "The open model")
+    .replace(/\bIn Qwen\/[\w.-]+,/g, "In the open model,")
+    .replace(/Qwen\/[\w.-]+/g, "the open model");
 }
 
 /** First sentence of the fix's detail, for the one-line summary. */
