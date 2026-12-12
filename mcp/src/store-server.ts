@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Product, Variant, Whop } from "./whop.ts";
 
+const productUrl = (store: string, product: string) => `https://whop.com/${store}/${product}/`;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
 
@@ -40,22 +41,32 @@ export function createStoreServer(slug: string, whop: Whop) {
 
   server.registerTool("search_products", {
     title: "Search products",
-    description: "List this store's products, optionally filtered by a search query. Returns product IDs for the other tools.",
-    inputSchema: { query: z.string().optional().describe("Words to match in the title or description; omit to list all") },
+    description: "List this store's products, optionally filtered by a search query. Returns product IDs for the other tools. " +
+      "Products with buyable_online: false have no public plan; send the person to the product page instead.",
+    inputSchema: {
+      query: z.string().optional().describe("Words to match in the title or description; omit to list all"),
+      limit: z.number().int().min(1).max(50).optional().describe("Most results to return (default 20)"),
+    },
     annotations: { readOnlyHint: true },
-  }, async ({ query }) => {
-    const { products } = await load();
+  }, async ({ query, limit = 20 }) => {
+    const { company, products } = await load();
     const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const hits = products.filter((p) => {
       const text = `${p.title} ${p.headline ?? ""} ${p.description ?? ""}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-    return json(hits.map((p) => ({
-      product_id: p.id, title: p.title, headline: p.headline,
-      description: p.description?.slice(0, 400) ?? null,
-      rating: p.published_reviews_count ? p.average_review_rating : null,
-      reviews: p.published_reviews_count, members: p.member_count,
-    })));
+    return json({
+      total_matches: hits.length,
+      ...(hits.length > limit ? { note: `Showing ${limit} of ${hits.length}. Narrow the query to see others.` } : {}),
+      products: hits.slice(0, limit).map((p) => ({
+        product_id: p.id, title: p.title, headline: p.headline,
+        description: p.description?.slice(0, 400) ?? null,
+        buyable_online: p.default_variant !== null,
+        url: productUrl(company.route, p.route),
+        rating: p.published_reviews_count ? p.average_review_rating : null,
+        reviews: p.published_reviews_count, members: p.member_count,
+      })),
+    });
   });
 
   server.registerTool("list_plans", {
@@ -64,8 +75,13 @@ export function createStoreServer(slug: string, whop: Whop) {
     inputSchema: { product_id: z.string().describe("Product ID from search_products, prefixed prod_") },
     annotations: { readOnlyHint: true },
   }, async ({ product_id }) => {
-    if (!(await ownProduct(product_id))) return noProduct(product_id);
-    return json((await whop.variants(product_id)).map(plan));
+    const p = await ownProduct(product_id);
+    if (!p) return noProduct(product_id);
+    const plans = (await whop.variants(product_id)).map(plan);
+    if (plans.length) return json(plans);
+    const { company } = await load();
+    return json({ plans: [], note: `"${p.title}" has no public plan, so it can't be bought through a checkout link. ` +
+      `It may be sold by application or direct contact; send the person to ${productUrl(company.route, p.route)}.` });
   });
 
   server.registerTool("get_plan", {

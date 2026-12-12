@@ -7,7 +7,10 @@ import { createWhop, type Whop } from "./whop.ts";
 
 const ROUTE = /^\/mcp\/([a-z0-9][a-z0-9_-]{0,63})(\/agents\.md|\/llms\.txt)?\/?$/i;
 
-export async function handle(req: Request, whop: Whop = createWhop()): Promise<Response> {
+// One client per process, so its cache is shared by every request a warm instance serves.
+const sharedWhop = createWhop();
+
+export async function handle(req: Request, whop: Whop = sharedWhop): Promise<Response> {
   const url = new URL(req.url);
   const m = ROUTE.exec(url.pathname);
   if (!m) return new Response("Not found. Use /mcp/<whop-store-slug>", { status: 404 });

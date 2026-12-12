@@ -52,8 +52,8 @@ test("lists the six tools", async () => {
 
 test("search, plans, reviews and policies return store data", async () => {
   const client = await connect("acme");
-  assert.equal((await call(client, "search_products", { query: "video" })).data[0].product_id, "prod_1");
-  assert.equal((await call(client, "search_products", { query: "nothing-matches" })).data.length, 0);
+  assert.equal((await call(client, "search_products", { query: "video" })).data.products[0].product_id, "prod_1");
+  assert.equal((await call(client, "search_products", { query: "nothing-matches" })).data.total_matches, 0);
   const plans = (await call(client, "list_plans", { product_id: "prod_1" })).data;
   assert.equal(plans[0].plan_id, "plan_1");
   assert.equal(plans[0].trial_days, 7);
