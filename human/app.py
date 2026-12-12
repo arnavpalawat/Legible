@@ -304,11 +304,16 @@ if analyze and url:
             gpu_available = False
 
         from human.capture.models import CaptureResult
-
         capture_result = CaptureResult(
-            url=url, screenshot_path=ss_path, video_path=None,
-            scroll_log=scroll_log, sections=sections, elements=elements, crops=crops,
+            url=url,
+            screenshot_path=ss_path,
+            video_path=None,
+            scroll_log=scroll_log,
+            sections=sections,
+            elements=elements,
+            crops=crops,
         )
+
         scan_result = build_scan_result(
             capture=capture_result,
             saliency_results=saliency_results,
