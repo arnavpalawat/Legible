@@ -17,6 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from human.config import (
+    DataQuality,
     WEAK_MOMENT_DECISION_SPIKE_MIN_DURATION,
     WEAK_MOMENT_HIGH_THRESHOLD,
     WEAK_MOMENT_MAX_SEVERITY_DURATION,
@@ -78,6 +79,7 @@ def detect_weak_moments(
     synthetic: bool = False,
     confidence: NDArray[np.float32] | None = None,
     min_confidence: float = 0.3,
+    data_quality: DataQuality | None = None,
 ) -> list[WeakMoment]:
     """Detect and classify weak moments in the composite timeseries.
 
@@ -89,12 +91,25 @@ def detect_weak_moments(
     synthetic : bool
         When True, thresholds are tightened by WEAK_MOMENT_SYNTHETIC_THRESHOLD_OFFSET
         and all returned moments are flagged with synthetic=True.
-    When *confidence* is provided, a contiguous run of below-threshold
-    activity only counts as a weak moment if at least *min_duration*
-    seconds of that run have ``confidence >= min_confidence``.
-    Low-confidence timesteps within a run do not break the run, but they
-    do not count toward the minimum duration.
+    confidence : NDArray, optional
+        Per-timestep confidence weights in [0, 1]. When provided, a contiguous
+        run of below-threshold activity only counts as a weak moment if at
+        least *min_duration* seconds of that run have confidence >= min_confidence.
+    min_confidence : float
+        Minimum confidence for a timestep to count toward the duration requirement.
+    data_quality : DataQuality, optional
+        Brain data quality tier. When SYNTHETIC_RANDOM, return empty list
+        immediately (suppress false-positive weak moments). When
+        SYNTHETIC_CALIBRATED, double the minimum duration requirement.
     """
+    # Early return for SYNTHETIC_RANDOM -- no reliable weak moments.
+    if data_quality == DataQuality.SYNTHETIC_RANDOM:
+        logger.info("Skipping weak moment detection: brain data is SYNTHETIC_RANDOM.")
+        return []
+
+    # Double min duration for SYNTHETIC_CALIBRATED to reduce false positives.
+    if data_quality == DataQuality.SYNTHETIC_CALIBRATED:
+        min_duration = min_duration * 2.0
     att = np.asarray(timeseries.attention, dtype=np.float32)
     eng = np.asarray(timeseries.engagement, dtype=np.float32)
     rew = np.asarray(timeseries.reward, dtype=np.float32)
