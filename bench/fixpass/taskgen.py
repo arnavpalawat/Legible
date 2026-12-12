@@ -311,6 +311,8 @@ def build(catalogs: list[dict], max_per_store: int = MAX_PER_STORE) -> dict:
 
 def load_catalogs(stores: list[str] | None = None) -> list[dict]:
     cats = [C.load(s) for s in C.TEST_STORES]
+    # any other catalog saved by bench.fixpass.api.generate_tasks
+    cats += [json.loads(p.read_text()) for p in sorted(C.CATALOG_DIR.glob("*.json")) if p.stem not in C.TEST_STORES]
     ours = REPO / "bench" / "fixpass" / "ours" / "catalog.json"
     if ours.exists():
         cats.append(json.loads(ours.read_text()))

@@ -62,8 +62,27 @@ def slug(task_id: str) -> str:
     return task_id.replace("/", "__")
 
 
+# Tasks and screen rows handed in through bench.fixpass.api (any store), on top of the registered task file.
+_REG_TASKS: dict[str, dict] = {}
+_REG_ROWS: dict[str, list[dict]] = {}
+
+
+def register(tasks: list[dict], rows: list[dict] | None = None) -> None:
+    """Make tasks (and their live screen rows) known to this module without the registered task file."""
+    for t in tasks:
+        _REG_TASKS[t["task_id"]] = t
+    for r in rows or []:
+        _REG_ROWS.setdefault(r["task_id"], []).append(r)
+
+
+def all_tasks() -> list[dict]:
+    known = {t["task_id"]: t for t in screen.load_task_file()}
+    known.update(_REG_TASKS)
+    return list(known.values())
+
+
 def task_by_id(task_id: str) -> dict:
-    return next(t for t in screen.load_task_file() if t["task_id"] == task_id)
+    return _REG_TASKS.get(task_id) or next(t for t in screen.load_task_file() if t["task_id"] == task_id)
 
 
 def catalog_for(store: str) -> dict:
@@ -75,7 +94,7 @@ def is_ours(task: dict) -> bool:
 
 
 def screen_rows(task_id: str) -> list[dict]:
-    rows = [r for r in runner.load_rows(SCREEN_LOG) if r["task_id"] == task_id]
+    rows = _REG_ROWS.get(task_id) or [r for r in runner.load_rows(SCREEN_LOG) if r["task_id"] == task_id]
     return screen.regrade(rows, [task_by_id(task_id)])
 
 
@@ -193,7 +212,7 @@ def ports(task_id: str) -> dict[str, int]:
 
 
 def other_tasks(task: dict) -> list[dict]:
-    return [t for t in screen.load_task_file() if t["store"] == task["store"] and t["task_id"] != task["task_id"]]
+    return [t for t in all_tasks() if t["store"] == task["store"] and t["task_id"] != task["task_id"]]
 
 
 def results_path(task_id: str) -> Path:
@@ -341,7 +360,7 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
 def analyze(task_id: str) -> dict:
     task = task_by_id(task_id)
     out = OUT / "confirm" / slug(task_id)
-    rows = {k: screen.regrade(runner.load_rows(out / k / "runs.jsonl"), screen.load_task_file())
+    rows = {k: screen.regrade(runner.load_rows(out / k / "runs.jsonl"), all_tasks())
             for k in ("main", "regression", "model2")}
     d = decide(rows["main"], rows["regression"], rows["model2"], live_rate(task_id),
                [t["task_id"] for t in other_tasks(task)])
