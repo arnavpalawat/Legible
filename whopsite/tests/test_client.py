@@ -114,9 +114,9 @@ def test_raw_writes_are_refused(fake):
     assert fake.writes() == []
 
 
-@pytest.mark.parametrize("url", ["http://bucket.s3.amazonaws.com/x", "https://attacker.example/x",
-                                 "https://api.whop.com/api/v1/files", "https://u:p@bucket.s3.amazonaws.com/x",
-                                 "https://bucket.s3.amazonaws.com:8443/x", "https://amazonaws.com.evil.io/x"])
+@pytest.mark.parametrize("url", ["http://prod-whop-assets-1.s3.amazonaws.com/x", "https://attacker.example/x",
+                                 "https://api.whop.com/api/v1/files", "https://u:p@prod-whop-assets-1.s3.amazonaws.com/x",
+                                 "https://prod-whop-assets-1.s3.amazonaws.com:8443/x", "https://amazonaws.com.evil.io/x"])
 def test_upload_only_goes_to_whop_storage(fake, url):
     w = client(fake)
     real = fake.api

@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -78,15 +79,17 @@ def urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -
         return e.code, dict(e.headers or {}), e.read()
 
 
-_STORAGE_HOSTS = (".amazonaws.com", ".whop.com")
+# Whop's own upload bucket (seen live: prod-whop-assets-<digits>.s3.amazonaws.com) or its asset hosts.
+_WHOP_BUCKET = re.compile(r"^prod-whop-assets-\d+\.s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$")
+_WHOP_ASSETS = re.compile(r"^assets(?:-\d+)?(?:-prod)?\.whop\.com$")
 
 
 def _storage_url(url: str) -> bool:
-    """An https URL on Whop's asset storage (S3 / assets*.whop.com), never the API, no credentials or ports."""
+    """An https URL on Whop's asset storage, never the API, no credentials or ports."""
     u = urllib.parse.urlsplit(url)
     host = (u.hostname or "").lower()
     return (u.scheme == "https" and not u.username and not u.password and u.port in (None, 443)
-            and host != "api.whop.com" and any(host.endswith(s) for s in _STORAGE_HOSTS))
+            and bool(_WHOP_BUCKET.match(host) or _WHOP_ASSETS.match(host)))
 
 
 def sha256(data: bytes) -> str:
@@ -254,7 +257,9 @@ class WhopSite:
         status, _, raw = self._send("PUT", url, dict(f.get("upload_headers") or {}), data)
         if status >= 300:
             raise WhopSiteError(status, f"upload of {f.get('id')} failed: {raw[:200]!r}")
-        return self.wait_file(f["id"], timeout=timeout)
+        ready = self.wait_file(f["id"], timeout=timeout)
+        self.allowed_app(app_id)  # owner still allowlisted after the upload
+        return ready
 
     def wait_file(self, file_id: str, *, timeout: float = 120.0, interval: float = 1.0) -> dict:
         deadline = time.monotonic() + timeout

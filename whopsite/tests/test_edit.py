@@ -177,7 +177,7 @@ def test_another_companys_site_is_refused_before_any_download(fake, log):
     w = client(fake)
     with pytest.raises(GuardError, match="allowlist"):
         edit.ship_fix("app_theirs1", FIX, catalog=CATALOG, client=w, log_path=log, dry_run=False, promote=True)
-    assert fake.writes() == [] and not any("bucket.s3.amazonaws.com" in u for _, u, _, _ in fake.calls)
+    assert fake.writes() == [] and not any("prod-whop-assets-1.s3.amazonaws.com" in u for _, u, _, _ in fake.calls)
 
 
 def test_code_cannot_widen_the_allowlist_only_trusted_config_can(fake, log, monkeypatch):

@@ -53,9 +53,10 @@ from whopsite.client import GuardError, WhopSite, WhopSiteError, sha256
 LOG_PATH = Path(__file__).resolve().parent / "ships.json"
 
 PROTECTED_TOKENS = {
-    "checkout_url": re.compile(r"whop\.com/checkout/[A-Za-z0-9_-]+"),
+    "checkout_url": re.compile(r"whop\.com/checkout/[^\s\"'`<>)]+"),
     "plan_id": re.compile(r"\bplan_[A-Za-z0-9_-]+"),
     "price": re.compile(r"[$€£]\s?\d[\d,]*(?:\.\d+)?"),
+    "price_words": re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:US\s)?(?:dollars?|euros?|pounds?|cents?)\b", re.I),
     "price_code": re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:USD|EUR|GBP|usd|eur|gbp)\b"),
     "price_field": re.compile(r"""(?:price|amount|cost)["'`]?\s*[:=]\s*["'`]?\d[\d.,]*""", re.I),
     "whop_url": re.compile(r"whop\.com/[A-Za-z0-9_/.-]+"),
@@ -162,14 +163,18 @@ def check_occurrence_totals(edits, files: dict[str, bytes], page_html: str) -> l
     probs = []
     for i, e in enumerate(guardrails._valid(edits)):
         want = vis.count(re.sub(r"\s+", " ", e["find"]).strip())
+        if want != 1:  # one visible occurrence, so each bundle copy maps to it without ambiguity
+            probs.append(f"edit {i}: {e['find'][:40]!r} is visible {want}x on the page; use a find that is "
+                         "visible exactly once")
+            continue
         for side in ("client/", "server/"):
             js = [d for n, d in files.items() if n.startswith(side) and n.endswith(".js")]
             if not js:
                 continue
             n = sum(d.count(e["find"].encode()) for d in js)
-            if n != want:
-                probs.append(f"edit {i}: {e['find'][:40]!r} occurs {n}x in the {side[:-1]} bundles but is visible "
-                             f"{want}x on the page (another route, a hidden state, or SSR/client mismatch)")
+            if n != 1:
+                probs.append(f"edit {i}: {e['find'][:40]!r} occurs {n}x in the {side[:-1]} bundles but once on "
+                             "the page (another route, a hidden state, or an SSR/client mismatch)")
     return probs
 
 
@@ -400,6 +405,9 @@ def plan_fix(client: WhopSite, app_id: str, edits, *, catalog: dict | None,
     final_text = _text_files(new_files)
     if protected_counts(final_text) != before_prot:
         raise PatchRefused(["G4: renaming assets changed checkout links, plan ids or prices"])
+    vis_page = guardrails.visible_text(html)
+    if any(PurePosixPath(old).name in vis_page for old in renames):
+        raise PatchRefused(["an asset file name appears as visible page text; not renaming it"])
     stray = [n for n, d in final_text.items() for old in renames if PurePosixPath(old).name.encode() in d]
     if stray:
         raise PatchRefused([f"renamed asset still referenced in {sorted(set(stray))[:3]}"])
@@ -474,8 +482,11 @@ def ship_fix(app_id: str, edits, *, catalog: dict | None, page_html: str | None 
     except Exception as exc:  # the build may have gone live anyway (202): put the old one back if so
         entry.update(status="promoting", error=str(exc)[:300])
         _write_log(log_path, log)
-        cur = client.production_build(app_id)
-        if (cur or {}).get("id") != before_id:
+        try:
+            cur = (client.production_build(app_id) or {}).get("id")
+        except Exception:  # cannot tell: roll back anyway (rollback is a no-op promote if already back)
+            cur = None
+        if cur != before_id:
             rollback(app_id, client=client, log_path=log_path, reason=f"promote failed: {exc}"[:200])
         else:
             entry.update(status="promote_failed", rolled_back_at=_now(), note="the old build stayed live")
