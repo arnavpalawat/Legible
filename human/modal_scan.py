@@ -28,6 +28,29 @@ ROOT = Path(__file__).resolve().parent.parent
 TRIBE_GPU = "H100"  # 80 GB; TRIBE v2 needs ~30 GB
 _IGNORE = ["**/__pycache__", "**/.venv", "**/test_output", "notebooks", "research", "tests"]
 
+
+def _bake_hcp_mmp1_fsaverage5() -> None:
+    """Image build step: HCP-MMP1 labels on fsaverage5, in human.analysis.atlas's cache format.
+    fsaverage5's 10,242 vertices per hemisphere are the first 10,242 vertices of fsaverage
+    (icosahedral subdivision), so slicing the fsaverage labels is the exact resampling."""
+    import urllib.request
+
+    import nibabel as nib
+    import numpy as np
+
+    base = "https://s3-eu-west-1.amazonaws.com/pfigshare-u-files"
+    out = Path("/root/.cache/legible/atlases/hcp_mmp1_fsaverage5")
+    out.mkdir(parents=True, exist_ok=True)
+    names = None
+    for hemi, fid in (("lh", 5528816), ("rh", 5528819)):
+        annot = Path(f"/tmp/{hemi}.HCPMMP1.annot")
+        urllib.request.urlretrieve(f"{base}/{fid}/{hemi}.HCPMMP1.annot", annot)
+        labels, _ctab, hemi_names = nib.freesurfer.read_annot(str(annot))
+        np.save(out / f"{hemi}.annot.npy", labels[:10_242].astype(np.int32))
+        if hemi == "lh":  # build_composite_masks matches lh names, strips the L_/R_ prefix
+            names = [n.decode() if isinstance(n, bytes) else n for n in hemi_names]
+    (out / "labels.txt").write_text("\n".join(names))
+
 scan_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg")
@@ -36,25 +59,22 @@ scan_image = (
         "matplotlib", "python-dotenv", "httpx", "certifi",
     )
     .run_commands("playwright install --with-deps chromium")
-    # Bake the model/atlas downloads into the image. HCP-MMP1 goes where
-    # human.analysis.atlas._find_hcp_annots looks: its own download URL 404s, and its Schaefer
-    # fallback matches none of the HCP parcel names for attention/engagement/decision (all-zero
-    # composites). Same files MNE's fetch_hcp_mmp_parcellation uses (Mills 2016, figshare 3498446).
+    # Bake the Foveacast models and the HCP-MMP1 atlas into the image. human.analysis.atlas
+    # cannot build HCP-MMP1 itself (its annot URL 404s, and its fsaverage->fsaverage5 resampling
+    # reads nilearn's GIFTI meshes as FreeSurfer surfaces), and its Schaefer fallback leaves
+    # attention, engagement and decision with zero vertices. So we write the cache it reads
+    # first (ATLAS_CACHE_DIR/hcp_mmp1_fsaverage5) from the Mills 2016 fsaverage annots (figshare
+    # 3498446, the files MNE's fetch_hcp_mmp_parcellation uses).
     .run_commands(
-        "mkdir -p /root/.cache/legible/atlases/hcp_mmp1 /root/.cache/foveacast",
+        "mkdir -p /root/.cache/foveacast",
         *[f"python -c \"import urllib.request as u; u.urlretrieve('{url}', '{dst}')\""
           for url, dst in [
-              ("https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528816/lh.HCPMMP1.annot",
-               "/root/.cache/legible/atlases/hcp_mmp1/lh.HCPMMP1.annot"),
-              ("https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528819/rh.HCPMMP1.annot",
-               "/root/.cache/legible/atlases/hcp_mmp1/rh.HCPMMP1.annot"),
-              *[(f"https://github.com/khawkins98/foveacast-training/releases/download/v0.2.0/"
-                 f"foveacast-v3-{w}-int8.onnx", f"/root/.cache/foveacast/foveacast-v3-{w}-int8.onnx")
-                for w in ("1s", "3s", "7s")],
+              (f"https://github.com/khawkins98/foveacast-training/releases/download/v0.2.0/"
+               f"foveacast-v3-{w}-int8.onnx", f"/root/.cache/foveacast/foveacast-v3-{w}-int8.onnx")
+              for w in ("1s", "3s", "7s")
           ]],
-        "python -c \"from nilearn import datasets as d; d.fetch_surf_fsaverage('fsaverage'); "
-        "d.fetch_surf_fsaverage('fsaverage5')\"",
     )
+    .run_function(_bake_hcp_mmp1_fsaverage5)
     .add_local_dir(ROOT / "human", "/root/repo/human", ignore=_IGNORE)
     .add_local_dir(ROOT / "suggest", "/root/repo/suggest", ignore=_IGNORE)
 )
