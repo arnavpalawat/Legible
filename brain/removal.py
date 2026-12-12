@@ -238,6 +238,50 @@ def _edit_variants(item: Item) -> list[tuple[str, dict]]:
     return out
 
 
+def _center(b: tuple[float, float, float, float]) -> tuple[float, float]:
+    return (b[0] + b[2] / 2, b[1] + b[3] / 2)
+
+
+def anchor_for(snapshot: Snapshot, button: Item) -> Item | None:
+    """The text line a visitor reads with this button: the nearest visible
+    non-clickable item in the same section (e.g. the plan card's price)."""
+    bx, by = _center(button.bbox)
+    pool = [
+        it for it in rendered_items(snapshot)
+        if not it.clickable and it.section_idx == button.section_idx and it.text.strip()
+    ]
+    if not pool:
+        return None
+    return min(pool, key=lambda it: math.dist(_center(it.bbox), (bx, by)))
+
+
+def surface_edits(snapshot: Snapshot, buttons: list[Item], max_len: int = 160) -> list[tuple[str, str, dict]]:
+    """'Surface' edits (spec §7 fix shape): take a fact already on the page
+    (a text block from another section, e.g. an FAQ answer or a note) and show
+    it next to a button by appending it to that button's anchor line.
+
+    Visible to every visitor and made only of the page's own words, so it is a
+    real page fix (no hidden text, no new claims). Returns
+    (fact ref, description, text_override)."""
+    out: list[tuple[str, str, dict]] = []
+    for b in buttons:
+        anchor = anchor_for(snapshot, b)
+        if anchor is None:
+            continue
+        for f in rendered_items(snapshot):
+            if f.clickable or f.section_idx == b.section_idx or f.role == "heading":
+                continue
+            fact = " ".join(f.text.split())
+            if not (12 <= len(fact) <= max_len):
+                continue
+            out.append((
+                f.ref,
+                f"show '{fact}' next to '{b.text}' (after '{anchor.text}')",
+                {anchor.ref: f"{anchor.text} · {fact}"},
+            ))
+    return out
+
+
 def _evaluate_edits(
     scorer: Scorer,
     snapshot: Snapshot,
@@ -290,6 +334,7 @@ def find_hero(
     gate: GateRun,
     rmap: RemovalMap,
     top_n: int = 3,
+    surface: bool = True,
 ) -> tuple[Hero | None, list[EditResult]]:
     """Try minimal-pair edits on the top ``top_n`` context items.
 
@@ -299,6 +344,10 @@ def find_hero(
     by_ref = {it.ref: it for it in snapshot.items}
     targets = [by_ref[e.ref] for e in rmap.context()[:top_n]]
     edits = [(t.ref, d, ov) for t in targets for d, ov in _edit_variants(t)]
+    if surface:
+        # Show an existing page fact next to the runner-up (or the choice).
+        buttons = [by_ref[r] for r in (rmap.runner_up, rmap.choice) if by_ref.get(r) and by_ref[r].clickable]
+        edits += surface_edits(snapshot, buttons)
     tried = _evaluate_edits(scorer, snapshot, task, gate, rmap, edits)
     if not tried:
         return None, []
@@ -311,6 +360,13 @@ def find_hero(
     control_flipped = None
     if control is not None:
         d, ov = _edit_variants(control)[0]
+        if best.edit.startswith("show '"):
+            # Matched control for a surface edit: surface the control fact at the same anchor.
+            (anchor_ref, anchor_text), = best.override.items()
+            base_text = by_ref[anchor_ref].text
+            fact = " ".join(control.text.split())
+            d = f"show '{fact}' at the same spot (control)"
+            ov = {anchor_ref: f"{base_text} · {fact}"}
         (c,) = _evaluate_edits(scorer, snapshot, task, gate, rmap, [(control.ref, d, ov)])
         control_flipped = c.flips >= need
         tried.append(c)

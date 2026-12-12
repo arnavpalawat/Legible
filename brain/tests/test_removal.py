@@ -301,3 +301,21 @@ def test_gate_fail_path(scorer, tmp_path):
     assert any(r.metric.startswith("shuffle_gate") for r in result.recommendations)
     d = json.loads(write_outputs(result, extras, s, tmp_path, log=lambda *_: None).read_text())
     assert d["shuffle_gate"]["passed"] is False and d["hero"] is None
+
+
+def test_surface_edits_use_page_facts_next_to_button():
+    from brain.removal import anchor_for, surface_edits
+
+    s = make_snapshot()
+    button = next(i for i in s.items if i.ref == "el:3")
+    anchor = anchor_for(s, button)
+    assert anchor is not None and not anchor.clickable and anchor.section_idx == button.section_idx
+    edits = surface_edits(s, [button])
+    assert edits
+    page_texts = {" ".join(i.text.split()) for i in s.items}
+    for fact_ref, desc, ov in edits:
+        (ref, new), = ov.items()
+        assert ref == anchor.ref
+        fact = new.split(" · ", 1)[1]
+        assert fact in page_texts  # only the page's own words
+        assert next(i for i in s.items if i.ref == fact_ref).section_idx != button.section_idx
