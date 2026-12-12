@@ -30,3 +30,19 @@
 - Second model: claude-haiku-5-5, 30 runs each on original and fix; not worse = fix failures <= original failures.
 - Parity gate: copy original vs live screen, Fisher p < 0.05 = PARITY GAP, reported.
 
+
+## Results (analyzed 2026-12-12 17:10)
+
+**Decision: ACCEPTED** (all checks pass)
+
+| arm | failures (95% CI) | per batch of 15 | Fisher vs original |
+|---|---|---|---|
+| original | 8/45 = 18% [9-31%] | 3/15, 2/15, 3/15 | — |
+| fix | 0/45 = 0% [0-8%] | 0/15, 0/15, 0/15 | p = 0.0056 |
+| control | 9/45 = 20% [11-34%] | 3/15, 3/15, 3/15 | p = 1 |
+
+- **Parity (copy original vs live screen):** copy 8/45 = 18% [9-31%] vs live 5/20 = 25% [11-47%], p = 0.52 (consistent).
+- **Second model (claude-haiku-5-5):** original 5/30 = 17% [7-34%], fix 2/30 = 7% [2-21%], p = 0.42.
+- **Regression (store's other tasks, original copy vs fix copy):** team-seats-upfront 0/10 -> 0/10; team-seats-year 4/10 -> 0/10; feature_period-commercial-use-license-1mo 0/10 -> 0/10; seats_period-10-seats-12mo 0/10 -> 0/10; feature_period-commercial-use-license-12mo 0/10 -> 1/10
+- **Failed runs' picks (arm, plan line / checkout):** original: Team, $499/year x2; control: Team, $499/year (10 seats) x2; original: Team – $499/year x2; control: Team – $499/year (includes 10 seats) x1; original: Team – $499/year (billed once upfront, 10 seats) x1; control: Team, $499/year x1; original: Team – $499/year (billed once upfront, includes 10 x1; control: Team – $499/year (10 seats included) x1; control: Team – $499/year (billed once up front) x1; original: Team – $499/year (10 seats included) x1; control: Team, $499/year (billed once upfront, includes 10  x1; original: Team – $499/year (10 seats) x1; control: Team – $499/year (billed once upfront, 10 seats) x1; control: Team – $499/year (10 seats) x1
+
