@@ -7,9 +7,10 @@ Every item cites what we saw or the exact source. Nothing here is a guess; where
 **Sources:**
 - **Benchmark:** `bench/results/bilt-sonnet-5-5.{md,json}` and `-diag.json`.
   - Run Dec 12, 2026: claude-sonnet-5-5, 3 tasks x 4 repeats = 12 runs.
-  - The store MCP ran locally with real **Bilt Checkout staging** sessions (12 opened, plus 2 in a smoke test and a pilot run).
+  - Control: `bench/results/bilt-control-no-member-sonnet-5-5.*`. It is the payment-status task again (n=4), with Bilt's Member MCP not connected.
+  - The store MCP ran locally with real **Bilt Checkout staging** sessions: 12 in the benchmark, 4 in the control, plus 2 in a smoke test and a pilot run. These counts come from the local server's call log, which isn't committed.
   - The **Bilt Member MCP** was the record-and-replay stand-in. It served reads recorded from a team member's account and was never called live.
-- **Bilt's tool list:** the Member MCP's `tools/list` as recorded: 71 tools.
+- **Bilt's tool list:** the Member MCP's `tools/list` as recorded: 71 tools. It lives in the gitignored recording next to member data; the sizes below were measured from it.
 - **Checkout spec:** `developers.bilt.com/docs/specs/checkout-sdk.yml`, fetched Dec 12.
 - **Track guide:** summarised in `docs/bilt-track.md`.
 
@@ -25,7 +26,7 @@ Member data stays out of this file.
   - answered the Bilt question (soonest-expiring Bilt Cash, or points balance) from the Member MCP;
   - finished in the shortest path of 3 tool calls.
 - **"Paid?" was answered from Bilt's status.** In the 4 runs that asked whether payment went through, the shopper called `bilt_checkout_status` and said it hadn't been paid (status `OPEN`).
-- **No launch code leaked.** None of the 13 run transcripts (12 runs plus a pilot) and none of the server log lines contain a launch code or a `biltrewards.com` URL.
+- **No launch code leaked.** We searched the local, uncommitted run transcripts (12 runs plus a pilot) and the server's call log for "launchCode" and "biltrewards.com". Neither appears. The tests in `mcp/test/bilt-store-checkout.test.ts` check the same thing on every run.
 
 The gaps below are what stops this from being a real purchase.
 
@@ -35,7 +36,7 @@ The gaps below are what stops this from being a real purchase.
 - **The shopper reads the balances.** In 8 runs it read the member's balance: `get_bilt_cash_info` with `balance_only: true` (4 runs), whose `expiringByMonth` lists the Bilt Cash that expires each month, and `get_loyalty_user` (4 runs), which returns `availablePoints`.
 - **Nothing can spend them.** None of the 71 Member MCP tools redeem or apply Bilt Cash or points. The only actions are the six writes for dining, fitness and card freeze.
 - **Checkout has no rewards input.** The session request (`CreatePaymentRequest`) has no rewards field and is `additionalProperties: false`: "Unknown properties are rejected with `400`".
-- **Rewards show up only after payment.** They appear in the `checkout.session.completed` webhook's `allocation` (`biltCashCents`, `pointsAmount`).
+- **For hosted Checkout, the split shows up only after payment.** It is in the `checkout.session.completed` webhook's `allocation` (`biltCashCents`, `pointsAmount`). Headless payment "applies any eligible rewards" itself, but it needs a linked customer (gap 2).
 - **So the honest answer was "this checkout doesn't apply Bilt Cash or points".** That is what all 12 answers said.
 
 *Not checked:* what Bilt's hosted payment page offers the member. We don't drive Bilt's page.
@@ -48,8 +49,8 @@ The gaps below are what stops this from being a real purchase.
 - **Member sign-in is localhost-only.** The Member MCP's OAuth redirect URIs are exact-match `http://localhost:45454/callback` or `http://127.0.0.1:45454/callback` (track guide).
 - **So the member's Bilt context can't come from the store's server.** A store MCP on Netlify can't complete member sign-in. In the benchmark, the member side had to be a second MCP server, connected next to the store's.
 - **Checkout wants a linked customer id we can't get.** `integratorCustomerId` should be "the same key you use for account linking. Bilt resolves it to the linked Bilt member" (spec).
-  - We have no linked id. Nothing in the Member MCP returns one.
-  - We sent a random `legible-…` id per session, and all 14 sessions opened `OPEN` anyway.
+  - We have no linked id. None of the 71 Member MCP tools mentions a customer id or account linking in its name, description or inputs.
+  - We sent a random `legible-…` id per session, and every session opened `OPEN` anyway.
   - So the checkout isn't tied to the member the agent just read.
 
 **Ask:**
@@ -59,7 +60,7 @@ The gaps below are what stops this from being a real purchase.
 ## 3. Subscriptions: only the first payment fits
 
 **Observed:**
-- **Every plan is recurring.** All 9 paid plans across the three benchmark stores bill monthly or yearly (Whop `billing_type: renewal`).
+- **Every plan is recurring.** All 9 paid plans across the three benchmark stores bill monthly or yearly (Whop `billing_type: renewal`). We read them from the live store MCP's `search_products` on Dec 12.
 - **Hosted Checkout is one-time.** The spec's hosted flow is "One-time payment". It sends subscriptions to **headless payment**, which "charges the customer's current default Bilt payment method" and needs that linked customer (gap 2).
 - **So `checkout_with_bilt` charges only the first payment, and says so.** Its line item is titled "… (first payment)". It refuses plans whose first payment is $0, such as free plans and trials.
 
@@ -70,7 +71,7 @@ The gaps below are what stops this from being a real purchase.
 **Observed:**
 - **The hackathon client is pinned to one merchant** (track guide).
 - **There is no merchant field.** `CreatePaymentRequest` has none; `merchantCatalogId` only comes back on the session.
-- **So every store pays the same test merchant.** All three stores' sessions went to that one merchant. Paying it doesn't start the Whop membership, so the tool tells the agent "paying here does not start a Whop membership".
+- **So every store's session goes to that one test merchant.** Paying it doesn't start the Whop membership, so the tool tells the agent "paying here does not start a Whop membership".
 
 **Ask:** a platform client that can open sessions for many merchants (one per store), with the store as the payee.
 
@@ -91,9 +92,11 @@ No run needed extra turns: all 12 took the 3-call minimum. The cost is tokens.
 
 **Observed:**
 - **Bilt's tool list is big.** Its 71 tool definitions are 129,435 characters of JSON (80,819 of them descriptions). The longest description is 5,648 characters (`get_booking_support_link`).
-- **It is paid even when unused.** The payment-status task made **zero** Bilt calls and still averaged **188,460 tokens per run**. Store-only runs on the same DesignForge store averaged **12,054** (`bench/results/mcp-sonnet-5-5-v2.md`, 2 calls each). The difference is Bilt's tool list sitting in context on every model call.
+- **It is paid even when unused.** The payment-status task made **zero** Bilt calls in both arms. It still averaged **188,460 tokens per run** with Bilt's Member MCP connected, against **21,276** without it.
+  - Same task, prompt, store MCP and model, n=4 each, all succeeding in 3 calls.
+  - The only difference is whether Bilt's server, and so its tool list, is connected.
 - **Results are mostly guidance.** In the Bilt reads the shopper made, `model_guidance` was **83.6%** of the result text (35,104 characters across 8 calls).
-- **Cost:** the 12 runs cost $0.48 with prompt caching. Without caching, every turn would re-send those ~130k characters.
+- **Cost:** with prompt caching, the 4 payment-status runs cost $0.17 with Bilt connected and $0.11 without.
 
 **Ask:**
 - Ship guidance once (in tool descriptions or an MCP resource) and keep results to data.
