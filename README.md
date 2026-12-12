@@ -10,7 +10,7 @@ Stores now have two kinds of visitors — humans and AI agents. Legible measures
 
 | # | Deliverable | What it does | Status |
 |---|---|---|---|
-| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Liquid D1 classifies element importance. TRIBE v2 predicts brain composites. Extended spatial metrics score clarity, focus, and engagement trends. | **Layers 1-2 working, Layer 3 scaffolded** |
+| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Liquid D1 classifies element importance. TRIBE v2 predicts brain composites. 45 detection rules across 5 modules. Consumer behavior analysis. | **Layers 1-3 working (Layer 3 GPU or synthetic fallback)** |
 | 2 | **Agentic benchmarking** | Hundreds of agents on String browsers shop the store across personas, models, and channels. Crowd analysis + Qwen "agent brain" explains the why via removal tests. | Designed, not implemented |
 | 3 | **Agent MCP** | One-click MCP server for any Whop store. On Bilt: an agentic shopping assistant on the Bilt Member MCP + Checkout. | **Core implementation complete** |
 
@@ -68,12 +68,13 @@ Foveacast (MSI-Net fine-tuned on UEyes, MIT license) predicts where human eyes g
 |---|---|
 | `inference/foveacast_runner.py` | ONNX inference — downloads INT8 models on first use, caches under `~/.cache/foveacast/` |
 | `analysis/saliency.py` | Per-section scoring: CTA gaze detection, appeal score, extended spatial metrics (entropy, focus ratio, hotspot count, spatial balance, attention retention, clarity score) |
-| `analysis/recommendations.py` | Rule-based fix recommendations from gaze patterns, CTA visibility, element placement |
+| `analysis/recommendations.py` | `diagnose_page_v2` — integrates all 5 detection modules (45 rules) into scored recommendations |
+| `analysis/detections/` | Detection modules: `foveacast_rules.py` (12), `d1_rules.py` (10), `cross_model.py` (3), `tribe_rules.py` (16), `tribe_cross_model.py` (4) |
 | `visualization/heatmap.py` | Warm-palette overlay (black → red → yellow → white) blended onto screenshots |
 
 **Extended metrics (new):** Each window result now includes entropy (attention scatter), focus ratio (% of area holding 80% of attention), hotspot count, top/bottom and left/right balance, edge/center attention. Cross-window: attention retention (7s/1s), engagement trend, visual complexity, clarity score.
 
-### Layer 3 — Brain Composites (`human/analysis/`) [scaffolded, needs GPU]
+### Layer 3 — Brain Composites (`human/analysis/`) [working, GPU or synthetic fallback]
 
 TRIBE v2 predicts cortical response from the scroll video. Parcellated into 4 composites via HCP-MMP1 or Schaefer 2018.
 
@@ -101,41 +102,79 @@ Artifacts → Postgres + Blobs → Dashboard. Full spec: [docs/workflows/data-co
 
 ---
 
-## Detectable Problems
+## Detectable Problems (45 total)
 
-### Foveacast — Gaze Prediction (1s / 3s / 7s)
+Five detection modules, all implemented and runnable. Full TRIBE detection specs: [docs/tribe-features.md](docs/tribe-features.md).
 
-| # | Problem | Signal |
-|---|---------|--------|
-| 1 | **CTA Invisibility** | CTA receives zero saliency at 1s and 3s |
-| 2 | **Delayed CTA Discovery** | CTA salient at 7s but not 1s/3s |
-| 3 | **Hero Image Dominance** | Hero captures >80% saliency, starving CTA |
-| 4 | **Competing Focal Points** | Two+ near-equal saliency regions at 1s |
-| 5 | **F/Z-Pattern Violation** | Scattered saliency, no dominant anchor |
-| 6 | **Banner Blindness** | Ad-shaped regions at zero saliency despite real content |
-| 7 | **Trust Signal Invisibility** | Trust badges/return policy at zero saliency |
-| 8 | **Social Proof Burial** | Reviews salient only at 7s or never |
-| 9 | **Visual Clutter** | High heatmap entropy — gaze everywhere, no focus |
-
-### Liquid D1 3B — Element Classification
+### Foveacast — Gaze Prediction (12 detections)
 
 | # | Problem | Signal |
 |---|---------|--------|
-| 1 | **Bad Microcopy** | CTA text scored low conversion relevance |
-| 2 | **Value Proposition Absence** | No above-fold element communicates *why this product* |
-| 3 | **Information Hierarchy Inversion** | Secondary info visually outweighs primary |
-| 4 | **Choice Overload** | 7+ selectable options visible simultaneously |
-| 5 | **Pricing Confusion** | Hidden prices, too many tiers, no comparison table |
-| 6 | **Missing Trust Signals** | No refund policy, no guarantee near CTA |
-| 7 | **Dark Pattern Detection** | Confirmshaming, fake urgency, pre-checked add-ons |
-| 8 | **Accessibility Violations** | CTA contrast below 4.5:1, touch targets <44px |
+| 1 | **F/Z-Pattern Violation** | Scattered 1s attention, no clear scan path |
+| 2 | **Banner Blindness** | Banner-shaped region at zero saliency despite content |
+| 3 | **Delayed CTA Discovery** | CTA only seen at 7s, missed at 1s and 3s |
+| 4 | **Hero Image Dominance** | Hero captures all attention, CTA gets none |
+| 5 | **Price-to-CTA Path Fragmentation** | High entropy between price and CTA elements |
+| 6 | **Trust Signal Invisibility** | Trust badges at zero saliency |
+| 7 | **Mobile Fold Misallocation** | Above-fold saliency on non-interactive regions |
+| 8 | **Competing Focal Points** | 3+ hotspots at first glance |
+| 9 | **Social Proof Burial** | Reviews only visible at 7s |
+| 10 | **Severe Scroll Decay** | Last section saliency < 10% of first |
+| 11 | **Microcopy Blindness** | Small text near CTA at zero saliency |
+| 12 | **Navigation Trap** | Nav captures > 30% of first-glance attention |
 
-### Cross-Model (Foveacast + D1)
+### D1 Rule-Based — Structural Analysis (10 detections)
+
+| # | Problem | Signal |
+|---|---------|--------|
+| 1 | **Choice Overload** | 7+ interactive elements in one section |
+| 2 | **Checkout Friction** | Excessive form inputs or account creation |
+| 3 | **Small Touch Targets** | Interactive elements below 44px |
+| 4 | **Excessive Line Length** | Section width > 900px (> 75 chars per line) |
+| 5 | **Product Variant Confusion** | Variant links navigating away from page |
+| 6 | **Cross-Sell Overload** | 3+ recommendation sections |
+| 7 | **Pricing Confusion** | 6+ pricing elements in one section |
+| 8 | **Missing Trust Near CTA** | No trust elements within 200px of high-score CTAs |
+| 9 | **Orphaned Product Context** | Image sections with no adjacent text |
+| 10 | **Layout Shift Risk** | Images without explicit dimensions |
+
+### Cross-Model — Foveacast + D1 (3 detections)
 
 | # | Diagnosis | How |
 |---|-----------|-----|
-| 1 | **"Present but Invisible"** | D1 finds content exists → Foveacast shows zero saliency → fix is repositioning |
-| 2 | **Optimal Page Length** | Saliency decay + D1 semantic content at decay point → "loses users after section X" |
+| 1 | **Information Present but Invisible** | D1 says content exists, Foveacast shows zero gaze |
+| 2 | **Content Past Attention Cliff** | Saliency decay + D1 semantic content below the cliff |
+| 3 | **Dark Pattern Attracting Attention** | D1 detects dark patterns in high-attention areas |
+
+### TRIBE v2 — Brain Composites (16 detections, GPU or synthetic)
+
+| # | Problem | Signal |
+|---|---------|--------|
+| 1 | **Decision Conflict** | High DLPFC+ACC, low Reward — choice paralysis |
+| 2 | **Trust Deficit** | High Decision, low Reward — brain perceives risk |
+| 3 | **Reward Anticipation Failure** | Flat Reward during product viewing |
+| 4 | **Cognitive Overload Spike** | DLPFC spike + Engagement drop |
+| 5 | **Attention Network Exhaustion** | Attention decays faster than expected over page |
+| 6 | **Emotional Flatline** | Engagement at baseline throughout |
+| 7 | **Price Pain Response** | Decision spike at price without Reward |
+| 8 | **Anchoring Failure** | No Reward response to crossed-out prices |
+| 9 | **Fake Urgency Detected** | Decision active + no Reward = manipulation detected |
+| 10 | **Auto-Scroll** | Visual cortex active, attention networks dropped |
+| 11 | **Reward Decay** | Reward habituates across product sections |
+| 12 | **Visual Expectation Violation** | Unexpected engagement spike mid-page |
+| 13 | **Post-CTA Hesitation** | High Decision at CTA without Reward resolution |
+| 14 | **DMN Intrusion** | All task-positive networks suppressed — mind wandering |
+| 15 | **Audio-Visual Conflict** | Engagement oscillation from competing modalities |
+| 16 | **Section-Transition Disorientation** | Attention spikes at section boundaries |
+
+### TRIBE Cross-Model — TRIBE + Foveacast + D1 (4 detections)
+
+| # | Diagnosis | How |
+|---|-----------|-----|
+| 1 | **Looks Good, Doesn't Convert** | Strong gaze + Reward, but Decision never resolves. D1 identifies what's missing. |
+| 2 | **Info Invisible (Brain Confirmed)** | D1 content exists + zero gaze + TRIBE confirms trust deficit |
+| 3 | **Dark Pattern Brain Impact** | D1 detects patterns, TRIBE scores neural response as genuine vs manipulation |
+| 4 | **Optimal Page Length (Enhanced)** | Gaze decay + brain exhaustion + D1 content past the cliff |
 
 ---
 
@@ -198,36 +237,56 @@ Claude-powered shopping assistant on the Bilt Member MCP + Checkout.
 
 ---
 
-## Setup
+## Quick Start
 
 ```bash
-# Install dependencies
+# Install
 npm install
 pip install -r human/requirements.txt
 playwright install chromium
-
-# Set up credentials
-cp .env.example .env.local
-# Add: ANTHROPIC_API_KEY, WHOP_API_KEY, LIQUID_API_KEY, STRING_API_KEY, etc.
-
-# Run the human benchmarking demo (Layers 1 + 2, no GPU needed)
-streamlit run human/app.py
-
-# Run Whop MCP server locally
-cd mcp && npm run dev
-
-# Run Bilt assistant (live, requires Bilt account)
-cd mcp && node src/bilt-auth.ts login
-cd assistant && npm run chat
-
-# Run Python tests
-pytest human/tests/
 ```
+
+### Human Benchmark (main demo — no API keys needed)
+
+```bash
+streamlit run human/app.py
+```
+
+Opens at `localhost:8501`. Enter any URL, click Analyze. Layers 1+2 (capture + gaze) work fully on CPU. Layer 3 uses synthetic brain data without GPU. D1 uses defaults without `LIQUID_API_KEY`. You get gaze heatmaps, appeal scores, consumer behavior analysis, and 45 UX detections.
+
+### Whop MCP Server
+
+```bash
+cd mcp && npm run dev
+# → http://localhost:8787/mcp/<store-slug>
+```
+
+Requires `WHOP_API_KEY` in `.env.local`.
+
+### Bilt Shopping Assistant
+
+```bash
+cd mcp && node src/bilt-auth.ts login   # Bilt OAuth sign-in
+cd assistant && npm run chat             # Interactive terminal chat
+```
+
+Or use replay mode (no Bilt account): `npm run chat -- --replay ../cassette.json`
+
+### Tests
+
+```bash
+pytest human/tests/           # Python
+npm test                      # Node (MCP + Assistant)
+npm run typecheck             # TypeScript
+```
+
+Full setup and demo guide: **[docs/running-demos.md](docs/running-demos.md)**
 
 ## Docs
 
 | File | What it is |
 |---|---|
+| [docs/running-demos.md](docs/running-demos.md) | **How to run:** setup, all three demos, CLI tools, testing |
 | [docs/project-context.md](docs/project-context.md) | **Source of truth:** product, architecture, stack, pitch, risks, open questions |
 | [docs/workflows/human-benchmarking.md](docs/workflows/human-benchmarking.md) | Playbook: 6-phase human pipeline (capture → gaze → brain → scroll → compile → output) |
 | [docs/workflows/data-compilation.md](docs/workflows/data-compilation.md) | Playbook: raw data → dashboard artifacts pipeline |
