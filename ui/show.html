@@ -54,18 +54,9 @@
   .xv-pin.drag { cursor: grabbing; user-select: none; }
   #lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; }
-  .hero h1 { font-size: clamp(40px, 5.6vw, 88px); max-width: 11ch; }
-  .brand { font-size: 20px; line-height: 24px; font-weight: 600; }
-  .brand span { color: var(--accent); }
-  .hero-main { margin: auto 0; padding: 64px 0 48px; }
-  .hero .label { margin-bottom: 24px; }
+  .mark { margin-top: auto; max-width: none; font-size: clamp(88px, 17vw, 260px); line-height: .8; letter-spacing: -.055em; }
+  .mark span { color: var(--accent); }
   .lede { max-width: 56ch; margin-top: 32px; font-size: clamp(17px, 1.5vw, 22px); line-height: 1.45; }
-  .hero .lede { max-width: 40ch; font-size: 15px; line-height: 24px; color: var(--text2); }
-  .stats { display: flex; flex-wrap: wrap; gap: 24px 64px; padding-top: 32px; border-top: 1px solid var(--line); }
-  .stats dt { font-size: 13px; line-height: 20px; color: var(--text2); }
-  .stats dd { margin: 4px 0 0; font: 500 clamp(28px, 3vw, 44px)/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-  .stats dd small { font: 400 14px/20px var(--sans); color: var(--muted); letter-spacing: 0; }
-  .stats dd.words { font: 500 clamp(18px, 1.6vw, 24px)/1.3 var(--sans); letter-spacing: 0; max-width: 24ch; }
   .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px; }
   .cue i { position: relative; width: 1px; height: 40px; background: var(--line); overflow: hidden; }
   .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
@@ -81,19 +72,6 @@
   .xv-tag i { font-style: normal; color: var(--accent); }
 
   /* --- Chapters --- */
-  .says { display: grid; gap: 24px; margin-bottom: 40px; }
-  .says p { max-width: 46ch; color: var(--text2); }
-  .shot { position: relative; margin: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line);
-          clip-path: inset(0 0 100% 0 round 12px); }
-  .in .shot, .shot.in { clip-path: inset(0 round 12px); transition: clip-path 1.6s var(--ease); }
-  .shot img { display: block; width: 100%; }
-  .shot + .small { margin-top: 12px; }
-  .mark { position: absolute; border: 2px solid var(--tone, var(--text2)); border-radius: 6px; opacity: 0; transform: scale(1.25); }
-  .mark.ok { --tone: var(--ok); } .mark.bad { --tone: var(--bad); } .mark.mixed { --tone: var(--mixed); } .mark.signal { --tone: var(--signal); }
-  .in .mark { opacity: 1; transform: none; transition: opacity 500ms var(--ease), transform 900ms var(--ease);
-              transition-delay: calc(1100ms + var(--d, 0) * 160ms); }
-  .mark b { position: absolute; left: -2px; bottom: calc(100% + 2px); padding: 0 6px; border-radius: 4px 4px 4px 0;
-            background: var(--tone, var(--text2)); color: #141415; font: 500 12px/20px var(--sans); white-space: nowrap; }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; font-size: 13px; color: var(--text2); }
   .key li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--tone); }
 
@@ -162,13 +140,10 @@
     .bx-foot { right: var(--pad); gap: 8px; }
     .bx-foot .small { font-size: 12px; line-height: 16px; }
     .clock { margin-top: 12px; }
-    .hero h1 { font-size: clamp(36px, 10vw, 56px); }
-    .stats { gap: 16px 32px; padding-top: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .w > span, .fade, .mark { transform: none; opacity: 1; transition: none; }
-    .shot { clip-path: none; }
+    .w > span, .fade { transform: none; opacity: 1; transition: none; }
     .lightup span { color: var(--text); }
     .cue i::after { animation: none; }
     .dot, .bar { display: none; }
@@ -185,14 +160,8 @@
   <div class="xv-pin" id="pin">
     <canvas id="lead" aria-hidden="true"></canvas>
     <div class="hero reveal" id="hero">
-      <p class="brand">Legible<span>.</span></p>
-      <p class="cue label"><span id="cue">Scroll</span> <i aria-hidden="true"></i></p>
-      <div class="hero-main">
-        <p class="label fade" id="url"></p>
-        <h1>How people and AI shoppers see this store</h1>
-        <p class="lede fade" id="note" style="--d: 4"></p>
-      </div>
-      <dl class="stats" id="stats"></dl>
+      <p class="cue label">Scroll <i aria-hidden="true"></i></p>
+      <h1 class="mark fade">Legible<span>.</span></h1>
     </div>
     <div class="xv-head" id="bhead">
       <p class="label">Brain model · predicted</p><h2>What the brain model predicts</h2>
@@ -205,31 +174,8 @@
   </div>
 </header>
 
-<section class="at-left reveal" id="humans">
-  <div class="says">
-    <p class="label">01 · People</p>
-    <h2>How humans see it</h2>
-    <p id="humansays"></p>
-  </div>
-  <div id="humanshots"></div>
-</section>
-
-<section class="at-right reveal" id="agents">
-  <div class="says">
-    <p class="label">02 · AI shoppers</p>
-    <h2>How AI shoppers see it</h2>
-    <p>Where AI shoppers clicked on this page during benchmark runs. This is observed behavior, not a prediction.</p>
-    <ul class="key">
-      <li style="--tone: var(--ok)">clicked on successful runs</li>
-      <li style="--tone: var(--bad)">on failed runs</li>
-      <li style="--tone: var(--mixed)">on both</li>
-    </ul>
-  </div>
-  <div id="agentshots"></div>
-</section>
-
 <section class="at-right wide reveal" id="runs">
-  <div class="head"><div><p class="label">03 · Benchmark</p><h2>Agent runs</h2></div></div>
+  <div class="head"><div><p class="label">01 · Benchmark</p><h2>Agent runs</h2></div></div>
   <div class="scroll"><table><thead id="runhead"></thead><tbody id="runrows"></tbody></table></div>
   <p class="small fade" style="margin-top: 16px; max-width: 80ch">Efficiency is the shortest known path divided by the turns taken,
     on successful runs. MCP runs use the store's MCP server, which returns a checkout link. Agents never pay.</p>
@@ -237,12 +183,12 @@
 </section>
 
 <section class="at-left reveal" id="fixes">
-  <div class="head"><div><p class="label">04 · What to change</p><h2>Fixes</h2></div><p class="small fade" id="noshared"></p></div>
+  <div class="head"><div><p class="label">02 · What to change</p><h2>Fixes</h2></div><p class="small fade" id="noshared"></p></div>
   <div class="cards" id="cards"></div>
 </section>
 
 <section class="ready reveal" id="ready">
-  <p class="label">05 · Next</p>
+  <p class="label">03 · Next</p>
   <h2>Make your store agent-ready</h2>
   <p class="lede lightup">Give AI shoppers your store's own MCP server. They get your catalog, plans and policies, and come back with a checkout link for the buyer. Agents never pay.</p>
   <code class="endpoint" id="endpoint" aria-label="Your store's MCP address"></code>
@@ -259,48 +205,6 @@
   const svgEl = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = x => Math.min(1, Math.max(0, x)), smooth = x => x * x * (3 - 2 * x);
-  const [PW, PH] = D.page;
-  const pct = (v, of) => v / of * 100 + '%';
-
-  // --- Hero ---
-  $('url').textContent = D.url.replace(/^https?:\/\//, '').replace(/\/$/, '') || 'unknown page';
-  $('note').textContent = D.note;
-  const sum = D.summary;
-  const stat = (label, ...value) => $('stats').append(el('div', { className: 'fade', style: `--d: ${$('stats').children.length + 6}` }, el('dt', {}, label), el('dd', {}, ...value)));
-  const count = (v, digits = 0) => el('span', { className: 'count' }, (+v).toFixed(digits));
-  if (sum.runs) stat('AI shopper runs that succeeded', count(sum.succeeded), el('small', {}, ` of ${sum.runs}`));
-  else stat('AI shopper runs', el('small', {}, 'none yet'));
-  if (sum.median_turns != null) stat('Median turns per run', count(sum.median_turns, 1));
-  if (sum.agent_score != null) stat('Agent score', count(sum.agent_score, 1), el('small', {}, sum.agent_score_from ? ` ${sum.agent_score_from}` : ''));
-  $('stats').append(el('div', { className: 'fade', style: `--d: ${$('stats').children.length + 6}` }, el('dt', {}, 'Top fix'),
-                       el('dd', { className: 'words' }, D.fixes[0]?.title || 'No fixes found')));
-
-  // --- A picture of the page with boxes on it ---
-  function shot(src, boxes, caption) {
-    const fig = el('figure', { className: 'shot' }, el('img', { src, alt: caption }));
-    boxes.forEach((b, i) => fig.append(el('div', { className: 'mark ' + b.tone, style:
-      `left: ${pct(b.box[0], PW)}; top: ${pct(b.box[1], PH)}; width: ${pct(b.box[2], PW)}; height: ${pct(b.box[3], PH)}; --d: ${i}` },
-      b.label ? el('b', {}, b.label) : '')));
-    const wrap = el('div', { className: 'reveal', style: 'margin-bottom: 32px' }, fig, el('p', { className: 'small' }, caption));
-    return wrap;
-  }
-
-  // --- Humans ---
-  if (D.gaze.length) {
-    $('humansays').textContent = 'Where an average first-time viewer is predicted to look. Warm areas draw the eye; grey areas are predicted to be passed over.';
-    D.gaze.forEach(g => $('humanshots').append(shot(g.src, [], `${D.gaze_caption} (${g.label})`)));
-  } else if (D.shot) {
-    $('humansays').textContent = D.sections.length ? 'No predicted-gaze heatmap was saved with this scan. These are the page sections the human scan found.' : 'No human scan for this page yet.';
-    $('humanshots').append(shot(D.shot, D.sections, 'Page sections from the human scan'));
-  }
-
-  // --- AI shoppers ---
-  if (D.shot) {
-    $('agentshots').append(shot(D.shot, D.clicks, D.clicks.length ? 'Where AI shoppers clicked' : 'No clicks were recorded on this page'));
-    if (D.brain) $('agentshots').append(shot(D.shot, D.brain.boxes,
-      `Open model (${D.brain.model}) only: the page elements that moved its choice most when removed. Its choice: ${D.brain.choice}; runner-up: ${D.brain.runner_up}. ` +
-      'Claude and other closed models are measured by behavior, not internals.'));
-  }
 
   // --- Runs ---
   if (D.rows.length) {
@@ -353,7 +257,6 @@
   const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
   const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0 };  // the scene, set from the scroll by scene()
   xv.classList.toggle('still', !D.series);
-  if (D.series) $('cue').textContent = 'Scroll to take it apart · drag to turn';
 
   // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
   const LAYERS = 6, SIDE = 41, PER = SIDE * SIDE, N = LAYERS * PER;  // 10,086 points, which also fill six sheets of 41 x 41
@@ -475,8 +378,6 @@
   // Where the network sits while each chapter is on screen: centre (share of the width), size, shape (0 brain, 1 sheets),
   // brightness and turn. It keeps to the side the chapter leaves free; on a narrow screen it stays dim behind the words.
   const POSES = [
-    ['humans', { x: .77, k: .85, morph: 0, dim: .9, turn: .5 }],
-    ['agents', { x: .23, k: .8, morph: 1, dim: .9, turn: -.75 }],
     ['runs', { x: .05, k: .7, morph: 1, dim: .5, turn: -.35 }],
     ['fixes', { x: .78, k: .72, morph: 0, dim: .8, turn: .3 }],
     ['ready', { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }],
@@ -486,7 +387,7 @@
   function scene(p) {
     const W = innerWidth, H = innerHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
     S.run = D.series ? clamp((p - .48) / .52) : 0;
-    const pose = { x: wide ? .68 - .24 * mid : .5, y: wide ? .47 : .42 - .06 * mid, k: 1, morph: 0, dim: wide ? 1 : .28 + .72 * out, turn: -.3 * S.run,
+    const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run,
                    q: D.series ? smooth(clamp((p - .1) / .3)) : 0, live: D.series ? smooth(clamp((p - .26) / .12)) : 0 };
     for (const [id, to] of POSES) {  // a chapter takes over as its top edge climbs the screen
       const u = smooth(clamp((H * .9 - $(id).getBoundingClientRect().top) / (H * .7)));
@@ -679,23 +580,13 @@
   fit(); onScroll();
 
   // --- Reveals: headings split into words; each block animates once when it scrolls into view ---
-  document.querySelectorAll('h1, h2').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
+  document.querySelectorAll('h2').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
     [el('span', { className: 'w', style: `--i: ${i}` }, el('span', {}, word)), ' '])));
-  document.querySelectorAll('.says > p, .says > ul, .says > div, .head .label, .ready > .label, .endpoint').forEach((n, i) => { n.classList.add('fade'); n.style.setProperty('--d', i % 5 + 1); });
-  function countUp(node) {
-    const text = node.textContent, to = +text, digits = (text.split('.')[1] || '').length, t0 = performance.now();
-    if (calm || !isFinite(to)) return;
-    (function step(now) {
-      const u = clamp((now - t0 - 700) / 1400);
-      node.textContent = (to * (1 - Math.pow(1 - u, 4))).toFixed(digits);
-      if (u < 1) requestAnimationFrame(step);
-    })(t0);
-  }
+  document.querySelectorAll('.head .label, .ready > .label, .endpoint').forEach((n, i) => { n.classList.add('fade'); n.style.setProperty('--d', i % 5 + 1); });
   const io = new IntersectionObserver(entries => entries.forEach(e => {
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     e.target.classList.add('in');
-    e.target.querySelectorAll('.count').forEach(countUp);
     if (e.target.id === 'ready') setTimeout(() => typeOut($('endpoint'), D.mcp_url), calm ? 0 : 900);
   }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(n => io.observe(n));
