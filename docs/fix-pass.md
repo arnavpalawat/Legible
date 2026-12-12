@@ -198,7 +198,7 @@ started. Their results files say INCOMPLETE. Re-running them requires running `c
 (see caveats).
 
 **Infrastructure exclusions.** A Modal app stopped during the run (Dec 12, ~18:00). This produced 24 zero-step runs
-in the CryptoVault regression (12 original, 12 fix) and 3 in DesignForge team-seats-year (one per arm). They were
+in the CryptoVault regression (12 original, 12 fix) and 3 infrastructure runs in DesignForge team-seats-year (one per arm: 2 zero-step, 1 CLI SSL crash after two steps). They were
 excluded and replaced by fresh runs under the rule above. That rule was added after the outage, was not
 pre-registered, and was applied identically to every arm. Every counted confirm reached its planned n.
 
@@ -244,3 +244,10 @@ Codex reviewed the code adversarially twice.
   it is documented here.
 - **Could not refute:** insertion-only price edits, the prompt guard, the Whop write guard, variant separation, and
   exact cart comparison.
+
+Codex also reviewed the results against the raw rows. It could not refute three things:
+- the DesignForge seats-8mo acceptance (45 per arm, interleaved, all rows bound to one fix SHA, Fisher p = 0.0056);
+- the claim that every CryptoVault fix-arm failure was a hedge on the correct plan;
+- that the infrastructure exclusion was applied the same way in every arm.
+
+Its one finding, an overstated count of zero-step runs, is corrected above.
