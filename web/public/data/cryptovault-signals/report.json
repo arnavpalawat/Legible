@@ -169,7 +169,6 @@
  "human": {
   "has_scan": true,
   "scanned_at": "2026-12-12T07:36:00.454559+00:00",
-  "gaze_caption": "Predicted gaze (Foveacast)",
   "tribe": null,
   "n_findings": 1
  },
@@ -1157,9 +1156,9 @@
  "fixes": [
   {
    "id": "s0:other",
-   "title": "Small Touch Targets",
+   "title": "Small tap targets",
    "fix": "",
-   "detail": "8 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+   "detail": "8 interactive elements are smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1167,7 +1166,7 @@
    "bbox": null,
    "evidence": {
     "human": [
-     "Page structure check: Small Touch Targets (undersized_elements=8)"
+     "Page structure check: Small tap targets (8 undersized elements)"
     ]
    },
    "claims": [
@@ -1176,11 +1175,12 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": ""
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No finding shared by humans and agents on this page yet.",
+ "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",

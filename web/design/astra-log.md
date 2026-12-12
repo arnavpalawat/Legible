@@ -9208,3 +9208,1298 @@ export default function PairedViewer({ report }: ViewerProps) {
   return <Instrument report={report} page={page} />;
 }
 ```
+
+
+---
+
+## 3. Critique round 1 (astra as the Vert CTO judge)
+
+_2026-12-12 08:54 UTC, model `gpt-6.3-astra`, reasoning effort high_
+
+Screenshots attached: `glowup-fitness_overview.png`, `glowup_tribe.png`, `glowup_page_click.png`, `designforge-pro_page.png`, `cryptovault-signals_page.png`, `codementor-elite_overview.png`, `glowup-fitness_fixes.png`, `designforge-pro_fixes.png`, `glowup-fitness_runs.png`, `glowup-fitness_ready.png`, `modal.png`
+
+### Prompt
+
+````
+You are now the judge, not the designer: the co-founder and CTO of Vert, judging the Best UI/UX track ("the project with the best-designed, most intuitive experience wins"). You are picky, you have seen a hundred hackathon dashboards, and you mark down anything that looks templated, inconsistent, cramped, unbalanced or confusing. You also know the product's hard rules (wording about predictions, no invented data).
+
+Attached are screenshots of the current build at 1440x900 (dark mode), in this order:
+1. GlowUp Fitness, Overview (viewport)
+2. GlowUp Fitness, Overview scrolled to the expanded "regional predictions" (TRIBE) charts
+3. GlowUp Fitness, Page view with a click annotation popover open
+4. DesignForge Pro, Page view (22,817px tall page)
+5. CryptoVault Signals, Page view (clicks not placeable)
+6. CodeMentor Elite, Overview
+7. GlowUp Fitness, Fixes
+8. DesignForge Pro, Fixes
+9. GlowUp Fitness, Agent runs
+10. GlowUp Fitness, Agent-ready
+11. The Whop checkout modal (real embed)
+
+The product story must land in ~10 seconds: "Your store has two kinds of visitors now: people and AI shoppers. Here's how each sees your page, and one ranked list of fixes for both."
+
+Give me:
+A. Your verdict in 3 sentences: would this win, and what is the single biggest thing holding it back?
+B. A ranked list of the 12 most important concrete problems (visual hierarchy, spacing, alignment, typography, color, consistency between screens, empty space, density, affordances, copy, motion opportunities, the 10-second story). For each: which screenshot(s), what exactly is wrong (be specific: element, approximate px, color), and the exact fix (CSS/Tailwind-level or layout-level, specific values). Rank by impact on the judge's score.
+C. Anything that violates the wording/honesty rules or looks like invented data.
+D. The one "signature moment" improvement that would make a judge remember this product, feasible in under an hour of front-end work with the existing data.
+Be blunt. Do not praise what works except in one line.
+````
+
+### Response
+
+# A. Verdict
+
+**No — I would shortlist Legible, but I would not give it Best UI/UX in its current state.** The side-by-side comparison of predicted human gaze and recorded AI shopper clicks is the one genuinely distinctive design idea here. The single biggest thing holding it back is that **you have given the product's most interesting insight, its recommended action, and its underlying technical machinery almost equal visual importance** — so I have to work out what matters instead of the interface telling me.
+
+# B. The 12 problems costing you the most points
+
+Ranked by how much fixing each would improve my impression as a judge, not by implementation difficulty.
+
+All pixel measurements and sampled colors below are approximate, based on the supplied screenshots. Proposed dimensions and colors are design specifications, not additional product data.
+
+---
+
+## 1. The Overview tells me the product story in text, but the layout tells me a different story
+
+**Screenshots: 1, 6 · Impact: Critical**
+
+### What's wrong
+
+Reading screenshot 1 in visual order, I get:
+
+1. Your store has two kinds of visitors.
+2. Two screenshots of a website.
+3. Small Touch Targets.
+4. **51,750** and **10,811**.
+5. Something about brain regions.
+
+That is not the intended story.
+
+The token counts are approximately 30px, bold, bright white. They're among the most visually prominent pieces of information anywhere on the page. Meanwhile, the actual human-side result, `2 findings`, is approximately 14px and floating in a large empty area.
+
+The headline also withholds the most important words: **people and AI shoppers**. I have to read the subtitle or column headings to finish the thought.
+
+Screenshot 6 makes the problem worse. The human column effectively ends at y=725, while the AI column continues to y=860. It looks as if the human analysis is missing something.
+
+You are presenting an engineering benchmark as the conclusion of a merchant-facing experience.
+
+### Exact fix
+
+Change the Overview headline to:
+
+> **Your store has two kinds of visitors: people and AI shoppers**
+
+Subtitle:
+
+> Compare predicted gaze with AI shopper runs. Get one ranked list of fixes for both.
+
+Keep the headline at `text-[34px] leading-[42px] font-semibold tracking-[-0.025em]`. At this desktop width, there is sufficient horizontal space.
+
+Then completely remove the following from the Overview's primary comparison:
+
+- Mean tokens per run.
+- Median turns.
+- Median duration.
+- The Browser/MCP performance breakdown.
+
+Those already have a dedicated home in Agent runs.
+
+Replace the bottom of each comparison column with an aligned summary:
+
+| People | AI shoppers |
+|---|---|
+| Predicted gaze (Foveacast) | Browser clicks |
+| A prediction for an average viewer, not a measurement of your visitors. | Click and outcome summary derived from browser runs. |
+| **2 findings →** | **4 of 4 browser runs succeeded →** |
+
+The values in this example are from screenshot 1. Use the actual current-store values and retain the appropriate no-click explanation for screenshot 6.
+
+Make the summaries participate in a shared row layout:
+
+```tsx
+<div className="grid grid-cols-2 gap-x-8">
+  {/* Each column uses the same internal structure */}
+  <section className="flex flex-col">
+    <VisitorHeading />
+    <PagePreview />
+    <div className="mt-4 flex flex-1 flex-col gap-1">
+      <EvidenceLabel />
+      <EvidenceExplanation />
+      <div className="mt-auto pt-4">
+        <SummaryLink />
+      </div>
+    </div>
+  </section>
+</div>
+```
+
+- Preview height: `300–316px`.
+- Summary label: `16px/22px`, semibold.
+- Explanation: `14px/21px`.
+- Summary link: `15px/22px`, semibold.
+- Bottom padding: `20px`.
+- Preserve the vertical divider.
+
+This should reclaim roughly 110–140px of primary-card height on desktop.
+
+**My first impression should be: two perspectives, one store, one next action. Not two perspectives and a token benchmark.**
+
+---
+
+## 2. Your most important button looks like a secondary action
+
+**Screenshots: 1, 6, compared with 3 and 10 · Impact: Critical**
+
+### What's wrong
+
+`Review fixes (2)` is a 40px-high transparent button with a faint gray border and purple text, sitting at approximately x=977, y=624.
+
+Meanwhile:
+
+- `View matching runs` in screenshot 3 is a filled lavender button.
+- `Get Legible, $19/mo` in screenshot 10 is a filled lavender button.
+- The primary action that delivers the product's central promise is outlined.
+
+This creates an accidental hierarchy: paying for Legible and inspecting individual benchmark runs look more important than using Legible.
+
+The surrounding card also spends too much space on administrative labels:
+
+- Fix this first
+- Rank 1
+- Humans
+- Small Touch Targets
+- What the check says
+- Evidence
+- Page structure check
+- Small Touch Targets again
+
+It takes approximately 390px of vertical travel to get from the card's opening label to its button.
+
+### Exact fix
+
+Restructure the right-hand card as an action card, not a finding-detail panel.
+
+For screenshot 1, using its existing finding and count:
+
+> **Fix this first**　　　　　　　　　`People`
+>
+> **Increase small touch targets**
+>
+> 3 interactive elements are smaller than the size used by this check. Increase their tap areas.
+>
+> `Page structure check`
+>
+> **Review all fixes (2) →**
+
+Use the actual finding's recommendation. If recommendations are not structured separately, introduce a presentation-only title mapping for known finding types rather than generating new claims.
+
+Remove:
+
+- `Rank 1` — already communicated by “Fix this first.”
+- The `What the check says` heading.
+- The raw evidence value.
+- The bottom “No finding shared…” sentence.
+
+Move detailed evidence into Fixes.
+
+Use the same primary button component everywhere:
+
+```tsx
+className="
+  inline-flex h-11 w-full items-center justify-center gap-2
+  rounded-lg bg-[#B5A2FF] px-5
+  text-[15px] font-semibold text-[#11131B]
+  transition-colors duration-150
+  hover:bg-[#C4B5FF]
+  focus-visible:outline-2
+  focus-visible:outline-offset-4
+  focus-visible:outline-[#B5A2FF]
+"
+```
+
+Card specifications:
+
+- Padding: `24px`.
+- Eyebrow: `14px/20px`, medium, muted.
+- Action title: `24px/30px`, semibold.
+- Recommendation: `16px/24px`.
+- Source: `13px/20px`.
+- Button margin-top: `24px`.
+
+If there are additional ranked fixes available, put a compact list of their existing titles immediately beneath the primary recommendation, within the same card. Show up to two additional titles, linked to their actual findings, without inventing empty slots.
+
+**Give the recommendation the same visual authority you currently give the checkout button.**
+
+---
+
+## 3. The Fixes screen makes five findings feel like a large amount of work
+
+**Screenshots: 7, 8 · Impact: Critical**
+
+### What's wrong
+
+This is supposed to be the payoff screen. It currently looks like a generic issue tracker.
+
+In screenshot 8:
+
+- The selected row is approximately 159px tall.
+- Subsequent rows are approximately 135px tall.
+- The fifth finding is cut off at 900px viewport height.
+- The same title and recommendation are repeated on both sides.
+- `Choice Overload` appears twice, almost indistinguishably.
+- The selected row is a huge solid lavender-gray rectangle, approximately `#30344D`.
+
+In screenshot 7, there are only two findings, but the list/detail container extends to y=781. The left column becomes a blank slab.
+
+The underlying problem is that **the list is trying to be a detail view, and the detail view is repeating the list**.
+
+### Exact fix
+
+Turn this into a compact ranked navigator on the left and an actionable recommendation on the right.
+
+Change the desktop split from approximately 60/40 to **44/56**:
+
+```tsx
+<div className="
+  grid items-start overflow-hidden rounded-xl
+  border border-white/10
+  lg:grid-cols-[44%_56%]
+">
+```
+
+Each list row should contain:
+
+- Rank.
+- Finding title.
+- Audience badge.
+- Evidence source.
+- Actual location, if available.
+
+No recommendation paragraph in the list.
+
+Example using screenshot 8's actual data:
+
+```text
+1   Choice overload                         People
+    Page structure check · Section 2
+
+2   Small touch targets                     People
+    Page structure check
+
+3   Choice overload                         People
+    Page structure check · Section 0
+
+4   AI shoppers take the long way to checkout
+    Observed in 2 runs                   AI shoppers
+```
+
+Use:
+
+```tsx
+className="
+  relative grid min-h-[84px]
+  grid-cols-[24px_minmax(0,1fr)]
+  gap-3 border-b border-white/10
+  px-5 py-4
+"
+```
+
+- Title: `16px/22px`, semibold.
+- Metadata: `14px/20px`.
+- Rank: `16px`, tabular numerals.
+- Selected background: `bg-[#B5A2FF]/[0.075]`.
+- Selected left indicator: `3px`, solid lavender.
+- Hover: `bg-white/[0.035]`.
+- Avoid truncating the actual title; allow two lines if necessary.
+
+The right panel gets the full recommendation, reason, location, and evidence.
+
+Put the primary action there too:
+
+- `View on page →` when a valid location exists.
+- `View matching runs →` when run evidence exists.
+- Don't render either when the supporting linkage is missing.
+
+Let each panel size to its content rather than stretching the list into a large empty bordered area.
+
+At the provided width, all five DesignForge findings should be scannable without scrolling through a wall of recommendations.
+
+---
+
+## 4. You visually conflate predictions, structural checks, and observations
+
+**Screenshots: 1, 6, 7, 8 · Impact: Very high**
+
+### What's wrong
+
+This is the most consequential issue for a neuroscience-aware judge.
+
+On Overview, the orange eye, orange heading, orange heatmap, orange `Humans` badge, and orange `Page structure check` all live in the same semantic category.
+
+But they represent different things:
+
+- Foveacast is a prediction.
+- A structural check is a rule applied to page content.
+- A browser click is an observation from a benchmark run.
+
+In screenshot 1, the visual composition strongly suggests that the human gaze model identified the undersized touch targets.
+
+The evidence says otherwise.
+
+You eventually explain this in the bottom-right corner of screenshot 7 in small gray text. That is too late.
+
+### Exact fix
+
+Separate **who a fix is for** from **how the finding was produced**.
+
+Use two distinct visual systems:
+
+| Meaning | Treatment |
+|---|---|
+| People | Orange audience label, `#FF9C73` |
+| AI shoppers | Cyan audience label, `#66D2FF` |
+| Predicted gaze | Eye icon + explicit `Predicted gaze` |
+| Page structure check | Neutral ruler/scan icon + neutral label |
+| Recorded browser run | Cursor icon + `Observed in … runs` |
+| Successful run | Green check, `#4ADEA6` |
+| Failed run | Red cross, `#FB7185` |
+| Interactive action / selection | Lavender, `#B5A2FF` |
+
+A structural check should be neutral even if its audience is people.
+
+For example:
+
+```tsx
+<span className="inline-flex items-center gap-1.5 text-sm text-[#B9C2CF]">
+  <ScanLine className="size-4" />
+  Page structure check
+</span>
+```
+
+And separately:
+
+```tsx
+<span className="
+  rounded-md bg-[#FF9C73]/10 px-2 py-1
+  text-[13px] font-medium text-[#FF9C73]
+">
+  People
+</span>
+```
+
+Replace `Humans (predicted)` with:
+
+> **People**  
+> Predicted gaze · Foveacast
+
+And:
+
+> **AI shoppers**  
+> Recorded browser clicks
+
+This removes the slightly awkward implication that the humans themselves are predicted.
+
+**The interface should make the provenance of evidence obvious before the user reads a disclaimer.**
+
+---
+
+## 5. Page view uses 367px of the screen before showing me the page
+
+**Screenshots: 3, 4, 5 · Impact: Very high**
+
+### What's wrong
+
+At a 900px-tall viewport:
+
+- Global navigation ends at y=72.
+- Main content begins around y=108.
+- Page title and subtitle extend to y=203.
+- Viewer toolbar begins at y=234.
+- Visitor column headings end at y=367.
+- The viewer ends at y=848.
+
+That leaves roughly **481px of actual page comparison**.
+
+In other words, almost half the screen is consumed before the main interaction becomes visible.
+
+This is particularly painful in screenshot 4. The product is asking me to inspect a 22,817px-tall page through a relatively short letterbox.
+
+The toolbar also has an enormous flexible `Jump to a section` field — approximately 800px — without a clearly visible input boundary. Its dropdown chevron is so far from its label that it looks unrelated.
+
+### Exact fix
+
+Give Page view a dedicated inspection layout. It does not need to repeat the full marketing-style header used on Overview.
+
+Recommended vertical allocation:
+
+| Element | Proposed height |
+|---|---:|
+| Global navigation | 64px |
+| Page heading and store URL | 68px |
+| Viewer toolbar | 52px |
+| Visitor headers | 60px |
+| Viewer footer | 40px |
+| Bottom clearance | 16px |
+
+That leaves approximately 600px for the page itself at this viewport.
+
+Use:
+
+```tsx
+<main className="flex h-[calc(100dvh-64px)] flex-col">
+  <header className="flex h-[68px] shrink-0 items-center justify-between">
+    {/* Compact title and store domain */}
+  </header>
+
+  <section className="
+    mb-4 grid min-h-0 flex-1
+    grid-rows-[52px_60px_minmax(0,1fr)_40px]
+    overflow-hidden rounded-xl
+    border border-white/10
+  ">
+    {/* Toolbar, headings, viewer, footer */}
+  </section>
+</main>
+```
+
+Title:
+
+> **Compare your page**
+
+Use `26px/32px`. Move the domain to the right. The visitor headers already explain the comparison, so remove the redundant introductory paragraph.
+
+Toolbar order:
+
+```text
+[ Jump to section ⌄ ]  [ Browser clicks ⌄ ]  [ Fixes ⌄ ]      [ Fit width | Inspect ]
+```
+
+- Section selector: `240–300px`.
+- Other controls: content width.
+- Control height: `36px`, with sufficient surrounding space.
+- Gap: `8px`.
+- All three selectors use the same border, background, padding, and chevron placement.
+
+Give `Inspect` an actual icon, such as a magnifying glass, and a tooltip explaining what it does.
+
+The inspection surface should feel like a purpose-built tool, not a card embedded in a dashboard.
+
+---
+
+## 6. The page map is too abstract to be useful on the page that needs it most
+
+**Screenshots: 3, 4, 5 · Impact: High**
+
+### What's wrong
+
+Screenshot 4 is the stress test, and the page map fails it.
+
+The rail is approximately 80px wide, with a 54px-wide dark strip containing:
+
+- Thin horizontal lines.
+- Small lavender squares.
+- A green dot.
+- A tiny lavender viewport rectangle at the top.
+
+There is no visible relationship between those marks and the actual content of the page. I cannot tell whether a lavender square represents a fix, a section, a click, or something selected.
+
+A miniature scrollbar is not a page map.
+
+### Exact fix
+
+Replace the near-empty rail with a **real thumbnail minimap of the existing store capture**.
+
+Use the captured page image already being displayed:
+
+```tsx
+<div className="relative h-full w-[88px] overflow-hidden bg-[#10151D]">
+  <img
+    src={pageCapture}
+    alt=""
+    className="absolute inset-0 h-full w-full object-fill opacity-50"
+  />
+
+  <ViewportIndicator />
+  <RecordedMarkers />
+</div>
+```
+
+The thumbnail is intentionally compressed vertically; it provides visual landmarks, not readable content. If the page capture is already tiled, use the corresponding downsampled representation rather than decoding another giant full-resolution image.
+
+Overlay:
+
+- A translucent lavender viewport rectangle with a `1.5px` border.
+- Dark scrims above and below the visible region.
+- Fix markers on the left edge.
+- Browser-click markers on the right edge.
+- A larger invisible hit area for small markers.
+
+Use different marker **shapes** as well as colors:
+
+- Diamond: fix.
+- Circle: recorded click.
+- Rectangle: visible region.
+
+On hover or keyboard focus, show the actual recorded section or finding label.
+
+Navigation should operate entirely on actual capture coordinates:
+
+```ts
+const viewportTop = scrollY / captureHeight;
+const viewportHeight = visibleCaptureHeight / captureHeight;
+```
+
+Clamp positioning when the viewport is near the bottom. If the visual indicator becomes very small, increase its invisible interaction target rather than exaggerating the visible portion of the page.
+
+Clicking the map should move both visitor panes to the same capture position.
+
+For a long page, this is one of the highest-return ways to make Legible feel deliberately engineered.
+
+---
+
+## 7. The product treats different missing-data states as variations of the same broken screen
+
+**Screenshots: 5, 6, 7 · Impact: High**
+
+### What's wrong
+
+These are three genuinely different situations:
+
+- Screenshot 5: clicks happened, but their locations cannot be placed.
+- Screenshot 6: the agents didn't click on the page.
+- Screenshot 7: a finding exists, but no specific location was recorded.
+
+The interface doesn't establish a consistent vocabulary or visual pattern for them.
+
+Screenshot 5 is the worst. Two controls appear disabled, a large message obscures the top of the captured storefront, and the bottom-right legend still advertises three categories of click markers that aren't visible.
+
+It looks as if the feature failed to load.
+
+Screenshot 7 similarly gives a missing location its own full `Where` section, which gives absence more visual importance than evidence.
+
+### Exact fix
+
+Create state-specific render paths rather than conditionally inserting explanatory paragraphs into the normal layout.
+
+| State | Display | Remove |
+|---|---|---|
+| Clicks with valid coordinates | Recorded click annotations | Nothing |
+| Clicks without valid coordinates | `Clicks recorded · Positions unavailable` and `View recorded steps →` | Click-jump selector, map click markers, click legend |
+| No page clicks | `No browser clicks on this page` and the verified run explanation | Click-jump selector and click legend |
+| Fix without location | `Location not recorded` as muted metadata | Empty `Where` section and location action |
+| No shared findings | Existing `Both (0)` filter count | Repeated no-shared-findings paragraph |
+
+For screenshot 5, put the unavailable-position message in the AI column header or a dedicated strip **above** the screenshot, not over it.
+
+```tsx
+<div className="
+  flex min-h-12 items-center justify-between gap-4
+  border-b border-sky-300/15
+  bg-sky-300/[0.06] px-4 py-2
+">
+```
+
+Use a neutral information icon rather than a warning triangle. The underlying runs are still usable.
+
+Do not display a disabled `Show fixes` selector if no location-linked fixes are available. If fixes exist but cannot be placed, expose a direct link to the ranked list instead.
+
+An unavailable coordinate is a limitation of the evidence, not an empty storefront.
+
+---
+
+## 8. The click popover hides the very thing I am trying to understand
+
+**Screenshot: 3 · Impact: High**
+
+### What's wrong
+
+The popover occupies approximately x=698–1017 and y=500–700.
+
+It obscures the first pricing plan's text, a substantial portion of the second plan, and the selected click's own annotation label.
+
+There are also too many competing annotation treatments:
+
+- Green button outlines.
+- Dark green-outlined floating labels.
+- Checkboxes.
+- Multipliers.
+- A popover check icon.
+- The bottom legend.
+
+The large blurred black shadow under the popover makes it feel like a generic component-library dropdown sitting on top of a screenshot, rather than part of a calibrated inspection tool.
+
+The content is repetitive:
+
+> Observed in 2 runs  
+> 2 clicks on successful runs  
+> 0 clicks on failed runs
+
+These are different quantities, but the current presentation makes the distinction harder to parse.
+
+### Exact fix
+
+Reduce the annotation itself to:
+
+```text
+✓ Buy Now ×2
+```
+
+Use only one outline per target, with one compact label.
+
+- Outline: `2px solid #4ADEA6`.
+- Label height: `24px`.
+- Label font: `12px/16px`, semibold.
+- Selected target: `3px` outline plus a subtle outer contrast ring.
+- Unselected annotations: reduce prominence while the popover is open.
+
+Popover:
+
+```tsx
+className="
+  w-[272px] rounded-xl
+  border border-white/15
+  bg-[#1D2532] p-4
+  shadow-[0_8px_24px_rgba(0,0,0,0.28)]
+"
+```
+
+Use collision-aware positioning that avoids the target label and stays inside the viewer. Prefer an available side or above-target location with a `12px` offset.
+
+Content using screenshot 3:
+
+> **Buy Now**
+>
+> Observed in 2 runs
+>
+> Clicks in successful runs　　 **2**  
+> Clicks in failed runs　　　　 **0**
+>
+> **View matching runs →**
+
+Use `tabular-nums` for the values and a two-column layout.
+
+Do not convert those into a success percentage: the data describes clicks associated with run outcomes, not the causal effectiveness of that button.
+
+Animate the popover with `opacity` and a `4px` translation over `140ms`. Respect reduced-motion preferences. Escape closes it and returns focus to the annotation.
+
+---
+
+## 9. The regional prediction charts look like unfinished debugging output
+
+**Screenshot: 2 · Impact: High, particularly with the neuroscience judges**
+
+### What's wrong
+
+The expanded area has several problems at once:
+
+- Approximately 440px of unused horizontal space on the right.
+- Repeated orange line charts with almost no visible scale.
+- Only a zero label is visible on each vertical axis.
+- No visible horizontal-axis context in the captured portion.
+- Region names in inconsistent scientific shorthand.
+- Dense methodology text immediately above the charts.
+- A long uninterrupted stack of thin lines and dividers.
+
+The lines look visually similar enough that a judge could mistake them for decorative placeholder charts.
+
+Worse, the layout makes it hard to determine what the lines actually mean.
+
+### Exact fix
+
+Move the disclosure out of the left-hand comparison card. Make it a separate **full-width section below the entire Overview grid**.
+
+```tsx
+<section className="col-span-full rounded-xl border border-white/10">
+  <RegionalPredictionDisclosure />
+</section>
+```
+
+Collapsed label:
+
+> **Explore predicted brain-region activity**  
+> TRIBE v2 · Model predictions, not brain measurements
+
+Expanded structure:
+
+- Header and concise explanation.
+- Charts.
+- `How these predictions were generated` disclosure containing the stimulus and processing details.
+
+At desktop width, use a two-column small-multiples grid:
+
+```tsx
+<div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
+```
+
+Each chart:
+
+- Plot height: `136–156px`.
+- Title: `15px/22px`, semibold.
+- Anatomical abbreviation: muted secondary text.
+- Line: `2px`, orange.
+- Zero baseline: `1px`, higher contrast than the grid.
+- Other gridlines: `white/8`.
+- Actual data-derived vertical tick values.
+- Horizontal labels derived from the real scroll or stimulus timeline.
+- A shared scale where appropriate for the standardized data.
+
+Keep the scientific caveat visible:
+
+> Model-predicted activity for an average viewer, standardized within this scroll. These are not brain measurements.
+
+If the source provides a common timeline, add a synchronized vertical cursor across the charts on hover or keyboard inspection.
+
+Do **not** add interpretations such as:
+
+- “Attention increased.”
+- “Decision-making peaked.”
+- “The viewer became frustrated.”
+- “Purchase intent dropped.”
+
+The supplied regional predictions do not, on their own, establish those conclusions.
+
+Also, retain `Stimulus` information, but clarify whether “no text” means no separate text input to the model, if that is what the pipeline actually does. As written, it sounds like the visible web page contained no text.
+
+---
+
+## 10. Agent runs is a spreadsheet with decorations, and the interesting part starts below the fold
+
+**Screenshot: 9 · Impact: Medium–high**
+
+### What's wrong
+
+The page opens with a table approximately 1,296px wide and 327px tall.
+
+Every Browser bar is full width and gray. Every MCP bar is shorter and cyan. The meaning of the comparison scale is not explained.
+
+The visual presentation also creates a semantic problem: elsewhere cyan means AI shoppers, but here it appears to mean MCP, even though Browser runs are also AI shopper runs.
+
+Then there are two disclosure links sitting alone in approximately 140px of vertical space.
+
+`Run history` doesn't appear until y=717. I can see one row and almost none of the actual execution trace.
+
+For a screen called Agent runs, the agents' actions are barely visible.
+
+### Exact fix
+
+Lead with the evidence a merchant can understand:
+
+```text
+Browser                         MCP
+4 of 4 runs succeeded           4 of 4 runs succeeded
+```
+
+Use actual data for the selected store. Make the technical comparison secondary.
+
+Restructure the table into a compact comparison:
+
+| Metric | Browser | MCP |
+|---|---:|---:|
+| Successful runs | 4 of 4 | 4 of 4 |
+| Median time | 11.85s | 8.66s |
+| Median turns | 3.5 | 2.0 |
+| Mean tokens per run | 51,750 | 10,811 |
+| Total cost | $0.1082 | $0.0445 |
+
+These are the values shown in screenshot 9.
+
+- Row height: `40–44px`.
+- Header: `44px`.
+- Numbers: `15px`, semibold, `tabular-nums`.
+- Remove the bars, or use a single explicitly explained shared comparison graphic per metric.
+- Keep both channel names neutral; use cyan for the broader AI shopper category.
+
+Combine `Across all stores` and `Benchmark details` into one secondary action row directly underneath:
+
+```tsx
+<div className="flex min-h-12 items-center gap-6 border-t border-white/10">
+```
+
+Move the model identifier from its floating position at the right of the page subtitle into Benchmark details.
+
+Aim to bring `Run history` up to approximately y=550–590.
+
+The actual run detail should prioritize:
+
+1. Task.
+2. Recorded outcome.
+3. Ordered recorded steps.
+4. Checkout link, if returned.
+5. Token and cost details.
+
+Use an ordered trace with real recorded events, not a synthetic sequence assembled from the expected task.
+
+---
+
+## 11. The Agent-ready screen confuses the thing I already have with the thing you want me to buy
+
+**Screenshot: 10 · Impact: Medium–high**
+
+### What's wrong
+
+The left panel tells me:
+
+> Your store's MCP URL
+
+It gives me an endpoint and a copy button.
+
+The right panel tells me:
+
+> Get Legible  
+> Weekly scans of your store for people and AI shoppers, and your store's MCP.
+
+So do I already have an MCP endpoint, or am I paying to obtain one?
+
+I also see:
+
+- `Get Legible, $19/mo`
+- `Open checkout on Whop`
+- `Checkout by Whop.`
+
+Three checkout-related elements stacked beneath the same price.
+
+Meanwhile, the actual evidence that the endpoint returned checkout links is pushed below the commercial card. The left panel's tool names are rendered as cyan monospace text, which makes them look like clickable links even though their apparent purpose is documentation.
+
+### Exact fix
+
+Rename the page heading:
+
+> **Connect your store to AI shoppers**
+
+Subtitle:
+
+> AI shoppers can request product information and checkout links. The buyer completes payment.
+
+Use that only to the extent supported by the implemented endpoint.
+
+Organize the page as:
+
+1. Current endpoint and its actual availability.
+2. Recorded checkout-link results.
+3. Subscription offer.
+
+If you retain the two-column layout, keep the subscription card on the right, but give it less visual weight than endpoint status until the user understands the functionality.
+
+Add a truthful endpoint status based on existing configuration:
+
+- Demo endpoint, if it is a demo.
+- Active endpoint, if formally verified active.
+- Preview, if that is what it is.
+- No invented green `Connected` badge.
+
+Use plain-language tool labels with technical identifiers secondary:
+
+```text
+Find products
+search_products
+
+Create a checkout link
+create_checkout_link
+```
+
+Monospace identifiers: `13px`, muted gray, not cyan.
+
+Commercial card:
+
+> **Legible subscription**  
+> [Verified subscription inclusions]  
+> **$19 / month**  
+> **Subscribe with Whop →**
+
+Use the real configured price. Remove the duplicate visible external checkout link from the main card if the embedded flow works; retain it as a fallback inside the modal.
+
+And establish precisely what changes after subscribing. If that distinction is not implemented, don't paper over it with persuasive copy.
+
+---
+
+## 12. The checkout modal feels like a modal containing another modal
+
+**Screenshots: 10, 11 · Impact: Medium**
+
+### What's wrong
+
+The modal is approximately 560px wide and 810px high.
+
+Before I reach the email field, I have seen:
+
+- Get Legible.
+- $19 / month.
+- Momentum Labs.
+- Details.
+- Subscribe to Legible.
+- A product description.
+- $19.00.
+- Per month.
+
+The payment form starts around y=369.
+
+There is also a permanent 65px footer containing an external checkout link, consuming useful vertical space.
+
+The visual switch from Legible's blue-gray surface (`#1C2431`) to the embedded near-black payment section (`#101010`) creates another visible nested-container boundary.
+
+Most importantly, **Momentum Labs appears without explanation**. I clicked on Legible, and now a different merchant name is asking for my card.
+
+That is a trust issue, not just a visual issue.
+
+### Exact fix
+
+Do not try to override the payment provider's internal styling or hide required merchant information.
+
+Simplify everything Legible controls around the real embed.
+
+Outer modal:
+
+```tsx
+className="
+  flex max-h-[92dvh] w-[560px]
+  max-w-[calc(100vw-32px)] flex-col
+  overflow-hidden rounded-2xl
+  border border-white/10 bg-[#171C25]
+  shadow-[0_24px_80px_rgba(0,0,0,0.45)]
+"
+```
+
+- Header height: `56px`.
+- Header text: `Checkout`, `18px/24px`.
+- Close button: `40 × 40px` hit area.
+- Remove the outer price repetition.
+- Use the embed's own product and price presentation.
+- Reduce outer horizontal padding to `16px`, if supported by the integration.
+- Keep the payment region independently scrollable if required.
+- Move the external checkout fallback into a compact secondary footer or the provider's load-error state.
+
+If Momentum Labs is the verified merchant for Legible, make the relationship clear before the transition, using the actual merchant identity. If the provider supports configuring a correct customer-facing merchant name, configure it.
+
+Add:
+
+- Focus trapping.
+- Escape-to-dismiss where the payment flow permits it.
+- Focus restoration.
+- Body scroll locking.
+- An actual loading state for the embed.
+- A genuine failure fallback, rather than an indefinitely blank iframe.
+
+I would not penalize you for using a real third-party checkout. I would penalize you for failing to manage the transition into it.
+
+---
+
+# C. Wording, honesty, and anything that looks invented
+
+**This section matters more than polishing the chart colors.** A neuroscience judge discovering an unsupported claim may stop trusting the rest of the product.
+
+I have screenshots, not the underlying JSON, benchmark logs, model configuration, or exact scientific wording specification. I can identify visible overclaims and suspicious presentation, but I cannot certify that a particular stored value is fabricated.
+
+## C1. Visible wording I would change before submission
+
+| Screenshot | Current wording | Problem | Replacement |
+|---|---|---|---|
+| 3, 4, 5 | “How each visitor sees your page” | Implies knowledge of actual people and their perception. Browser clicks also aren't a measurement of AI perception. | **“Compare predicted gaze and AI shopper clicks”** |
+| 1, 3–6 | “Humans (predicted)” | The gaze is predicted, not the humans. | **“People”** with `Predicted gaze · Foveacast` immediately underneath. |
+| 1, 6, 7, 8 | “44×44px minimum recommended by WCAG” | Misstates the accessibility standard. WCAG 2.2's AA target-size criterion is 24×24 CSS pixels, subject to exceptions; 44×44 is associated with the enhanced AAA criterion, also with exceptions. | **“These interactive elements are smaller than the target size used by this check.”** If the threshold is provided in the source data, show it accurately and identify the appropriate criterion. |
+| 1, 6, 7, 8 | “This makes them hard to tap on mobile.” | States an experienced usability outcome as fact. The check measures size. | **“Smaller targets can be harder to tap on mobile.”** |
+| 8 | “Research shows more than 5-6 options causes decision paralysis.” | Unsupported numerical threshold and universal causal claim. Choice overload is context-dependent. | **“Displaying many choices together can make comparison harder. Consider grouping related options or highlighting their differences.”** |
+| 8 | “Section 'Section 2' has 76 interactive elements.” | Redundant, generated-sounding language. Also risks equating interactive elements with distinct choices. | **“The page structure check found 76 interactive elements in Section 2.”** |
+| 7 | “Microcopy Blindness” | Sounds like a measured behavioral or perceptual diagnosis. A gaze prediction alone does not prove someone overlooked or misunderstood text. | Use the recommendation as the title: **“Make action labels more specific.”** |
+| 8 | “Choice Overload” | Presents a psychological outcome as if it occurred. | **“Simplify plan comparison”** or the existing recommendation's action, with the structural evidence underneath. |
+| 6 | “They read the page and opened the plan page directly.” | “Read” can imply comprehension or an observed action not established by a page load. | **“Browser runs opened the plan page directly without clicking on this page.”** Only if the trace confirms that sequence. |
+| 1, 6, 7 | “No finding shared by humans and agents on this page yet.” | Suggests human participants supplied findings and that more observations are forthcoming. | Remove it. If needed: **“No fixes apply to both groups.”** |
+| 10 | “They never pay.” | A sweeping statement about AI shoppers in general. | **“This integration returns checkout links; it does not complete payments.”** |
+| 11 | “See your store the way humans and AI shoppers do” | The embedded product description overstates both types of evidence. | If configurable: **“Compare predicted gaze with AI shopper benchmark runs.”** |
+
+### The WCAG claim is especially damaging
+
+This isn't merely a wording preference. It's a technically checkable standards claim that an experienced accessibility-conscious judge could immediately challenge.
+
+Also, handle singularization properly. Screenshot 8 says:
+
+> 1 interactive elements are smaller…
+
+That is a visible templating bug in a ranked recommendation.
+
+Use `Intl.PluralRules` or a straightforward pluralization helper for every count-dependent sentence.
+
+---
+
+## C2. Evidence that looks like an internal experiment rather than a trustworthy product
+
+### Raw snake_case evidence
+
+**Screenshots: 1, 6, 7, 8**
+
+```text
+undersized_elements=3
+interactive_count=76
+price_elements=8
+```
+
+This looks like a JSON dump accidentally exposed to the UI.
+
+Render the same underlying data in human-readable form:
+
+| Existing technical value | Presentation |
+|---|---|
+| `undersized_elements=3` | 3 undersized interactive elements |
+| `interactive_count=76` | 76 interactive elements |
+| `price_elements=8` | 8 price elements |
+
+Do not silently turn `price_elements` into “8 confusing prices.” The latter is an interpretation that the count does not establish.
+
+Keep the original raw key/value available inside technical details if useful.
+
+### Section 0
+
+**Screenshots: 7, 8**
+
+`Section 0` looks like a zero-indexed array leaking into the interface.
+
+Prefer an existing captured section heading if present. If there is no recorded heading, use the supplied section identifier consistently and label it as such. Do not invent a section title or change the numbering without knowing the indexing convention and updating all references consistently.
+
+### Rank and severity
+
+**Screenshots: 7, 8**
+
+The screen repeatedly announces ranks and `Severity: warning`, but I cannot see why one recommendation outranks another.
+
+Expose a `How fixes are ranked` disclosure using the actual ranking logic if it exists.
+
+Do not add invented confidence scores, priority scores, or impact percentages to make the ranking feel more scientific.
+
+---
+
+## C3. Numbers and claims I would explicitly audit against the JSON
+
+These are **not allegations of fabrication**. They are the places I would check before presenting to judges.
+
+| Data | Screenshots | What needs verification |
+|---|---|---|
+| `claude-sonnet-5-5` | 9 | Confirm that this is the exact recorded model identifier, not an improvised model name, internal placeholder, or incorrectly formatted alias. |
+| 51,750 vs. 10,811 tokens | 1, 2, 9 | Same store, selected runs, mean calculation, and token accounting definition. |
+| 3.5 vs. 2.0 median turns | 1, 9 | Ensure aggregation is correct. Fractional medians are legitimate; inconsistent formatting is the visible problem. |
+| $0.1082 vs. $0.0445 | 9 | Verify pricing source and whether costs are measured or estimated. Label estimates accordingly. |
+| `4 of 4`, `6 of 6`, `2 of 2` | 1, 6, 9, 10 | Make denominators explicit: store-wide, channel-specific, or task-specific. |
+| `Observed in 2 runs` and click counts | 3 | Ensure distinct runs and total clicks are independently computed; one run may contain multiple clicks. |
+| Smooth TRIBE lines | 2 | Ensure each plotted point is sourced from the model output, with no aesthetically generated intermediate values presented as observations. |
+| `$19/month` | 10, 11 | Ensure the displayed plan follows the real Whop configuration. |
+| “Weekly scans” | 10 | Confirm that the scheduled-scanning service is actually provided or clearly described as a future offering. |
+| Published MCP endpoint | 10 | Confirm that the endpoint, tool availability, and catalog scope match the claims. |
+
+### One subtle honesty issue: the heatmap itself
+
+In screenshots 1 and 3, there is a conspicuous bright streak near the bottom of the page capture. In screenshot 6, there is a strong vertical band.
+
+They may be entirely legitimate model outputs. Nevertheless, inspect the overlay-to-capture transform carefully:
+
+- Source image dimensions.
+- Crop offsets.
+- Scroll offsets.
+- Aspect-ratio scaling.
+- Edge padding.
+- Normalization.
+- Whether the visualization is composited before or after cropping.
+
+A visibly misregistered heatmap will undermine the entire scientific proposition, even if the prediction data underneath is correct.
+
+And do not independently normalize every viewport crop just to make it look more dramatic. That would make intensity visually incomparable as the user scrolls.
+
+---
+
+# D. The signature moment: **“Compare this spot”**
+
+If I could assign the team one feature with less than an hour remaining, it would be this.
+
+Not an animated brain. Not a score. Not another chart.
+
+**When I select an actual AI shopper click, show me the exact corresponding location on the predicted-gaze view at the same time.**
+
+Right now, you have two adjacent screenshots. Make them feel like one instrument.
+
+## What the judge experiences
+
+On GlowUp Fitness, I select one of the recorded `Buy Now` annotations.
+
+Immediately:
+
+1. The selected button receives a precise green outline in the AI shopper pane.
+2. The exact corresponding rectangle is outlined on the predicted-gaze pane in orange.
+3. Everything outside the selected region dims slightly in both panes.
+4. A synchronized, subtle focus animation connects the two selections visually.
+5. A compact evidence strip appears beneath the comparison.
+
+Using the click evidence already visible in screenshot 3:
+
+```text
+┌────────────────────────────────┬────────────────────────────────┐
+│  👁  People                    │  ↖  AI shoppers                │
+│  Predicted gaze               │  Recorded browser clicks       │
+│                                │                                │
+│      [ Existing heatmap ]      │      [ Existing capture ]      │
+│                                │                                │
+│   ╭──────────────────────╮     │   ╭──────────────────────╮     │
+│   │       Buy Now        │     │   │       Buy Now        │     │
+│   ╰──────────────────────╯     │   ╰──────────────────────╯     │
+│       Orange outline           │       Green outline            │
+├────────────────────────────────┴────────────────────────────────┤
+│ Buy Now                                      View matching runs →│
+│ Predicted gaze at this location  ·  Clicked in 2 recorded runs   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+The existing prediction disclaimer remains visible.
+
+The first time the judge interacts with this, the product's differentiator becomes self-evident.
+
+### Critical scientific constraint
+
+The orange outline identifies **the corresponding location**, not a detected human fixation.
+
+Do not label it:
+
+- “Humans missed this.”
+- “Low human attention.”
+- “AI found what humans couldn't.”
+- “Only AI noticed this button.”
+- “Attention mismatch.”
+
+Those conclusions would require additional justified analysis.
+
+You don't need those claims. The spatial comparison itself is the experience.
+
+## How to implement it in under an hour
+
+You already appear to have:
+
+- Two aligned capture panes.
+- Browser click coordinates.
+- Click target bounds or equivalent rendered annotation geometry.
+- A heatmap overlay.
+- Selected-click state.
+- Matching-run navigation.
+
+Reuse the same normalized target rectangle in both panes. Do not try to infer a second rectangle from the heatmap.
+
+Assuming the existing annotation geometry is expressed in source-capture coordinates, the shared presentation helper can be as simple as:
+
+```tsx
+type CaptureRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+type CaptureSize = {
+  width: number;
+  height: number;
+};
+
+function getRelativeRect(
+  rect: CaptureRect,
+  capture: CaptureSize,
+): React.CSSProperties {
+  return {
+    left: `${(rect.x / capture.width) * 100}%`,
+    top: `${(rect.y / capture.height) * 100}%`,
+    width: `${(rect.width / capture.width) * 100}%`,
+    height: `${(rect.height / capture.height) * 100}%`,
+  };
+}
+```
+
+The rectangle must be positioned relative to the same full-capture coordinate plane as the rendered image. If the current viewer already transforms coordinates for cropped or zoomed captures, reuse that transform instead.
+
+```tsx
+function ComparisonSpotlight({
+  rect,
+  capture,
+  side,
+}: {
+  rect: CaptureRect;
+  capture: CaptureSize;
+  side: "people" | "agent";
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      style={getRelativeRect(rect, capture)}
+      className={[
+        "pointer-events-none absolute z-10 rounded-md",
+        "outline-2 outline-offset-2",
+        "shadow-[0_0_0_9999px_rgba(5,9,16,0.22)]",
+        "motion-safe:animate-spotlight-in",
+        side === "people"
+          ? "outline-[#FF9C73]"
+          : "outline-[#4ADEA6]",
+      ].join(" ")}
+    />
+  );
+}
+```
+
+Tailwind CSS v4:
+
+```css
+@theme {
+  --animate-spotlight-in:
+    spotlight-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes spotlight-in {
+    from {
+      opacity: 0;
+      transform: scale(1.04);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+```
+
+Render it only when the click has verified position data and the captures share the same coordinate system. Clip the shadow to each pane's viewer viewport.
+
+If selected annotations already have an outline, replace that outline during comparison rather than stacking another on top of it.
+
+For reduced-motion users, show the final state immediately.
+
+### Time budget
+
+| Work | Estimated time |
+|---|---:|
+| Reuse existing selected-click and rectangle state | 5 min |
+| Render corresponding highlight in the human pane | 10 min |
+| Add synchronized spotlight styling | 10 min |
+| Replace obstructive popover with compact evidence strip | 15 min |
+| Test scrolling, zoom, dismissal, and missing coordinates | 15 min |
+| **Total** | **55 min** |
+
+This estimate assumes the two panes already share a reliable coordinate mapping, as the screenshots suggest.
+
+If you have time for one additional flourish, make this interaction accessible from the Overview preview as well. An existing recorded click can open Page view with that same target selected. Preserve the selection using a real annotation identifier, not a hardcoded store-specific example.
+
+---
+
+# What I would actually ship before judging
+
+If the deadline is close, I would not distribute effort evenly across these twelve issues.
+
+| Priority | Change | Reason |
+|---|---|---|
+| **P0** | Remove unsupported scientific, behavioral, and WCAG claims | Prevent a credibility failure. |
+| **P0** | Remove token metrics from Overview | Make the story understandable immediately. |
+| **P0** | Make Review fixes the primary CTA | Establish the intended next action. |
+| **P0** | Implement Compare this spot | Give the judge something memorable to interact with. |
+| **P1** | Compact the Fixes navigator | Make the payoff feel usable. |
+| **P1** | Reclaim vertical space in Page view | Make the core feature feel like a real inspection tool. |
+| **P1** | Distinguish evidence types and missing-data states | Make the experience trustworthy across stores. |
+| **P2** | Improve the minimap and TRIBE layout | Reward deeper exploration. |
+| **P2** | Refine Agent runs and checkout | Polish the secondary journey. |
+
+And I would **not** spend the remaining time introducing gradients, glassmorphism, glowing borders, a different font, decorative illustrations, a custom cursor, or an invented overall store score.
+
+Your problem isn't that the dashboard needs more visual personality. It's that its strongest interaction hasn't been promoted into the central experience.
+
+**The winning demo is not “we ran several sophisticated models against your storefront.” It's “select this button, compare the predicted gaze at its location with what AI shoppers actually did, then open the ranked list of changes.”**
+
+That is the product I would remember after judging a hundred dashboards.

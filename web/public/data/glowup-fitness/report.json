@@ -119,7 +119,6 @@
  "human": {
   "has_scan": true,
   "scanned_at": "2026-12-12T07:49:08.590742+00:00",
-  "gaze_caption": "Predicted gaze (Foveacast)",
   "tribe": {
    "seconds": [
     5.0,
@@ -692,9 +691,9 @@
  "fixes": [
   {
    "id": "s0:other",
-   "title": "Small Touch Targets",
+   "title": "Small tap targets",
    "fix": "",
-   "detail": "3 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+   "detail": "3 interactive elements are smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -702,7 +701,7 @@
    "bbox": null,
    "evidence": {
     "human": [
-     "Page structure check: Small Touch Targets (undersized_elements=3)"
+     "Page structure check: Small tap targets (3 undersized elements)"
     ]
    },
    "claims": [
@@ -711,13 +710,14 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": ""
   },
   {
    "id": "s1:cta_unclear",
-   "title": "Microcopy Blindness",
+   "title": "Small text near the buy button",
    "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
-   "detail": "Small text near the CTA (like 'cancel anytime' or 'free shipping') receives no visual attention. This reassurance text may be too small or low-contrast to read. Increase size or add visual emphasis.",
+   "detail": "Predicted gaze (Foveacast) barely reaches the small text near the buy button, such as 'cancel anytime'. It may be too small or low-contrast to read. Increase its size or contrast.",
    "affects": "Humans",
    "severity": "info",
    "priority": 20,
@@ -730,7 +730,7 @@
    },
    "evidence": {
     "human": [
-     "Predicted gaze: Microcopy Blindness (small_elements=1, 3s_mean=0.0346)"
+     "Predicted gaze: Small text near the buy button (1 small element, mean predicted gaze 0.035 over the first 3 seconds)"
     ]
    },
    "claims": [
@@ -739,11 +739,12 @@
    "sources": [
     "foveacast"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": "Top of the page"
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No finding shared by humans and agents on this page yet.",
+ "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_sB4o2dIUETeHb",

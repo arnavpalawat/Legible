@@ -8,10 +8,11 @@ export default function PageView() {
   if (!report || report.store.slug !== slug) return null;
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0">
       <ScreenHeader
-        title="How each visitor sees your page"
-        subtitle="Compare predicted gaze (Foveacast) with where AI shoppers clicked in browser runs."
+        compact
+        title="Your page, side by side"
+        subtitle="Predicted gaze (Foveacast) on the left. Where AI shoppers clicked in browser runs on the right."
       />
 
       <PairedViewer key={slug} report={report} />

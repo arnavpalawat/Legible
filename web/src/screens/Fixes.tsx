@@ -14,6 +14,7 @@ import {
   Icon,
   ScreenHeader,
   SideLabel,
+  sourceTone,
   cx,
   useReducedMotion,
 } from "../components/ui";
@@ -104,66 +105,13 @@ function SourceLabels({ fix }: { fix: Fix }) {
         return Array.from(prefixes).map((prefix) => (
           <span
             key={`${side}:${prefix}`}
-            className={cx(
-              "text-annot font-[600]",
-              side === "human" ? "text-human" : "text-shopper",
-            )}
+            className={cx("text-annot font-[600]", sourceTone(prefix, side))}
           >
             {prefix}
           </span>
         ));
       })}
     </>
-  );
-}
-
-function RowSummary({ fix, selected }: { fix: Fix; selected: boolean }) {
-  const hasAction = Boolean(fix.fix.trim());
-  const fullText = hasAction ? fix.fix : fix.detail;
-  const preview = hasAction
-    ? fix.fix
-    : fix.detail.split(/(?<=[.!?])\s+/, 1)[0];
-
-  if (!fullText) return null;
-
-  const checkLabel = !hasAction && (
-    <span className="font-[600]">What the check says: </span>
-  );
-
-  return (
-    <span
-      className={cx(
-        "relative mt-1 grid text-body text-ink-2 [overflow-wrap:anywhere]",
-        "motion-safe:transition-[grid-template-rows] motion-safe:duration-[180ms] motion-safe:ease-expand",
-        selected
-          ? "grid-rows-[minmax(1lh,1fr)]"
-          : "grid-rows-[minmax(1lh,0fr)]",
-      )}
-    >
-      {/* Keep the natural height available throughout the closing transition. */}
-      <span
-        aria-hidden={!selected}
-        className={cx(
-          "min-h-0 overflow-hidden whitespace-pre-wrap",
-          "motion-safe:transition-[visibility] motion-safe:duration-0",
-          !selected && "invisible motion-safe:delay-[180ms]",
-        )}
-      >
-        {checkLabel}
-        {fullText}
-      </span>
-      <span
-        aria-hidden={selected}
-        className={cx(
-          "absolute inset-x-0 top-0 line-clamp-1",
-          "motion-safe:transition-[visibility] motion-safe:duration-0",
-          selected ? "invisible" : "motion-safe:delay-[180ms]",
-        )}
-      >
-        {checkLabel}
-        {preview}
-      </span>
-    </span>
   );
 }
 
@@ -234,7 +182,7 @@ function FixList({
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cx(
                 "relative grid w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)] gap-2",
-                "scroll-mt-24 scroll-mb-6 px-4 py-5 text-left sm:gap-3 sm:px-6 sm:py-6",
+                "scroll-mt-24 scroll-mb-6 px-4 py-4 text-left sm:gap-3 sm:px-6 sm:py-[18px]",
                 "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                 "motion-safe:transition-colors motion-safe:duration-100",
                 selected ? "bg-accent-tint" : "hover:bg-hover",
@@ -265,13 +213,11 @@ function FixList({
                   <AudienceBadge affects={fix.affects} size="sm" />
                 </span>
 
-                <RowSummary fix={fix} selected={selected} />
-
-                <span className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 empty:hidden">
+                <span className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 empty:hidden">
                   <SourceLabels fix={fix} />
-                  {fix.where && (
+                  {fix.where_label && (
                     <span className="text-annot font-[450] text-ink-2 sm:ml-auto">
-                      Where: {fix.where}
+                      {fix.where_label}
                     </span>
                   )}
                 </span>
@@ -361,12 +307,12 @@ function InspectorContent({
         </p>
       </section>
 
-      <section className="space-y-1">
-        <h3 className="text-body font-[650] text-ink">Where</h3>
-        <p className="text-body whitespace-pre-wrap text-ink-2">
-          {fix.where || "No specific page location was recorded for this fix."}
-        </p>
-      </section>
+      {fix.where_label && (
+        <section className="space-y-1">
+          <h3 className="text-body font-[650] text-ink">Where</h3>
+          <p className="text-body whitespace-pre-wrap text-ink-2">{fix.where_label}</p>
+        </section>
+      )}
 
       {hasAction && (
         <section className="space-y-1">
@@ -514,7 +460,7 @@ function FixWorkspace({ report }: { report: Report }) {
       <div
         className={cx(
           "mt-4 grid overflow-clip rounded-surface border border-line bg-surface",
-          selected && "md:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]",
+          selected && "md:grid-cols-[minmax(0,5fr)_minmax(22rem,6fr)]",
         )}
       >
         <div className={cx("min-w-0", selected && "md:border-r md:border-line")}>

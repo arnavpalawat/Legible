@@ -919,7 +919,6 @@
  "human": {
   "has_scan": true,
   "scanned_at": "2026-12-12T07:41:16.333394+00:00",
-  "gaze_caption": "Predicted gaze (Foveacast)",
   "tribe": null,
   "n_findings": 5
  },
@@ -1705,9 +1704,9 @@
  "fixes": [
   {
    "id": "s3:plans_hard_to_compare",
-   "title": "Choice Overload",
+   "title": "Many choices in one section",
    "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
-   "detail": "Section 'Section 2' has 76 interactive elements. Research shows more than 5-6 options causes decision paralysis. Reduce visible choices, use progressive disclosure, or highlight a recommended option.",
+   "detail": "The page structure check counted 76 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 42,
@@ -1720,8 +1719,8 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Choice Overload (interactive_count=76)",
-     "Page structure check: Pricing Confusion (price_elements=8)"
+     "Page structure check: Many choices in one section (76 interactive elements)",
+     "Page structure check: Many prices in one view (8 price elements)"
     ]
    },
    "claims": [
@@ -1730,13 +1729,14 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": "Most of the page"
   },
   {
    "id": "s1:other",
-   "title": "Small Touch Targets",
+   "title": "Small tap targets",
    "fix": "",
-   "detail": "1 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+   "detail": "1 interactive element is smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1744,7 +1744,7 @@
    "bbox": null,
    "evidence": {
     "human": [
-     "Page structure check: Small Touch Targets (undersized_elements=1)"
+     "Page structure check: Small tap targets (1 undersized element)"
     ]
    },
    "claims": [
@@ -1753,13 +1753,14 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": ""
   },
   {
    "id": "s2:plans_hard_to_compare",
-   "title": "Choice Overload",
+   "title": "Many choices in one section",
    "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
-   "detail": "Section 'Section 0' has 10 interactive elements. Research shows more than 5-6 options causes decision paralysis. Reduce visible choices, use progressive disclosure, or highlight a recommended option.",
+   "detail": "The page structure check counted 10 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1772,7 +1773,7 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Choice Overload (interactive_count=10)"
+     "Page structure check: Many choices in one section (10 interactive elements)"
     ]
    },
    "claims": [
@@ -1781,7 +1782,8 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": "Top of the page"
   },
   {
    "id": "s0:checkout_friction",
@@ -1805,13 +1807,14 @@
    "sources": [
     "bench"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": ""
   },
   {
    "id": "s4:key_info_hidden",
-   "title": "Orphaned Product Context",
+   "title": "Images without text nearby",
    "fix": "Move the fact people need to decide into visible text near the choice, not behind a toggle or below the fold.",
-   "detail": "Image section 'gallery' has no accompanying text. Product images without descriptions, prices, or names lose 40% of their conversion impact. Add context near the imagery.",
+   "detail": "The 'gallery' image section has no text next to it. Add the product name, price or a short description near the images.",
    "affects": "Humans",
    "severity": "info",
    "priority": 20,
@@ -1824,7 +1827,7 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Orphaned Product Context (text_elements=0)"
+     "Page structure check: Images without text nearby (0 text elements)"
     ]
    },
    "claims": [
@@ -1833,11 +1836,12 @@
    "sources": [
     "d1_rule"
    ],
-   "verified": null
+   "verified": null,
+   "where_label": "'gallery' section, 86% down the page"
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No finding shared by humans and agents on this page yet.",
+ "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -162,6 +163,88 @@ def _evidence(s: dict, findings: list[dict]) -> dict[str, list[str]]:
     return out
 
 
+# Presentation wording for the rule/gaze findings. The upstream finding text states some things the checks do not
+# measure (a "40% of their conversion impact" figure, "research shows ... decision paralysis", a WCAG minimum that
+# is really the AAA size, "receives no visual attention" for a gaze prediction), so the web app rewrites it here
+# from the same counts. Titles name what the check found, not a psychological outcome.
+PLAIN_TITLE = {
+    "Small Touch Targets": "Small tap targets",
+    "Choice Overload": "Many choices in one section",
+    "Microcopy Blindness": "Small text near the buy button",
+    "Orphaned Product Context": "Images without text nearby",
+    "Pricing Confusion": "Many prices in one view",
+}
+EVIDENCE_KEYS = {
+    "undersized_elements": ("undersized element", "undersized elements"),
+    "interactive_count": ("interactive element", "interactive elements"),
+    "price_elements": ("price element", "price elements"),
+    "text_elements": ("text element", "text elements"),
+    "small_elements": ("small element", "small elements"),
+}
+
+
+def _n(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _plain_detail(title: str, detail: str) -> str:
+    m = re.match(r"(\d+) interactive elements? (?:is|are) smaller than the 44×44px", detail)
+    if title == "Small Touch Targets" and m:
+        n = int(m.group(1))
+        return (f"{_n(n, 'interactive element is', 'interactive elements are')} smaller than 44×44px, the "
+                "enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. "
+                "Increase their size.")
+    m = re.match(r"Section '([^']+)' has (\d+) interactive elements", detail)
+    if title == "Choice Overload" and m:
+        return (f"The page structure check counted {_n(int(m.group(2)), 'interactive element', 'interactive elements')}"
+                " in this section. Many options shown together can make plans harder to compare. Show fewer "
+                "choices at once, or highlight a recommended option.")
+    if title == "Microcopy Blindness":
+        return ("Predicted gaze (Foveacast) barely reaches the small text near the buy button, such as "
+                "'cancel anytime'. It may be too small or low-contrast to read. Increase its size or contrast.")
+    m = re.match(r"Image section '([^']+)' has no accompanying text", detail)
+    if title == "Orphaned Product Context" and m:
+        return (f"The '{m.group(1)}' image section has no text next to it. Add the product name, price or a short "
+                "description near the images.")
+    return detail
+
+
+def _plain_evidence(line: str) -> str:
+    for old, new in PLAIN_TITLE.items():
+        line = line.replace(f": {old} (", f": {new} (")
+
+    def counts(m: re.Match) -> str:
+        parts = []
+        for kv in m.group(1).split(", "):
+            k, _, v = kv.partition("=")
+            if k in EVIDENCE_KEYS:
+                parts.append(_n(int(float(v)), *EVIDENCE_KEYS[k]))
+            elif k == "3s_mean":
+                parts.append(f"mean predicted gaze {float(v):.3f} over the first 3 seconds")
+            else:
+                parts.append(kv)
+        return " (" + ", ".join(parts) + ")"
+
+    return re.sub(r" \(([a-z0-9_]+=[^)]*)\)$", counts, line)
+
+
+def _where_label(where: str, sections: list[dict], page_h: int | None) -> str:
+    """'Section 2' is an unnamed capture section; say where it is on the page instead of leaking its index."""
+    if not where:
+        return ""
+    sec = next((s for s in sections if s["name"] == where), None)
+    if not sec or not page_h:
+        return where
+    y, h = sec["bbox"]["y"], sec["bbox"]["h"]
+    if h <= 0.5 * page_h and y < 0.05 * page_h:
+        return "Top of the page"
+    if re.fullmatch(r"Section \d+", where):
+        if h > 0.5 * page_h:
+            return "Most of the page"
+        return f"Unnamed section, {round(100 * y / page_h)}% down the page"
+    return f"'{where}' section, " + ("at the top of the page" if y < 0.05 * page_h else f"{round(100 * y / page_h)}% down the page")
+
+
 def _fix(s: dict, findings: list[dict]) -> dict:
     by_id = {f["finding_id"]: f for f in findings}
     fs = [by_id[i] for i in s.get("finding_ids", []) if i in by_id]
@@ -169,16 +252,16 @@ def _fix(s: dict, findings: list[dict]) -> dict:
     bbox = anchor.get("bbox")
     return {
         "id": s.get("suggestion_id"),
-        "title": s.get("title", ""),
+        "title": PLAIN_TITLE.get(s.get("title", ""), s.get("title", "")),
         "fix": s.get("fix", ""),
-        "detail": next((f.get("detail") for f in fs if f.get("detail")), ""),
+        "detail": _plain_detail(s.get("title", ""), next((f.get("detail") for f in fs if f.get("detail")), "")),
         "affects": rl.affects_label(s.get("affects", [])),
         "severity": s.get("severity", ""),
         "priority": s.get("priority", 0),
         "where": anchor.get("element_text") or anchor.get("section_name") or "",
         "bbox": ({"x": bbox[0], "y": bbox[1], "w": bbox[2], "h": bbox[3]} if isinstance(bbox, (list, tuple))
                  else bbox),
-        "evidence": _evidence(s, findings),
+        "evidence": {k: [_plain_evidence(x) for x in v] for k, v in _evidence(s, findings).items()},
         "claims": sorted({f.get("claim", "") for f in fs}),
         "sources": sorted({f.get("source", "") for f in fs}),
         "verified": rl.verified_line(s.get("verified")) or None,
@@ -293,7 +376,6 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
         "human": {
             "has_scan": human is not None,
             "scanned_at": ((human or {}).get("meta") or {}).get("timestamp"),
-            "gaze_caption": "Predicted gaze (Foveacast)",  # rl.GAZE_CAPTION names the banned term; never shipped
             "tribe": None if not series else {
                 "seconds": series["seconds"],
                 "regions": [{"name": k, "values": [round(v, 4) for v in vs]}
@@ -313,9 +395,10 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
             "n_findings": sum(1 for f in findings if f.get("side") == "agent"),
         },
         "bench": _bench(compare, slug),
-        "fixes": fixes,
+        "fixes": [{**f, "where_label": _where_label(f["where"], _sections(human), images.get("height"))}
+                  for f in fixes],
         "shared_count": sum(1 for f in fixes if f["affects"] == "Both"),
-        "no_shared_text": rl.NO_SHARED,
+        "no_shared_text": "No fix on this page applies to both people and AI shoppers.",  # rl.NO_SHARED reworded
         "checkout_links": _checkout_links(run_rows),
         "legible": {"checkout": rl.LEGIBLE_CHECKOUT, "plan_id": rl.LEGIBLE_CHECKOUT.rsplit("/", 1)[-1],
                     "price": rl.LEGIBLE_PRICE},

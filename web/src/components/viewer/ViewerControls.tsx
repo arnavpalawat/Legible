@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Fix, Report, Section } from "../../types";
 import {
   AudienceBadge,
@@ -61,7 +62,7 @@ export function ViewerToolbar({
         "lg:flex-nowrap lg:gap-3",
       )}
     >
-      <ViewerMenu
+      {page.clicks.length > 0 && <ViewerMenu
         label="Jump to a click"
         className="shrink-0"
         emptyReason={noClicksMessage(report)}
@@ -73,9 +74,9 @@ export function ViewerToolbar({
           detail: `y ${click.bbox.y}px`,
           onSelect: () => onClick(click),
         }))}
-      />
+      />}
 
-      <ViewerMenu
+      {page.fixes.length > 0 && <ViewerMenu
         label="Show fixes"
         className="shrink-0"
         emptyReason={
@@ -92,7 +93,7 @@ export function ViewerToolbar({
           ),
           onSelect: () => onFix(fix),
         }))}
-      />
+      />}
 
       <div className="order-last flex min-w-0 basis-full items-center gap-1 lg:order-none lg:flex-1 lg:basis-auto">
         {sectionAvailable ? (
@@ -100,9 +101,9 @@ export function ViewerToolbar({
             <ViewerMenu
               label="Jump to a section"
               title={section?.name ?? "Jump to a section"}
-              className="min-w-0 flex-1"
+              className="min-w-0 flex-1 lg:max-w-[360px]"
               buttonClassName={cx(
-                "flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control",
+                "flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control border border-line",
                 "px-3 text-control hover:bg-hover",
                 controlFocus,
               )}
@@ -239,7 +240,7 @@ export function FixBar({ fix, located, onBack, onClose }: FixBarProps) {
   );
 }
 
-export function PaneHeadings({ view }: { view: Viewport }) {
+export function PaneHeadings({ view, agentNote }: { view: Viewport; agentNote?: ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_80px] border-b border-line">
       <div
@@ -267,9 +268,11 @@ export function PaneHeadings({ view }: { view: Viewport }) {
           <div className="text-pane font-[650] text-shopper">
             <SideLabel side="agent" />
           </div>
-          <p className="mt-0.5 text-annot font-[450] text-ink-2">
-            Browser clicks
-          </p>
+          {agentNote ?? (
+            <p className="mt-0.5 text-annot font-[450] text-ink-2">
+              Browser clicks
+            </p>
+          )}
         </div>
       </div>
 
@@ -281,14 +284,14 @@ export function PaneHeadings({ view }: { view: Viewport }) {
   );
 }
 
-export function ViewerFooter() {
+export function ViewerFooter({ legend = true }: { legend?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line px-4 py-3">
       <p className="text-annot font-[450] text-ink-2">
         A prediction for an average viewer, not a measurement of your visitors.
       </p>
 
-      <ul
+      {legend && <ul
         aria-label="Browser click outcomes"
         title="Boxes show where AI shoppers clicked. Colors indicate whether the runs succeeded or failed."
         className="flex flex-wrap items-center gap-x-5 gap-y-2 text-annot font-[500] text-ink-2"
@@ -305,7 +308,7 @@ export function ViewerFooter() {
           <OutcomeMark outcome="mixed" />
           Both
         </li>
-      </ul>
+      </ul>}
     </div>
   );
 }

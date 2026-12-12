@@ -331,7 +331,7 @@ export function ClickPopover({
     };
   }, []);
 
-  const width = Math.min(320, Math.max(1, view.pane - 16));
+  const width = Math.min(288, Math.max(1, view.pane - 16));
   const box = scaledBox(click.bbox, view.scale);
 
   const paneStart = PANE_INSET + view.pane + PANE_GAP;
@@ -345,10 +345,14 @@ export function ClickPopover({
   const below = box.top + box.height - view.top + 12;
   const above = box.top - view.top - 12;
 
+  // Prefer the side with room so the card never covers the clicked element it describes.
+  const POPOVER_H = 210;
   const position: CSSProperties =
-    view.height - below >= 218 || below < view.height / 2
-      ? { top: clamp(below, 8, view.height - 218) }
-      : { bottom: Math.max(8, view.height - above) };
+    above >= POPOVER_H + 8
+      ? { bottom: view.height - above }
+      : view.height - below >= POPOVER_H + 8 || below < view.height / 2
+        ? { top: clamp(below, 8, view.height - POPOVER_H) }
+        : { bottom: Math.max(8, view.height - above) };
 
   const runs = click.runs.length;
 
@@ -361,7 +365,7 @@ export function ClickPopover({
       tabIndex={-1}
       className={cx(
         "absolute z-40 overflow-y-auto overscroll-contain rounded-surface",
-        "border border-line bg-surface p-4 text-ink shadow-xl shadow-canvas/45",
+        "border border-ink/15 bg-surface p-4 text-ink shadow-[0_8px_24px_rgb(0_0_0/0.28)]",
         "outline-none focus-visible:ring-2 focus-visible:ring-accent",
       )}
       style={{

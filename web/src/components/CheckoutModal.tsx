@@ -357,18 +357,18 @@ export default function CheckoutModal(props: {
       className="fixed inset-0 m-auto max-h-[90vh] w-[560px] max-w-[calc(100%_-_2rem)] overflow-hidden rounded-surface border-0 bg-surface p-0 text-ink shadow-2xl outline-none backdrop:bg-black/50 motion-safe:transition-transform motion-safe:duration-[160ms] motion-safe:ease-snap motion-safe:starting:scale-[0.98] motion-safe:backdrop:transition-colors motion-safe:backdrop:duration-[160ms] motion-safe:backdrop:ease-snap motion-safe:starting:backdrop:bg-black/0"
     >
       <div className="flex max-h-[90vh] min-w-0 flex-col rounded-surface border border-line bg-surface supports-[height:100dvh]:max-h-[90dvh]">
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6 sm:py-5">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-5 py-3 sm:px-6">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-section font-[650] text-ink"
+              className="text-pane font-[650] text-ink"
             >
-              Get Legible
+              Checkout
             </h2>
 
             <p
               id={priceId}
-              className="mt-1 text-lead font-[500] text-ink-2 tabular-nums"
+              className="sr-only"
             >
               {price}
             </p>

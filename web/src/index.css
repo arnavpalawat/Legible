@@ -42,7 +42,7 @@
   --hover: color-mix(in srgb, var(--ink) 6%, var(--surface));
   --human-tint: color-mix(in srgb, var(--human) 9%, var(--surface));
   --shopper-tint: color-mix(in srgb, var(--shopper) 9%, var(--surface));
-  --accent-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-tint: color-mix(in srgb, var(--accent) 8%, var(--surface));
   --on-accent: var(--canvas);
 
   --scrollbar-thumb: color-mix(in srgb, var(--ink) 24%, var(--surface));

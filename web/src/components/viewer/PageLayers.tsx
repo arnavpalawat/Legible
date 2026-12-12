@@ -15,6 +15,7 @@ import {
   noClicksMessage,
   PANE_GAP,
   PANE_INSET,
+  scaledBox,
   sourceRange,
   type LocatedClick,
   type PageModel,
@@ -150,6 +151,10 @@ export function PageLayers({
 
   const gazeSource = gazeFile ? assetUrl(slug, gazeFile) : null;
 
+  // The signature link: the click selected on the AI shopper side is outlined at the same page
+  // coordinates over the predicted gaze. It marks the location only; it is not a fixation.
+  const mirrored = clicks.find((click) => click.index === selectedClick) ?? null;
+
   function pane(side: "human" | "agent") {
     const human = side === "human";
     const showGaze = human && assets.gazeAvailable && gazeSource;
@@ -209,6 +214,22 @@ export function PageLayers({
               kind="fix"
               emphasis={emphasis}
             />
+          )}
+
+          {human && mirrored && (
+            <>
+              <Highlight box={mirrored.bbox} scale={view.scale} kind="human" emphasis={emphasis} />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute z-20 -translate-y-full rounded-t-[4px] bg-human px-1.5 py-0.5 text-compact font-[650] whitespace-nowrap text-canvas"
+                style={{
+                  left: scaledBox(mirrored.bbox, view.scale).left,
+                  top: scaledBox(mirrored.bbox, view.scale).top,
+                }}
+              >
+                Same spot as the AI shopper click
+              </span>
+            </>
           )}
 
           {!human &&
@@ -298,12 +319,34 @@ function Retry({ onClick }: { onClick: () => void }) {
 export function NoClicksNote({
   report,
   onSteps,
+  inline = false,
 }: {
   report: Report;
   onSteps: () => void;
+  inline?: boolean;
 }) {
   const recorded = hasRecordedClicks(report);
   const direct = !recorded && hasDirectPlanNavigation(report);
+
+  if (inline) {
+    return (
+      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-annot font-[450] text-ink-2">
+        <span>
+          {noClicksMessage(report)}
+          {direct && " Browser runs read it, then opened the plan page directly."}
+        </span>
+        {recorded && (
+          <button
+            type="button"
+            className={cx("rounded-badge font-[600] text-accent hover:underline", controlFocus)}
+            onClick={onSteps}
+          >
+            View the recorded steps
+          </button>
+        )}
+      </p>
+    );
+  }
 
   return (
     <Note side="agent">
@@ -344,9 +387,7 @@ interface PageNoticesProps {
 export function PageNotices({
   report,
   view,
-  page,
   assets,
-  onSteps,
 }: PageNoticesProps) {
   const humanLoading =
     assets.gazeAvailable && assets.gaze.status === "loading";
@@ -407,9 +448,6 @@ export function PageNotices({
           </Note>
         )}
 
-        {!page.clicks.length && (
-          <NoClicksNote report={report} onSteps={onSteps} />
-        )}
       </div>
     </div>
   );

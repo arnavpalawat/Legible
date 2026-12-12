@@ -276,7 +276,7 @@ function ChannelValues({ label, data }: { label: string; data: StoreChannel }) {
   return (
     <div className="min-w-0">
       <span className="sr-only">{label}, mean tokens per run: </span>
-      <Metric value={tokenFormat.format(data.mean_tokens)} className="text-value font-[650] text-ink" />
+      <Metric value={tokenFormat.format(data.mean_tokens)} className="text-lead font-[650] text-ink" />
       <p className="mt-2 flex flex-wrap gap-x-1 text-annot text-ink-2">
         <span>Median: <Metric value={fmtTurns(data.median_turns)} /> turns</span>
         <span aria-hidden="true">·</span>
@@ -351,20 +351,13 @@ function PairedSurface({ report }: { report: Report }) {
             <StoreComparison bench={report.bench} />
           </section>
         </div>
-        {human.tribe !== null && (
-          <div className="mt-4 w-full border-t border-line pt-3">
-            <Disclosure summary="View regional predictions">
-              <TribeChart tribe={human.tribe} />
-            </Disclosure>
-          </div>
-        )}
       </div>
       <div className="flex justify-center border-t border-line px-4 py-4">
         <button
           type="button"
           className={cx(
-            "inline-flex min-h-11 w-full items-center justify-center rounded-control bg-accent px-5 py-2",
-            "text-control font-[600] text-on-accent hover:brightness-105 sm:w-auto",
+            "inline-flex min-h-11 w-full items-center justify-center rounded-control border border-accent/50 px-5 py-2",
+            "text-control font-[600] text-accent hover:bg-accent-tint sm:w-auto",
             focusRing,
           )}
           onClick={() => { setFocus({ kind: "y", y: cropY }); go("page"); }}
@@ -390,10 +383,7 @@ function FirstFix({ report }: { report: Report }) {
         <p className="mt-4 text-body text-ink-2">No fixes were reported for this store.</p>
       ) : (
         <>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <span className="text-annot font-[550] text-ink-2">
-              Rank <Metric value={fixes.indexOf(first) + 1} />
-            </span>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             <AudienceBadge affects={first.affects} />
           </div>
           <h3 className="mt-3 text-section font-[650] [overflow-wrap:anywhere]">{first.title}</h3>
@@ -422,13 +412,13 @@ function FirstFix({ report }: { report: Report }) {
           <button
             type="button"
             className={cx(
-              "mt-6 min-h-10 w-full rounded-control border border-line px-4 py-2",
-              "text-control font-[600] text-accent hover:bg-hover",
+              "mt-6 min-h-11 w-full rounded-control bg-accent px-4 py-2",
+              "text-control font-[600] text-on-accent hover:brightness-105",
               focusRing,
             )}
             onClick={() => { setFixId(first.id); go("fixes"); }}
           >
-            Review fixes (<Metric value={fixes.length} />)
+            Review all fixes (<Metric value={fixes.length} />)
           </button>
         </>
       )}
@@ -482,8 +472,8 @@ export default function Overview() {
   return (
     <div className="space-y-8 text-ink">
       <ScreenHeader
-        title="Your store has two kinds of visitors"
-        subtitle="Compare predictions for people with AI shopper runs. Start with one ranked list of fixes."
+        title="Your store has two kinds of visitors: people and AI shoppers"
+        subtitle="Here is how each sees your page, and one ranked list of fixes for both."
       />
       <div className="grid items-start gap-4 xl:grid-cols-12 xl:gap-6">
         <div className="min-w-0 xl:col-span-8">
@@ -493,6 +483,13 @@ export default function Overview() {
           <FirstFix report={report} />
         </div>
       </div>
+      {report.human.tribe !== null && (
+        <section aria-label="Predicted brain-region activity" className="rounded-surface border border-line bg-surface px-5 py-4 sm:px-6">
+          <Disclosure summary="Predicted brain-region activity (TRIBE v2): a model prediction, not a brain measurement">
+            <TribeChart tribe={report.human.tribe} />
+          </Disclosure>
+        </section>
+      )}
       <OverallBench />
     </div>
   );

@@ -503,17 +503,12 @@ export default function Runs() {
       <ScreenHeader
         title="How AI shoppers reached checkout"
         subtitle="Compare browser and MCP runs, then inspect the steps behind each result."
-        aside={
-          model ? (
-            <span className="font-mono text-tech text-ink-2 [overflow-wrap:anywhere]">
-              {model}
-            </span>
-          ) : undefined
-        }
       />
 
-      <section aria-label="Channel comparison" className="space-y-4">
+      <section aria-label="Channel comparison" className="space-y-1">
+        <div className="pb-3">
         <Comparison browser={browser} mcp={mcp} scope={report.store.name} />
+        </div>
         <Disclosure summary="Across all stores">
           <Comparison
             browser={index.bench.overall.browser}
@@ -523,6 +518,12 @@ export default function Runs() {
         </Disclosure>
         <Disclosure summary="Benchmark details">
           <div className="max-w-[85ch] space-y-4 text-body text-ink-2 [overflow-wrap:anywhere]">
+            {model && (
+              <p>
+                <span className="font-[600] text-ink">Model:</span>{" "}
+                <span className="font-mono text-tech">{model}</span>, the same for browser and MCP runs.
+              </p>
+            )}
             <ul className="list-disc space-y-2 pl-5 marker:text-ink-3">
               {index.bench.notes.map((note, i) => (
                 <li key={i} className="whitespace-pre-wrap">{note}</li>

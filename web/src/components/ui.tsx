@@ -221,6 +221,13 @@ export function SideLabel(props: {
   );
 }
 
+/** A page structure check is a rule, not a prediction or an observation: it gets a neutral tone, so only
+ *  predicted gaze (orange) and recorded runs (blue) carry a side colour. */
+export function sourceTone(prefix: string, side: "human" | "agent"): string {
+  if (prefix.startsWith("Page structure check")) return "text-ink";
+  return side === "human" ? "text-human" : "text-shopper";
+}
+
 export function EvidenceLine(props: {
   text: string;
   side: "human" | "agent";
@@ -235,10 +242,7 @@ export function EvidenceLine(props: {
       ) : (
         <>
           <span
-            className={cx(
-              "font-[600]",
-              side === "human" ? "text-human" : "text-shopper",
-            )}
+            className={cx("font-[600]", sourceTone(text.slice(0, separator), side))}
           >
             {text.slice(0, separator + 1)}
           </span>
@@ -374,10 +378,28 @@ export function ScreenHeader(props: {
   title: string;
   subtitle: string;
   aside?: ReactNode;
+  /** One line: smaller title, subtitle beside the store host. For tool screens that need the height. */
+  compact?: boolean;
 }): JSX.Element {
-  const { title, subtitle, aside } = props;
+  const { title, subtitle, aside, compact = false } = props;
   const { report } = useApp();
   const store = report?.store;
+
+  if (compact) {
+    return (
+      <header className="mb-3 flex flex-col gap-1 lg:flex-row lg:items-baseline lg:justify-between lg:gap-6">
+        <div className="min-w-0">
+          <h1 className="text-section font-[650] text-balance text-ink">{title}</h1>
+          <p className="mt-0.5 text-body text-pretty text-ink-2">{subtitle}</p>
+        </div>
+        {store && (
+          <ExternalLink href={store.url} className="shrink-0 text-annot font-[500] text-ink-2">
+            {store.host}
+          </ExternalLink>
+        )}
+      </header>
+    );
+  }
 
   return (
     <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

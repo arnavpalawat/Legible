@@ -421,13 +421,27 @@ function Instrument({ report, page }: InstrumentProps) {
           onFix={jumpToFix}
         />
 
-        <PaneHeadings view={view} />
+        <PaneHeadings
+          view={view}
+          agentNote={
+            page.clicks.length ? undefined : (
+              <NoClicksNote
+                inline
+                report={report}
+                onSteps={() => {
+                  setRunIds(null);
+                  go("runs");
+                }}
+              />
+            )
+          }
+        />
       </div>
 
       <div
         ref={body}
         className="relative grid min-h-[480px] grid-cols-[minmax(0,1fr)_80px]"
-        style={{ height: "calc(100dvh - 360px)" }}
+        style={{ height: "calc(100dvh - 300px)" }}
       >
         <div className="relative min-h-0 min-w-0 bg-canvas">
           <p id={instructionsId} className="sr-only">
@@ -513,7 +527,7 @@ function Instrument({ report, page }: InstrumentProps) {
       </div>
 
       <div ref={footer}>
-        <ViewerFooter />
+        <ViewerFooter legend={page.clicks.length > 0} />
       </div>
     </section>
   );

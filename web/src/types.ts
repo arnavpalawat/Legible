@@ -43,7 +43,7 @@ export type Affects = "Both" | "Humans" | "AI shoppers" | "";
 
 export interface Fix {
   id: string; title: string; fix: string; detail: string; affects: Affects; severity: "critical" | "warning" | "info" | "";
-  priority: number; where: string; bbox: Box | null; evidence: { human?: string[]; agent?: string[] };
+  priority: number; where: string; where_label: string; bbox: Box | null; evidence: { human?: string[]; agent?: string[] };
   claims: string[]; sources: string[]; verified: string | null;
 }
 

@@ -51,7 +51,7 @@ function McpEndpoint({ url, runs }: { url: string; runs: Run[] }) {
         <>
           <p className="mt-2 max-w-[72ch] text-body text-ink-2">
             Connect any MCP-compatible AI shopper to this endpoint. It can read
-            your catalog, plans and policies, and returns a checkout link for the
+            your products, plans and policies, and returns a checkout link for the
             buyer.
           </p>
 
@@ -90,7 +90,7 @@ function McpEndpoint({ url, runs }: { url: string; runs: Run[] }) {
                 key={tool}
                 className="grid min-w-0 gap-1 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-baseline sm:gap-4"
               >
-                <code className="min-w-0 font-mono text-tech text-shopper [overflow-wrap:anywhere]">
+                <code className="min-w-0 font-mono text-tech text-ink-2 [overflow-wrap:anywhere]">
                   {tool}
                 </code>
 
@@ -135,7 +135,7 @@ function PurchasePanel({
       </h2>
 
       <p className="mt-2 max-w-[48ch] text-body text-ink-2">
-        Weekly scans of your store for people and AI shoppers, and your store's
+        Scans of your store for people and AI shoppers, and your store's
         MCP.
       </p>
 
@@ -167,9 +167,6 @@ function PurchasePanel({
           </ExternalLink>
         </div>
 
-        <p className="mt-1 text-center text-annot font-[450] text-ink-3">
-          Checkout by Whop.
-        </p>
       </div>
 
       <CheckoutModal
@@ -272,7 +269,7 @@ function RecordedCheckoutLinks({ links }: { links: CheckoutLink[] }) {
       </div>
 
       <p className="mt-4 text-annot font-[450] text-ink-3">
-        AI shoppers never pay. They receive checkout links only.
+        Your store MCP returns checkout links only. AI shoppers never complete a payment; the buyer pays on Whop.
       </p>
     </section>
   );
@@ -287,7 +284,7 @@ export default function AgentReady() {
     <div className="space-y-8 pb-12">
       <ScreenHeader
         title="Make your store agent-ready"
-        subtitle="Give AI shoppers a way to find your products and get checkout links. They never pay."
+        subtitle="Give AI shoppers a way to find your products and get checkout links. The buyer pays on Whop."
       />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 xl:gap-6">
