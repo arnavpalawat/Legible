@@ -20,7 +20,9 @@ are identical. Several jobs are packed into one forward; a 4D mask lets each
 job's tokens see only cache positions ``< lcp`` and its own earlier tokens.
 
 Sequence mode (past 52 options) scores every label as the whole action
-``click(XX)`` (teacher-forced log-prob of its canonical tokens). The label
+``click(XX)`` (teacher-forced log-prob of its canonical tokens), plus the
+``click[XX]`` spelling, summed (the same rule as the ``[X`` alternates in
+token mode: the page shows ``[XX]`` and the 32B echoes it). The label
 token paths form a trie (``click`` and ``(`` are shared); all trie nodes are
 fed in one forward after the head, each node seeing the head and its own
 ancestors, at position ``len(head) + depth``. That is the same computation as
@@ -208,26 +210,26 @@ class Scorer:
         return out
 
     def _score_sequence(self, r: Rendered, s: LabelScheme) -> Scored:
-        """Whole-action fallback: log P(``click(XX)``) per candidate, teacher-forced."""
+        """Whole-action fallback: log P(spelling) per candidate, teacher-forced,
+        summed over the label's spellings (``click(XX)``, ``click[XX]``)."""
         head = prompt_text(self.tokenizer, r, "")
         head_ids = self.tokenizer(head, add_special_tokens=False)["input_ids"]
-        labels = list(r.label_of.values())
-        enc, starts = [], []
-        for lab in labels:
-            ids = self.tokenizer(head + s.action_text(lab), add_special_tokens=False)["input_ids"]
+        rows = [(lab, t) for lab in r.label_of.values() for t in s.action_texts(lab)]
+        enc = []
+        for _lab, text in rows:
+            ids = self.tokenizer(head + text, add_special_tokens=False)["input_ids"]
             assert ids[: len(head_ids)] == head_ids, "assistant header tokenization changed"
             enc.append(ids)
-            starts.append(len(head_ids))
-        raw: dict[str, float] = {}
+        st = len(head_ids)
+        per: dict[str, list[float]] = {}
         for b in range(0, len(enc), self.batch_size):
             chunk = enc[b : b + self.batch_size]
-            spans = [list(range(starts[b + k] - 1, len(ids) - 1)) for k, ids in enumerate(chunk)]
+            spans = [list(range(st - 1, len(ids) - 1)) for ids in chunk]
             lps = self._forward_ids(chunk, spans=spans)
             for k, ids in enumerate(chunk):
-                st = starts[b + k]
-                raw[labels[b + k]] = sum(float(lps[k][i, ids[st + i]]) for i in range(len(ids) - st))
-        return _scored(r, raw)
-
+                per.setdefault(rows[b + k][0], []).append(
+                    sum(float(lps[k][i, ids[st + i]]) for i in range(len(ids) - st)))
+        return _scored(r, {lab: _lse(v) for lab, v in per.items()})
 
     # -- shared-prefix path ------------------------------------------------
 
@@ -235,8 +237,9 @@ class Scorer:
         prefix = s.forced_prefix if s.mode == "token" else ""
         return self.tokenizer(prompt_text(self.tokenizer, r, prefix), add_special_tokens=False)["input_ids"]
 
-    def _paths(self, s: LabelScheme, labels: Iterable[str], head: str, head_ids: list[int]) -> dict[str, list[int]]:
-        """Token ids of ``click(XX)`` after the assistant header, per label (sequence mode).
+    def _paths(self, s: LabelScheme, labels: Iterable[str], head: str, head_ids: list[int]) -> dict[str, list[list[int]]]:
+        """Token ids of each spelling of each label (``click(XX)``, ``click[XX]``)
+        after the assistant header (sequence mode).
 
         Tokenized once per label set against a short probe head and checked
         against the real head for one label: the header ends in a special
@@ -246,16 +249,19 @@ class Scorer:
             probe = prompt_text(self.tokenizer, Rendered([{"role": "system", "content": "s"},
                                                           {"role": "user", "content": "u"}], "", {}, None), "")  # type: ignore[arg-type]
             pid = self.tokenizer(probe, add_special_tokens=False)["input_ids"]
-            out = {}
+            out: dict[str, list[list[int]]] = {}
             for lab in labels:
-                ids = self.tokenizer(probe + s.action_text(lab), add_special_tokens=False)["input_ids"]
-                assert ids[: len(pid)] == pid, "assistant header tokenization changed"
-                out[lab] = ids[len(pid):]
+                out[lab] = []
+                for text in s.action_texts(lab):
+                    ids = self.tokenizer(probe + text, add_special_tokens=False)["input_ids"]
+                    assert ids[: len(pid)] == pid, "assistant header tokenization changed"
+                    out[lab].append(ids[len(pid):])
             self._action_ids[labels] = out
         paths = self._action_ids[labels]
         lab = labels[0]
-        full = self.tokenizer(head + s.action_text(lab), add_special_tokens=False)["input_ids"]
-        assert full == head_ids + paths[lab], "action tokenization depends on the page head"
+        for text, path in zip(s.action_texts(lab), paths[lab]):
+            full = self.tokenizer(head + text, add_special_tokens=False)["input_ids"]
+            assert full == head_ids + path, "action tokenization depends on the page head"
         return paths
 
     def _base_cache(self, ids: list[int]):
@@ -362,7 +368,10 @@ class Scorer:
                     for lab in r.label_of.values()
                 }
             else:
-                raw = {lab: sum(float(lp[node + 1, tok]) for node, tok in steps) for lab, steps in seg.reads.items()}
+                raw = {
+                    lab: _lse([sum(float(lp[node + 1, tok]) for node, tok in steps) for steps in spellings])
+                    for lab, spellings in seg.reads.items()
+                }
             out[n] = _scored(r, raw)
 
 
@@ -373,13 +382,13 @@ class _Segment:
     ``tokens``: the head tokens after the shared prefix (causal), then the
     trie nodes (sequence mode). ``lcp``: cache positions [0, lcp) are visible.
     ``parents[i]``: parent trie node of node i (-1 = hangs off the head).
-    ``reads[label]``: (node, token) steps; node -1 = the head's last token."""
+    ``reads[label]``: per spelling, (node, token) steps; node -1 = the head's last token."""
 
     tokens: list[int]
     lcp: int
     n_head: int
     parents: list[int]
-    reads: dict[str, list[tuple[int, int]]]
+    reads: dict[str, list[list[tuple[int, int]]]]
 
 
 def common_prefix_len(a: Sequence[int], b: Sequence[int]) -> int:
@@ -390,25 +399,37 @@ def common_prefix_len(a: Sequence[int], b: Sequence[int]) -> int:
     return n
 
 
-def build_trie(paths: dict[str, list[int]]) -> tuple[list[int], list[int], dict[str, list[tuple[int, int]]]]:
-    """Trie over label token paths. Returns (node tokens, node parents, reads).
+def build_trie(
+    paths: dict[str, list[list[int]]],
+) -> tuple[list[int], list[int], dict[str, list[list[tuple[int, int]]]]]:
+    """Trie over label token paths (one or more spellings per label).
+    Returns (node tokens, node parents, reads).
 
     A node is every proper prefix of some path (its token is the prefix's last
-    token). ``reads[label]`` lists, for each token of the path, the node whose
-    output distribution predicts it (-1 = the head's last position) and the
-    token id, so log P(path) = sum of those log-probs."""
+    token). ``reads[label][spelling]`` lists, for each token of that path, the
+    node whose output distribution predicts it (-1 = the head's last position)
+    and the token id, so log P(path) = sum of those log-probs."""
     index: dict[tuple[int, ...], int] = {}
     tokens: list[int] = []
     parents: list[int] = []
-    for p in paths.values():
-        for d in range(1, len(p)):
-            pre = tuple(p[:d])
-            if pre not in index:
-                index[pre] = len(tokens)
-                tokens.append(p[d - 1])
-                parents.append(index[pre[:-1]] if d > 1 else -1)
-    reads = {lab: [(index[tuple(p[:d])] if d else -1, p[d]) for d in range(len(p))] for lab, p in paths.items()}
+    for spellings in paths.values():
+        for p in spellings:
+            for d in range(1, len(p)):
+                pre = tuple(p[:d])
+                if pre not in index:
+                    index[pre] = len(tokens)
+                    tokens.append(p[d - 1])
+                    parents.append(index[pre[:-1]] if d > 1 else -1)
+    reads = {
+        lab: [[(index[tuple(p[:d])] if d else -1, p[d]) for d in range(len(p))] for p in spellings]
+        for lab, spellings in paths.items()
+    }
     return tokens, parents, reads
+
+
+def _lse(xs: list[float]) -> float:
+    m = max(xs)
+    return m + math.log(sum(math.exp(x - m) for x in xs))
 
 
 def pack_segments(segs: list[_Segment], cache_len: int):

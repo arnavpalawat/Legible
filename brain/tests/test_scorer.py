@@ -167,14 +167,25 @@ def test_common_prefix_len():
 def test_build_trie_shares_prefixes_and_reads_every_token():
     from brain.scorer import build_trie
 
-    paths = {"AA": [9, 1, 5, 7], "AB": [9, 1, 6, 7], "ZZ": [9, 2, 2, 7]}
+    paths = {"AA": [[9, 1, 5, 7], [9, 3, 5, 8]], "AB": [[9, 1, 6, 7]], "ZZ": [[9, 2, 2, 7]]}
     tokens, parents, reads = build_trie(paths)
-    # nodes: (9) (9,1) (9,1,5) (9,1,6) (9,2) (9,2,2)
-    assert tokens == [9, 1, 5, 6, 2, 2]
-    assert parents == [-1, 0, 1, 1, 0, 4]
-    assert reads["AA"] == [(-1, 9), (0, 1), (1, 5), (2, 7)]
-    assert reads["AB"] == [(-1, 9), (0, 1), (1, 6), (3, 7)]
-    assert reads["ZZ"] == [(-1, 9), (0, 2), (4, 2), (5, 7)]
+    # nodes: (9) (9,1) (9,1,5) (9,3) (9,3,5) (9,1,6) (9,2) (9,2,2)
+    assert tokens == [9, 1, 5, 3, 5, 6, 2, 2]
+    assert parents == [-1, 0, 1, 0, 3, 1, 0, 6]
+    assert reads["AA"] == [[(-1, 9), (0, 1), (1, 5), (2, 7)], [(-1, 9), (0, 3), (3, 5), (4, 8)]]
+    assert reads["AB"] == [[(-1, 9), (0, 1), (1, 6), (5, 7)]]
+    assert reads["ZZ"] == [[(-1, 9), (0, 2), (6, 2), (7, 7)]]
+
+
+def test_sequence_spellings_include_bracket_form():
+    seq = pick_label_scheme_offline()
+    assert seq.action_texts("CS") == ["click(CS)", "click[CS]"]
+
+
+def pick_label_scheme_offline():
+    from brain.prompt import LabelScheme
+
+    return LabelScheme("sequence", ["AA"], "click(")
 
 
 def test_pack_segments_mask_matches_definition():
@@ -182,7 +193,7 @@ def test_pack_segments_mask_matches_definition():
     and (trie nodes) the whole head plus its ancestors; nothing of other segments."""
     from brain.scorer import _Segment, build_trie, pack_segments
 
-    tokens, parents, reads = build_trie({"AA": [9, 1, 5], "AB": [9, 1, 6], "Z": [9, 2]})
+    tokens, parents, reads = build_trie({"AA": [[9, 1, 5]], "AB": [[9, 1, 6]], "Z": [[9, 2]]})
     segs = [
         _Segment([11, 12, 13], 4, 3, [], {}),  # token-mode style segment
         _Segment([21, 22] + tokens, 6, 2, parents, reads),  # sequence-mode segment

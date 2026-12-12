@@ -144,6 +144,13 @@ class LabelScheme:
     def action_text(self, label: str) -> str:
         return f"{FORCED_TEXT}{label})"
 
+    def action_texts(self, label: str) -> list[str]:
+        """Every spelling that names ``label`` in sequence mode: ``click(XX)``
+        and ``click[XX]`` (the page shows labels as ``[XX]`` and models echo
+        that notation). Same rule as ``alt_token_ids`` in token mode; the
+        label's probability is the sum over spellings."""
+        return [self.action_text(label), f"{FORCED_TEXT[:-1]}[{label}]"]
+
 
 def _probe_prompt(tokenizer) -> str:
     msgs = [
