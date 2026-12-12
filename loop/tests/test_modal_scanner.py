@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 import sys
 import types
 
@@ -23,6 +24,10 @@ BUNDLE = f'const d={{desc:"{DESC}"}};'
 PAGE = {"index.html": INDEX.encode(), "assets/index.js": BUNDLE.encode()}
 FIX = [{"find": DESC, "replace": DESC + " Includes 3 team seats.", "count": 2}]
 TS = {k: [0.1, 0.2, 0.3] for k in ("attention", "engagement", "reward", "decision", "timestamps")}
+
+
+def png(h: int, w: int = 1280) -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", w, h) + b"\x08\x02\0\0\0"
 
 
 def page_text(files: dict) -> str:
@@ -57,6 +62,7 @@ class FakeRemote:
         self.fail: str | None = None
         self.raise_exc: BaseException | None = None
         self.wrong_copy = False
+        self.block_page_height = 1600
 
     def __call__(self, site_files, index_sha256, real_tribe, timeout_s):
         self.calls.append({"files": dict(site_files), "sha": index_sha256, "real_tribe": real_tribe,
@@ -73,9 +79,9 @@ class FakeRemote:
                   {"tag": "p", "text": p, "bbox": {"x": 80, "y": 700, "w": 240, "h": 60}},
                   {"tag": "p", "text": "Footer text here", "bbox": {"x": 0, "y": 5000, "w": 100, "h": 20}}]
         served = "0" * 64 if self.wrong_copy else index_sha256
-        return {"files": {"scan_result.json": json.dumps(scan).encode(), "log.txt": b"ok"},
-                "text_blocks": blocks, "served_url": "http://127.0.0.1:4242/", "served_index_sha256": served,
-                "seconds": 200.0}
+        return {"files": {"scan_result.json": json.dumps(scan).encode(), "log.txt": b"ok", "screenshot.png": png(1600)},
+                "text_blocks": blocks, "text_blocks_page_height": self.block_page_height,
+                "served_url": "http://127.0.0.1:4242/", "served_index_sha256": served, "seconds": 200.0}
 
 
 def scanner(tmp_path, remote=None, page=None, **kw):
@@ -288,3 +294,58 @@ def test_loop_charges_started_scans_only(tmp_path):
     remote.fail = "boom"  # a failed scan still used Modal: charged, and the check is unchecked
     r3 = loop._human_check([{"find": DESC, "replace": DESC + " Figma files.", "count": 2}])
     assert r3["status"] == "unchecked" and loop.budget.used["scans"] == 4
+
+
+def test_text_blocks_from_a_different_layout_are_dropped(tmp_path):
+    """The text blocks come from a second load; if its page height differs from the captured screenshot, the
+    blocks are not used, so the edit is not located and the guardrail cannot pass."""
+    remote = FakeRemote()
+    s, _, _ = scanner(tmp_path, remote=remote)
+    before = s.scan(URL, [])
+    remote.block_page_height = 1700
+    after = s.scan(URL, FIX)
+    assert after["capture"]["text_blocks"] == [] and after["meta"]["loop_scanner"]["text_blocks"] is False
+    assert H.check(before, after, FIX)["status"] == "unchecked"
+    assert MS.blocks_match_capture({"text_blocks": [], "text_blocks_page_height": 1600,
+                                    "files": {"screenshot.png": png(1605)}})[0]
+    assert not MS.blocks_match_capture({"text_blocks": [], "text_blocks_page_height": 1600, "files": {}})[0]
+
+
+def test_pipeline_code_change_is_a_new_key(tmp_path):
+    s, remote, _ = scanner(tmp_path)
+    s.scan(URL, [])
+    s2, remote2, _ = scanner(tmp_path)
+    s2._pipeline = "different-human-pipeline"
+    s2.scan(URL, [])
+    assert len(remote2.calls) == 1
+    assert len(MS.pipeline_sha256()) == 64
+
+
+def test_concurrent_scans_are_serialised(monkeypatch):
+    """One Modal App can run once at a time per process (parallel app.run() failed in the first real e2e)."""
+    import threading
+    import time as _t
+    active, peak = [0], [0]
+
+    class Run:
+        def __enter__(self):
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+            _t.sleep(0.05)
+
+        def __exit__(self, *a):
+            active[0] -= 1
+
+    class Call:
+        def get(self, timeout):
+            return {}
+
+    fake = types.SimpleNamespace(app=types.SimpleNamespace(run=lambda: Run()),
+                                 scan_copy=types.SimpleNamespace(spawn=lambda *a: Call()))
+    monkeypatch.setitem(sys.modules, "loop.modal_scan_app", fake)
+    import loop
+    monkeypatch.setattr(loop, "modal_scan_app", fake, raising=False)
+    ts = [threading.Thread(target=MS.modal_remote, args=({}, "sha", True, 1.0)) for _ in range(3)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert peak[0] == 1

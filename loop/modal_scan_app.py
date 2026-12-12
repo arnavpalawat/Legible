@@ -76,7 +76,9 @@ _TEXT_BLOCKS_JS = r"""
 """
 
 
-async def _text_blocks(url: str) -> list[dict]:
+async def _text_blocks(url: str) -> dict:
+    """{"blocks": [...], "page_height": px} from a fresh load of *url* (the loop checks the page height against the
+    capture's full-page screenshot, so blocks from a load that laid out differently are not used)."""
     from playwright.async_api import async_playwright
 
     async with async_playwright() as pw:
@@ -90,7 +92,10 @@ async def _text_blocks(url: str) -> list[dict]:
                 pass
             await page.evaluate("window.scrollTo(0, 0)")
             await page.wait_for_timeout(500)
-            return await page.evaluate(_TEXT_BLOCKS_JS)
+            blocks = await page.evaluate(_TEXT_BLOCKS_JS)
+            height = await page.evaluate("() => Math.max(document.documentElement.scrollHeight, "
+                                         "document.body ? document.body.scrollHeight : 0)")
+            return {"blocks": blocks, "page_height": height}
         finally:
             await browser.close()
 
@@ -151,12 +156,13 @@ def scan_copy(site_files: dict[str, bytes], index_sha256: str, real_tribe: bool 
             return {"error": "the human pipeline wrote no scan_result.json",
                     "log": files.get("log.txt", b"").decode("utf-8", "replace")[-4000:]}
         try:
-            blocks = asyncio.run(_text_blocks(url))
+            tb = asyncio.run(_text_blocks(url))
         except Exception:  # noqa: BLE001 - without text blocks the edit cannot be located: the loop sees unchecked
-            blocks = None
+            tb = {"blocks": None, "page_height": None}
             files["log.txt"] = files.get("log.txt", b"") + f"\ntext blocks failed:\n{traceback.format_exc()}".encode()
-        return {"files": {k: v for k, v in files.items() if k in KEEP_FILES}, "text_blocks": blocks,
-                "served_url": url, "served_index_sha256": served, "seconds": round(time.time() - t0, 1)}
+        return {"files": {k: v for k, v in files.items() if k in KEEP_FILES}, "text_blocks": tb["blocks"],
+                "text_blocks_page_height": tb["page_height"], "served_url": url, "served_index_sha256": served,
+                "seconds": round(time.time() - t0, 1)}
     except Exception:  # noqa: BLE001 - reported, the loop treats it as no scan
         return {"error": traceback.format_exc()[-4000:]}
     finally:

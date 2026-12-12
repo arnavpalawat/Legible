@@ -30,8 +30,11 @@ from typing import Protocol
 ATTENTION_DROP_TOLERANCE = 0.05  # relative drop allowed before it counts as "lower" (model output jitter)
 SECTION_FLOOR = 35.0
 WINDOW = "3s"
-_BUY = re.compile(r"\b(buy|join|subscribe|checkout|check out|purchase|get access|get started|enroll|start"
-                  r"|(?:choose|select|pick|get) (?:this |a |the )?plan)\b", re.I)
+_BUY = re.compile(r"\b(buy|join|subscribe|checkout|check out|purchase|get access|get started|enroll|start)\b", re.I)
+_PLAN_LINK = re.compile(r"\b(choose|select|pick|get) (this |a |the )?plan\b", re.I)  # counts only on a link (href)
+SECTION_X_TOL = 16.0      # px: a section must keep its horizontal place and width between the two scans
+SECTION_Y_TOL = 200.0     # px: an edit may push a section down a little (added text), not swap it with another
+SECTION_H_RATIO = (0.75, 1.5)
 
 
 class Scanner(Protocol):
@@ -86,15 +89,57 @@ def _text_blocks(scan: dict) -> list[dict]:
     return blocks if isinstance(blocks, list) else []
 
 
-def key_sections(scan: dict, edits: list[dict]) -> set[int]:
-    """Sections holding the edited text (matched on the find text before, the replace text after)."""
-    needles = [_norm(e.get(k, "")) for e in edits for k in ("find", "replace") if _norm(e.get(k, ""))]
-    out = set()
-    for el in _elements(scan) + _text_blocks(scan):
-        text = _norm(el.get("text", ""))
-        if text and el.get("section_idx") is not None and any(n in text or (len(text) >= 8 and text in n) for n in needles):
-            out.add(int(el["section_idx"]))
+def _located(scan: dict, needle: str) -> set[int]:
+    """Sections of the elements / visible text blocks whose text contains the whole *needle*."""
+    return {int(el["section_idx"]) for el in _elements(scan) + _text_blocks(scan)
+            if el.get("section_idx") is not None and needle in _norm(el.get("text", ""))}
+
+
+def key_sections(scan: dict, edits: list[dict], fields: tuple[str, ...] = ("find", "replace")) -> set[int]:
+    """Sections holding the edited text: an element or visible text block containing a whole find/replace text."""
+    out: set[int] = set()
+    for n in {_norm(e.get(k, "")) for e in edits for k in fields} - {""}:
+        out |= _located(scan, n)
     return out
+
+
+def unlocated(before: dict, after: dict, edits: list[dict]) -> list[str]:
+    """Edits not found where they must be: each find text in the unedited scan, each replace text in the edited
+    one (so the edited scan really shows the edit)."""
+    out = []
+    for e in edits:
+        for k, scan, which in (("find", before, "unedited"), ("replace", after, "edited")):
+            n = _norm(e.get(k, ""))
+            if n and not _located(scan, n):
+                out.append(f"{k} text {n[:50]!r} not found in the {which} scan")
+    return out
+
+
+def _section_boxes(scan: dict) -> dict[int, tuple[float, float, float, float]]:
+    out = {}
+    for s in ((scan.get("capture") or {}).get("sections") or []):
+        try:
+            b = s["bbox"]
+            out[int(s["idx"])] = (_num(b["x"]), _num(b["y"]), _num(b["w"]), _num(b["h"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def section_mismatch(before: dict, after: dict) -> str | None:
+    """Sections are compared by index, so both scans must have the same sections in the same places. Returns the
+    problem, or None. Scans without capture.sections on both sides (hand-made fixtures) are not compared."""
+    sb, sa = _section_boxes(before), _section_boxes(after)
+    if not sb and not sa:
+        return None
+    if set(sb) != set(sa):
+        return f"the scans have different sections ({sorted(sb)} vs {sorted(sa)})"
+    for i in sorted(sb):
+        (xb, yb, wb, hb), (xa, ya, wa, ha) = sb[i], sa[i]
+        if abs(xb - xa) > SECTION_X_TOL or abs(wb - wa) > SECTION_X_TOL or abs(yb - ya) > SECTION_Y_TOL \
+                or hb <= 0 or not SECTION_H_RATIO[0] <= ha / hb <= SECTION_H_RATIO[1]:
+            return f"section {i} moved or changed size between the scans"
+    return None
 
 
 def buy_sections(scan: dict) -> set[int]:
@@ -105,7 +150,8 @@ def buy_sections(scan: dict) -> set[int]:
             continue
         href = el.get("href") or ""
         if ("checkout" in href or "/plans/" in href or el.get("whop_plan_id")
-                or (el.get("tag") in ("button", "a") and _BUY.search(el.get("text") or ""))):
+                or (el.get("tag") in ("button", "a") and _BUY.search(el.get("text") or ""))
+                or (el.get("tag") == "a" and href and _PLAN_LINK.search(el.get("text") or ""))):
             out.add(int(el["section_idx"]))
     return out
 
@@ -166,12 +212,17 @@ def check(before: dict | None, after: dict | None, edits: list[dict]) -> dict:
                 "layers_used": {"gaze": False, "brain": False}, "sections": {}}
     rb, ra = real_layers(before), real_layers(after)
     use = {"gaze": rb["gaze"] and ra["gaze"], "brain": rb["brain"] and ra["brain"]}
-    key = key_sections(before, edits) | key_sections(after, edits)
+    # the find text where it was before, the replace text where it is after
+    key = key_sections(before, edits, ("find",)) | key_sections(after, edits, ("replace",))
     buy = buy_sections(before) | buy_sections(after)
     violations, warnings = [], []
     if not (use["gaze"] or use["brain"]):
         return {"status": "unchecked", "violations": [], "layers_used": use,
                 "warnings": ["no real-model layer in both scans (synthetic or missing data is ignored)"],
+                "sections": {"key": sorted(key), "buy": sorted(buy)}}
+    mismatch = section_mismatch(before, after)
+    if mismatch:  # section i before is not section i after: no per-section comparison is meaningful
+        return {"status": "unchecked", "violations": [], "layers_used": use, "warnings": [mismatch],
                 "sections": {"key": sorted(key), "buy": sorted(buy)}}
     measured: set[tuple[str, int]] = set()  # (what, section) with a real before AND after value
 
@@ -181,6 +232,10 @@ def check(before: dict | None, after: dict | None, edits: list[dict]) -> dict:
             for idx in sorted(idxs):
                 b, a = _win(gb.get(idx), WINDOW, metric), _win(ga.get(idx), WINDOW, metric)
                 if b is None or a is None:
+                    continue
+                if metric == "cta_mean" and b == 0.0:
+                    # human.analysis.saliency writes cta_mean = 0.0 when it found no CTA in the section: no
+                    # measurement (a CTA that was measured before and is 0.0 after counts as a drop below)
                     continue
                 measured.add((what, idx))
                 if _dropped(b, a):
@@ -212,13 +267,15 @@ def check(before: dict | None, after: dict | None, edits: list[dict]) -> dict:
     # has a real-model value before and after. Anything less is "unchecked", never "pass".
     unmeasured = sorted({("key", i) for i in key} | {("buy", i) for i in buy})
     unmeasured = [x for x in unmeasured if x not in measured]
+    missing = unlocated(before, after, edits)
+    warnings += missing
     if not key:
         warnings.append("could not locate the edited text in the scan")
     if not buy:
         warnings.append("could not locate the buy button in the scan")
     if unmeasured:
         warnings.append(f"no real-model measurement for {unmeasured}")
-    status = "violation" if violations else ("pass" if key and buy and not unmeasured else "unchecked")
+    status = "violation" if violations else ("pass" if key and buy and not unmeasured and not missing else "unchecked")
     return {"status": status, "violations": violations, "warnings": warnings,
             "layers_used": use, "sections": {"key": sorted(key), "buy": sorted(buy)}}
 

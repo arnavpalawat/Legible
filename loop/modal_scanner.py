@@ -28,7 +28,9 @@ import copy
 import hashlib
 import json
 import os
+import struct
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Callable
@@ -38,6 +40,9 @@ from loop.prereg import canonical, edits_sha256
 
 SCANNER_VERSION = 1
 DEFAULT_TIMEOUT_S = 25 * 60  # cold start + capture + TRIBE (~3-5 min warm); past this the scan counts as failed
+PAGE_HEIGHT_TOL = 0.01       # text blocks count only if their load's page height matches the captured screenshot
+ROOT = Path(__file__).resolve().parent.parent
+_RUN_LOCK = threading.Lock()  # one Modal App can only be running once per process
 
 Remote = Callable[[dict, str, bool, float], dict]
 
@@ -50,9 +55,21 @@ def files_sha256(files: dict[str, bytes]) -> str:
     return h.hexdigest()
 
 
-def cache_key(store_url: str, copy_sha256: str, edits_sha: str, real_tribe: bool) -> dict:
+def pipeline_sha256(root: Path = ROOT) -> str:
+    """Hash of the code that produces a scan (human/ outside its tests, and the Modal wrapper), so a cached scan
+    from older pipeline code is never reused."""
+    paths = [p for p in (root / "human").rglob("*.py") if "tests" not in p.parts and ".venv" not in p.parts]
+    paths.append(root / "loop" / "modal_scan_app.py")
+    files = {}
+    for p in paths:
+        if p.is_file():
+            files[str(p.relative_to(root))] = p.read_bytes()
+    return files_sha256(files)
+
+
+def cache_key(store_url: str, copy_sha256: str, edits_sha: str, real_tribe: bool, pipeline: str = "") -> dict:
     return {"scanner_version": SCANNER_VERSION, "store_url": store_url, "copy_sha256": copy_sha256,
-            "edits_sha256": edits_sha, "real_tribe": bool(real_tribe)}
+            "edits_sha256": edits_sha, "real_tribe": bool(real_tribe), "pipeline_sha256": pipeline}
 
 
 def key_id(key: dict) -> str:
@@ -100,11 +117,32 @@ def attach_text_blocks(scan: dict, blocks: list[dict] | None) -> dict:
     return scan
 
 
+def png_height(data: bytes | None) -> int | None:
+    if not isinstance(data, bytes) or len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">I", data[20:24])[0]
+
+
+def blocks_match_capture(res: dict) -> tuple[bool, str]:
+    """Text blocks come from a second load of the copy; use them only if that load had the captured page's height
+    (the capture's full-page screenshot)."""
+    shot = png_height((res.get("files") or {}).get("screenshot.png"))
+    h = res.get("text_blocks_page_height")
+    if res.get("text_blocks") is None:
+        return False, "no text blocks"
+    if not shot or not isinstance(h, (int, float)) or isinstance(h, bool) or h <= 0:
+        return False, "page height of the text-block load or of the screenshot unknown"
+    if abs(h - shot) > max(4.0, PAGE_HEIGHT_TOL * shot):
+        return False, f"text-block load was {h:.0f}px tall, the captured page {shot}px"
+    return True, ""
+
+
 def modal_remote(site_files: dict, index_sha256: str, real_tribe: bool, timeout_s: float) -> dict:
-    """Run ``loop.modal_scan_app.scan_copy`` in an ephemeral Modal app; wait at most *timeout_s*, then cancel."""
+    """Run ``loop.modal_scan_app.scan_copy`` in an ephemeral Modal app; wait at most *timeout_s*, then cancel.
+    Stopping the app on the way out also stops the nested TRIBE call (tribe_predict is part of this app)."""
     from loop import modal_scan_app as M  # noqa: PLC0415 - Modal is imported only for a real scan
 
-    with M.app.run():
+    with _RUN_LOCK, M.app.run():
         call = M.scan_copy.spawn(site_files, index_sha256, real_tribe)
         try:
             return call.get(timeout=timeout_s)
@@ -139,6 +177,7 @@ class ModalScanner:
         self.gpu_calls = 0  # Modal scans started (charged by the loop); cache hits are not counted
         self.records: list[dict] = []  # one line per scan() call: key, cached, seconds, ok, why
         self._base: dict[str, dict[str, bytes]] = {}
+        self._pipeline: str | None = None
 
     # --- public ------------------------------------------------------------------------------------------
     def scan(self, store_url: str, edits: list[dict]) -> dict | None:
@@ -172,7 +211,9 @@ class ModalScanner:
         else:
             files = dict(base)
         index_sha = hashlib.sha256(files["index.html"]).hexdigest()
-        key = cache_key(store_url, files_sha256(files), rec["edits_sha256"], self.real_tribe)
+        if self._pipeline is None:
+            self._pipeline = pipeline_sha256()
+        key = cache_key(store_url, files_sha256(files), rec["edits_sha256"], self.real_tribe, self._pipeline)
         kid = rec["key"] = key_id(key)
         expect = {"key": key, "index_sha256": index_sha}
 
@@ -197,11 +238,12 @@ class ModalScanner:
         if not ok:
             rec["why"] = why
             return None
-        attach_text_blocks(scan, res.get("text_blocks"))
+        blocks_ok, blocks_why = blocks_match_capture(res)
+        attach_text_blocks(scan, res.get("text_blocks") if blocks_ok else None)  # none: the edit is not located
         scan.setdefault("meta", {})["loop_scanner"] = {
             **key, "key_id": kid, "index_sha256": index_sha, "served_url": res.get("served_url"),
             "served_index_sha256": res.get("served_index_sha256"), "modal_seconds": res.get("seconds"),
-            "wall_seconds": rec["seconds"], "text_blocks": res.get("text_blocks") is not None}
+            "wall_seconds": rec["seconds"], "text_blocks": blocks_ok, "text_blocks_note": blocks_why}
         self._save(kid, expect, scan, res.get("files") or {})
         return copy.deepcopy(scan)
 
