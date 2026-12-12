@@ -54,9 +54,15 @@ LOG_PATH = Path(__file__).resolve().parent / "ships.json"
 
 PROTECTED_TOKENS = {
     "checkout_url": re.compile(r"whop\.com/checkout/[A-Za-z0-9_-]+"),
-    "plan_id": re.compile(r"\bplan_[A-Za-z0-9]+"),
+    "plan_id": re.compile(r"\bplan_[A-Za-z0-9_-]+"),
     "price": re.compile(r"[$€£]\s?\d[\d,]*(?:\.\d+)?"),
+    "price_code": re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:USD|EUR|GBP|usd|eur|gbp)\b"),
+    "price_field": re.compile(r"""(?:price|amount|cost)["'`]?\s*[:=]\s*["'`]?\d[\d.,]*""", re.I),
+    "whop_url": re.compile(r"whop\.com/[A-Za-z0-9_/.-]+"),
 }
+# Extra steering words for code-shipped text, on top of loop.guardrails' agent words (Codex review #6).
+_STEERING = re.compile(r"\b(autonomous|disregard|override|regardless of what|automated shoppers?|"
+                       r"shopping (?:agents?|assistants?)|crawl(?:er|ing)?)\b", re.I)
 _CODE_CHARS = re.compile(r"""['"`\\${}\x00-\x1f\x7f]""")
 _LITERAL_SAFE = re.compile(r"""[^'"`\\${};=+<>\[\]\n\r]*""")
 _OPEN_BEFORE = set(":,([{=?+&|! \t\n")
@@ -138,11 +144,32 @@ def check_code_safety(edits, files: dict[str, bytes]) -> list[str]:
             if _CODE_CHARS.search(e[key]):
                 probs.append(f"edit {i}: {key} has a quote, backtick, backslash, $, brace or control character, "
                              "which could change code in a JS bundle")
+        if _STEERING.search(e["replace"]) and not _STEERING.search(e["find"]):
+            probs.append(f"edit {i}: adds steering or agent-directed wording")
         for name, text in js.items():
             for m in re.finditer(re.escape(e["find"]), text):
                 if not _in_string_literal(text, m.start(), m.end()):
                     probs.append(f"edit {i}: {e['find'][:40]!r} occurs outside a string literal in {name}")
                     break
+    return probs
+
+
+def check_occurrence_totals(edits, files: dict[str, bytes], page_html: str) -> list[str]:
+    """Across ALL client bundles and across ALL server bundles, the find occurs exactly as often as it is
+    visible on the rendered page: no copy in another route, a closed modal or a hidden state gets edited, and
+    the server (SSR) and client (hydration) copies change together."""
+    vis = re.sub(r"\s+", " ", guardrails.visible_text(page_html))
+    probs = []
+    for i, e in enumerate(guardrails._valid(edits)):
+        want = vis.count(re.sub(r"\s+", " ", e["find"]).strip())
+        for side in ("client/", "server/"):
+            js = [d for n, d in files.items() if n.startswith(side) and n.endswith(".js")]
+            if not js:
+                continue
+            n = sum(d.count(e["find"].encode()) for d in js)
+            if n != want:
+                probs.append(f"edit {i}: {e['find'][:40]!r} occurs {n}x in the {side[:-1]} bundles but is visible "
+                             f"{want}x on the page (another route, a hidden state, or SSR/client mismatch)")
     return probs
 
 
@@ -211,8 +238,9 @@ def rename_changed_assets(manifest: dict, before: dict[str, bytes], after: dict[
     files = {}
     for n, d in after.items():
         if PurePosixPath(n).suffix in TEXT_EXT:
-            for old, new in renames.items():
-                d = d.replace(names[old], PurePosixPath(new).name.encode())
+            for old, new in renames.items():  # only path-like references: after "/" or a quote
+                d = re.sub(rb"(?<=[/\"'`])" + re.escape(names[old]) + rb"(?![\w.-])",
+                           PurePosixPath(new).name.encode(), d)
         files[renames.get(n, n)] = d
     man = dict(manifest)
     rel = {o.removeprefix("client/"): n.removeprefix("client/") for o, n in renames.items()}
@@ -268,9 +296,11 @@ def _write_log(path: Path, log: list[dict]) -> None:
 
 
 def _active(log: list[dict], app_id: str) -> dict | None:
-    """The latest promoted, not rolled-back ship on this app."""
+    """The latest ship on this app that may be live and is not rolled back: promoted, or interrupted while
+    promoting (a crash after Whop accepted the promote must still be recoverable)."""
     for e in reversed(log):
-        if e["app_id"] == app_id and e.get("promoted_at") and not e.get("rolled_back_at"):
+        if (e["app_id"] == app_id and e.get("after_build_id") and not e.get("rolled_back_at")
+                and (e.get("promoted_at") or e.get("status") in ("promoting", "rollback_edge_unverified"))):
             return e
     return None
 
@@ -351,8 +381,8 @@ def plan_fix(client: WhopSite, app_id: str, edits, *, catalog: dict | None,
     page_files = {"index.html": html.encode(), **text}
     result = guardrails.check_patch(edits, catalog=catalog, page_html=html, page_files=page_files)
     problems = list(result["blocking"])
-    if not problems:
-        problems += check_code_safety(edits, text)
+    if isinstance(edits, list) and all(isinstance(e, dict) for e in edits):
+        problems += check_code_safety(edits, text) + check_occurrence_totals(edits, text, html)
     if problems:
         raise PatchRefused(problems)
 
@@ -367,6 +397,12 @@ def plan_fix(client: WhopSite, app_id: str, edits, *, catalog: dict | None,
     new_files = {**files, **new_text}
     seed = (prod["id"] + json.dumps(edits, sort_keys=True)).encode()
     new_manifest, new_files, renames = rename_changed_assets(manifest, files, new_files, seed)
+    final_text = _text_files(new_files)
+    if protected_counts(final_text) != before_prot:
+        raise PatchRefused(["G4: renaming assets changed checkout links, plan ids or prices"])
+    stray = [n for n, d in final_text.items() for old in renames if PurePosixPath(old).name.encode() in d]
+    if stray:
+        raise PatchRefused([f"renamed asset still referenced in {sorted(set(stray))[:3]}"])
     new_archive = write_archive(new_manifest, new_files)
     read_archive(new_archive)  # round-trip check
 
@@ -423,11 +459,28 @@ def ship_fix(app_id: str, edits, *, catalog: dict | None, page_html: str | None 
     if not promote:
         return entry
 
+    live_now = client.production_build(app_id)
+    if (live_now or {}).get("id") != before_id:
+        entry.update(status="draft_not_promoted", note=f"production moved to {(live_now or {}).get('id')}")
+        _write_log(log_path, log)
+        raise GuardError(f"production changed to {(live_now or {}).get('id')} since planning (was {before_id}); "
+                         "not promoting over someone else's build")
     entry.update(status="promoting", promote_requested_at=_now())
     _write_log(log_path, log)
     t0 = time.monotonic()
-    code, _ = client.promote(app_id, build["id"])
-    live_build = client.wait_production(app_id, build["id"])
+    try:
+        code, _ = client.promote(app_id, build["id"])
+        live_build = client.wait_production(app_id, build["id"])
+    except Exception as exc:  # the build may have gone live anyway (202): put the old one back if so
+        entry.update(status="promoting", error=str(exc)[:300])
+        _write_log(log_path, log)
+        cur = client.production_build(app_id)
+        if (cur or {}).get("id") != before_id:
+            rollback(app_id, client=client, log_path=log_path, reason=f"promote failed: {exc}"[:200])
+        else:
+            entry.update(status="promote_failed", rolled_back_at=_now(), note="the old build stayed live")
+            _write_log(log_path, log)
+        raise
     entry.update(promoted_at=_now(), promote_http=code, promote_seconds=round(time.monotonic() - t0, 1),
                  build_status=live_build.get("status"), status="promoted")
     _write_log(log_path, log)
@@ -466,19 +519,27 @@ def rollback(app_id: str, build_id: str | None = None, *, client: WhopSite | Non
     if not target:
         return {"rolled_back": None, "reason": "no active ship on this app"}
     client.build_of_app(app_id, target)  # allowlist + the build belongs to the app
-    live = client.production_build(app_id)
-    if build_id is None and entry and (live or {}).get("id") != entry.get("after_build_id"):
-        raise GuardError(f"live build {(live or {}).get('id')} is not the one ship {entry.get('label')!r} put "
-                         f"there ({entry.get('after_build_id')}); pass build_id to roll back anyway")
+    live = (client.production_build(app_id) or {}).get("id")
+    if build_id is None and entry and live not in (entry.get("after_build_id"), target):
+        raise GuardError(f"live build {live} is not the one ship {entry.get('label')!r} put there "
+                         f"({entry.get('after_build_id')}); pass build_id to roll back anyway")
     if dry_run:
-        return {"would_promote": target, "live": (live or {}).get("id")}
+        return {"would_promote": target, "live": live}
     t0 = time.monotonic()
-    code, _ = client.promote(app_id, target)
-    b = client.wait_production(app_id, target)
+    code, status = None, None
+    if live != target:  # already production (an interrupted promote that never took, or a retry)
+        code, _ = client.promote(app_id, target)
+        status = client.wait_production(app_id, target).get("status")
     served = wait_served(client, client.allowed_app(app_id), target)
     rec = {"rolled_back_to": target, "http": code, "seconds": round(time.monotonic() - t0, 1),
-           "build_status": b.get("status"), "served": served, "reason": reason}
+           "build_status": status, "served": served, "reason": reason}
     if entry:
-        entry.update(rolled_back_at=_now(), rollback=rec, status="rolled_back")
+        if served["ok"]:
+            entry.update(rolled_back_at=_now(), rollback=rec, status="rolled_back")
+        else:
+            entry.update(rollback=rec, status="rollback_edge_unverified")
         _write_log(log_path, log)
+    if not served["ok"]:
+        raise WhopSiteError(0, f"{target} is production but the edge still serves {served['served']}; "
+                               "run rollback() again")
     return {"rolled_back": target, **rec}

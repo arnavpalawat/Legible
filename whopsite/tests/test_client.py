@@ -31,7 +31,7 @@ def test_retries_429_and_5xx_with_one_idempotency_key(fake):
     slept = []
     w = WhopSite(api_key=KEY, company_id=OURS, transport=fake, sleep=slept.append)
     fake.fail_next = [429, 503]
-    w.request("POST", "/files", {"filename": "x.zip"})
+    w._request("POST", "/files", {"filename": "x.zip"})
     posts = [h for m, _, h, _ in fake.calls if m == "POST"]
     assert len(posts) == 3 and len({h["Idempotency-Key"] for h in posts}) == 1
     assert slept == [1.0, 1.0]  # Retry-After honoured
@@ -102,6 +102,34 @@ def test_create_build_uploads_archive_and_source_as_a_draft(fake):
     assert ("POST", "/api/v1/app_builds") in fake.writes()
     put = [c for c in fake.calls if c[0] == "PUT"]
     assert put and all("Authorization" not in h for _, _, h, _ in put)
+
+
+def test_raw_writes_are_refused(fake):
+    w = client(fake)
+    for m in ("POST", "PATCH", "DELETE", "PUT"):
+        with pytest.raises(GuardError):
+            w.request(m, "/apps/app_theirs1")
+    with pytest.raises(GuardError):
+        w.get("/apps/../app_builds")
+    assert fake.writes() == []
+
+
+@pytest.mark.parametrize("url", ["http://bucket.s3.amazonaws.com/x", "https://attacker.example/x",
+                                 "https://api.whop.com/api/v1/files", "https://u:p@bucket.s3.amazonaws.com/x",
+                                 "https://bucket.s3.amazonaws.com:8443/x", "https://amazonaws.com.evil.io/x"])
+def test_upload_only_goes_to_whop_storage(fake, url):
+    w = client(fake)
+    real = fake.api
+
+    def api(method, path, q, data):
+        if path == "/files" and method == "POST":
+            return 201, {}, ('{"id": "file_x", "upload_url": "%s"}' % url).encode()
+        return real(method, path, q, data)
+
+    fake.api = api
+    with pytest.raises(GuardError):
+        w.upload_bytes("x.zip", b"zip", app_id="app_ours1")
+    assert not any(m == "PUT" for m, *_ in fake.calls)
 
 
 def test_test_app_create_and_delete_are_name_guarded(fake):

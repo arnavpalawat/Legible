@@ -90,13 +90,13 @@ class FakeWhop:
 
     def _new_build(self, app_id: str, archive: bytes, source: bytes | None) -> str:
         bid = self._id("apbu_")
-        self.blobs[f"https://s3.test/build/{bid}.zip"] = archive
+        self.blobs[f"https://bucket.s3.amazonaws.com/build/{bid}.zip"] = archive
         if source:
-            self.blobs[f"https://s3.test/source/{bid}.zip"] = source
+            self.blobs[f"https://bucket.s3.amazonaws.com/source/{bid}.zip"] = source
         self.builds[bid] = {"id": bid, "app_id": app_id, "platform": "web", "status": "draft",
                             "is_production": False, "checksum": sha256(archive), "review_message": None,
-                            "file_url": f"https://s3.test/build/{bid}.zip",
-                            "source_url": f"https://s3.test/source/{bid}.zip" if source else None}
+                            "file_url": f"https://bucket.s3.amazonaws.com/build/{bid}.zip",
+                            "source_url": f"https://bucket.s3.amazonaws.com/source/{bid}.zip" if source else None}
         return bid
 
     def _make_live(self, bid: str) -> None:
@@ -125,7 +125,7 @@ class FakeWhop:
     def __call__(self, method: str, url: str, headers: dict, body: bytes | None):
         self.calls.append((method, url, headers, body))
         u = urllib.parse.urlsplit(url)
-        if u.hostname == "s3.test":
+        if u.hostname == "bucket.s3.amazonaws.com":
             if method == "PUT":
                 self.blobs[url.split("?")[0]] = body
                 return 200, {}, b""
@@ -161,10 +161,10 @@ class FakeWhop:
         if path == "/files" and method == "POST":
             fid = self._id("file_")
             self.files[fid] = {"id": fid, "upload_status": "pending"}
-            return ok({"id": fid, "upload_url": f"https://s3.test/up/{fid}?sig=1", "upload_headers": {}}, 201)
+            return ok({"id": fid, "upload_url": f"https://bucket.s3.amazonaws.com/up/{fid}?sig=1", "upload_headers": {}}, 201)
         if parts[0] == "files" and method == "GET":
             f = self.files[parts[1]]
-            if f"https://s3.test/up/{parts[1]}" in self.blobs:
+            if f"https://bucket.s3.amazonaws.com/up/{parts[1]}" in self.blobs:
                 f["upload_status"] = "ready"
             return ok(f)
         if path == "/app_builds" and method == "GET":
@@ -174,10 +174,10 @@ class FakeWhop:
                 return ok({"error": {"message": "not authorized for developer:manage_builds"}}, 403)
             return ok({"data": rows[::-1], "page_info": {"has_next_page": False, "end_cursor": None}})
         if path == "/app_builds" and method == "POST":
-            archive = self.blobs[f"https://s3.test/up/{data['attachment']['id']}"]
+            archive = self.blobs[f"https://bucket.s3.amazonaws.com/up/{data['attachment']['id']}"]
             if sha256(archive) != data["checksum"]:
                 return ok({"error": "checksum"}, 400)
-            src = (self.blobs[f"https://s3.test/up/{data['source_attachment']['id']}"]
+            src = (self.blobs[f"https://bucket.s3.amazonaws.com/up/{data['source_attachment']['id']}"]
                    if data.get("source_attachment") else None)
             bid = self._new_build(data["app_id"], archive, src)
             return ok({k: v for k, v in self.builds[bid].items() if k != "app_id"})

@@ -78,6 +78,17 @@ def urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -
         return e.code, dict(e.headers or {}), e.read()
 
 
+_STORAGE_HOSTS = (".amazonaws.com", ".whop.com")
+
+
+def _storage_url(url: str) -> bool:
+    """An https URL on Whop's asset storage (S3 / assets*.whop.com), never the API, no credentials or ports."""
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower()
+    return (u.scheme == "https" and not u.username and not u.password and u.port in (None, 443)
+            and host != "api.whop.com" and any(host.endswith(s) for s in _STORAGE_HOSTS))
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -94,8 +105,12 @@ class WhopSite:
             company_id = env["WHOP_COMPANY_ID"] if company_id is None else company_id
         self._key = api_key
         self.company_id = company_id
-        allowed = set(allowed_companies) if allowed_companies is not None else {company_id}
-        self.allowed_companies = frozenset(c for c in allowed if c and c.startswith("biz_"))
+        # The trusted allowlist comes from configuration only: WHOP_COMPANY_ID plus WHOPSITE_ALLOWED_COMPANIES
+        # (comma-separated, for a creator who installed our app). ``allowed_companies`` can only narrow it.
+        trusted = {company_id, *[c.strip() for c in os.environ.get("WHOPSITE_ALLOWED_COMPANIES", "").split(",")]}
+        trusted = {c for c in trusted if c and c.startswith("biz_") and c[4:].isalnum()}
+        allowed = trusted if allowed_companies is None else set(allowed_companies) & trusted
+        self.allowed_companies = frozenset(allowed)
         self.transport = transport or urllib_transport
         self.sleep = sleep
         self.max_retries = max_retries
@@ -122,7 +137,16 @@ class WhopSite:
 
     def request(self, method: str, path: str, body: dict | None = None,
                 query: dict | None = None) -> tuple[int, dict]:
+        """One read-only API call. Writes go through the guarded methods below, never through here."""
+        if method != "GET":
+            raise GuardError(f"refusing raw {method} {path}: writes only go through guarded methods")
+        return self._request(method, path, body=body, query=query)
+
+    def _request(self, method: str, path: str, body: dict | None = None,
+                 query: dict | None = None) -> tuple[int, dict]:
         """One API call. Returns (status, parsed JSON). Raises WhopSiteError on >= 400."""
+        if not path.startswith("/") or ".." in path or "?" in path or "#" in path or "//" in path:
+            raise GuardError(f"refusing odd API path {path!r}")
         q = ("?" + urllib.parse.urlencode(query, doseq=True)) if query else ""
         headers = {"Api-Version-Date": API_VERSION, "User-Agent": USER_AGENT, "Accept": "application/json"}
         if self._key:
@@ -150,7 +174,7 @@ class WhopSite:
 
     def _write(self, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
         self.writes.append((method, path))
-        return self.request(method, path, body=body)
+        return self._request(method, path, body=body)
 
     def fetch(self, url: str) -> tuple[int, dict, bytes]:
         """GET a non-API URL (a build archive, a live page). Never carries the API key."""
@@ -225,8 +249,8 @@ class WhopSite:
         url = f.get("upload_url")
         if not url:
             raise WhopSiteError(0, f"Whop created {f.get('id')} without an upload URL")
-        if urllib.parse.urlsplit(url).hostname in (None, "api.whop.com"):
-            raise GuardError("upload URL is not a presigned storage URL")
+        if not _storage_url(url):
+            raise GuardError("upload URL is not an https presigned URL on Whop's storage")
         status, _, raw = self._send("PUT", url, dict(f.get("upload_headers") or {}), data)
         if status >= 300:
             raise WhopSiteError(status, f"upload of {f.get('id')} failed: {raw[:200]!r}")
@@ -255,13 +279,18 @@ class WhopSite:
         if source:
             src_file = self.upload_bytes(f"{slug}-source.zip", source, app_id=app_id)
             body["source_attachment"] = {"id": src_file["id"]}
-        return self._write("POST", "/app_builds", body)[1]
+        self.allowed_app(app_id)  # re-check ownership right before the write
+        build = self._write("POST", "/app_builds", body)[1]
+        self.build_of_app(app_id, build.get("id", ""))  # and after: the build belongs to this app
+        return build
 
     def promote(self, app_id: str, build_id: str) -> tuple[int, dict]:
         """Make a build of an allowlisted app production. 200 = live; 202 = live once its files are stored.
         Promoting an older build is the rollback."""
-        self.build_of_app(app_id, build_id)
-        return self._write("POST", f"/app_builds/{build_id}/promote", {})
+        self.build_of_app(app_id, build_id)  # allowlist + build of this app, read right before the write
+        out = self._write("POST", f"/app_builds/{build_id}/promote", {})
+        self.allowed_app(app_id)  # owner still allowlisted after the write (surface, not prevent, a race)
+        return out
 
     def wait_production(self, app_id: str, build_id: str, *, timeout: float = 600.0,
                         interval: float = 3.0) -> dict:
