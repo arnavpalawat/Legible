@@ -12,3 +12,4 @@ __pycache__/
 *cassette*.json
 *.writes.jsonl
 test_output/
+*.gateway.jsonl
