@@ -1,0 +1,59 @@
+import json
+
+from human.analysis.detections import UxDetection
+from human.capture.models import BoundingBox, Section
+from human.findings import ISSUE_OF, detections_to_findings
+from suggest.build import main as build_main
+from suggest.schema import ISSUE_TYPES
+
+URL = "https://glowup-fitness.whop.site/"
+SECTIONS = [Section(name="Programs", bbox=BoundingBox(0, 1300, 1280, 600), index=3)]
+
+
+def det(did, source, sec=3, sev="warning"):
+    return UxDetection(detection_id=did, title=did.split(".")[1], description="d", severity=sev,
+                       category="c", source=source, section_idx=sec, metric="m=1", confidence=0.7)
+
+
+def test_every_mapped_issue_is_a_shared_issue_type():
+    assert set(ISSUE_OF.values()) <= set(ISSUE_TYPES)
+
+
+def test_detection_becomes_human_finding_with_section_box_and_claim():
+    [f] = detections_to_findings([det("foveacast.competing_focal_points", "foveacast")], URL, SECTIONS)
+    assert f.side == "human" and f.issue == "cta_unclear" and f.claim == "prediction"
+    assert f.anchor.bbox == (0, 1300, 1280, 600) and f.anchor.section_name == "Programs"
+    assert f.summary.startswith("Predicted gaze") and f.confidence == 0.7
+    assert f.finding_id == "human:foveacast.competing_focal_points:3"
+
+
+def test_d1_is_heuristic_and_unknown_ids_are_other():
+    fs = detections_to_findings([det("d1_rule.pricing_confusion", "d1_rule"),
+                                 det("tribe_cross.optimal_page_length", "tribe_cross", sec=None)],
+                                URL, SECTIONS, tribe_real=True)
+    assert [(f.issue, f.claim) for f in fs] == [("plans_hard_to_compare", "heuristic"), ("other", "prediction")]
+    assert fs[1].anchor.bbox is None
+
+
+def test_synthetic_tribe_detections_are_dropped():
+    fs = detections_to_findings([det("tribe.price_pain", "tribe"), det("foveacast.banner_blindness", "foveacast")],
+                                URL, SECTIONS, tribe_real=False)
+    assert [f.source for f in fs] == ["foveacast"]
+
+
+def test_build_merges_human_and_agent_into_suggestions(tmp_path):
+    hf = detections_to_findings([det("foveacast.competing_focal_points", "foveacast")], URL, SECTIONS)
+    (tmp_path / "human_findings.json").write_text(json.dumps([f.__dict__ | {"anchor": f.anchor.__dict__}
+                                                              for f in hf]))
+    run_dir = tmp_path / "bench" / "glowup-fitness__cheapest-program" / "mcp" / "m" / "r0"
+    run_dir.mkdir(parents=True)
+    (run_dir / "run.json").write_text(json.dumps({
+        "task_id": "glowup-fitness/cheapest-program", "channel": "mcp", "model": "m", "repeat": 0,
+        "success": False, "failure": "wrong_plan", "turns": 4, "shortest_turns": 3, "steps": []}))
+    out = tmp_path / "suggestions.json"
+    build_main(["--page", URL, "--human-findings", str(tmp_path / "human_findings.json"),
+                "--bench-dir", str(tmp_path / "bench"), "--out", str(out)])
+    d = json.loads(out.read_text())
+    assert d["page_url"] == URL and len(d["findings"]) == 2
+    sides = sorted(tuple(s["affects"]) for s in d["suggestions"])
+    assert sides == [("agent",), ("human",)]  # different issues stay separate
