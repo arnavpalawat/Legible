@@ -1,0 +1,66 @@
+"""WhopBench shared contract. Modeled on Shopify's WebMCP comparison
+(shopify.engineering/webmcp): the same checkout tasks run through tools (MCP)
+and through the website (browser), measuring success, time, tokens and turns.
+
+Agents never pay: a run ends at a checkout link / checkout page for a plan.
+stdlib only.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Literal
+
+Channel = Literal["mcp", "browser"]
+
+
+@dataclass
+class Task:
+    task_id: str  # e.g. "glowup-fitness/cheapest-program"
+    store: str  # Whop store slug (also the <slug>.whop.site site)
+    url: str  # where the browser agent starts
+    prompt: str  # what the shopper agent is told
+    expected_plan: str  # ground truth: plan id (MCP) or plan name the right checkout belongs to
+    expected_price: str = ""  # e.g. "$19/mo", for grading and reports
+    accept: list[str] = field(default_factory=list)  # strings that identify the right checkout (plan ids, checkout URL parts)
+    shortest_turns: dict[str, int] = field(default_factory=dict)  # per channel, hand-counted minimum
+    notes: str = ""  # where the ground truth came from
+
+
+@dataclass
+class Step:
+    n: int
+    tool: str  # tool name as the agent called it
+    args: dict
+    result_chars: int = 0
+    url: str = ""  # browser: page URL after the step
+    snapshot: str = ""  # browser: path to a brain Snapshot JSON of the page the agent acted on (bench -> brain link)
+    clicked_text: str = ""  # browser: visible text of the element clicked, if any
+
+
+@dataclass
+class RunResult:
+    task_id: str
+    channel: Channel
+    model: str
+    repeat: int
+    success: bool
+    final_answer: str
+    checkout: str  # checkout URL/page reached, "" if none
+    turns: int  # tool calls the agent made
+    steps: list[Step] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    seconds: float = 0.0
+    error: str = ""
+    failure: str = ""  # first wrong step, classified: wrong_plan / lost / gave_up / tool_error / timeout
+    first_wrong_step: int | None = None  # index into steps (bench -> brain handoff)
+
+    @property
+    def friction(self) -> float | None:
+        """actual turns / shortest-path turns, success first (docs/plans.md)."""
+        return None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
