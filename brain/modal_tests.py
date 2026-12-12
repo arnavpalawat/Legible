@@ -13,7 +13,7 @@ import modal
 ROOT = Path(__file__).resolve().parent.parent
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("torch", "transformers", "accelerate", "numpy", "pillow", "playwright",
+    .pip_install("torch==2.15.0", "transformers==5.27.1", "accelerate", "numpy", "pillow", "playwright",
                  "python-dotenv", "httpx", "huggingface_hub", "pytest", "pytest-asyncio")
     .env({"HF_HOME": "/cache/hf", "PYTHONPATH": "/root/repo"})
     .add_local_dir(ROOT / "brain", "/root/repo/brain", ignore=["**/__pycache__"])
