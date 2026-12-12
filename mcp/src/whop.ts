@@ -80,9 +80,18 @@ export function createWhop(fetchImpl: Fetch = fetch, apiKey = process.env.WHOP_A
     return out;
   }
 
+  // A public web page (a creator's <sub>.whop.site and its JS bundles). Returns null on 404.
+  async function page(url: string): Promise<string | null> {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(8_000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new WhopError(res.status, `${new URL(url).host} returned ${res.status}.`);
+    return (await res.text()).slice(0, 2_000_000);
+  }
+
   return {
+    page,
     // shortcut: /companies/{route} is the legacy path, absent from the v1 spec but public; switch to
-    // /accounts/{route} (needs a key) if it disappears.
+    // /accounts/{route} (needs a key) if it disappears. Also accepts a biz_ company id, keyless.
     company: (route: string) => get<Company>(`/companies/${encodeURIComponent(route)}`),
     products: (accountId: string) => listAll<Product>("/products", { account_id: accountId }),
     // shortcut: first 100 plans and 20 reviews per product; no product we sampled came close.

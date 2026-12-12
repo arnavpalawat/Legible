@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node src/dev.ts",
     "test": "node --test test/*.test.ts",
-    "smoke": "node test/live-smoke.ts"
+    "smoke": "node test/live-smoke.ts",
+    "smoke:resolve": "node test/live-resolve.ts"
   },
   "engines": { "node": ">=23.6" },
   "dependencies": {

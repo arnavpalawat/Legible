@@ -1,7 +1,8 @@
 // One MCP server per Whop store: read-only tools plus checkout *links*. Agents never pay.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { Product, Variant, Whop } from "./whop.ts";
+import { WhopError, type Company, type Product, type Variant, type Whop } from "./whop.ts";
+import { StoreNotFound, type Resolver, type StoreRef } from "./resolve.ts";
 
 const productUrl = (store: string, product: string) => `https://whop.com/${store}/${product}/`;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -19,11 +20,40 @@ const plan = (v: Variant) => ({
   description: v.description,
 });
 
-export function createStoreServer(slug: string, whop: Whop) {
+export interface Store { company: Company; products: Product[] }
+
+// The store a ref names. `base` is this server's /mcp URL, for pointing at the right endpoint.
+// A route that 404s or has no products while <route>.whop.site sells under another route is
+// almost always the wrong store (whop.com/glowup-fitness is not glowup-fitness.whop.site), so that
+// is an error naming the right endpoint, not an empty store.
+export async function loadStore(ref: StoreRef, whop: Whop, resolver: Resolver, base: string): Promise<Store> {
+  const route = await resolver.route(ref);
+  const moved = async () => {
+    const other = ref.kind === "route" ? await resolver.otherRoute(route) : null;
+    return other ? ` The store at ${route}.whop.site sells under the Whop route "${other}": ` +
+      `use ${base}/${other} (or ${base}/${route}.whop.site).` : "";
+  };
+  let company: Company;
+  try {
+    company = await whop.company(route);
+  } catch (e) {
+    if (e instanceof WhopError && e.status === 404) throw new StoreNotFound(`No Whop store with route "${route}".${await moved()}`);
+    throw e;
+  }
+  const products = await whop.products(company.id);
+  if (!products.length) {
+    const hint = await moved();
+    if (hint) throw new StoreNotFound(`whop.com/${route} is a different Whop store, with no products.${hint}`);
+  }
+  return { company, products };
+}
+
+export interface StoreServerOptions { resolver: Resolver; base: string }
+
+export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base }: StoreServerOptions) {
   // Load the store once per server; each request builds a fresh server, so this is per request.
-  let store: Promise<{ company: Awaited<ReturnType<Whop["company"]>>; products: Product[] }> | undefined;
-  const load = () =>
-    (store ??= whop.company(slug).then(async (company) => ({ company, products: await whop.products(company.id) })));
+  let store: Promise<Store> | undefined;
+  const load = () => (store ??= loadStore(ref, whop, resolver, base));
 
   async function ownProduct(productId: string) {
     const { products } = await load();
@@ -37,7 +67,7 @@ export function createStoreServer(slug: string, whop: Whop) {
   const noProduct = (id: string) => fail(`No product ${id} in this store. Call search_products to see product IDs.`);
   const noPlan = (id: string) => fail(`No plan ${id} in this store. Call list_plans to see plan IDs.`);
 
-  const server = new McpServer({ name: `whop-store-${slug}`, version: "0.1.0" });
+  const server = new McpServer({ name: `whop-store-${ref.key}`, version: "0.1.0" });
 
   server.registerTool("search_products", {
     title: "Search products",
