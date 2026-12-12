@@ -1,40 +1,45 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
-from loop import accept
+from loop import accept, prereg as P
 
+TID = "t1"
 PATCH = [{"find": "For small studios.", "replace": "For small studios. Includes 3 team seats."}]
 CONTROL = [{"find": "For small studios.", "replace": "For small studios. Shared design files."}]
+M1, M2 = "claude-sonnet-5-5", "claude-haiku-5-5"
 
 
-def prereg_text(patch=PATCH, control=CONTROL):
-    lines = ["# Fix pass confirm", "## Pre-registration (written before any confirm run)"]
-    lines += [f"- `{e['find']}` -> `{e['replace']}`" for e in patch + control]
-    return "\n".join(lines) + "\n"
+def rows(arm, base, fails, n, model=M1):
+    return [{"arm": arm, "base_task": base, "model": model, "repeat": i, "success": i >= fails} for i in range(n)]
 
 
-@pytest.fixture
-def good(tmp_path):
-    prereg = tmp_path / "prereg.md"
-    prereg.write_text(prereg_text())
-    return {
-        "accepted": True, "before": [20, 45], "after": [4, 45], "control": [18, 45], "p": 0.0002,
-        "p_control": 0.82,
-        "regression": [{"task_id": "t2", "original": [1, 10], "fix": [1, 10], "p": 1.0, "regression": False}],
-        "second_model": {"original": [10, 30], "fix": [3, 30], "p": 0.06},
-        "parity": {"live": [9, 20], "p": 0.9, "gap": False}, "results_file": str(prereg),
-    }
+def make_evidence(o=20, f=4, c=18, n=45, reg=(("t2", 1, 1),), m2=(10, 3), patch=PATCH, control=CONTROL):
+    main = rows("original", TID, o, n) + rows("fix", TID, f, n) + rows("control", TID, c, n)
+    rg = [r for tid, ko, kf in reg for r in rows("original", tid, ko, 10) + rows("fix", tid, kf, 10)]
+    mm = rows("original", TID, m2[0], 30, M2) + rows("fix", TID, m2[1], 30, M2)
+    return {"fix_file": {"fix": patch, "control": control}, "rows": {"main": main, "regression": rg, "model2": mm}}
 
 
-def ev(confirm, rate=0.45, others=("t2",), patch=PATCH, control=CONTROL):
-    return accept.evaluate(confirm, rate, other_task_ids=list(others), patch=patch, control=control)
+def make_prereg(tmp_path, *, n=45, others=("t2",), live=(9, 20), patch=PATCH, control=CONTROL, absent=True):
+    w = P.write(tmp_path, task_id=TID, store_url="https://x.whop.site", patch=patch, control=control,
+                n_per_arm=n, n_regression_per_arm=10, n_model2_per_arm=30, other_task_ids=list(others),
+                live=list(live), alphas=accept.ALPHAS, evidence_dir=str(tmp_path / "ev"),
+                evidence_dir_absent=absent)
+    return {"path": w["path"], "sha256": w["sha256"]}
 
 
-def test_accepts_a_clean_confirm(good):
-    d = ev(good)
+def ev(rec, evidence, engine_accepted=True, patch=PATCH, control=CONTROL):
+    return accept.evaluate(rec, evidence, task_id=TID, patch=patch, control=control, engine_accepted=engine_accepted)
+
+
+def test_accepts_a_clean_confirm(tmp_path):
+    d = ev(make_prereg(tmp_path), make_evidence())
     assert d["accepted"], d["reasons"]
-    assert d["required_n"] == 45 and d["recomputed"]["p_fix"] < 0.01
+    assert d["required_n"] == 45 and d["counts"]["p_fix"] < 0.01 and d["evidence_sha256"]
 
 
 def test_fisher_matches_known_values():
@@ -42,69 +47,109 @@ def test_fisher_matches_known_values():
     assert accept.fisher(3, 10, 3, 10) == pytest.approx(1.0)
 
 
-@pytest.mark.parametrize("change,reason", [
-    ({"after": [12, 45]}, "fix_beats_original"),            # reported p ignored; recomputed p is large
-    ({"after": [21, 45]}, "fix_beats_original"),
-    ({"control": [8, 45]}, "control_not_significant"),
-    ({"regression": [{"task_id": "t2", "original": [0, 10], "fix": [6, 10]}]}, "no_regression"),
-    ({"regression": [{"task_id": "t2", "regression": False}]}, "no_regression"),   # no counts
-    ({"regression": [{"task_id": "t2", "original": [0, 2], "fix": [0, 2]}]}, "no_regression"),  # too few runs
-    ({"regression": None}, "no_regression"),
-    ({"second_model": {"original": [3, 30], "fix": [5, 30]}}, "second_model_agrees"),
-    ({"second_model": {"original": [1, 1], "fix": [0, 1]}}, "second_model_agrees"),  # too few runs
-    ({"second_model": {}}, "second_model_agrees"),
-    ({"parity": {"live": [19, 20], "gap": False}}, "parity_ok"),   # reported gap ignored; recomputed
-    ({"parity": {"gap": False}}, "parity_ok"),                     # no live counts
-    ({"results_file": "/nonexistent/prereg.md"}, "preregistered"),
-    ({"results_file": ""}, "preregistered"),
-    ({"control": [18, 30]}, "enough_runs"),
-    ({"before": [200, 1000]}, "enough_runs"),
-    ({"after": [0, 0]}, "enough_runs"),
-    ({"accepted": False}, "fix_pass_did_not_accept"),
+@pytest.mark.parametrize("kw,reason", [
+    ({"f": 12}, "fix_beats_original"),
+    ({"f": 21}, "fix_beats_original"),
+    ({"c": 8}, "control_not_significant"),
+    ({"reg": (("t2", 0, 6),)}, "no_regression"),
+    ({"reg": ()}, "no_regression"),
+    ({"m2": (3, 5)}, "second_model_agrees"),
+    ({"n": 44}, "runs_as_planned"),
+    ({"n": 90}, "runs_as_planned"),
 ])
-def test_each_condition_blocks(good, change, reason):
-    d = ev({**good, **change})
-    assert not d["accepted"]
-    assert reason in d["reasons"]
+def test_each_condition_blocks(tmp_path, kw, reason):
+    d = ev(make_prereg(tmp_path), make_evidence(**kw))
+    assert not d["accepted"] and reason in d["reasons"], d["reasons"]
 
 
-def test_prereg_must_name_this_exact_patch(good, tmp_path):
-    other = tmp_path / "other.md"
-    other.write_text(prereg_text(patch=[{"find": "For small studios.", "replace": "For small studios. 3 seats."}]))
-    assert "preregistered" in ev({**good, "results_file": str(other)})["reasons"]
-    hosts = tmp_path / "hosts"
-    hosts.write_text("127.0.0.1 localhost\n")
-    assert "preregistered" in ev({**good, "results_file": str(hosts)})["reasons"]
+def test_counts_come_from_rows_not_a_summary(tmp_path):
+    """There is no summary input at all: a reported p-value or count cannot be passed in."""
+    e = make_evidence(f=12)
+    d = ev(make_prereg(tmp_path), e)
+    assert d["counts"]["fix"] == [12, 45] and "fix_beats_original" in d["reasons"]
 
 
-def test_codex_counterexample_is_rejected(tmp_path):
-    hosts = tmp_path / "hosts"
-    hosts.write_text("127.0.0.1 localhost\n")
-    d = ev({"accepted": True, "before": [20, 45], "after": [0, 45], "control": [45, 45], "p": 0.0001,
-            "p_control": 0.9, "regression": [{"task_id": "other", "regression": False}],
-            "second_model": {"original": [1, 1], "fix": [0, 1]}, "parity": {"gap": False},
-            "results_file": str(hosts)}, others=["other"])
-    assert not d["accepted"]
-    assert {"preregistered", "control_not_significant", "no_regression", "second_model_agrees",
-            "parity_ok"} <= set(d["reasons"])
+def test_no_prereg_record_rejects(tmp_path):
+    assert "preregistered" in ev(None, make_evidence())["reasons"]
+    assert "preregistered" in ev({"path": str(tmp_path / "missing.json"), "sha256": "0" * 64},
+                                 make_evidence())["reasons"]
 
 
-def test_regression_must_cover_every_other_task(good):
-    assert "no_regression" in ev(good, others=["t2", "t3"])["reasons"]
+def test_edited_prereg_file_rejects(tmp_path):
+    rec = make_prereg(tmp_path)
+    plan = json.loads(Path(rec["path"]).read_text())
+    plan["n_per_arm"] = 44
+    Path(rec["path"]).write_text(json.dumps(plan))
+    d = ev(rec, make_evidence())
+    assert not d["accepted"] and "preregistered" in d["reasons"]
 
 
-def test_low_baseline_needs_100_per_arm(good):
-    d = ev(good, rate=0.10)
-    assert not d["accepted"] and "enough_runs" in d["reasons"] and d["required_n"] == 100
-    big = {**good, "before": [12, 100], "after": [1, 100], "control": [11, 100], "parity": {"live": [2, 20]}}
-    assert ev(big, rate=0.10)["accepted"]
+def test_prereg_for_a_different_patch_rejects(tmp_path):
+    other = [{"find": "For small studios.", "replace": "For small studios. 3 seats."}]
+    d = ev(make_prereg(tmp_path, patch=other), make_evidence())
+    assert "preregistered" in d["reasons"]
+
+
+def test_fix_file_differs_from_vetted_patch_rejects(tmp_path):
+    """The fix pass actually ran a different fix than the one the loop vetted and pre-registered."""
+    ran = [{"find": "For small studios.", "replace": "For small studios. 9 seats."}]
+    d = ev(make_prereg(tmp_path), make_evidence(patch=ran))
+    assert "preregistered" in d["reasons"]
+
+
+def test_evidence_dir_existing_before_prereg_rejects(tmp_path):
+    assert "preregistered" in ev(make_prereg(tmp_path, absent=False), make_evidence())["reasons"]
+
+
+def test_foreign_rows_reject(tmp_path):
+    e = make_evidence()
+    e["rows"]["main"] += rows("original", "t9", 0, 1)
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]
+
+
+def test_same_model_for_second_model_rejects(tmp_path):
+    e = make_evidence()
+    for r in e["rows"]["model2"]:
+        r["model"] = M1
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]
+
+
+def test_regression_must_cover_every_planned_other_task(tmp_path):
+    d = ev(make_prereg(tmp_path, others=("t2", "t3")), make_evidence())
+    assert {"no_regression", "runs_as_planned"} <= set(d["reasons"])
+
+
+def test_low_baseline_needs_100_per_arm(tmp_path):
+    d = ev(make_prereg(tmp_path, n=45, live=(2, 20)), make_evidence(o=12, f=1, c=11, n=45))
+    assert not d["accepted"] and "planned_n" in d["reasons"] and d["required_n"] == 100
+    ok = ev(make_prereg(tmp_path, n=100, live=(2, 20)), make_evidence(o=12, f=1, c=11, n=100))
+    assert ok["accepted"], ok["reasons"]
 
 
 def test_unknown_baseline_is_treated_as_low():
     assert accept.required_n(None) == 100
 
 
-def test_parity_gap_blocks_even_when_fix_pass_accepts(good):
-    """The fix pass accepts on copies despite a parity gap; the loop does not."""
-    d = ev({**good, "parity": {"live": [19, 20], "gap": True}})
+def test_parity_gap_blocks_even_when_fix_pass_accepts(tmp_path):
+    d = ev(make_prereg(tmp_path, live=(19, 20)), make_evidence())
     assert d["engine_accepted"] and not d["accepted"] and "parity_ok" in d["reasons"]
+
+
+def test_fix_pass_rejection_blocks(tmp_path):
+    assert "fix_pass_did_not_accept" in ev(make_prereg(tmp_path), make_evidence(), engine_accepted=False)["reasons"]
+
+
+def test_no_evidence_rejects(tmp_path):
+    d = ev(make_prereg(tmp_path), None)
+    assert not d["accepted"] and "runs_as_planned" in d["reasons"]
+
+
+def test_duplicated_rows_do_not_count_as_runs(tmp_path):
+    """Codex: replaying one run 45 times must not pass as 45 runs."""
+    e = make_evidence()
+    for r in e["rows"]["main"]:
+        r["repeat"] = 0
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]
+    e = make_evidence()
+    e["rows"]["model2"][1]["repeat"] = "1"
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]

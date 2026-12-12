@@ -76,8 +76,10 @@ class History:
                             break
         return sorted(set(probs))
 
-    def accept(self, task_id: str, round_no: int, patch: list[dict]) -> None:
-        self.accepted.append({"task_id": task_id, "round": round_no, "patch": patch, "at": _now()})
+    def accept(self, task_id: str, round_no: int, patch: list[dict], human_check: str = "pass") -> None:
+        """*human_check*: "pass", or "waived" when --allow-unchecked-human let an unchecked fix through."""
+        self.accepted.append({"task_id": task_id, "round": round_no, "patch": patch, "human_check": human_check,
+                              "at": _now()})
         self.set_state(task_id, CONFIRMED)
 
     def rollback(self, task_id: str, reason: str) -> dict | None:

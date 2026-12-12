@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -123,9 +124,13 @@ def test_budget_stops_before_a_confirm_it_cannot_pay_for(tmp_path):
 
 
 class ParityGap(OnlySeats):
-    def confirm(self, task, fix, screen_rows, other_tasks):
-        res = super().confirm(task, fix, screen_rows, other_tasks)
-        res["parity"] = {"live": [2, 20], "p": 0.001, "gap": True}
+    """The live screen failed 19/20; the copy's original arm fails 20/45: the copy is not the live page."""
+
+    def screen(self, store_url, tasks, runs):
+        res = super().screen(store_url, tasks, runs)
+        for s in res["tasks"]:
+            if s["task_id"] == "demo-seats":
+                s.update(failures=19, runs=20, failure_rate=0.95)
         return res
 
 
@@ -190,8 +195,7 @@ def test_cli_without_the_fix_pass_says_what_to_do(tmp_path, monkeypatch, capsys)
 
 
 def test_a_task_with_an_existing_confirm_is_never_tested_again(tmp_path):
-    (tmp_path / "fake_prereg").mkdir()
-    (tmp_path / "fake_prereg" / "demo-seats.md").write_text("earlier pre-registration\n")
+    (tmp_path / "fake_confirm" / "demo-seats").mkdir(parents=True)  # an earlier confirm's run directory
     loop, engine, _, _ = make(tmp_path, engine=OnlySeats(tmp_path))
     t = loop.run()
     a = t["history"]["attempts"][0]
@@ -213,7 +217,78 @@ def test_unchecked_human_guardrail_blocks_unless_waived(tmp_path):
                               allow_unchecked_human=True)
     t = loop.run()
     a = t["history"]["attempts"][0]
-    assert a["outcome"] == "accepted" and a["human"]["waived"]
+    assert a["outcome"] == "accepted" and a["human"]["waived"] and a["reasons"] == ["human check waived"]
+    assert t["history"]["accepted"][0]["human_check"] == "waived"
+    assert t["human_check_waived"] == ["demo-seats"]
+
+
+def test_waiver_is_loud_and_in_the_summary(tmp_path, capsys):
+    from loop.human_guard import NullScanner
+
+    t = make(tmp_path, engine=OnlySeats(tmp_path), scanner=NullScanner(), allow_unchecked_human=True)[0].run()
+    err = capsys.readouterr().err
+    assert "WARNING: --allow-unchecked-human" in err and "human check waived for demo-seats" in err
+    out = cli.summary(t)
+    assert "HUMAN CHECK WAIVED for demo-seats" in out and "demo-seats: human check WAIVED" in out
+    t2 = make(tmp_path / "b", engine=OnlySeats(tmp_path / "b"))[0].run()
+    assert t2["history"]["accepted"][0]["human_check"] == "pass" and t2["human_check_waived"] == []
+
+
+class SpyPrereg(OnlySeats):
+    """Checks at confirm time that the loop's pre-registration is already on disk and in trajectory.json."""
+
+    def confirm(self, task, fix, screen_rows, other_tasks):
+        d = json.loads((self.out_dir / "trajectory.json").read_text())
+        rec = d["history"]["tasks"][task["task_id"]]["prereg"]
+        from loop import prereg as P
+        plan = P.load_verified(rec)
+        assert plan and plan["patch_sha256"] == P.edits_sha256(fix["patch"]) and plan["evidence_dir_absent"]
+        assert plan["n_per_arm"] == 45 and plan["live"] == [9, 20] and plan["created_at"]
+        self.seen = rec
+        return super().confirm(task, fix, screen_rows, other_tasks)
+
+
+def test_prereg_is_written_and_recorded_before_the_confirm(tmp_path):
+    eng = SpyPrereg(tmp_path)
+    t = make(tmp_path, engine=eng)[0].run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "accepted" and a["prereg"] == eng.seen
+    assert a["decision"]["evidence_sha256"] and a["decision"]["counts"]["fix"] == [3, 45]
+    assert "before" not in a["confirm"]  # the fix pass's summary counts are not kept or used
+    assert set(a["human"]["scan_sha256"]) == {"before", "after"} and a["human"]["scan_sha256"]["after"]
+
+
+class LyingSummary(OnlySeats):
+    """The summary claims a big win; the rows show none."""
+
+    def confirm(self, task, fix, screen_rows, other_tasks):
+        res = super().confirm(task, fix, screen_rows, other_tasks)
+        ev = json.loads((Path(self.evidence_dir(task)) / "evidence.json").read_text())
+        for r in ev["rows"]["main"]:
+            if r["arm"] == "fix":
+                r["success"] = r["repeat"] >= 20
+        (Path(self.evidence_dir(task)) / "evidence.json").write_text(json.dumps(ev))
+        return {**res, "accepted": True, "after": [0, 45], "p": 1e-9}
+
+
+def test_a_summary_that_disagrees_with_the_rows_is_not_trusted(tmp_path):
+    t = make(tmp_path, engine=LyingSummary(tmp_path))[0].run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "not_confirmed" and "fix_beats_original" in a["reasons"]
+
+
+class SwapsTheFix(OnlySeats):
+    """The fix pass ends up running a different fix than the one the loop vetted."""
+
+    def confirm(self, task, fix, screen_rows, other_tasks):
+        other = [{"find": "For small studios.", "replace": "For small studios. 3 seats."}]
+        return super().confirm(task, {**fix, "patch": other}, screen_rows, other_tasks)
+
+
+def test_a_fix_file_that_differs_from_the_prereg_is_rejected(tmp_path):
+    t = make(tmp_path, engine=SwapsTheFix(tmp_path))[0].run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "not_confirmed" and "preregistered" in a["reasons"]
 
 
 class ConfirmRaises(OnlySeats):

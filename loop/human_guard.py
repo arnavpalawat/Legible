@@ -4,7 +4,8 @@ An edit may not lower predicted attention on the key information it edits or on 
 real models only:
 
 - gaze  (Foveacast saliency)  is used only if ``meta.data_quality.gaze == "real_model"`` in BOTH scans;
-- brain (TRIBE composites)    is used only if ``meta.data_quality.brain == "real_model"`` in BOTH scans.
+- brain (TRIBE composites)    is used only if, in BOTH scans, ``meta.tribe_real is True``, ``meta.data_quality.brain
+  == "real_model"`` and ``brain.timeseries`` carries the TRIBE series (attention, engagement, reward, decision).
   Synthetic TRIBE is never read, in any decision. A scan without ``meta.data_quality`` counts as not real.
 
 Also here, from the original guardrail list, on the same real-only inputs:
@@ -21,6 +22,7 @@ the guardrail reports ``unchecked`` (never ``pass``).
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Protocol
 
@@ -41,9 +43,30 @@ class NullScanner:
         return None
 
 
+TRIBE_SERIES = ("attention", "engagement", "reward", "decision")
+
+
+def _tribe_ok(scan: dict) -> bool:
+    """Brain data counts only from a real TRIBE run: meta.tribe_real is True, data_quality.brain is real_model,
+    and the scan carries the TRIBE time series (non-empty, with timestamps)."""
+    meta = scan.get("meta") or {}
+    ts = (scan.get("brain") or {}).get("timeseries") or {}
+    def finite(xs) -> bool:
+        try:
+            return isinstance(xs, list) and len(xs) > 0 and all(_num(x) is not None for x in xs)
+        except (TypeError, ValueError):
+            return False
+
+    series_ok = isinstance(ts, dict) and finite(ts.get("timestamps")) and all(
+        finite(ts.get(k)) and len(ts[k]) == len(ts["timestamps"]) for k in TRIBE_SERIES)
+    return meta.get("tribe_real") is True and (meta.get("data_quality") or {}).get("brain") == "real_model" \
+        and series_ok
+
+
 def real_layers(scan: dict | None) -> dict[str, bool]:
-    dq = ((scan or {}).get("meta") or {}).get("data_quality") or {}
-    return {"gaze": dq.get("gaze") == "real_model", "brain": dq.get("brain") == "real_model"}
+    scan = scan or {}
+    dq = (scan.get("meta") or {}).get("data_quality") or {}
+    return {"gaze": dq.get("gaze") == "real_model", "brain": _tribe_ok(scan)}
 
 
 def _norm(s: str) -> str:
@@ -78,6 +101,16 @@ def buy_sections(scan: dict) -> set[int]:
     return out
 
 
+def _num(x) -> float:
+    """A finite number, else ValueError (NaN/inf/bool are not measurements: the section counts as unmeasured)."""
+    if isinstance(x, bool):
+        raise ValueError("bool")
+    v = float(x)
+    if not math.isfinite(v):
+        raise ValueError("not finite")
+    return v
+
+
 def _gaze(scan: dict) -> dict[int, dict]:
     return {int(s["section_idx"]): s for s in ((scan.get("gaze") or {}).get("sections") or [])
             if s.get("section_idx") is not None}
@@ -85,7 +118,7 @@ def _gaze(scan: dict) -> dict[int, dict]:
 
 def _win(sec: dict | None, window: str, key: str) -> float | None:
     try:
-        return float(sec["windows"][window][key])
+        return _num(sec["windows"][window][key])
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -94,7 +127,7 @@ def _brain_attention(scan: dict) -> dict[int, float]:
     out = {}
     for k, v in ((scan.get("brain") or {}).get("section_means") or {}).items():
         try:
-            out[int(k)] = float(v["attention"])
+            out[int(k)] = _num(v["attention"])
         except (KeyError, TypeError, ValueError):
             continue
     return out
@@ -110,7 +143,7 @@ def _section_scores(scan: dict) -> dict[int, float]:
     out = {}
     for s in ((scan.get("scores") or {}).get("per_section") or []):
         try:
-            out[int(s["section_idx"])] = float(s["gaze_score"])
+            out[int(s["section_idx"])] = _num(s["gaze_score"])
         except (KeyError, TypeError, ValueError):
             continue
     return out
