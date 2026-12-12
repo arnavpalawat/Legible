@@ -32,6 +32,8 @@ class _NumpyEncoder(json.JSONEncoder):
     """JSON encoder that handles numpy and pathlib types."""
 
     def default(self, obj: Any) -> Any:
+        if isinstance(obj, np.bool_):
+            return bool(obj)
         if isinstance(obj, (np.integer,)):
             return int(obj)
         if isinstance(obj, (np.floating,)):
@@ -113,7 +115,7 @@ def _build_capture(capture: CaptureResult) -> dict:
         sections.append({
             "idx": s.index,
             "name": s.name,
-            "tag": s.tag,
+            "tag": getattr(s, "tag", None),  # Section has no tag yet
             "bbox": {"x": s.bbox.x, "y": s.bbox.y, "w": s.bbox.width, "h": s.bbox.height},
         })
 
@@ -136,7 +138,7 @@ def _build_capture(capture: CaptureResult) -> dict:
     ]
 
     d1_analyses = []
-    for d1 in (capture.d1_analyses or []):
+    for d1 in capture.d1_section_analyses:
         d1_analyses.append(asdict(d1))
 
     return {
