@@ -66,7 +66,7 @@ async def capture_page(
         elements = await extract_interactive_elements(page, sections)
 
         # 4. Scroll recording (video + scroll log)
-        scroll_log, video_path = await smooth_scroll(page, output)
+        scroll_log, video_path, _sticky_header_px = await smooth_scroll(page, output)
 
         # 5. Full-page screenshot
         # Scroll back to top first so the screenshot captures the full page.

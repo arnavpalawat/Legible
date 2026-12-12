@@ -99,7 +99,7 @@ async def _capture(url: str, out_dir: Path):
         elements = await extract_interactive_elements(page, sections)
 
         # Scroll recording
-        scroll_log, video_path = await smooth_scroll(page, out_dir)
+        scroll_log, video_path, _sticky_header_px = await smooth_scroll(page, out_dir)
 
         # Screenshot (scroll back to top)
         await page.evaluate("window.scrollTo(0, 0)")

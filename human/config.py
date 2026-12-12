@@ -296,6 +296,24 @@ class ScrollBehavior:
     exit_time_sec: float
     signals: list[str] = field(default_factory=list)  # ScrollSignal tags
 
+    # Dwell normalization (Strategy C + A)
+    excess_dwell_sec: float = 0.0  # actual - expected dwell
+    height_normalized_dwell: float = 0.0  # dwell / (section_height / viewport_height)
+
+    # Speed normalization
+    z_speed: float = 0.0  # (section_speed - page_mean) / page_std
+    low_confidence_speed: bool = False  # True if section < 200 px tall
+
+    # Tiered pause events (replaces single bool)
+    pause_events: list = field(default_factory=list)  # list[PauseEvent]
+
+    # Structured revisit events (replaces single bool)
+    revisit_events: list = field(default_factory=list)  # list[RevisitEvent]
+
+    # Confound flags
+    layout_shift_detected: bool = False  # True if section bbox shifted > 50 px
+    sticky_header_px: int = 0  # height of detected sticky header
+
 
 # ---------------------------------------------------------------------------
 # Behavior compilation (Phase 5)
