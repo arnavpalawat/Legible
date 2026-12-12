@@ -17,7 +17,7 @@ Channel = Literal["mcp", "browser"]
 @dataclass
 class Task:
     task_id: str  # e.g. "glowup-fitness/cheapest-program"
-    store: str  # Whop store slug (also the <slug>.whop.site site)
+    store: str  # the <slug>.whop.site subdomain (browser channel starts at url)
     url: str  # where the browser agent starts
     prompt: str  # what the shopper agent is told
     expected_plan: str  # ground truth: plan id (MCP) or plan name the right checkout belongs to
@@ -28,6 +28,9 @@ class Task:
     # Optional, per channel: the shortest path itself, as [{"tool": name, "args": {subset}}, ...].
     # The grader uses it to find the first step that left the path. Order is not enforced.
     shortest_path: dict[str, list[dict]] = field(default_factory=dict)
+    # Store MCP route, https://legibleperi.netlify.app/mcp/<mcp_slug>. It is the whop.com company
+    # route, which can differ from the whop.site subdomain (glowup-fitness -> glowup-fitness-319b).
+    mcp_slug: str = ""
 
 
 @dataclass
