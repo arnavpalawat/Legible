@@ -1,0 +1,112 @@
+[
+  {
+    "finding_id": "human:foveacast.delayed_cta_discovery:0",
+    "side": "human",
+    "issue": "cta_unclear",
+    "title": "Delayed CTA Discovery",
+    "detail": "The call-to-action is only noticed after 7 seconds of viewing. Most users won't look that long. Make the CTA more visually prominent — increase size, contrast, or reposition it into the natural scan path.",
+    "severity": "critical",
+    "claim": "prediction",
+    "source": "foveacast",
+    "anchor": {
+      "page_url": "https://cryptovault-signals.whop.site/",
+      "bbox": [
+        0,
+        77,
+        1280,
+        440
+      ],
+      "section_name": "CryptoVault Signals",
+      "element_text": ""
+    },
+    "evidence": {
+      "detection_id": "foveacast.delayed_cta_discovery",
+      "category": "cta",
+      "metric": "cta_seen_at=7s_only",
+      "section_idx": 0
+    },
+    "summary": "Predicted gaze: Delayed CTA Discovery (cta_seen_at=7s_only)",
+    "fix": "",
+    "confidence": 1.0
+  },
+  {
+    "finding_id": "human:d1_rule.accessibility_violations",
+    "side": "human",
+    "issue": "checkout_friction",
+    "title": "Small Touch Targets",
+    "detail": "4 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+    "severity": "warning",
+    "claim": "heuristic",
+    "source": "d1_rule",
+    "anchor": {
+      "page_url": "https://cryptovault-signals.whop.site/",
+      "bbox": null,
+      "section_name": "",
+      "element_text": ""
+    },
+    "evidence": {
+      "detection_id": "d1_rule.accessibility_violations",
+      "category": "layout",
+      "metric": "undersized_elements=4",
+      "section_idx": null
+    },
+    "summary": "Page structure check: Small Touch Targets (undersized_elements=4)",
+    "fix": "",
+    "confidence": 1.0
+  },
+  {
+    "finding_id": "human:tribe.reward_anticipation_failure:1",
+    "side": "human",
+    "issue": "trust_missing",
+    "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
+    "detail": "Model prediction for an average viewer in section 'plans': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+    "severity": "warning",
+    "claim": "prediction",
+    "source": "tribe",
+    "anchor": {
+      "page_url": "https://cryptovault-signals.whop.site/",
+      "bbox": [
+        0,
+        77,
+        1280,
+        1702
+      ],
+      "section_name": "plans",
+      "element_text": ""
+    },
+    "evidence": {
+      "detection_id": "tribe.reward_anticipation_failure",
+      "category": "reward",
+      "metric": "orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.13σ",
+      "section_idx": 1
+    },
+    "summary": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.13σ)",
+    "fix": "",
+    "confidence": 1.0
+  },
+  {
+    "finding_id": "human:tribe.attention_exhaustion",
+    "side": "human",
+    "issue": "attention_hierarchy",
+    "title": "Predicted activity: fronto-parietal (FEF, IPS, TPJ) high early on the page, low by the end",
+    "detail": "Model prediction for an average viewer: fronto-parietal (FEF, IPS, TPJ) high early on the page, low by the end. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+    "severity": "critical",
+    "claim": "prediction",
+    "source": "tribe",
+    "anchor": {
+      "page_url": "https://cryptovault-signals.whop.site/",
+      "bbox": null,
+      "section_name": "",
+      "element_text": ""
+    },
+    "evidence": {
+      "detection_id": "tribe.attention_exhaustion",
+      "category": "attention",
+      "metric": "first third fronto-parietal (FEF, IPS, TPJ)=0.96σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.39σ",
+      "section_idx": null
+    },
+    "summary": "Predicted activity: fronto-parietal (FEF, IPS, TPJ) high early on the page, low by the end (first third fronto-parietal (FEF, IPS, TPJ)=0.96σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.39σ)",
+    "fix": "",
+    "confidence": 1.0
+  }
+]
