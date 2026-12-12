@@ -9,8 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
+import numpy as np
+
 from human.analysis.saliency import SectionSaliency
 from human.capture.models import D1SectionAnalysis, InteractiveElement, Section
+from human.config import CompositeTimeseries, PageBehaviorReport
 
 
 Severity = Literal["critical", "warning", "info"]
@@ -613,13 +616,26 @@ def diagnose_page_v2(
     elements: list[InteractiveElement],
     saliency_results: list[SectionSaliency],
     d1_analyses: list[D1SectionAnalysis] | None = None,
+    *,
+    tribe_timeseries: CompositeTimeseries | None = None,
+    tribe_section_means: dict[int, dict[str, float]] | None = None,
+    tribe_section_assignments: np.ndarray | None = None,
+    tribe_report: PageBehaviorReport | None = None,
+    tribe_real: bool = False,
 ) -> PageDiagnosis:
     """Enhanced diagnosis integrating all detection modules.
 
     Runs the base ``diagnose_page`` for core scoring, then appends detections
-    from foveacast_rules, d1_rules, and cross_model modules.
+    from foveacast_rules, d1_rules, cross_model, tribe_rules, and
+    tribe_cross_model modules.
     """
-    from human.analysis.detections import cross_model, d1_rules, foveacast_rules
+    from human.analysis.detections import (
+        cross_model,
+        d1_rules,
+        foveacast_rules,
+        tribe_cross_model,
+        tribe_rules,
+    )
 
     # Base diagnosis
     diagnosis = diagnose_page(url, sections, elements, saliency_results)
@@ -627,29 +643,53 @@ def diagnose_page_v2(
     # Collect existing titles to avoid duplicates
     existing_titles = {r.title for r in diagnosis.recommendations}
 
-    # Foveacast detections
-    fov_dets = foveacast_rules.detect_all(sections, elements, saliency_results)
-    for det in fov_dets:
-        if det.title not in existing_titles:
-            diagnosis.recommendations.append(_detection_to_recommendation(det))
-            existing_titles.add(det.title)
-
-    # D1 rule-based detections
-    d1_dets = d1_rules.detect_all(sections, elements, saliency_results)
-    for det in d1_dets:
-        if det.title not in existing_titles:
-            diagnosis.recommendations.append(_detection_to_recommendation(det))
-            existing_titles.add(det.title)
-
-    # Cross-model detections (require D1 semantic data)
-    if d1_analyses:
-        cross_dets = cross_model.detect_all(
-            sections, elements, saliency_results, d1_analyses,
-        )
-        for det in cross_dets:
+    def _add(dets):
+        for det in dets:
             if det.title not in existing_titles:
                 diagnosis.recommendations.append(_detection_to_recommendation(det))
                 existing_titles.add(det.title)
+
+    # Foveacast detections
+    _add(foveacast_rules.detect_all(sections, elements, saliency_results))
+
+    # D1 rule-based detections
+    _add(d1_rules.detect_all(sections, elements, saliency_results))
+
+    # Cross-model detections (Foveacast + D1)
+    if d1_analyses:
+        _add(cross_model.detect_all(
+            sections, elements, saliency_results, d1_analyses,
+        ))
+
+    # TRIBE v2 brain-composite detections
+    has_tribe = (
+        tribe_timeseries is not None
+        and tribe_section_means is not None
+        and tribe_section_assignments is not None
+    )
+    if has_tribe:
+        _add(tribe_rules.detect_all(
+            sections=sections,
+            elements=elements,
+            timeseries=tribe_timeseries,
+            section_means=tribe_section_means,
+            section_assignments=tribe_section_assignments,
+            report=tribe_report,
+            real_tribe=tribe_real,
+        ))
+
+        # TRIBE cross-model detections (TRIBE + Foveacast + D1)
+        if d1_analyses:
+            _add(tribe_cross_model.detect_all(
+                sections=sections,
+                elements=elements,
+                saliency=saliency_results,
+                d1_analyses=d1_analyses,
+                timeseries=tribe_timeseries,
+                section_means=tribe_section_means,
+                section_assignments=tribe_section_assignments,
+                real_tribe=tribe_real,
+            ))
 
     # Re-sort by severity
     severity_order = {"critical": 0, "warning": 1, "info": 2}
