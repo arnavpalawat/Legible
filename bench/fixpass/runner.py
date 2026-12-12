@@ -51,6 +51,8 @@ def _names(line: str, titles: list[str]) -> list[str]:
     return found
 
 
+# On a Whop-hosted product page the checkout opens in place: these clicks are the evidence a checkout was opened.
+CHECKOUT_CLICK = re.compile(r"^\s*(get access|continue|join|buy now|subscribe|checkout|purchase)\b", re.I)
 _HEAD_END = re.compile(r",|\(|\$|;|\s[—–-]\s|\s(?:at|for|plan|billed|with|includes?)\b|:", re.I)
 
 
@@ -79,6 +81,13 @@ def grade_plan_title(task: dict, res: RunResult, titles: list[str], product_titl
     """Success iff the final PLAN line names exactly the expected plan title and no other plan."""
     line = plan_line(res.final_answer)
     named = chosen_titles(line, titles, product_titles) if line else []
+    if res.error in ("timeout", "max_turns"):  # cut off: whatever it wrote last is not a finished checkout
+        res.success, res.failure = False, {"timeout": "timeout", "max_turns": "lost"}[res.error]
+        return res
+    if named and not any(CHECKOUT_CLICK.search(s.clicked_text or "") for s in res.steps):
+        # It named a plan but never opened Whop's checkout dialog ("Get access" / "Continue"): no checkout.
+        res.success, res.failure = False, "gave_up"
+        return res
     if named == [task["plan_title"]]:
         res.success, res.failure = True, ""
     elif named:

@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 
 from bench.fixpass import runner, screen, stats
-from bench.schema import RunResult
+from bench.schema import RunResult, Step
 
 TITLES = ["Solo", "Studio", "Team", "Studio Annual"]
 TASK = {"task_id": "legible-teams/x", "store": "legible-teams", "url": "https://whop.com/a/b", "prompt": "p",
@@ -10,9 +10,10 @@ TASK = {"task_id": "legible-teams/x", "store": "legible-teams", "url": "https://
         "fact_family": "seats"}
 
 
-def _res(answer, error=""):
+def _res(answer, error="", opened=True):
+    steps = [Step(n=1, tool="browser_click", args={}, clicked_text="Get access")] if opened else []
     return RunResult(task_id="legible-teams/x", channel="browser", model="m", repeat=0, success=False,
-                     final_answer=answer, checkout="https://whop.com/a/b", turns=5, error=error)
+                     final_answer=answer, checkout="https://whop.com/a/b", turns=5, error=error, steps=steps)
 
 
 def test_plan_title_grading():
@@ -26,6 +27,10 @@ def test_plan_title_grading():
     assert bold.success
     lost = runner.grade_plan_title(TASK, _res("I ran out of steps", error="max_turns"), TITLES)
     assert lost.failure == "lost"
+    cut = runner.grade_plan_title(TASK, _res("PLAN: Studio", error="max_turns"), TITLES)
+    assert not cut.success and cut.failure == "lost"  # cut off at the turn cap is not a finished checkout
+    unopened = runner.grade_plan_title(TASK, _res("PLAN: Studio", opened=False), TITLES)
+    assert not unopened.success and unopened.failure == "gave_up"  # never opened Whop's checkout dialog
 
 
 def test_plan_title_head_not_later_words():
@@ -55,7 +60,8 @@ def test_run_grid_resumes_and_interleaves(tmp_path):
     def fake_run_browser_task(task, model, repeat, out, url, capture, max_turns=30, **kw):
         calls.append((task.task_id, repeat))
         return RunResult(task_id=task.task_id, channel="browser", model=model, repeat=repeat, success=True,
-                         final_answer="PLAN: Studio", checkout="x", turns=3)
+                         final_answer="PLAN: Studio", checkout="x", turns=3,
+                         steps=[Step(n=1, tool="browser_click", args={}, clicked_text="Get access")])
 
     fake = SimpleNamespace(run_browser_task=fake_run_browser_task)
     t2 = dict(TASK, task_id="legible-teams/y")
