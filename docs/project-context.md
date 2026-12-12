@@ -11,6 +11,13 @@
 
 ## 0. TL;DR
 
+**Framing (decision, Dec 11):** Legible is **a benchmarking tool for how well people and AI agents can shop online stores** ("Lighthouse for agentic commerce"; Lighthouse is Google's site-scoring tool). Platforms plug in as adapters:
+- **Whop** is the flagship adapter, with the deepest integration (for the Whop track).
+- **Shopify** is a comparison point, since its stores already ship MCP.
+- **Bilt** is covered by the Bilt Member MCP + Bilt Checkout; see `docs/bilt-track.md`.
+
+The rest of this file was written with Whop as the first platform. Read "WhopBench" as the Whop slice of the general benchmark.
+
 Online stores now have two kinds of visitors: **people** and **AI agents** that shop for people. **Legible** shows a Whop creator how both of them experience their store, explains *why* each one gets stuck, and fixes it.
 
 - **Human side:** Meta's **TRIBE v2** predicts how an average viewer's brain responds to the page over time, and a **UI saliency model** predicts where their eyes go. Together they score **appeal** (first impression) and **flow** (moving from landing page to checkout).
@@ -37,7 +44,7 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 | Track | Prize | Judges | Our angle |
 |---|---|---|---|
 | Grand Prize | $3,500 for 1st; top performers get Bilt interviews | EEG + a guest judge | The whole product; the video decides it |
-| **Bilt Track** | $1,500 for 1st | Bilt's CTO + engineers | Organizers confirmed it is **"best use of Bilt's MCP"**, which the team understands to involve Bilt's **POS ("SuperPOS") software**. Details still to come from the team; see §11 |
+| **Bilt Track** | $1,500 for 1st | Bilt's CTO + engineers | Build a working slice of a Bilt product that doesn't exist yet, using the **Bilt Member MCP** (production) and **Bilt Checkout** (staging). Judged on: a real member problem, working end to end, and whether Bilt would build it. Bonus for naming what the MCP/Checkout is missing. Our plan: an agentic shopping assistant plus the benchmark as proof and as the gap report. See `docs/bilt-track.md` |
 | **Best Use of Whop** | $1,000 / $750 / $250; Whop interview for 1st | Whop university team | Anchor track. Rubric out of 25: API integration 8, execution 6, problem/user 5, monetization 3, demo 3 |
 | Forward Deployed (Peri) | Top 3 meet hiring teams at Peri's partners (Cognition, Magic, Ephemeral, etc.) | Not listed | Must consult a **real business** during the event. Submit the business name, the person's name and role, and evidence |
 | Best UI/UX (Vert) | $600 / $400; interview with Vert | Vert co-founder + CTO | A polished dashboard. Replaced the Consumer App track; no retention-loop rule |
@@ -107,7 +114,7 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 
 - **Safety rule (decision):** agents get a checkout **link**. A person completes the payment. No agent-initiated charges.
 - **Also generated:** an `agents.md` / `llms.txt` describing the store for agents, plus install snippets for Claude, ChatGPT and Cursor.
-- **Bilt:** if Bilt's MCP or POS software exposes merchant or in-store data, add it as another tool source behind the same server. That would make the store MCP span online (Whop) and in-person (POS) commerce. Unverified until Bilt sends details.
+- **Bilt:** Bilt already provides its own Member MCP. We don't generate one for Bilt. Instead we **benchmark agents using it** and build a member-facing agent on top of it (see `docs/bilt-track.md`).
 
 ### 3.4 Agent visitor, part B: WhopBench (benchmarking agents on the store)
 - **Idea:** replicate Shopify's comparison of MCP and browser automation, for any Whop store.
@@ -163,7 +170,6 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 - **Keep** edits that improve both, or improve one without hurting the other.
 - **Reverse engineering (decision):** search over readable edits. **Never** use gradient or optimized text attacks to work backwards from the model to "ideal inputs". On text those produce gibberish that hijacks the model (that's how prompt-injection attacks are made). It wouldn't transfer across models, and judges would see it as an exploit.
 - **Rule:** every change must be visible to human visitors too. No hidden instructions aimed at agents.
-- **Optional:** bilt.me's app-builder MCP could do the rebuild step, *if* that is the Bilt MCP. Currently believed **not** to be (see §11).
 
 ---
 
@@ -225,7 +231,7 @@ flowchart TB
         VLLM["Qwen via vLLM<br/>fast benchmark runs"]
     end
 
-    BILT["Bilt MCP / POS (TBD)"]
+    BILT["Bilt Member MCP (prod)<br/>+ Bilt Checkout (staging)"]
 
     WD --> UI --> API
     WH --> API
@@ -242,7 +248,8 @@ flowchart TB
     BENCH --> VLLM
     BENCH --> QWEN
     MCP --> WAPI
-    MCP --> BILT
+    BENCH --> BILT
+    ORC --> BILT
     ORC --> DB
     ORC --> BLOB
     UI --> DB
@@ -277,7 +284,7 @@ flowchart TB
 | Interpretability | nnsight or TransformerLens hooks on Hugging Face Qwen | Attribution, logit lens, removal tests |
 | Storage | Postgres: stores, pages, scans, tasks, runs, steps, scores. Blobs: media | |
 | Payments | Whop plans + `/checkout_configurations` (`purchase_url`) + `inAppPurchase` | Test in `sandbox.whop.com` with card 4242. Payouts need KYC (not needed for the demo) |
-| Bilt | Adapter behind the store MCP | Waiting on details |
+| Bilt | Member MCP `https://mcp.bilt.com/mcp`: OAuth 2.1 + PKCE, public client `hackathon-connector`. Checkout SDK (staging, one merchant, guest only) | Secret in `.env.local` only. Write tools are mocked in benchmark runs. 60 calls/min/member, so use record-and-replay |
 
 ### Core data model (sketch)
 - `store`: id, whop_company_id, slug, mcp_enabled
@@ -313,7 +320,7 @@ flowchart TB
   - Funnel, memberships, cohorts, products, plans, reviews and checkout configurations.
   - Webhooks, notifications and in-app purchase.
   - "We gave Whop what Shopify gave its merchants: agent-ready stores."
-- **Bilt:** depth of MCP use. Our product *produces* MCP servers and *measures* agents using them, and Bilt's MCP/POS extends the store into in-person commerce. Finalize once Bilt shares details.
+- **Bilt:** the agentic shopping assistant runs end to end: Member MCP context → cart → Bilt Checkout, with dining booked only after the member confirms. The benchmark across models produces the "what's missing from MCP/Checkout" report for the bonus.
 - **Grand Prize / EEG:** the two-brains idea, honestly framed.
 - **Forward Deployed:** the real creator's problem, what we found and what changed.
 - **String:** agents and recordings run through the stealth browser, including pages that block normal bots.
@@ -336,7 +343,7 @@ flowchart TB
   - One follow-up at most.
   - A human approves sample emails before any sending.
 - **Evidence to submit:** business name, person's name and role, plus screenshots, photos or quotes.
-- **Backup:** a local business near the Bilt office (Meatpacking District), especially if Bilt's POS angle fits.
+- **Backup:** a local business near the Bilt office (Meatpacking District).
 
 ---
 
@@ -358,7 +365,7 @@ flowchart TB
 ---
 
 ## 10. Open questions (ask the human)
-1. **Bilt:** what exactly is Bilt's MCP and "SuperPOS" software? Can we get docs or a key early? (The team says details are coming.)
+1. **Bilt:** who has a Bilt account with a lease, card or dining history? What does Checkout's pinned merchant sell? Is `[ACCESS_NOT_ENABLED]` an issue for our accounts? (See `docs/bilt-track.md`.)
 2. **"Agent-to-agent":** browser fallback only (assumed), or also an agent-to-agent protocol such as Google's A2A, where the store's agent talks to the shopper's agent?
 3. **Team:** size, skills, who owns which module, who has GPU access.
 4. **Saliency model:** which one, and is it licensed for our use?
@@ -370,9 +377,9 @@ flowchart TB
 ---
 
 ## 11. Notes on "Bilt"
-- **Bilt Rewards** (bilt.com) is the host: rent and mortgage rewards, the Bilt card, neighborhood spending. We found **no public API or MCP** from Bilt Rewards.
-- **bilt.me** is a different company (GitHub org `buildingapplications`) that makes an AI app builder with a public MCP (`mcp.bilt.me/mcp`, 11 project/build tools). No connection to Bilt Rewards was found. **Don't confuse the two.**
-- **Organizers said:** the Bilt Track is "best use of Bilt's MCP". The team understands it to involve Bilt's POS ("SuperPOS") software. Treat the integration as a **placeholder adapter** until the team supplies details.
+- **Bilt** here means **Bilt Rewards** (bilt.com), the host company. The track uses its **Member MCP** (`mcp.bilt.com`) and **Checkout SDK**. Full details are in `docs/bilt-track.md`.
+- **bilt.me** is an unrelated AI app builder with its own MCP (`mcp.bilt.me`). **Not part of this track. Don't confuse the two.**
+- **"SuperPOS":** an earlier team guess. The official guide doesn't mention POS. Checkout is the purchase surface.
 
 ---
 
@@ -381,6 +388,7 @@ flowchart TB
 - `docs/project-context.md`: this file, the source of truth.
 - `docs/team-brief.md`: an earlier, shorter team brief (page-scoring only). It doesn't cover the agent side. Its shared Claude Doc version at https://claude.ai/artifact/BFFCYRBKeK8q9U5L27MgKz is behind: the Bilt row there is stale.
 - `docs/instinct-outreach.md`: the outreach brief for finding Whop creators.
+- `docs/bilt-track.md`: summary of the Bilt Track guide (no secrets) and our Bilt plan.
 
 ## 13. Sources
 - Event tracks: https://hack.nyueeg.org/tracks/
@@ -390,4 +398,6 @@ flowchart TB
 - Shopify agents: https://www.shopify.dev/docs/agents
 - Shopify WebMCP benchmark write-up: https://letsdatascience.com/news/shopify-details-lessons-from-shipping-webmcp-tools-to-storef-2575e6b4
 - Agent readiness of 122 Shopify stores: https://www.searchenginejournal.com/your-store-is-agent-ready-by-default-we-tested-122-shopify-stores/
-- bilt.me MCP tools: https://bilt.me/docs/api-reference/overview
+- Bilt Member MCP docs: https://mcp.bilt.com/docs
+- Bilt Hackathon Track Guide (PDF from organizers, Dec 11; contains a secret, not committed)
+- bilt.me MCP tools (unrelated company): https://bilt.me/docs/api-reference/overview

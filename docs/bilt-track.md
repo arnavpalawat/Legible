@@ -1,0 +1,123 @@
+# Bilt Track: guide summary and our plan
+
+Sources:
+- "Bilt Hackathon Track Guide" (Miles Love, Dec 11, 2026), a PDF given to participants
+- the public tool reference at https://mcp.bilt.com/docs (checked Dec 11)
+
+> **Secrets:** the PDF contains a staging **client secret** for Bilt Checkout. It is **not** in this repo, and must never be: the repo is public. Put it in `.env.local` as `BILT_CHECKOUT_CLIENT_SECRET` and use it only on the server.
+> The guide's own rules: don't share accounts or credentials, and don't commit or screenshot tokens.
+
+---
+
+## The challenge
+
+Build a working slice of a **Bilt product that doesn't exist yet**, using the live **Bilt Member MCP** and **Bilt Checkout**.
+- Pick a current Bilt line (rent, dining, travel, the card) or one Bilt is growing into (mortgage, condo/HOA, student housing).
+- Show what Bilt could become.
+
+**Judged on:**
+1. How clearly the idea ties to a **real Bilt member problem**.
+2. How much of it **works end to end**.
+3. Whether Bilt would **want to build it for real**.
+
+**Bonus:** tell Bilt what's **missing from the MCP or Checkout** today that would unlock the idea.
+
+**Prize:** $1,500 for 1st. Judged by Bilt's CTO and engineers.
+
+**Idea starters** (prompts, not a checklist):
+- **Agentic shopping:** "stock my new apartment's kitchen under $300" becomes a cart, then Checkout.
+- **Move-in concierge:** an agent builds and checks out a move-in bundle.
+- **HOA/condo marketplace:** a conversational checkout for building services.
+- **Dining and experiences:** an agent plans a night out with Bilt partners and completes the purchase.
+- **Homeownership helper:** a purchasable starter list after closing.
+
+---
+
+## Bilt Member MCP (production, real accounts)
+
+| Setting | Value |
+|---|---|
+| Endpoint | `https://mcp.bilt.com/mcp` (Streamable HTTP) |
+| Auth | OAuth 2.1 authorization code + **PKCE (S256)**; consent screen required |
+| Hackathon client ID | `hackathon-connector` (public client, no secret) |
+| Authorization endpoint | `https://www.bilt.com/realms/BILT/protocol/openid-connect/auth` |
+| Token endpoint | `https://www.bilt.com/realms/BILT/protocol/openid-connect/token` |
+| Redirect URIs (exact match) | `http://localhost:45454/callback` or `http://127.0.0.1:45454/callback` |
+| Scope | `member:account:manage` (the only scope) |
+| Protected resource metadata | `https://mcp.bilt.com/.well-known/oauth-protected-resource/mcp` |
+
+**Claude Code setup:**
+```bash
+claude mcp add --transport http --client-id hackathon-connector --callback-port 45454 bilt https://mcp.bilt.com/mcp
+```
+Then run `/mcp`, select `bilt` and sign in. Sign-in uses your phone number and a one-time code.
+
+**What the tools cover:**
+
+| Area | Read | Actions |
+|---|---|---|
+| Points and Bilt Cash | Balance, tier, earning history, credits, transfer partners and bonuses, linked programs, status matches, referrals | none |
+| Bilt Card | Balance, due date, transactions, statements, spend summaries, scheduled payments, sign-up bonus, delivery | `freeze_bilt_card`, `unfreeze_bilt_card` |
+| Rent and mortgage | Rent balance and history, autopay status, leases and units, housing invoices, mortgage details | none (read only) |
+| Dining | Search restaurants, live availability | `make_reservation`, `cancel_dining_reservation` (Resy, OpenTable, SevenRooms) |
+| Fitness | Classes, credits, bookings | `book_fitness_class`, `cancel_fitness_classes_booking` |
+| Travel | Trips, bookings, receipts, refunds, airline credits, hotel and flight search, flight status, lounges | none (read only) |
+| Offers and perks | `get_offers`, cardholder benefits, Rent Day offers | none |
+
+**Not available:** rent payments, autopay changes and point transfers.
+
+**Limits and behavior:**
+- **Tokens:** access tokens expire after **15 minutes**. Refresh tokens last up to 5 days.
+- **Rate limit:** **60 tool calls per minute per member**. Above that, wait `retry_after_seconds`.
+- **Access ends:** the hackathon client is revoked the **Monday after the event**.
+- **Write tools take effect immediately.** The assistant must show the action and get the member's OK first.
+- **Errors:**
+  - Tool errors return `isError: true` with a short code, e.g. `[RATE_LIMITED]` or `[ACCESS_NOT_ENABLED]`.
+  - Declined requests return `success: false` plus an `error_code`. **Check the result body, not just the error flag.**
+- **Identity:** always comes from the token. No tool accepts a member ID.
+
+## Bilt Checkout (staging; no real money moves)
+
+- **Setup:** start with the Checkout SDK quick start guide (linked in the PDF).
+- **What it does:** load a cart and check out with items.
+- **Limits:** hardcoded to **one merchant**, **guest checkout only**.
+- **Credentials:** client ID `partner-bilt-hackathon`. The client secret is in the PDF and stays **server-side only**.
+
+---
+
+## How our product fits
+
+Our product is a **benchmark for how well people and AI agents can shop**. A pure benchmark scores weakly on criteria 1 and 3, which want a member-facing product Bilt would build. So the plan pairs two things:
+
+1. **A product slice members use: an agentic shopping assistant on Bilt.** This builds on the "agentic shopping" and "move-in concierge" starters.
+   - A member says "I'm moving into a new apartment, stock the kitchen under $300, and book dinner nearby Friday."
+   - The agent reads the member's context from the Member MCP (lease and unit, points, Bilt Cash, offers).
+   - It builds a cart and hands off to Bilt Checkout (staging).
+   - It books dining through `make_reservation` only after the member explicitly confirms.
+2. **The benchmark as proof and as the bonus answer.**
+   - Run the same member tasks across models (Claude, GPT, Qwen) and channels (Bilt MCP vs. a browser on bilt.com), measuring success, turns, tokens and time.
+   - The failures and extra turns become the **"what's missing from the MCP/Checkout" report**. For example:
+     - no tool for X
+     - Checkout is limited to one merchant
+     - no point-transfer action
+     - responses that cost the agent extra turns
+   - The human side (saliency + TRIBE) scores the checkout handoff screen we build.
+
+**Pitch line for Bilt:** "We built the agent Bilt members will shop with, then benchmarked every model on real member tasks to show exactly what the MCP and Checkout need next."
+
+### Constraints this puts on the benchmark
+- **Real production accounts:**
+  - Automated benchmark runs must **never call the six write tools** for real.
+  - Write tools are **mocked** in benchmark runs, and the mock records what the agent *would* have done.
+  - Real bookings happen only in the live demo, after the member says OK.
+- **Rate limit (60 calls/min/member):**
+  - Record real MCP responses once.
+  - Replay them through a **record-and-replay mock MCP** for repeated benchmark runs.
+  - Live calls only for spot checks.
+- **Token expiry (15 min):** benchmark runners need refresh-token handling.
+- **No tokens in logs, screenshots or the repo.**
+
+## Open questions
+- Who on the team has a Bilt account with a linked lease, the card or dining history? Tool results depend on it.
+- Where is the Checkout SDK quick start, and what does the pinned merchant sell? That decides what carts we can build.
+- Does `[ACCESS_NOT_ENABLED]` apply to our accounts? Test sign-in early.

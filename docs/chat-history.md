@@ -166,10 +166,42 @@ Later, the user said the track is "best use of MCP and SuperPOS software", with 
 - risks
 - open questions
 
-## 13. Open questions as of this log
+## 13. Reframe: a benchmark for agents and people across ecommerce
+
+**The user's framing:** "essentially a benchmarking tool for agents and humans across ecommerce."
+
+**Decisions:**
+- Position the product as a cross-platform benchmark ("Lighthouse for agentic commerce"), with platforms as adapters.
+- Whop stays the flagship. It is the deepest integration, because the Whop rubric gives 8 of 25 points to API depth.
+- Shopify is a comparison point, since its stores already have MCP.
+
+## 14. The official Bilt Track guide arrives
+
+**Source:** the organizers' PDF, plus https://mcp.bilt.com/docs.
+
+**The real challenge:** build a working slice of a Bilt product that doesn't exist yet, using the **Bilt Member MCP** (production, real accounts) and **Bilt Checkout** (staging, one merchant, guest only).
+- **Judged on:** a real member problem, working end to end, and whether Bilt would build it.
+- **Bonus:** naming what the MCP or Checkout is missing.
+
+**Superseded:** the "SuperPOS"/POS guess and the bilt.me question.
+
+**Plan:**
+- An agentic shopping assistant (move-in kitchen under $300, plus dinner nearby) that goes from Member MCP context to a cart in Bilt Checkout.
+- The benchmark across models is the proof, and it produces the gap report for the bonus.
+
+**Constraints:**
+- The six write tools are mocked during benchmark runs.
+- Record-and-replay keeps us under 60 calls per minute.
+- Tokens expire after 15 minutes.
+
+**Secrets:** the PDF contains a staging client secret. It stays out of the public repo, in `.env.local` only.
+
+Details: [`bilt-track.md`](bilt-track.md).
+
+## 15. Open questions as of this log
 
 See `project-context.md` §10:
-- Bilt MCP / SuperPOS details
+- Bilt: which teammate's account to use, and what Checkout's pinned merchant sells
 - whether "agent-to-agent" meant A2A or browser fallback
 - team roles
 - which saliency model and which Qwen variant
