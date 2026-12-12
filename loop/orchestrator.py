@@ -218,6 +218,7 @@ class Loop:
             if fx is None:
                 return self.history.record(rec)
             human_waived = bool((rec.get("human") or {}).get("waived"))
+            evidence_dir = self.engine.evidence_dir(task)
             # The loop's own pre-registration, hashed into trajectory.json BEFORE the confirm starts. A resume
             # finishes this confirm with this fix and this plan; accept.evaluate checks the evidence against it.
             scr = self.history.tasks[tid].get("screen") or {}
@@ -226,7 +227,7 @@ class Loop:
                 control=fx["control"], n_per_arm=accept.required_n(rate), n_regression_per_arm=accept.N_REGRESSION,
                 n_model2_per_arm=accept.N_MODEL2, other_task_ids=[t["task_id"] for t in others],
                 live=[int(scr.get("failures") or 0), int(scr.get("runs") or 0)], alphas=accept.ALPHAS,
-                evidence_dir=self.engine.evidence_dir(task), evidence_dir_absent=True)
+                evidence_dir=evidence_dir, evidence_dir_absent=not Path(evidence_dir).exists())
             self.history.tasks[tid]["prereg"] = {"path": plan["path"], "sha256": plan["sha256"]}
             self.history.tasks[tid]["confirm_started"] = {"round": round_no, "patch": fx["patch"],
                                                           "control": fx["control"], "human_waived": human_waived}
