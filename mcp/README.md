@@ -34,3 +34,18 @@ A stand-in for the Bilt Member MCP for benchmark runs (see `docs/bilt-track.md`)
 In **both** modes, the six write tools (card freeze/unfreeze, reservations, fitness bookings) are never sent to Bilt. They return a mock, and each attempt is logged to `<cassette>.writes.jsonl` as "would have". Real bookings belong in the live demo only, through the real Bilt MCP, after the member says OK.
 
 **Cassettes hold real member data.** They are gitignored (`*cassette*.json`), so never commit or share them.
+
+## Bilt A/B gateway (agent-brain spec §9)
+
+`node src/bilt-gateway-cli.ts bilt-cassette.json` serves a recorded cassette as two variants of the Bilt tool surface, for the behavioral A/B. It is **replay only**: it never contacts Bilt.
+
+| Variant | Path | Tools |
+|---|---|---|
+| A | `http://127.0.0.1:45455/bilt/a` | Bilt's tools exactly as recorded |
+| B | `http://127.0.0.1:45455/bilt/b` | The same tools with rewritten descriptions (`VARIANT_B_DESCRIPTIONS` in `src/bilt-gateway.ts`: clearer, factual, all visible in the tool list), plus `quote_points_value`, a mock read tool that values points at a made-up 1.25¢ each. Every result from it says it is dummy data |
+
+- **Stdio:** add `--stdio --variant A|B` (or set `BILT_GATEWAY_VARIANT`) to serve one variant over stdio as well.
+- **Your own rewrites:** `--descriptions b.json` merges `{ "tool_name": "description" }` over the defaults.
+- **Writes:** the six write tools, and any tool that isn't clearly a read, are mocked in both variants and never sent anywhere.
+- **Log:** every call goes to `<cassette>.gateway.jsonl` (variant, tool, args, error flag, ms). Mocked writes are logged with `kind: "would_have"`. The log holds member data, so it is gitignored.
+- A tool that isn't in the variant's list (e.g. `quote_points_value` under A) returns `[UNKNOWN_TOOL]`.
