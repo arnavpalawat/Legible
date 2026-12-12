@@ -24,7 +24,8 @@ from pathlib import Path
 
 from loop import accept, budget as B, guardrails, human_guard
 from loop.engine import Engine, EngineUnavailable
-from loop.history import CONFIRMED, EXHAUSTED, NOT_CONFIRMED, History, load_checkpoint, save_checkpoint
+from loop.history import (CONFIRM_ERROR, CONFIRMED, EXHAUSTED, NOT_CONFIRMED, OPEN, History, load_checkpoint,
+                          save_checkpoint)
 
 STOP_ALL_FIXED = "all_failing_tasks_confirmed_fixed"
 STOP_NOTHING_FAILING = "nothing_failing"
@@ -42,6 +43,7 @@ class Config:
     ship: bool = False
     dry_run: bool = False
     resume: bool = False
+    allow_unchecked_human: bool = False  # explicit, recorded waiver while no real-model scanner is wired in
     extra: dict = field(default_factory=dict)
 
 
@@ -100,6 +102,9 @@ class Loop:
         if d.get("url") != self.cfg.url:
             raise ValueError(f"{self.path} is a trajectory for {d.get('url')!r}, not {self.cfg.url!r}")
         self.history = History.from_dict(d.get("history") or {})
+        for v in self.history.tasks.values():  # finish an interrupted confirm (same fix, same pre-registration)
+            if v["state"] == CONFIRM_ERROR and v.get("confirm_started"):
+                v["state"] = OPEN
         self.budget.restore(d.get("budget") or {})
         self.screen_rows_charged = int(d.get("screen_rows_charged") or 0)
         self.shipped = d.get("shipped") or []
@@ -148,12 +153,16 @@ class Loop:
         # Round r = every open task's r-th fix attempt. Counted per task from the history, so a resumed run
         # continues where it stopped instead of granting fresh rounds.
         while True:
-            todo = [t for t in self.history.open_tasks() if self.history.tasks[t]["attempts"] < self.cfg.max_rounds]
+            # A task with an interrupted confirm (resume) is finished first, whatever its attempt count; a confirm
+            # error in this run closes the task (CONFIRM_ERROR), so this cannot loop.
+            tk = self.history.tasks
+            todo = [t for t in self.history.open_tasks()
+                    if tk[t]["attempts"] < self.cfg.max_rounds or tk[t].get("confirm_started")]
             if not todo:
                 break
-            round_no = min(self.history.tasks[t]["attempts"] for t in todo) + 1
+            round_no = min(tk[t]["attempts"] for t in todo) + 1
             for tid in todo:
-                if self.history.tasks[tid]["attempts"] + 1 == round_no:
+                if tk[tid]["attempts"] + 1 == round_no or tk[tid].get("confirm_started"):
                     self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_html, page_text)
                     self.checkpoint()
         states = [v["state"] for v in self.history.tasks.values()]
@@ -210,12 +219,16 @@ class Loop:
             res = self.engine.confirm(task, fx, rows, others)
         except EngineUnavailable:
             raise
-        except Exception as e:  # noqa: BLE001 - one task's failure must not lose the run; it stays resumable
-            return done("error", [f"confirm failed: {type(e).__name__}: {str(e)[:200]}"])
+        except Exception as e:  # noqa: BLE001 - one task's failure must not lose the run
+            # Not retried in this run (no second experiment); --resume finishes this same confirm.
+            self.history.set_state(tid, CONFIRM_ERROR)
+            return done("error", [f"confirm failed: {type(e).__name__}: {str(e)[:200]}; "
+                                  "rerun with --resume to finish the same pre-registered confirm"])
         self.budget.charge(agent_runs=confirm_run_count(res) or confirm_cost)
         self.history.tasks[tid].pop("confirm_started", None)
         rec["confirm"] = res
-        decision = accept.evaluate(res, rate, other_task_ids=[t["task_id"] for t in others])
+        decision = accept.evaluate(res, rate, other_task_ids=[t["task_id"] for t in others],
+                                   patch=fx["patch"], control=fx["control"])
         rec["decision"] = decision
         if decision["accepted"]:
             self.history.accept(tid, round_no, fx["patch"])
@@ -263,8 +276,15 @@ class Loop:
             return reject("rejected", ["critic veto: " + "; ".join(verdict.get("reasons") or ["(no reason)"])])
 
         rec["human"] = self._human_check(patch)
-        if rec["human"]["status"] == "violation":
+        status = rec["human"]["status"]
+        if status == "violation":
             return reject("rejected", rec["human"]["violations"])
+        if status != "pass":
+            if not self.cfg.allow_unchecked_human:
+                return reject("rejected", ["human guardrail unchecked (no real-model scan of the key information "
+                                           "and buy button); blocked unless --allow-unchecked-human"]
+                              + rec["human"].get("warnings", []))
+            rec["human"]["waived"] = "unchecked, allowed by --allow-unchecked-human"
         return fx
 
     def _human_check(self, patch: list[dict]) -> dict:

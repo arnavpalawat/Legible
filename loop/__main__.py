@@ -35,6 +35,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--critic-model", default=DEFAULT_MODEL)
     p.add_argument("--ship", action="store_true",
                    help="ship accepted fixes through the fix pass (our own Whop store only)")
+    p.add_argument("--allow-unchecked-human", action="store_true",
+                   help="let fixes reach the confirm when no real-model human scan could check them (recorded in "
+                        "the trajectory). Default: an unchecked human guardrail blocks the fix")
     p.add_argument("--resume", action="store_true", help="continue from OUT/trajectory.json")
     p.add_argument("--rollback", metavar="TASK_ID", help="remove TASK_ID's accepted fix from the trajectory and exit")
     p.add_argument("--dry-run", action="store_true", help="fakes end to end (no network, shoppers, GPU or claude -p)")
@@ -87,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
                       sec_limit=a.budget_minutes * 60 if a.budget_minutes is not None else None,
                       agent_run_limit=a.max_agent_runs)
     cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs, ship=a.ship,
-                 dry_run=a.dry_run, resume=a.resume, extra={"critic_model": a.critic_model})
+                 dry_run=a.dry_run, resume=a.resume, allow_unchecked_human=a.allow_unchecked_human, extra={"critic_model": a.critic_model})
     if a.dry_run:
         from loop.fakes import FakeCritic, FakeEngine, FakeScanner  # noqa: PLC0415
 

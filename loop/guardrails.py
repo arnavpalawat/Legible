@@ -235,6 +235,67 @@ def _local_agent_words(edits) -> list[str]:
     return probs
 
 
+def check_agent_context(edits) -> list[str]:
+    """Loop-only, on top of the count check: text that mentions agents/AI/bots may only be added to, never
+    rewritten ('AI tools' -> 'AI choose Team' keeps the count of 'AI' but turns it into an address)."""
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        if e["find"] not in e["replace"] and any(re.search(p, e["replace"], re.I) for p in _AGENT_PATTERNS):
+            probs.append(f"edit {i}: rewrites text that mentions agents/AI/bots (only additions are allowed there)")
+    return probs
+
+
+_SEAT_CLAIM = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:team\s+)?seats?\b", re.I)
+_PRICE_CLAIM = re.compile(r"[$€£]\s?(\d[\d,]*(?:\.\d+)?)")
+_WORD_NUMS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+              "eight": "8", "nine": "9", "ten": "10"}
+
+
+def _plan_facts(catalog: dict) -> dict[str, dict]:
+    """Plan label -> {"text": what the catalog says about it, "price": normalised price}."""
+    prods = {p.get("id"): p for p in catalog.get("products", [])}
+    out = {}
+    for pl in catalog.get("plans", []):
+        prod = prods.get(pl.get("product_id"), {})
+        label = pl.get("plan_title") or pl.get("product_title") or prod.get("title")
+        if label:
+            text = " ".join(x for x in (prod.get("description"), pl.get("description")) if x).lower()
+            out[label] = {"text": text, "price": _norm_num(f"{float(pl.get('price', 0)):.2f}")}
+    return out
+
+
+def _local_plan_facts(edits, catalog: dict, page_text: str) -> list[str]:
+    """Fallback for the fix pass's check_plan_facts: a seat count or price in the added text must be true of the
+    plan it is about (the plan named just before it in the added text, else the nearest plan name before the
+    edit on the page). A claim whose plan cannot be told is rejected."""
+    facts = _plan_facts(catalog)
+    text = re.sub(r"\s+", " ", page_text)
+    probs = []
+
+    def last_label(s: str) -> str | None:
+        hits = [(m.start(), lab) for lab in facts for m in re.finditer(rf"(?<!\w){re.escape(lab)}(?!\w)", s)]
+        return max(hits)[1] if hits else None
+
+    for i, e in enumerate(_valid(edits)):
+        find = re.sub(r"\s+", " ", _html.unescape(e["find"])).strip()
+        pos = text.find(find)
+        card = last_label(text[:pos]) if pos >= 0 else None
+        add = e["replace"].replace(e["find"], " ", 1) if e["find"] in e["replace"] else e["replace"]
+        for m in list(_SEAT_CLAIM.finditer(add)) + list(_PRICE_CLAIM.finditer(add)):
+            subject = last_label(add[:m.start()]) or card
+            if subject is None:
+                probs.append(f"edit {i}: the claim {m.group(0)!r} does not say which plan it is about")
+                continue
+            if m.re is _SEAT_CLAIM:
+                n = _WORD_NUMS.get(m.group(1).lower(), m.group(1))
+                forms = "|".join([n] + [k for k, v in _WORD_NUMS.items() if v == n])
+                if not re.search(rf"\b({forms})\s+(?:team\s+|individual\s+)?seats?\b", facts[subject]["text"]):
+                    probs.append(f"edit {i}: says {m.group(0)!r} for {subject}, which the catalog does not say")
+            elif _norm_num(m.group(1)) != facts[subject]["price"]:
+                probs.append(f"edit {i}: says {m.group(0)!r} for {subject}, which is not its price")
+    return probs
+
+
 def _local_size(edits) -> list[str]:
     seen, n = set(), 0
     for e in _valid(edits):
@@ -293,10 +354,11 @@ def check_patch(edits, *, catalog: dict | None, page_html: str | None) -> dict:
     blocking += check_content_preservation(edits)
     blocking += check_protected_zones(edits)
     blocking += check_markup(edits)
+    blocking += check_agent_context(edits)
     warnings = check_style_only(edits)
 
     fp = _fixpass_checks()
-    impl = {k: "fixpass" if fp else "loop" for k in ("agent_words", "size", "new_facts", "visible")}
+    impl = {k: "fixpass" if fp else "loop" for k in ("agent_words", "size", "new_facts", "plan_facts", "visible")}
     page_text = visible_text(page_html) if page_html is not None else None
 
     blocking += fp.check_agent_words(edits, catalog=catalog) if fp else _local_agent_words(edits)
@@ -306,6 +368,10 @@ def check_patch(edits, *, catalog: dict | None, page_html: str | None) -> dict:
     else:
         blocking += (fp.check_new_facts(edits, catalog=catalog, page_text=page_text) if fp
                      else _local_new_facts(edits, catalog, page_text))
+        blocking += (fp.check_plan_facts(edits, catalog=catalog, page_text=page_text) if fp
+                     else _local_plan_facts(edits, catalog, page_text))
+        if fp:
+            blocking += fp.check_prices(edits, catalog=catalog)
     if page_html is None:
         blocking.append("no page HTML: visibility cannot be verified")
     else:

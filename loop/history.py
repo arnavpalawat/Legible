@@ -7,7 +7,8 @@ attempt (accepted or not, and why) is kept for the report.
 Task states: ``open`` (failing on the screen, no confirmed fix yet), ``confirmed`` (a fix passed the accept rule),
 ``not_confirmed`` (its one pre-registered confirm did not pass; a task gets one confirm, so a second try cannot
 turn a failed test into a pass by repetition), ``exhausted`` (every round's fix was rejected before confirm),
-``rolled_back`` (accepted, then removed).
+``rolled_back`` (accepted, then removed), ``confirm_error`` (the confirm raised; not retried in the same run, and
+a ``--resume`` finishes that same pre-registered confirm with the same fix).
 
 Task prompts are never written here; tasks are referred to by id and fact family only.
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 
 SCHEMA = "loop_trajectory/1.0"
 OPEN, CONFIRMED, NOT_CONFIRMED, EXHAUSTED, ROLLED_BACK = "open", "confirmed", "not_confirmed", "exhausted", "rolled_back"
+CONFIRM_ERROR = "confirm_error"  # the confirm raised; only --resume may finish that same confirm
 
 
 def _now() -> str:

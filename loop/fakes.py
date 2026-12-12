@@ -100,7 +100,8 @@ class FakeEngine:
         self.calls.append(f"confirm:{task['task_id']}")
         prereg = self.out_dir / "fake_prereg" / f"{task['task_id']}.md"
         prereg.parent.mkdir(parents=True, exist_ok=True)
-        prereg.write_text("pre-registration (fake)\n")
+        edits = [f"- `{e['find']}` -> `{e['replace']}`" for e in fix["patch"] + fix["control"]]
+        prereg.write_text("# Fix pass confirm (fake)\n## Pre-registration\n" + "\n".join(edits) + "\n")
         good = task["task_id"] == "demo-seats"
         return {
             "accepted": good, "before": [20, 45], "after": [3, 45] if good else [8, 45],

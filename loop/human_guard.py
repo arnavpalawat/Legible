@@ -131,17 +131,19 @@ def check(before: dict | None, after: dict | None, edits: list[dict]) -> dict:
         return {"status": "unchecked", "violations": [], "layers_used": use,
                 "warnings": ["no real-model layer in both scans (synthetic or missing data is ignored)"],
                 "sections": {"key": sorted(key), "buy": sorted(buy)}}
-    if not key and not buy:
-        warnings.append("could not locate the edited text or the buy button in the scan")
+    measured: set[tuple[str, int]] = set()  # (what, section) with a real before AND after value
 
     if use["gaze"]:
         gb, ga = _gaze(before), _gaze(after)
-        for idx in sorted(key):
-            if _dropped(_win(gb.get(idx), WINDOW, "mean"), _win(ga.get(idx), WINDOW, "mean")):
-                violations.append(f"predicted gaze on the edited key information (section {idx}) dropped")
-        for idx in sorted(buy):
-            if _dropped(_win(gb.get(idx), WINDOW, "cta_mean"), _win(ga.get(idx), WINDOW, "cta_mean")):
-                violations.append(f"predicted gaze on the buy button (section {idx}) dropped")
+        for what, idxs, metric in (("key", key, "mean"), ("buy", buy, "cta_mean")):
+            for idx in sorted(idxs):
+                b, a = _win(gb.get(idx), WINDOW, metric), _win(ga.get(idx), WINDOW, metric)
+                if b is None or a is None:
+                    continue
+                measured.add((what, idx))
+                if _dropped(b, a):
+                    violations.append(f"predicted gaze on the {'buy button' if what == 'buy' else 'edited key information'}"
+                                      f" (section {idx}) dropped")
         # G2: per-section floor on the real gaze score
         sb, sa = _section_scores(before), _section_scores(after)
         for idx, a in sorted(sa.items()):
@@ -157,11 +159,25 @@ def check(before: dict | None, after: dict | None, edits: list[dict]) -> dict:
     if use["brain"]:
         bb, ba = _brain_attention(before), _brain_attention(after)
         for idx in sorted(key | buy):
-            if _dropped(bb.get(idx), ba.get(idx)):
+            if bb.get(idx) is None or ba.get(idx) is None:
+                continue
+            measured |= {(w, idx) for w, s in (("key", key), ("buy", buy)) if idx in s}
+            if _dropped(bb[idx], ba[idx]):
                 what = "buy button" if idx in buy else "edited key information"
                 violations.append(f"predicted brain attention on the {what} (section {idx}) dropped (real TRIBE)")
 
-    return {"status": "violation" if violations else "pass", "violations": violations, "warnings": warnings,
+    # A pass needs evidence: the edited text and the buy button were both located, and every located section
+    # has a real-model value before and after. Anything less is "unchecked", never "pass".
+    unmeasured = sorted({("key", i) for i in key} | {("buy", i) for i in buy})
+    unmeasured = [x for x in unmeasured if x not in measured]
+    if not key:
+        warnings.append("could not locate the edited text in the scan")
+    if not buy:
+        warnings.append("could not locate the buy button in the scan")
+    if unmeasured:
+        warnings.append(f"no real-model measurement for {unmeasured}")
+    status = "violation" if violations else ("pass" if key and buy and not unmeasured else "unchecked")
+    return {"status": status, "violations": violations, "warnings": warnings,
             "layers_used": use, "sections": {"key": sorted(key), "buy": sorted(buy)}}
 
 

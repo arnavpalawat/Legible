@@ -198,3 +198,39 @@ def test_a_task_with_an_existing_confirm_is_never_tested_again(tmp_path):
     assert a["outcome"] == "not_confirmed" and "one confirm per task" in a["reasons"][0]
     assert not any(c.endswith("demo-seats") and c.startswith(("write_fix", "confirm")) for c in engine.calls)
     assert t["stop_reason"] == STOP_NO_OPEN
+
+
+def test_unchecked_human_guardrail_blocks_unless_waived(tmp_path):
+    from loop.human_guard import NullScanner
+
+    loop, engine, _, _ = make(tmp_path / "a", engine=OnlySeats(tmp_path / "a"), scanner=NullScanner(), max_rounds=1)
+    t = loop.run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "rejected" and "unchecked" in a["reasons"][0]
+    assert not any(c.startswith("confirm") for c in engine.calls)
+
+    loop, engine, _, _ = make(tmp_path / "b", engine=OnlySeats(tmp_path / "b"), scanner=NullScanner(),
+                              allow_unchecked_human=True)
+    t = loop.run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "accepted" and a["human"]["waived"]
+
+
+class ConfirmRaises(OnlySeats):
+    def confirm(self, task, fix, screen_rows, other_tasks):
+        self.calls.append(f"confirm:{task['task_id']}")
+        raise RuntimeError("serialization failed")
+
+
+def test_a_confirm_error_is_not_retried_in_the_same_run(tmp_path):
+    """Codex: a raising confirm must not be called again each round (no second experiment)."""
+    loop, engine, _, _ = make(tmp_path, engine=ConfirmRaises(tmp_path), max_rounds=3)
+    t = loop.run()
+    assert engine.calls.count("confirm:demo-seats") == 1
+    assert engine.calls.count("write_fix:demo-seats") == 1
+    assert t["history"]["tasks"]["demo-seats"]["state"] == "confirm_error"
+    # --resume finishes that same confirm with the same fix, without writing a new one
+    loop2, engine2, _, _ = make(tmp_path, engine=OnlySeats(tmp_path), resume=True, max_rounds=3)
+    t2 = loop2.run()
+    assert "write_fix:demo-seats" not in engine2.calls and engine2.calls.count("confirm:demo-seats") == 1
+    assert t2["history"]["tasks"]["demo-seats"]["state"] == "confirmed"

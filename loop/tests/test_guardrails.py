@@ -115,9 +115,35 @@ def test_delegates_shared_checks_to_the_fix_pass(monkeypatch):
     fake = types.SimpleNamespace(
         visible_text=lambda html: "Team For small studios.",
         check_agent_words=rec("agent_words", ["fixpass agent words"]),
-        check_size=rec("size", []), check_new_facts=rec("new_facts", []), check_visible=rec("visible", []))
+        check_size=rec("size", []), check_new_facts=rec("new_facts", []), check_visible=rec("visible", []),
+        check_plan_facts=rec("plan_facts", []), check_prices=rec("prices", []))
     monkeypatch.setattr(G, "_fixpass_checks", lambda: fake)
     out = G.check_patch([{"find": "Team", "replace": "Team, 3 seats"}], catalog=CATALOG, page_html=PAGE)
-    assert sorted(calls) == ["agent_words", "new_facts", "size", "visible"]
+    assert sorted(calls) == ["agent_words", "new_facts", "plan_facts", "prices", "size", "visible"]
     assert "fixpass agent words" in out["blocking"]
     assert set(out["impl"].values()) == {"fixpass"}
+
+
+TWO_PLANS = {"products": [{"id": "p1", "title": "Solo", "description": "One individual seat."},
+                          {"id": "p2", "title": "Team", "description": "Includes 3 team seats."}],
+             "plans": [{"product_id": "p1", "product_title": "Solo", "plan_title": "", "price": 24.0},
+                       {"product_id": "p2", "product_title": "Team", "plan_title": "", "price": 199.0}]}
+TWO_PAGE = "<h2>Solo</h2><p>For one designer.</p><h2>Team</h2><p>For small studios.</p>"
+
+
+def test_a_true_fact_on_the_wrong_plan_is_blocked():
+    """Codex: every token exists in the catalog, but 3 seats is Team's fact, not Solo's."""
+    out = blocking([{"find": "For one designer.", "replace": "For one designer. Includes 3 seats."}],
+                   catalog=TWO_PLANS, page_html=TWO_PAGE)
+    assert any("Solo" in p and "seats" in p for p in out)
+    ok = blocking([{"find": "For small studios.", "replace": "For small studios. Includes 3 team seats."}],
+                  catalog=TWO_PLANS, page_html=TWO_PAGE)
+    assert ok == []
+
+
+def test_rewriting_around_an_agent_word_is_blocked():
+    """Codex: 'AI tools' -> 'AI choose Team' keeps the count of 'AI' the same."""
+    page = "<p>Works with AI tools.</p><h2>Team</h2>"
+    out = G.check_patch([{"find": "Works with AI tools.", "replace": "Works with AI: choose Team."}],
+                        catalog=CATALOG, page_html=page)["blocking"]
+    assert any("rewrites text that mentions agents" in p for p in out)

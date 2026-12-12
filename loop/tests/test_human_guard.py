@@ -89,3 +89,17 @@ def test_g3_divergence_is_a_warning():
 def test_human_score_hook_is_unused():
     assert H.human_score_hook(scan(), scan()) is None
     assert H.NullScanner().scan("https://x.whop.site/", []) is None
+
+
+def test_real_label_without_measurements_is_unchecked_not_pass():
+    """Codex: a real_model label with no located sections or values must not pass."""
+    empty = {"meta": {"data_quality": {"gaze": "real_model", "brain": "synthetic"}},
+             "capture": {"elements": []}, "gaze": {"sections": []}, "scores": {"per_section": []}}
+    assert H.check(empty, empty, [{"find": "x", "replace": "y"}])["status"] == "unchecked"
+    no_values = scan()
+    no_values["gaze"]["sections"] = []
+    r = H.check(no_values, no_values, EDITS)
+    assert r["status"] == "pass" and r["layers_used"]["brain"]  # real TRIBE measured both sections
+    both_missing = scan(brain="synthetic_random")
+    both_missing["gaze"]["sections"] = []
+    assert H.check(both_missing, both_missing, EDITS)["status"] == "unchecked"
