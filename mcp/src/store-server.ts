@@ -4,6 +4,7 @@ import { z } from "zod";
 import { WhopError, type Company, type Product, type Variant, type Whop } from "./whop.ts";
 import { StoreNotFound, type Resolver, type StoreRef } from "./resolve.ts";
 import { consoleSink, logArgs, resultText, type LogSink } from "./log.ts";
+import { registerPromoTools } from "./promo.ts";
 
 const productUrl = (store: string, product: string) => `https://whop.com/${store}/${product}/`;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -204,6 +205,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
     if (!v) return noPlan(plan_id);
     return json({ checkout_url: v.purchase_url, price: v.formatted_price, note: "Give this link to the person; they complete payment themselves." });
   });
+
+  // Only on stores listed in WHOP_PROMO_STORES (by the name the MCP was opened with), and only with WHOP_PROMO_API_KEY.
+  registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);
 
   return server;
 }
