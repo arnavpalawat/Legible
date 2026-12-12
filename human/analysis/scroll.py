@@ -72,15 +72,15 @@ def analyze_scroll_behavior(
     if not scroll_log or not sections:
         return []
 
-    # Convert to arrays for fast math.
-    times_s = np.array([e.timestamp_ms / 1000.0 for e in scroll_log], dtype=np.float64)
-    positions = np.array([e.scroll_y for e in scroll_log], dtype=np.float64)
-
-    # Extract scroll_height values for layout-shift detection.
-    scroll_heights = np.array(
-        [e.scroll_height if e.scroll_height is not None else 0.0 for e in scroll_log],
-        dtype=np.float64,
-    )
+    # Convert to arrays in a single pass.
+    n = len(scroll_log)
+    times_s = np.empty(n, dtype=np.float64)
+    positions = np.empty(n, dtype=np.float64)
+    scroll_heights = np.empty(n, dtype=np.float64)
+    for i, e in enumerate(scroll_log):
+        times_s[i] = e.timestamp_ms / 1000.0
+        positions[i] = e.scroll_y
+        scroll_heights[i] = e.scroll_height if e.scroll_height is not None else 0.0
 
     if len(times_s) < 2:
         return []
@@ -239,20 +239,16 @@ def _find_visibility_entries(visible: np.ndarray) -> list[tuple[int, int]]:
 
     Returns list of (start_idx, end_idx) for each run.
     Each run represents one "entry" of the section into the viewport.
+
+    Vectorized via ``np.diff`` — no Python-level element iteration.
     """
-    entries: list[tuple[int, int]] = []
-    in_run = False
-    start = 0
-    for i, v in enumerate(visible):
-        if v and not in_run:
-            start = i
-            in_run = True
-        elif not v and in_run:
-            entries.append((start, i - 1))
-            in_run = False
-    if in_run:
-        entries.append((start, len(visible) - 1))
-    return entries
+    if len(visible) == 0:
+        return []
+    padded = np.concatenate(([False], np.asarray(visible, dtype=bool), [False]))
+    diffs = np.diff(padded.view(np.int8))
+    starts = np.where(diffs == 1)[0]
+    ends = np.where(diffs == -1)[0] - 1
+    return list(zip(starts.tolist(), ends.tolist()))
 
 
 def _detect_pauses_tiered(
@@ -274,30 +270,20 @@ def _detect_pauses_tiered(
     is_slow = (speed < max_speed_threshold) & visible_mask & non_shifted_mask
     events: list[PauseEvent] = []
 
-    # Scan for consecutive slow intervals.
-    run_start: int | None = None
-    run_speeds: list[float] = []
-    run_dts: list[float] = []
+    # Vectorized run-length detection via np.diff.
+    if len(is_slow) == 0:
+        return events
 
-    for i in range(len(is_slow)):
-        if is_slow[i]:
-            if run_start is None:
-                run_start = i
-                run_speeds = []
-                run_dts = []
-            run_speeds.append(float(speed[i]))
-            run_dts.append(float(dt[i]))
-        else:
-            if run_start is not None:
-                events.extend(_classify_pause_run(
-                    run_start, run_speeds, run_dts, times_s, section_idx,
-                ))
-                run_start = None
+    padded = np.concatenate(([False], np.asarray(is_slow, dtype=bool), [False]))
+    diffs = np.diff(padded.view(np.int8))
+    starts = np.where(diffs == 1)[0]
+    ends = np.where(diffs == -1)[0]  # exclusive end
 
-    # Handle run at end.
-    if run_start is not None:
+    for s, e in zip(starts.tolist(), ends.tolist()):
+        run_speeds = speed[s:e].tolist()
+        run_dts = dt[s:e].tolist()
         events.extend(_classify_pause_run(
-            run_start, run_speeds, run_dts, times_s, section_idx,
+            s, run_speeds, run_dts, times_s, section_idx,
         ))
 
     return events

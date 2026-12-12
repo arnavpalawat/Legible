@@ -27,28 +27,29 @@ def compute_scroll_speeds(
 
     For each TRIBE timestamp, computes the average scroll speed
     during the 1-second TR window centered on stimulus_time = t - delay.
-    """
-    from human.analysis.section_mapper import interpolate_scroll
 
+    Vectorized via ``np.interp`` — no Python-level loop.
+    """
     T = len(timestamps)
     speeds = np.zeros(T, dtype=np.float32)
 
     if not scroll_log or T == 0:
         return speeds
 
-    for i, t_s in enumerate(timestamps):
-        stim_time_s = t_s - hemodynamic_delay
-        # Sample scroll position at start and end of a 1s window.
-        t_start_ms = int((stim_time_s - 0.5) * 1000)
-        t_end_ms = int((stim_time_s + 0.5) * 1000)
+    # Build scroll log arrays once.
+    log_times = np.array([e.timestamp_ms for e in scroll_log], dtype=np.float64)
+    log_positions = np.array([e.scroll_y for e in scroll_log], dtype=np.float64)
 
-        y_start = interpolate_scroll(scroll_log, t_start_ms)
-        y_end = interpolate_scroll(scroll_log, t_end_ms)
+    # Stimulus time for each TRIBE timestep.
+    stim_times = np.asarray(timestamps, dtype=np.float64) - hemodynamic_delay
+    t_start_ms = (stim_times - 0.5) * 1000.0
+    t_end_ms = (stim_times + 0.5) * 1000.0
 
-        # Speed = absolute displacement over 1 second.
-        speeds[i] = abs(y_end - y_start)
+    # Vectorized interpolation of scroll position.
+    y_start = np.interp(t_start_ms, log_times, log_positions)
+    y_end = np.interp(t_end_ms, log_times, log_positions)
 
-    return speeds
+    return np.abs(y_end - y_start).astype(np.float32)
 
 
 def estimate_timestep_confidence(
