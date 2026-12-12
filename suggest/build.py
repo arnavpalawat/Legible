@@ -1,0 +1,68 @@
+"""One command -> suggestions.json for a page: human findings + agent findings, merged.
+
+Each side's findings come from its own pipeline:
+  human  human_findings.json (written by the human scan: human/findings.py)
+  agent  bench runs (bench/findings.py bench_findings) + optional brain hero (brain_findings)
+
+    python -m suggest.build --page https://glowup-fitness.whop.site/ \
+        [--human-findings human_findings.json] [--bench-dir test_output/bench/<run> ...] \
+        [--brain result.json --brain-snapshot snapshot.json --expected-choice B] [--verification v.json] \
+        --out suggestions.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from suggest.merge import build_report, page_key
+from suggest.schema import Finding
+
+
+def _load(p: str | Path | None):
+    return json.loads(Path(p).read_text()) if p else None
+
+
+def agent_findings_for_page(page: str, bench_dirs: list[str], task_file: str | None = None,
+                            brain: dict | None = None, brain_snapshot: dict | None = None,
+                            expected_choice: str | None = None, verification: dict | None = None) -> list[Finding]:
+    from bench.findings import bench_findings, brain_findings
+    from bench.scan_result import load_runs
+    from bench.tasks import DEFAULT_FILE, load_tasks
+
+    tasks = {t.task_id: {"url": t.url, "prompt": t.prompt, "expected_plan": t.expected_plan}
+             for t in load_tasks(Path(task_file) if task_file else DEFAULT_FILE)}
+    runs = [r for d in bench_dirs for r in load_runs(d)
+            if page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(page)]
+    out = bench_findings(runs, tasks)
+    if brain:
+        out += brain_findings(brain, brain_snapshot, expected_choice=expected_choice, verification=verification)
+    return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--page", required=True)
+    ap.add_argument("--human-findings", help="human_findings.json from the human scan")
+    ap.add_argument("--bench-dir", action="append", default=[], help="bench output dir; repeatable")
+    ap.add_argument("--task-file")
+    ap.add_argument("--brain")
+    ap.add_argument("--brain-snapshot")
+    ap.add_argument("--expected-choice", help="label of the right option, so a brain edit counts as a fix")
+    ap.add_argument("--verification", help="JSON with metric/before/after/control/n from a Claude rerun")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    human = [Finding.from_dict(d) for d in (_load(a.human_findings) or [])]
+    agent = agent_findings_for_page(a.page, a.bench_dir, a.task_file, _load(a.brain), _load(a.brain_snapshot),
+                                    a.expected_choice, _load(a.verification))
+    rep = build_report(a.page, human=human, agent=agent)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(rep.to_dict(), indent=2, ensure_ascii=False))
+    both = sum(1 for s in rep.suggestions if len(s.affects) == 2)
+    print(f"wrote {a.out}: {len(rep.suggestions)} suggestions ({both} affect both humans and agents) "
+          f"from {len(human)} human + {len(agent)} agent findings")
+
+
+if __name__ == "__main__":
+    main()
