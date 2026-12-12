@@ -36,7 +36,8 @@ def page_key(url: str) -> str:
     """Same page regardless of scheme, www, trailing slash, query or fragment."""
     p = urlsplit(url if "//" in url else "//" + url)
     host = (p.hostname or "").removeprefix("www.")
-    return host + (p.path.rstrip("/") or "")
+    port = f":{p.port}" if p.port and p.port not in (80, 443) else ""
+    return host + port + (p.path.rstrip("/") or "")
 
 
 def _norm_text(t: str) -> str:
@@ -60,13 +61,21 @@ def _iou(a, b) -> float:
     return inter / union if union > 0 else 0.0
 
 
-def same_spot(a: Anchor, b: Anchor, iou: float = 0.2) -> bool:
+def overlaps(a: Anchor, b: Anchor, iou: float = 0.2) -> bool:
+    """Same element: same text, or boxes that overlap a lot."""
     ta, tb = _norm_text(a.element_text), _norm_text(b.element_text)
     if ta and ta == tb:
         return True
-    if a.bbox is not None and b.bbox is not None:
-        return _iou(a.bbox, b.bbox) >= iou or _center_in(a.bbox, b.bbox) or _center_in(b.bbox, a.bbox)
-    return False
+    return a.bbox is not None and b.bbox is not None and _iou(a.bbox, b.bbox) >= iou
+
+
+def contains(a: Anchor, b: Anchor) -> bool:
+    """One box's center inside the other (e.g. a button inside a section)."""
+    return a.bbox is not None and b.bbox is not None and (_center_in(a.bbox, b.bbox) or _center_in(b.bbox, a.bbox))
+
+
+def same_spot(a: Anchor, b: Anchor, iou: float = 0.2) -> bool:
+    return overlaps(a, b, iou) or contains(a, b)
 
 
 def _groups(findings: list[Finding]) -> list[list[Finding]]:
@@ -85,10 +94,22 @@ def _groups(findings: list[Finding]) -> list[list[Finding]]:
                 i = parent[i]
             return i
 
-        for i in range(len(located)):
-            for j in range(i + 1, len(located)):
-                if same_spot(located[i].anchor, located[j].anchor):
+        n = len(located)
+        for i in range(n):
+            for j in range(i + 1, n):
+                if overlaps(located[i].anchor, located[j].anchor):
                     parent[find(i)] = find(j)
+        # Containment (a section around a button) joins two groups only when each is the other's ONLY containment
+        # neighbour, so one big box can't bridge two different buttons into one suggestion.
+        roots = sorted({find(i) for i in range(n)})
+        members = {r: [i for i in range(n) if find(i) == r] for r in roots}
+        neigh = {r: {q for q in roots if q != r and any(contains(located[i].anchor, located[j].anchor)
+                                                         for i in members[r] for j in members[q])} for r in roots}
+        for r in roots:
+            if len(neigh[r]) == 1:
+                (q,) = neigh[r]
+                if neigh[q] == {r}:
+                    parent[find(r)] = find(q)
         clusters: dict[int, list[Finding]] = {}
         for i, f in enumerate(located):
             clusters.setdefault(find(i), []).append(f)
@@ -129,8 +150,9 @@ def _priority(fs: list[Finding], sides: list[str], verified: Verification | None
     if any(f.claim in ("behavior", "intervention") for f in fs):
         p += 10  # measured, not only predicted
     p += min(10, 2 * (len(fs) - 1))
-    if verified and verified.after < verified.before and (verified.control is None or verified.control >= verified.after):
-        p += 10  # the fix was tested and worked
+    if (verified and verified.control is not None and verified.after < verified.before
+            and verified.before - verified.control < (verified.before - verified.after) / 2):
+        p += 10  # the fix was tested, worked, and a same-size control edit didn't do as well
     return min(100, p)
 
 

@@ -56,15 +56,29 @@ BRAIN = {"snapshot_id": "glow", "url": URL, "task": "cheapest", "model": "Qwen2.
 
 
 def test_brain_hero_becomes_intervention_finding():
-    [fd] = brain_findings(BRAIN, SNAP)
+    [fd] = brain_findings(BRAIN, SNAP, expected_choice="B")
     assert fd.claim == "intervention" and fd.issue == "cta_unclear"
     assert fd.anchor.element_text == "Buy Now" and fd.fix.startswith("relabel")
     assert "Open model" in fd.summary and "9 of 10" in fd.summary
 
 
-def test_brain_hero_not_a_fix_when_it_moves_to_the_wrong_option():
-    [fd] = brain_findings(BRAIN, SNAP, expected_choice="A")
-    assert fd.fix == ""
+def test_brain_hero_not_a_fix_when_it_moves_to_the_wrong_option_or_target_unknown():
+    assert brain_findings(BRAIN, SNAP, expected_choice="A")[0].fix == ""
+    assert brain_findings(BRAIN, SNAP)[0].fix == ""
+
+
+def test_summary_names_the_model_not_claude():
+    r = run(0, "lost")
+    r["model"] = "qwen2.5"
+    [fd] = bench_findings([r], TASKS, load_snapshot=lambda p: SNAP)
+    assert "Claude" not in fd.summary and "qwen2.5" in fd.summary
+
+
+def test_wrong_click_anchors_on_the_page_clicked_not_the_page_after():
+    r = run(0, "wrong_plan")
+    r["steps"][0]["url"] = "https://glowup-fitness.whop.site/checkout/premium"  # page after the click
+    [fd] = bench_findings([r], TASKS, load_snapshot=lambda p: None)
+    assert fd.anchor.page_url == URL
 
 
 def test_brain_no_finding_when_control_also_flips_or_no_flip():
@@ -74,7 +88,7 @@ def test_brain_no_finding_when_control_also_flips_or_no_flip():
 
 def test_end_to_end_with_a_human_finding_on_the_same_button():
     agent = bench_findings([run(0, "wrong_plan"), run(1, "wrong_plan")], TASKS, load_snapshot=lambda p: SNAP)
-    agent += brain_findings(BRAIN, SNAP, verification={"metric": "wrong-plan rate", "before": 1.0,
+    agent += brain_findings(BRAIN, SNAP, expected_choice="B", verification={"metric": "wrong-plan rate", "before": 1.0,
                                                        "after": 0.1, "control": 0.9, "n": 10})
     human = [Finding(finding_id="human:foveacast.competing_focal_points:1", side="human", issue="cta_unclear",
                      title="Competing focal points", detail="", severity="warning", claim="prediction",

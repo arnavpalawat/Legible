@@ -15,8 +15,32 @@ def f(fid, side, issue, bbox=None, text="", sev="warning", claim="prediction", f
                    fix=fix, **kw)
 
 
-def test_page_key_ignores_scheme_www_slash_query():
+def test_page_key_ignores_scheme_www_slash_query_but_keeps_ports():
     assert page_key("https://www.a.com/p/?x=1#y") == page_key("http://a.com/p") == "a.com/p"
+    assert page_key("https://a.com:8443/") != page_key("https://a.com:9443/")
+
+
+def test_big_box_does_not_bridge_two_separate_buttons():
+    sec = f("h:sec", "human", "cta_unclear", bbox=(0, 0, 1000, 1000))
+    b1 = f("a:b1", "agent", "cta_unclear", bbox=(0, 0, 100, 100), claim="behavior")
+    b2 = f("a:b2", "agent", "cta_unclear", bbox=(900, 900, 100, 100), claim="behavior")
+    assert sorted(len(s.finding_ids) for s in merge([sec, b1, b2])) == [1, 1, 1]
+
+
+def test_report_from_dict_round_trip():
+    hero = f("a", "agent", "cta_unclear", text="Buy Now", claim="intervention", fix="x",
+             evidence={"verification": {"metric": "m", "before": 0.6, "after": 0.1, "control": 0.6, "n": 10}})
+    rep = build_report(URL, human=[], agent=[hero])
+    back = SuggestionReport.from_dict(json.loads(json.dumps(rep.to_dict())))
+    assert back.to_dict() == rep.to_dict()
+
+
+def test_no_verified_boost_without_a_control():
+    def one(control):
+        ev = {"verification": {"metric": "m", "before": 0.6, "after": 0.1, "control": control, "n": 10}}
+        return merge([f("a", "agent", "cta_unclear", text="B", claim="intervention", fix="x", evidence=ev)])[0]
+    assert one(0.6).priority == one(None).priority + 10
+    assert one(0.15).priority == one(None).priority  # control did about as well as the fix
 
 
 def test_same_spot_rules():

@@ -117,3 +117,16 @@ class SuggestionReport:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "SuggestionReport":
+        def sugg(x: dict) -> Suggestion:
+            x = dict(x)
+            x["anchor"] = Anchor.from_dict(x["anchor"])
+            x["verified"] = Verification(**x["verified"]) if x.get("verified") else None
+            return Suggestion(**{k: v for k, v in x.items() if k in Suggestion.__dataclass_fields__})
+
+        return cls(page_url=d["page_url"], generated_at=d.get("generated_at", ""),
+                   suggestions=[sugg(x) for x in d.get("suggestions", [])],
+                   findings=[Finding.from_dict(x) for x in d.get("findings", [])],
+                   schema_version=d.get("schema_version", SCHEMA_VERSION))

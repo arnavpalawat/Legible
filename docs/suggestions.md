@@ -42,7 +42,7 @@ Defined in `suggest/schema.py`.
 
 | issue | human detections that map to it (suggested) | agent signals that map to it |
 |---|---|---|
-| `cta_unclear` | foveacast.delayed_cta_discovery, foveacast.competing_focal_points, foveacast.microcopy_blindness, tribe.post_cta_hesitation, tribe.decision_conflict | wrong plan after clicking a label shared by several plans; brain relabel edit |
+| `cta_unclear` | foveacast.delayed_cta_discovery, foveacast.competing_focal_points, foveacast.microcopy_blindness, tribe.post_cta_hesitation, tribe.decision_conflict | wrong plan after clicking a label shared by several plans; brain relabel edit (a brain edit is a `fix` only if it moved the open model to the right option) |
 | `plans_hard_to_compare` | d1_rule.pricing_confusion, d1_rule.choice_overload, d1_rule.product_variant_confusion, tribe.cognitive_overload_spike, tribe.anchoring_failure | wrong plan otherwise (browser or MCP) |
 | `price_unclear` | foveacast.price_cta_path_fragmentation, tribe.price_pain | (set by hand when the wrong plan was a billing-period mix-up) |
 | `key_info_hidden` | cross_model.info_present_but_invisible, tribe_cross.info_invisible_brain_confirmed, foveacast.banner_blindness, foveacast.scroll_decay, foveacast.mobile_fold_misallocation | lost / gave up / timed out; brain "surface a fact" edit |
@@ -56,10 +56,10 @@ The human column is a suggestion; the human side owns its mapping.
 
 ## Merge rules (`suggest/merge.py`)
 
-Two findings join when they're on the same page (scheme, `www`, trailing slash and query ignored), have the same `issue`, and point at the same spot:
+Two findings join when they're on the same page (scheme, `www`, trailing slash and query ignored; ports kept), have the same `issue`, and point at the same spot:
 - the same `element_text`, or
 - boxes overlapping (IoU at least 0.2), or
-- one box's center inside the other (a button inside a section).
+- one box's center inside the other (a button inside a section). This joins two groups only when each is the other's only such neighbour, so one section can't bridge two different buttons into one suggestion.
 
 A page-level finding (no box, no element) joins the single located group of its issue on that page; if there are several, it stays its own suggestion.
 
@@ -72,7 +72,7 @@ Per suggestion:
   - +20 if both sides hit it
   - +10 if any evidence is measured (behavior or intervention)
   - up to +10 for more findings
-  - +10 if a before/after check shows the fix worked and the control didn't
+  - +10 if a before/after check shows the fix worked and a control edit was also run and did less than half as well
 
 ## SuggestionReport (what the UI reads)
 

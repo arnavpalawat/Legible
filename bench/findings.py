@@ -41,7 +41,7 @@ def _wrong_click_anchor(run: dict, page_url: str, load: Callable[[str], dict | N
     if pick is None:
         return Anchor(page_url=page_url), False
     step = run["steps"][pick.index]
-    url = step.get("url") or page_url
+    url = page_url  # step["url"] is the page AFTER the click, not the page the click happened on
     snap = load(step["snapshot"]) if step.get("snapshot") else None
     label = (step.get("clicked_text") or "").split(" = ")[0]
     if not snap:
@@ -65,7 +65,7 @@ def bench_findings(runs: list[dict], tasks: dict[str, dict],
         task = tasks.get(task_id, {})
         page = task.get("url", "")
         n = len(rs)
-        who = f"Claude ({model}) via {'the browser' if channel == 'browser' else 'the store MCP'}"
+        who = f"AI shopper ({model}) via {'the browser' if channel == 'browser' else 'the store MCP'}"
         base = dict(side="agent", claim="behavior", source="bench")
         ev = {"task_id": task_id, "channel": channel, "model": model, "runs": n,
               "prompt": task.get("prompt", ""), "expected": task.get("expected_plan", "")}
@@ -139,8 +139,8 @@ def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None
     """A hero edit that flipped the open model's choice while its matched control did not -> one finding.
 
     `verification` is the Claude before/after rerun (Verification fields); it is attached as evidence and
-    the suggestion layer ranks verified fixes higher. With `expected_choice` (the right option's label), the edit
-    counts as a fix only if it moves the choice to that option; otherwise it is evidence without a fix.
+    the suggestion layer ranks verified fixes higher. The edit counts as a fix only if it moves the choice to
+    `expected_choice` (the right option's label); without that, or if it moves elsewhere, it is evidence only.
     """
     hero = result.get("hero") or {}
     if not hero or not hero.get("flipped") or hero.get("control_flipped"):
@@ -169,5 +169,5 @@ def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None
                       element_text=item.get("text", "")),
         summary=(f"Open model ({model}): this edit changed its pick in {flips} of {eligible} page orders; "
                  "a same-size control edit didn't"),
-        fix=hero.get("edit", "") if expected_choice in (None, hero.get("new_choice")) else "", evidence=evidence,
+        fix=hero.get("edit", "") if expected_choice is not None and hero.get("new_choice") == expected_choice else "", evidence=evidence,
         confidence=flips / eligible if eligible else 0.0)]
