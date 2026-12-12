@@ -30,7 +30,7 @@ def _args() -> argparse.Namespace:
     ap.add_argument("--agent")
     ap.add_argument("--suggestions")
     ap.add_argument("--screenshot")
-    return ap.parse_args(sys.argv[1:])
+    return ap.parse_known_args(sys.argv[1:])[0]
 
 
 def header(p: rl.PageInputs, top: list[dict]) -> None:
@@ -120,9 +120,7 @@ def fixes(p: rl.PageInputs, sugg: list[dict]) -> None:
     for s in sugg:
         with st.container(border=True):
             st.markdown(f"#### {s.get('title', '')}")
-            st.markdown(f"`{rl.affects_label(s.get('affects', []))}` `{s.get('severity', '')}` "
-                        f"`priority {s.get('priority', 0)}`"
-                        + (" `SAMPLE`" if p.suggestions_are_sample else ""))
+            st.markdown(rl.badges(s, p.suggestions_are_sample))
             st.markdown(f"**Fix:** {s.get('fix', '')}")
             anchor = s.get("anchor") or {}
             if anchor.get("element_text") or anchor.get("section_name"):

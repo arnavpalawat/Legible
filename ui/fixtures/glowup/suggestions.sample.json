@@ -35,7 +35,7 @@
       "severity": "warning",
       "priority": 40,
       "anchor": {"page_url": "https://glowup-fitness.whop.site/", "bbox": [0, 1550, 1280, 350], "section_name": "Programs", "element_text": ""},
-      "why": {"human": ["Predicted attention on the refund line near the plans is under 2%"]},
+      "why": {"human": ["Under 2% of attention lands on the refund line near the plans"]},
       "finding_ids": ["sample:human:foveacast.trust_signal_invisibility:6"],
       "verified": null
     }
@@ -55,6 +55,6 @@
      "evidence": {}, "summary": "Open model (Qwen2.5-32B): relabelling changed its pick in 9 of 10 page orders; a same-size control edit didn't", "fix": "Relabel the two 'Buy Now' buttons to 'Buy Starter' and 'Buy Premium'", "confidence": 0.9},
     {"finding_id": "sample:human:foveacast.trust_signal_invisibility:6", "side": "human", "issue": "trust_missing", "title": "Guarantee is out of view at the decision", "detail": "SAMPLE.", "severity": "warning", "claim": "prediction", "source": "foveacast",
      "anchor": {"page_url": "https://glowup-fitness.whop.site/", "bbox": [0, 1550, 1280, 350], "section_name": "Programs", "element_text": ""},
-     "evidence": {}, "summary": "Predicted attention on the refund line near the plans is under 2%", "fix": "Move the refund guarantee next to the plan buttons", "confidence": 0.5}
+     "evidence": {}, "summary": "Under 2% of attention lands on the refund line near the plans", "fix": "Move the refund guarantee next to the plan buttons", "confidence": 0.5}
   ]
 }

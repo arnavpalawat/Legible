@@ -20,7 +20,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlsplit
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 MCP_BASE = "https://legibleperi.netlify.app/mcp/"
 CAPTURE_WIDTH = 1280
@@ -161,12 +161,17 @@ def _xywh(b) -> tuple[float, float, float, float] | None:
 
 
 def draw_boxes(image: Image.Image, boxes: list[dict], *, page_width: float = CAPTURE_WIDTH,
-               width: int = 4) -> Image.Image:
+               width: int = 6) -> Image.Image:
     """Draw boxes on a copy of `image`. Each box: {"bbox": {x,y,w,h} in page px, "color": (r,g,b), "label": str}.
     Page px are scaled to the image (a 2x screenshot gets 2x boxes)."""
     img = image.convert("RGB").copy()
     scale = img.width / page_width if page_width else 1.0
     draw = ImageDraw.Draw(img)
+    fsize = max(14, round(26 * scale))
+    try:
+        font = ImageFont.load_default(size=fsize)
+    except TypeError:  # Pillow < 10.1
+        font = ImageFont.load_default()
     for b in boxes:
         xywh = _xywh(b.get("bbox"))
         if not xywh or xywh[2] <= 0 or xywh[3] <= 0:
@@ -175,10 +180,11 @@ def draw_boxes(image: Image.Image, boxes: list[dict], *, page_width: float = CAP
         color = tuple(b.get("color") or BLUE)
         draw.rectangle([x, y, x + w, y + h], outline=color, width=b.get("width", width))
         if label := b.get("label"):
-            tw = draw.textlength(label) + 8
-            ty = y - 16 if y >= 16 else y + h
-            draw.rectangle([x, ty, x + tw, ty + 16], fill=color)
-            draw.text((x + 4, ty + 2), label, fill=(255, 255, 255))
+            th = fsize + 6
+            tw = draw.textlength(label, font=font) + 8
+            ty = y - th if y >= th else y + h
+            draw.rectangle([x, ty, x + tw, ty + th], fill=color)
+            draw.text((x + 4, ty + 2), label, fill=(255, 255, 255), font=font)
     return img
 
 
@@ -270,6 +276,21 @@ def claim_phrase(claim: str, runs: int | None = None) -> str:
     if claim == "intervention":
         return "tested by editing the page"
     return ""
+
+
+AFFECTS_COLOR = {"Both": "violet", "Humans": "blue", "AI shoppers": "green"}
+SEVERITY_COLOR = {"critical": "red", "warning": "orange", "info": "gray"}
+
+
+def badges(sugg: dict, sample: bool = False) -> str:
+    """Streamlit markdown badges: who it affects, severity, priority (and SAMPLE)."""
+    aff = affects_label(sugg.get("affects", []))
+    sev = sugg.get("severity", "")
+    out = [f":{AFFECTS_COLOR.get(aff, 'gray')}-badge[{aff}]" if aff else "",
+           f":{SEVERITY_COLOR.get(sev, 'gray')}-badge[{sev}]" if sev else "",
+           f":gray-badge[priority {sugg.get('priority', 0)}]",
+           ":orange-badge[SAMPLE]" if sample else ""]
+    return " ".join(x for x in out if x)
 
 
 def affects_label(affects: list[str]) -> str:
