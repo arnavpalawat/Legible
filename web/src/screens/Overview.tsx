@@ -62,7 +62,7 @@ function HeroProof({ report, proof }: { report: Report; proof: Proof }) {
       <div className="lg:col-span-7">
         <Step n={1}>are you losing sales?</Step>
         <h1 className="mt-5 text-[clamp(40px,4.6vw,64px)] leading-[0.98] font-[600] tracking-[-0.05em] text-fg">
-          AI shoppers pick the wrong plan on your page.
+          The AI shopper picks the wrong plan on your page.
         </h1>
         <p className="mt-6 max-w-[56ch] text-body text-fg-2">
           Asked for the lowest-cost plan with team seats for three people for a full year, the AI shopper (Claude,
@@ -347,11 +347,11 @@ function SideBySide({ report, proof }: { report: Report; proof: Proof }) {
         <div className="lg:col-span-5">
           <Step n={4}>does it help people too?</Step>
           <h2 id="sides-title" className="mt-4 text-h2 font-[600] text-fg">
-            Your pricing section, flagged for people and for AI shoppers.
+            Two separate findings around your plans.
           </h2>
           <p className="mt-5 max-w-[46ch] text-body text-fg-2">
-            Two separate findings, each with its own evidence. The seat-count fix was tested on AI shoppers only; we
-            haven’t tested it with people.
+            One for people, one for AI shoppers, each with its own evidence. The seat-count fix was tested on AI
+            shoppers only; we haven’t tested it with people.
           </p>
         </div>
         {pricing && report.images.gaze && (
@@ -376,16 +376,15 @@ function SideBySide({ report, proof }: { report: Report; proof: Proof }) {
         <article aria-labelledby="side-people">
           <AffectsChip affects="Humans" />
           <h3 id="side-people" className="mt-4 text-h3 font-[600] text-fg">
-            People are predicted to find the pricing section hard to compare.
+            A page rule flags the part of the page with your plans as hard to compare.
           </h3>
           <p className="mt-4 max-w-[48ch] text-body text-fg-2">
-            A page structure rule counted {count ? `${count} buttons and links` : "many interactive elements"} in one
-            section of the page (it spans most of the page, the plans included). Many options in one place can make a
-            choice harder.{" "}
-            Predicted gaze (Foveacast) is shown above for the same section.{" "}
-            <span className="text-fg">A rule plus a model prediction, not a measurement of your visitors.</span>
+            The rule counted {count ? `${count} interactive elements` : "many interactive elements"} in one section (it
+            spans most of the page, the plans included); many options in one place can make plans harder to compare.
+            Predicted gaze (Foveacast) over the plans is shown above for context: it predicts where the eye goes, not
+            whether comparing is hard. <span className="text-fg">Neither measures your visitors.</span>
           </p>
-          <p className="mt-4 font-mono text-mono text-fg-3">evidence: page structure rule + predicted gaze (Foveacast)</p>
+          <p className="mt-4 font-mono text-mono text-fg-3">evidence: page structure rule; predicted gaze (Foveacast) for context</p>
           <button
             type="button"
             onClick={() => open(people.id)}
@@ -399,20 +398,22 @@ function SideBySide({ report, proof }: { report: Report; proof: Proof }) {
         <article aria-labelledby="side-agent">
           <AffectsChip affects="AI shoppers" />
           <h3 id="side-agent" className="mt-4 text-h3 font-[600] text-fg">
-            AI shoppers picked the wrong plan because the seat count was hidden.
+            Showing the hidden seat count cut wrong picks from {p.original}/{p.runs} to {p.fix}/{p.runs}.
           </h3>
           <p className="mt-4 max-w-[48ch] text-body text-fg-2">
+            The seat count was only inside the collapsed “See all features” list.
             {shown && (
               <>
-                In the {n(shown.outcomes.length, "recorded live run", "recorded live runs")} that plan was{" "}
-                {proof.picked_plan} at {proof.picked_price}.{" "}
+                {" "}
+                In the {n(shown.outcomes.length, "recorded live run", "recorded live runs")} the wrong plan was{" "}
+                {proof.picked_plan} at {proof.picked_price}.
               </>
-            )}
-            Showing the seat count took wrong picks from{" "}
+            )}{" "}
+            With the seat count shown on static copies of your page, wrong picks were{" "}
             <span className="text-fg">
-              {p.original}/{p.runs} to {p.fix}/{p.runs}
+              {p.fix}/{p.runs}, vs {p.original}/{p.runs}
             </span>{" "}
-            on static copies of your page; a same-size control edit left {p.control}/{p.runs}.
+            on the original copy (p = {p.p_fix}); a same-size control edit got {p.control}/{p.runs}.
           </p>
           <p className="mt-4 font-mono text-mono text-fg-3">evidence: measured in reruns, {proof.model}</p>
           <button
