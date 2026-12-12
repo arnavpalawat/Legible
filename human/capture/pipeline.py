@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from human.capture.browser import browser_context
 from human.capture.crops import capture_screenshot, generate_section_crops
 from human.capture.d1_classify import classify_elements
+from human.capture.d1_semantic import analyze_sections
 from human.capture.elements import extract_interactive_elements
 from human.capture.models import CaptureResult
 from human.capture.scroll import smooth_scroll
@@ -85,6 +86,9 @@ async def capture_page(
     # 8. d1 classification
     elements = await classify_elements(elements, crops, sections)
 
+    # 9. d1 semantic analysis (section-level)
+    d1_analyses = await analyze_sections(crops, sections)
+
     result = CaptureResult(
         url=url,
         screenshot_path=screenshot_path,
@@ -93,6 +97,7 @@ async def capture_page(
         sections=sections,
         elements=elements,
         crops=crops,
+        d1_section_analyses=d1_analyses,
     )
 
     logger.info(
