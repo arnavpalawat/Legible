@@ -177,16 +177,18 @@
     const points = regions.flatMap(r => r.values.map((v, i) => ({ v, i, name: r.name })));
     return { series, stimulus: t?.stimulus || '', story: !series ? [] : [['highest', 1], ['lowest', -1]].map(([word, sign]) => {
       const at = points.reduce((a, b) => (b.v - a.v) * sign > 0 ? b : a), region = at.name.split(' (')[0];
-      return { kind: `${name} · predicted by the brain model`, lit: { [at.name]: sign },
+      return { kind: `${name} · predicted by the brain model`, lit: { [at.name]: sign }, when: at.i / Math.max(1, t.seconds.length - 1),
                text: `${region[0].toUpperCase()}${region.slice(1)} activity is predicted ${word} ${t.seconds[at.i]} seconds into the scroll.` };
     }) };
   }
   function fromReport(R, stores) {
     const name = R.store.name, brain = brainStory(name, R.human?.tribe);  // tribe is only present when the brain model ran on real data for this scan
     const sum = R.agent?.summary, turns = median((R.agent?.runs || []).map(r => r.turns).filter(Number.isFinite));
+    const runs = (R.agent?.runs || []).map(r => ({ ok: !!r.success, turns: r.turns }));
     if (sum?.runs) brain.story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
+                                      note: runs.length ? 'Each moving light is one of those runs, making one hop per turn. The ones that stop short failed.' : '',
                                       text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
-    return { ...brain, slug: R.store.slug, name, fixes: R.fixes || [], stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+    return { ...brain, slug: R.store.slug, name, runs, fixes: R.fixes || [], stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
   }
   // What a visitor may type in the box: yourstore.whop.site, whop.com/yourstore, or the bare whop.com route.
   function storeOf(raw) {
@@ -204,7 +206,7 @@
     const want = new URLSearchParams(location.search).get('store');
     const R = reports.find(r => r.store.slug === want) || reports.find(r => r.human?.tribe) || reports[0];
     if (!R) throw new Error('no store report');
-    D = fromReport(R, stores.filter(st => reports.some(r => r.store.slug === st.slug)));
+    D = fromReport(R, stores.flatMap(st => { const r = reports.find(x => x.store.slug === st.slug); return r ? [{ ...st, brain: !!r.human?.tribe }] : []; }));
     TRY = await get('try.json').catch(() => null);
     if (scanId === 'preview') { job = { status: 'preview', host: 'yourstore.whop.site' }; document.body.classList.add('scanmode'); }  // the scanning screen on its own, to look at
     else if (scanId && TRY?.api) {
@@ -213,14 +215,14 @@
       if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
         const brain = brainStory(res.host, res.tribe);
         if (!brain.series) brain.story = [{ kind: `${res.host} · no result`, text: 'The brain model did not run for this scan, so there is nothing to show.' }];
-        D = { ...D, ...brain, slug: null, name: res.host, fixes: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
+        D = { ...D, ...brain, slug: null, name: res.host, fixes: [], runs: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
         document.body.classList.add('scanresult');
       } else document.body.classList.add('scanmode');
     }
   } catch (err) {
     console.error(err);
     document.body.classList.add('nodata');
-    D = { series: null, stimulus: '', fixes: [], stores: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
+    D = { series: null, stimulus: '', fixes: [], stores: [], runs: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
   }
   const $ = id => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
@@ -230,7 +232,7 @@
 
   // --- The story: one sentence per step, and what the network shows while that step is on screen ---
   const steps = D.story.map(step => {
-    const node = el('section', { className: 'step reveal' }, el('p', { className: 'label fade' }, step.kind), el('h2', {}, step.text));
+    const node = el('section', { className: 'step reveal' }, el('p', { className: 'label fade' }, step.kind), el('h2', {}, step.text), step.note ? el('p', { className: 'small fade', style: '--d: 3' }, step.note) : '');
     $('story').append(node);
     return { node, ...step };
   });
@@ -266,7 +268,7 @@
       const st = storeOf($('store').value);
       if (!st) return say('Type a Whop store: yourstore.whop.site or whop.com/yourstore');
       if (!TRY?.api) return askBackend(st.key);
-      const known = D.stores.find(x => x.host === st.key);  // already scanned: open its stored report, no new scan
+      const known = D.stores.find(x => x.host === st.key && x.brain);  // its stored report already has the brain model's result: open that, no new scan
       if (known) return void (location.search = '?store=' + encodeURIComponent(known.slug));
       say('Starting the scan');
       const r = await fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: st.url }) }).catch(() => null);
@@ -314,7 +316,10 @@
   const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
   // The region groups, in label order top to bottom. Each shows the series whose name starts with its key.
   const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
-  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0, heat: [0, 0, 0, 0], scan: 0 };  // the scene, set from the scroll by scene()
+  // heat: each region group's predicted activity right now (+1 well above its average, -1 well below), which sets its colour,
+  // its brightness and how busy its signals are. It follows the scan's own timeline: playing on a loop by itself, scrubbed by
+  // the scroll inside the scan scene (scrub), or held at one moment by a story step (hold, when), with em as each group's emphasis.
+  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0, heat: [0, 0, 0, 0], scan: 0, scrub: 0, hold: 0, when: 0, em: [1, 1, 1, 1] };  // the scene, set from the scroll by scene()
   xv.classList.toggle('still', !D.series);
 
   // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
@@ -389,6 +394,32 @@
   // Signals hop from point to point. A region above its average fires more and faster; one below it, less.
   const level = r => r < 0 ? .3 : clamp(.5 + .5 * S.heat[r]);
   const pulses = Array.from({ length: 700 }, () => ({ a: 0, b: 0, t: 1, life: 0, speed: 2 })), sparks = new Float32Array(pulses.length * 14);
+  // On the sheets each moving light is one real benchmark run. It makes one hop per turn the run took: a run that succeeded
+  // crosses to the far sheet, one that failed stops short and goes grey. All runs replay together on a loop.
+  const HOP = .45, RUNS = D.runs.slice(0, 40).map(run => {
+    const turns = Math.max(1, Math.min(12, Math.round(run.turns) || 1)), far = run.ok ? LAYERS - 1 : LAYERS - 3;
+    let r = 5 + Math.floor(rand() * (SIDE - 10)), c = 5 + Math.floor(rand() * (SIDE - 10));
+    const path = [atCell[r * SIDE + c]];
+    for (let k = 1; k <= turns; k++) {
+      r = Math.max(0, Math.min(SIDE - 1, r + Math.round((rand() - .5) * 9))); c = Math.max(0, Math.min(SIDE - 1, c + Math.round((rand() - .5) * 9)));
+      path.push(atCell[Math.round(k / turns * far) * PER + r * SIDE + c]);
+    }
+    return { path, turns, ok: run.ok };
+  }), CYCLE = Math.max(1, ...RUNS.map(run => run.turns)) * HOP + RUNS.length * .2 + 2.6;
+  function showRuns(t) {
+    sparks.fill(0);
+    let n = 0;
+    RUNS.forEach((run, which) => {
+      const tau = (t + 1000 - which * .2) % CYCLE, h = tau / HOP, fade = clamp((CYCLE - tau) / .8), dead = h >= run.turns && !run.ok;
+      const c = (dead ? GREY : HOT).map(x => x / 255);
+      for (let k = 0; k < run.turns; k++, n++) {
+        if (h < k) continue;
+        const u = Math.min(1, h - k), lead = u < 1 || k === run.turns - 1;  // the light itself, or where the run ended
+        whereIs(run.path[k]); const a = [...spot]; whereIs(run.path[k + 1]);
+        sparks.set([...a, ...c, .55 * fade, ...a.map((x, j) => x + (spot[j] - x) * u), ...c, (lead ? (dead ? .6 : 1) : .55) * fade], n * 14);
+      }
+    });
+  }
   function hop(pl) {
     let next = [];
     if (S.morph > .5) {  // as sheets, signals run forward from sheet to sheet
@@ -431,8 +462,10 @@
   const FACING = [0, -.35, 1.45, -.35];  // the turn that brings each region group round to the viewer
   const POSES = steps.map(step => {
     const lit = Object.entries(step.lit || {}).map(([name, sign]) => [REG.findIndex(r => r.name === name), sign]).filter(([i]) => i >= 0);
-    return [step.node, { x: .7, k: .92, morph: step.sheets ? 1 : 0, dim: 1, turn: step.sheets ? -.75 : lit.length ? FACING[lit[0][0]] : 0,
-                         ...Object.fromEntries(lit.map(([i, sign]) => ['f' + i, sign])) }];
+    return [step.node, { x: .7, k: .92, morph: step.sheets ? 1 : 0, dim: step.sheets && D.runs.length ? .45 : 1,  // the sheets step back so the runs read
+                         turn: step.sheets ? -.75 : lit.length ? FACING[lit[0][0]] : 0,
+                         ...(lit.length ? { hold: 1, when: step.when, ...Object.fromEntries(REG.map((_, i) => ['e' + i, i === lit[0][0] ? 1 : .3])) }
+                                        : { e0: 0, e1: 0, e2: 0, e3: 0 }) }];  // a brain step holds the scan at its moment; the sheets are not a brain
   });
   POSES.push([$('fixes'), { x: .72, k: .85, morph: 0, dim: .7, turn: .3 }], [$('ready'), { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }]);
   const warmth = v => Math.sign(v) * Math.min(1, Math.abs(v) / peak) ** .7;
@@ -441,33 +474,30 @@
   function scene(p) {
     const W = innerWidth, H = innerHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
     S.run = D.series ? clamp((p - .48) / .52) : 0;
-    const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run, f0: 0, f1: 0, f2: 0, f3: 0,
+    const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run, hold: 0, when: S.when, scrub: smooth(clamp((p - .4) / .08)), e0: 1, e1: 1, e2: 1, e3: 1,
                    q: D.series ? smooth(clamp((p - .1) / .3)) : 0, live: D.series ? smooth(clamp((p - .26) / .12)) : 0 };
     for (const [node, to] of POSES) {  // a step takes over as its top edge climbs the screen
       if (!node.offsetParent) continue;  // a hidden step has no place on the page
       const u = smooth(clamp((H * .9 - node.getBoundingClientRect().top) / (H * .7)));
-      const goal = { y: .5, q: 0, live: 0, f0: 0, f1: 0, f2: 0, f3: 0, ...to, ...(wide ? {} : node.id === 'ready' ? { x: .5, k: .9, dim: .22 } : { x: .5, y: .3, k: .9 }) };
+      const goal = { y: .5, q: 0, live: 0, hold: 0, when: pose.when, scrub: 0, e0: 1, e1: 1, e2: 1, e3: 1, ...to, ...(wide ? {} : node.id === 'ready' ? { x: .5, k: .9, dim: .22 } : { x: .5, y: .3, k: .9 }) };
       if (u) for (const key in goal) pose[key] += (goal[key] - pose[key]) * u;
     }
     if (SCAN) Object.assign(pose, { x: wide ? .66 : .5, y: wide ? .5 : .3, k: wide ? .7 : .62, morph: 0, dim: 1, turn: .25, q: 0, live: 0 });
     S.scan = SCAN ? 1 : 0;
-    Object.assign(S, { q: pose.q, live: pose.live, morph: pose.morph, dim: pose.dim, turn: pose.turn, cx: W * pose.x, cy: H * pose.y });
+    Object.assign(S, { q: pose.q, live: pose.live, morph: pose.morph, dim: pose.dim, turn: pose.turn, cx: W * pose.x, cy: H * pose.y,
+                       scrub: pose.scrub, hold: pose.hold, when: pose.when, em: [pose.e0, pose.e1, pose.e2, pose.e3] });
     S.s = Math.min(W * (wide ? .24 : .4), H * (wide ? .36 : .22)) * (1 - .2 * S.q) * pose.k;
     $('hero').style.cssText = `opacity: ${1 - out}; transform: translateY(${-32 * out}px); visibility: ${out < 1 ? 'visible' : 'hidden'}`;
     if (D.series) {
       S.stuck = pin.getBoundingClientRect().top > -8;
       $('bline').classList.toggle('in', p > .1 && S.stuck);
-      const at = S.run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1);
       tags.forEach((tag, row) => {
-        const vals = D.series[tag.name];
-        if (tag.reg) tag.reg.v = vals[i0] + (vals[i1] - vals[i0]) * (at - i0);
         tag.y = wide ? H * .26 + row * H * .14 : H * .6 + (row >> 1) * 48;
         tag.node.style.transform = `translate(${wide ? 0 : 24 + (row & 1) * (W - 24) / 2}px, ${tag.y}px)`;
         tag.node.classList.toggle('on', S.live > .3 && S.stuck);
         tag.x = W - parseFloat(getComputedStyle(tag.node).right) - tag.node.offsetWidth - 12;
       });
     }
-    S.heat = REG.map((r, i) => r.name ? Math.max(-1, Math.min(1, warmth(r.v) * S.live + pose['f' + i])) : 0);  // the scan's tint, or a step's
     if (calm) draw(performance.now());
   }
 
@@ -479,15 +509,16 @@
       gl_Position = vec4(at.x, -at.y, 0., 1.); return vec2(k, z2); }`;
   // While a scan runs (uScan.x), the brain is cut into slices along its length and a plane of light (at uScan.y, moving
   // in direction uScan.z) passes through them: points on the plane flare, the ones it has just passed glow and fade.
-  const POINTS = `attribute vec3 aBrain, aNet, aFrom, aOff, aMeta; uniform float uQ, uMorph, uAge, uSlab; uniform vec3 uTint[5], uScan; ${VIEW}
+  const POINTS = `attribute vec3 aBrain, aNet, aFrom, aOff, aMeta; uniform float uQ, uMorph, uAge, uSlab, uLight[5]; uniform vec3 uTint[5], uScan; ${VIEW}
     void main() {
       float e = 1. - pow(1. - clamp((uAge - aMeta.y * .9) / 1.6, 0., 1.), 4.);  // points fall into place on load
       float m = clamp(uMorph * 1.6 - aMeta.y * .6, 0., 1.); m = m * m * (3. - 2. * m);
       vec3 b = aBrain + aOff * uQ; b.x += floor(aBrain.x / uSlab + .5) * .16 * uScan.x;
       vec3 p = mix(mix(aFrom, b, e), aNet, m); vec2 v = view(p);
       float d = (p.x - uScan.y) * uScan.z, hit = exp(-d * d * 60.), glow = uScan.x * max(hit, d < 0. ? exp(d * 1.5) * .9 : 0.);
-      gl_PointSize = aMeta.z * v.x * uPoint * (1. + 1.4 * hit * uScan.x);
-      vCol = vec4(mix(uTint[int(aMeta.x + .5)], vec3(1., .54, .24), glow), (.3 + .7 * clamp((v.y + 1.1) / 2.2, 0., 1.)) * uAlpha * mix(1., .3 + 1.5 * glow, uScan.x)); }`;
+      float light = uLight[int(aMeta.x + .5)];  // a region far from its average burns brighter
+      gl_PointSize = aMeta.z * v.x * uPoint * (1. + 1.4 * hit * uScan.x) * (.8 + .2 * light);
+      vCol = vec4(mix(uTint[int(aMeta.x + .5)], vec3(1., .54, .24), glow), (.3 + .7 * clamp((v.y + 1.1) / 2.2, 0., 1.)) * uAlpha * light * mix(1., .3 + 1.5 * glow, uScan.x)); }`;
   const SPARKS = `attribute vec3 aPos; attribute vec4 aCol; ${VIEW}
     void main() { vec2 v = view(aPos); gl_PointSize = 2.6 * v.x * uPoint; vCol = vec4(aCol.rgb, aCol.a * uAlpha); }`;
   const INK = `precision mediump float; varying vec4 vCol; uniform float uRound;
@@ -543,6 +574,12 @@
     view.mx += (view.toMx - view.mx) * .05; view.my += (view.toMy - view.my) * .05;
     const yaw = -.55 + S.turn + (calm ? 0 : Math.sin(t * .3) * .14) + view.yaw + view.mx * .3, pitch = .16 + view.pitch + view.my * .2;
     rot = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    if (T) {  // where the scan's timeline is right now, and so what each region group shows
+      const auto = calm ? S.run : 1 - Math.abs(t / (T.length * .8) % 2 - 1), base = auto + (S.run - auto) * S.scrub;
+      const pos = (base + (S.when - base) * S.hold) * (T.length - 1), i0 = Math.min(T.length - 1, Math.floor(pos)), i1 = Math.min(T.length - 1, i0 + 1);
+      const on = SCAN ? 0 : clamp((age - 2.4) / 1.4);  // the colours arrive once the points have settled
+      REG.forEach((r, i) => { if (!r.name) return; const vals = D.series[r.name]; r.v = vals[i0] + (vals[i1] - vals[i0]) * (pos - i0); S.heat[i] = warmth(r.v) * S.em[i] * on; });
+    }
     // Tint: grey at its average, warm above, cool below; a signal takes its region's tint.
     const tint = [GREY, ...S.heat.map(h => blend(GREY, h >= 0 ? HOT : COLD, Math.abs(h)))], lit = S.heat.some(h => Math.abs(h) > .02);
     const spark = r => r >= 0 && Math.abs(S.heat[r]) > .02 ? blend(WHITE, S.heat[r] > 0 ? HOT : COLD, Math.abs(S.heat[r])) : lit ? WHITE : HOT;  // orange only means "above average" while regions are lit
@@ -559,6 +596,8 @@
       const sweep = calm ? 0 : Math.sin(t * .8), plane = sweep * (reach[0] + .9), dir = calm || Math.cos(t * .8) >= 0 ? 1 : -1;
       set(dots, 'uQ', S.q); set(dots, 'uMorph', S.morph); set(dots, 'uAge', age); set(dots, 'uSlab', reach[0] / 4.5); set(dots, 'uScan', S.scan, plane, dir);
       gl.uniform3fv(at(dots, 'uTint'), new Float32Array(tint.flat().map(v => v / 255)));
+      const lit01 = T && !SCAN ? 1 - S.morph : 0;  // only a brain with data is lit by it
+      gl.uniform1fv(at(dots, 'uLight[0]'), new Float32Array([1 - .3 * lit01, ...S.heat.map(h => 1 + (1.15 * Math.abs(h) - .4) * lit01)]));
       set(dots, 'uRound', 0);
       [.2 * (1 - S.morph), .2 * (1 - S.morph) * (1 - .75 * S.q), .13 * S.morph].forEach((alpha, n) => {  // links inside a piece, between pieces, and the sheets'
         if (alpha * wire < .004) return;
@@ -575,14 +614,16 @@
         set(glints, 'uAlpha', S.scan); feed(glints, ringBuf, 7, 0, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 0); gl.drawArrays(gl.LINES, 0, 128);
       }
       if (!calm && age > 2.6 && S.scan < .5) {  // the signals stop while the scanner runs
-        pulses.forEach((pl, n) => {
+        const asRuns = S.morph > .5 && RUNS.length > 0;
+        if (asRuns) showRuns(t);
+        else pulses.forEach((pl, n) => {
           if (pl.t >= 1) hop(pl); else pl.t += dt * pl.speed;
           const u = Math.min(1, pl.t), v = Math.max(0, u - .45), c = (S.morph > .5 ? HOT : spark(regOf[pl.a])).map(x => x / 255);
           whereIs(pl.a); const a = [...spot]; whereIs(pl.b);
           sparks.set([...a.map((x, j) => x + (spot[j] - x) * v), ...c, 0, ...a.map((x, j) => x + (spot[j] - x) * u), ...c, .9], n * 14);  // tail, then head
         });
         gl.useProgram(glints); gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuf); gl.bufferData(gl.ARRAY_BUFFER, sparks, gl.DYNAMIC_DRAW);
-        set(glints, 'uAlpha', S.dim);
+        set(glints, 'uAlpha', asRuns ? 1 : S.dim); if (asRuns) set(glints, 'uPoint', dpr * Math.max(.7, S.s / 280) * 2.6);
         feed(glints, sparkBuf, 7, 0, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 0); gl.drawArrays(gl.LINES, 0, pulses.length * 2);
         feed(glints, sparkBuf, 14, 7, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 1); gl.drawArrays(gl.POINTS, 0, pulses.length);  // heads only
       }
