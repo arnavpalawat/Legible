@@ -185,23 +185,51 @@ def _compute_brain_score(composites: dict[str, float]) -> float:
 
 
 def _compute_scroll_score(scroll: ScrollBehavior | None, median_dwell: float) -> float:
-    """Scroll score (0-100) from scroll behavior."""
+    """Scroll score (0-100) from scroll behavior using tiered pause weights,
+    excess dwell, z-score speed, and meaningful revisit events."""
     if scroll is None:
         return 50.0
 
     score = 50.0
-    if scroll.paused:
-        score += 20.0
-    if median_dwell > 0 and scroll.dwell_sec > median_dwell:
-        score += 15.0
-    if "fast_scroll_through" in scroll.signals:
-        score -= 20.0
+
+    # Tiered pause weighting.
+    reading_pauses = [p for p in scroll.pause_events if p.tier == "reading"]
+    micro_clusters = _count_micro_clusters(scroll.pause_events)
+    score += min(len(reading_pauses) * 15, 30)  # cap at +30
+    score += min(micro_clusters * 5, 10)  # cap at +10
+
+    # Excess dwell bonus.
+    if scroll.excess_dwell_sec > 0.5:
+        score += 10.0
+    elif scroll.excess_dwell_sec < -0.5:
+        score -= 10.0
+
+    # Z-score speed.
+    if not scroll.low_confidence_speed:
+        if scroll.z_speed > 1.0:
+            score -= 15.0  # much faster than page average
+        elif scroll.z_speed < -1.0:
+            score += 10.0  # much slower = more attention
+
+    # Meaningful revisits.
+    meaningful_revisits = [r for r in scroll.revisit_events if r.is_meaningful]
+    score += min(len(meaningful_revisits) * 10, 20)
+
+    # Quick exit (unchanged).
     if "quick_exit" in scroll.signals:
         score -= 10.0
-    if "revisited" in scroll.signals:
-        score += 10.0
 
     return max(0.0, min(100.0, score))
+
+
+def _count_micro_clusters(pause_events: list) -> int:
+    """Count clusters of 3+ micro-pauses in the same section."""
+    from collections import Counter
+    micro_by_section: Counter = Counter()
+    for p in pause_events:
+        if p.tier == "micro" and p.section_idx is not None:
+            micro_by_section[p.section_idx] += 1
+    return sum(1 for count in micro_by_section.values() if count >= 3)
 
 
 def _compute_overall(gaze: float, brain: float, scroll: float) -> float:
@@ -308,6 +336,35 @@ def _build_scroll_dict(scroll: ScrollBehavior | None) -> dict:
         "entry_time_sec": scroll.entry_time_sec,
         "exit_time_sec": scroll.exit_time_sec,
         "signals": scroll.signals,
+        # New fields from scroll accuracy plan.
+        "excess_dwell_sec": scroll.excess_dwell_sec,
+        "height_normalized_dwell": scroll.height_normalized_dwell,
+        "z_speed": scroll.z_speed,
+        "low_confidence_speed": scroll.low_confidence_speed,
+        "layout_shift_detected": scroll.layout_shift_detected,
+        "pause_events": [
+            {
+                "start_ms": p.start_ms,
+                "end_ms": p.end_ms,
+                "duration_ms": p.duration_ms,
+                "mean_speed": p.mean_speed,
+                "tier": p.tier,
+                "section_idx": p.section_idx,
+            }
+            for p in scroll.pause_events
+        ],
+        "revisit_events": [
+            {
+                "section_idx": r.section_idx,
+                "visit_number": r.visit_number,
+                "gap_ms": r.gap_ms,
+                "gap_px": r.gap_px,
+                "dwell_on_revisit_ms": r.dwell_on_revisit_ms,
+                "backtrack_type": r.backtrack_type,
+                "is_meaningful": r.is_meaningful,
+            }
+            for r in scroll.revisit_events
+        ],
     }
 
 
