@@ -58,7 +58,7 @@ async def capture_page(
     async with browser_context() as (browser, page):
         # 1. Navigate
         logger.info("Navigating to %s", url)
-        await page.goto(url, wait_until="networkidle", timeout=60_000)
+        await page.goto(url, wait_until="domcontentloaded", timeout=60_000)
 
         # 1b. Wait for SPA hydration
         try:

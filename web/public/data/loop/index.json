@@ -1,0 +1,24 @@
+{
+ "replays": [
+  {
+   "name": "designforge-fixpass",
+   "title": "DesignForge, fix pass",
+   "label": "Real AI-shopper runs on DesignForge, 12 Dec 2026",
+   "simulated": false,
+   "url": "https://designforge-pro.whop.site/",
+   "started": "2026-12-12T20:35:47+00:00",
+   "complete": true,
+   "events": 763
+  },
+  {
+   "name": "dry-run-demo-studio",
+   "title": "Demo Studio, dry run",
+   "label": "Dry run with simulated data",
+   "simulated": true,
+   "url": "https://demo-studio.whop.site/",
+   "started": "2026-12-12T22:10:28.191+00:00",
+   "complete": true,
+   "events": 618
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+  "build_id": "cc3e4e8de3928230",
+  "files": {
+    "_m/img/clip-set.png": "dac892b8d031817acdc8d73bdc2aecf5858141731d5c97616e5d218c4d7a93a7",
+    "_m/img/desk-kit.png": "04b4f18e68e60d2c49a6dc18abebd2604062ab20b36bf1336c7d54c55a5b91bc",
+    "_m/img/hero.png": "7d4fb6ab80f82cd096d90af0aa137802af23de5bc593914c22d3c1739a817a32",
+    "_m/img/studio-kit.png": "1b9e984c913275028331b1ef31d10b6a22b0fed682d4d897f3147b3853bca84e",
+    "_t/privacy.html": "2220a86ddd9abad99d4230ff8ec82b43ac17a5bb462173bf04391e26e88d08ad",
+    "_t/rrweb.js": "de68badde2dd798643356809cca6dbee6280a7096777f7f3c5239f7fff6bbbad",
+    "_t/site_config.json": "8f8ac3173649f14bb355d1a13371a0040d9a868ff8e007f43833f824dea0bd4a",
+    "_t/tracker.js": "3794c62cb532bf64758fb2fa3048f1bdba2ea15829404dd90bbd02516f69f527",
+    "a/_a/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
+    "a/_a/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
+    "a/_a/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
+    "a/_a/assets/index-CfcTfuqM.js": "cf7613c2a708a96f7f3a1212e0688e698c9aa896dd8547fafffe613cc0db6185",
+    "a/_a/assets/routes-C86ND5sh.js": "99e7f50c3d7024dc23a1c69e68472afa54d85e71275b60ac35a933d5b74d6aaa",
+    "a/_a/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
+    "a/checkout/index.html": "e8b028cb0ecfe8a652f37896b4e923f7c727fc59d7301962a35ac35de0982de0",
+    "a/index.html": "71224463445337f94e9832664638f5d9b3286648fd3db3d2c2bbc86b7cb25e4b",
+    "b/_b/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
+    "b/_b/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
+    "b/_b/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
+    "b/_b/assets/index-CfcTfuqM.js": "267795637e78c0b686c95579813e50edb87a2571d45d0c1f8c7919924d69c7ff",
+    "b/_b/assets/routes-C86ND5sh.js": "02e3e635b299c83d6aa329521684eb61bba65d548e504e2b854e85a3d077d5cc",
+    "b/_b/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
+    "b/checkout/index.html": "2a7a0c3df328b1ef056358a6f2ae148c4bc0184df10fe28d302694b1bdcc03b5",
+    "b/index.html": "6056d3954efbde88e59479dcb373564afabbce475babd7c6c729272e8dd8fc48"
+  },
+  "routes": [
+    "/",
+    "/checkout"
+  ],
+  "source_url": "https://desktangle-supply.whop.site/",
+  "third_party_tags_stripped": 4,
+  "variants": {
+    "a": {
+      "edits": [],
+      "name": "current",
+      "why": ""
+    },
+    "b": {
+      "edits": [
+        {
+          "files": {
+            "assets/routes-C86ND5sh.js": 1,
+            "index.html": 1
+          },
+          "find": "Shop kits",
+          "replace": "Shop kits: packs of 6, 12 or 24 clips",
+          "replaced": 2
+        }
+      ],
+      "loop_guardrails": {
+        "blocking": [],
+        "catalog": "adtest/catalog.json",
+        "check": "loop.guardrails.check_patch",
+        "impl": {
+          "new_facts": "loop",
+          "plan_facts": "loop",
+          "size": "loop",
+          "steering": "loop",
+          "visible": "loop"
+        },
+        "warnings": []
+      },
+      "name": "gaze-guided-fix-round-1",
+      "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style."
+    }
+  }
+}

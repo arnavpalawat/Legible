@@ -289,6 +289,7 @@ def legend_strip(
     choice_label: str | None = None,
     threshold_nats: float | None = None,
     k: int | None = None,
+    untested: bool = False,
 ) -> Image.Image:
     """A white strip: title, a -cap..+cap colour bar with tick labels in nats,
     and what each hue means. Same colours as the map (blended over white)."""
@@ -296,7 +297,7 @@ def legend_strip(
     font, small = _font(fs), _font(max(9, int(fs * 0.85)))
     pad = fs // 2
     bar_h = fs
-    height = pad + fs + pad + bar_h + pad // 2 + fs + pad + fs + pad + fs + pad
+    height = pad + fs + pad + bar_h + pad // 2 + fs + pad + fs + pad + fs + pad + ((fs + pad // 2) if untested else 0)
     img = Image.new("RGB", (width, height), (255, 255, 255))
     draw = ImageDraw.Draw(img)
     y = pad
@@ -328,7 +329,39 @@ def legend_strip(
              if threshold_nats is not None else "Uncolored: below noise")
     draw.text((pad, y), noise + ".  Navy box: the choice (own text not colored).  Pink box: runner-up.",
               fill=(20, 20, 20), font=small)
+    if untested:
+        y += fs + pad // 2
+        sw = fs
+        draw.rectangle([pad, y, pad + sw, y + sw], fill=_UNTESTED_GREY)
+        for xx in range(-sw, sw, 6):
+            draw.line([(pad + max(xx, 0), y + max(-xx, 0)), (pad + min(xx + sw, sw), y + min(sw - xx, sw))],
+                      fill=(90, 90, 90))
+        draw.text((pad + sw + pad, y), "Grey hatch: not tested (outside the removal map's scope; "
+                  "no evidence either way). Different from uncolored = tested, below noise.",
+                  fill=(20, 20, 20), font=small)
     return img
+
+
+_UNTESTED_GREY = (150, 150, 150)
+
+
+def _grey_untested(arr: NDArray[np.float32], boxes: list, keep: NDArray[np.bool_], alpha: float = 0.55) -> None:
+    """Grey wash plus diagonal hatch over ``boxes``, except where ``keep`` (tested items)."""
+    h, w = keep.shape
+    m = np.zeros((h, w), dtype=bool)
+    for b in boxes:
+        box = _clip_box(b, w, h)
+        if box is not None:
+            x1, y1, x2, y2 = box
+            m[y1:y2, x1:x2] = True
+    m &= ~keep
+    if not m.any():
+        return
+    yy, xx = np.nonzero(m)
+    hatch = ((xx + yy) % 14) < 2
+    grey = np.asarray(_UNTESTED_GREY, dtype=np.float32)
+    arr[yy, xx] = arr[yy, xx] * (1 - alpha) + grey * alpha
+    arr[yy[hatch], xx[hatch]] = np.asarray((90, 90, 90), dtype=np.float32)
 
 
 def render_signed_effect_map(
@@ -347,6 +380,7 @@ def render_signed_effect_map(
     choice_label: str | None = None,
     k: int | None = None,
     floor: float = 0.2,
+    untested: set[str] | None = None,
 ) -> str:
     """The default agent brain map: sign kept, absolute nats scale.
 
@@ -359,7 +393,10 @@ def render_signed_effect_map(
     ``signal`` mapping, only if |delta| > ``threshold_nats``. Everything else
     keeps the original screenshot pixels. With ``legend`` a strip explaining
     hue and scale is appended below the page (page pixels keep their
-    coordinates). Returns the output path as a string.
+    coordinates). ``untested``: refs the removal map did not test (scoped
+    map); their boxes get a grey hatch, except where a tested item's box
+    overlaps, so "not tested" never looks like "tested, below noise".
+    Returns the output path as a string.
     """
     if baseline is not None:
         _check_baseline(effects, baseline)
@@ -386,11 +423,19 @@ def render_signed_effect_map(
     coloured = _DIVERGING_LUT[idx].astype(np.float32)
     a = np.where(mag > 0, np.maximum(mag, floor), 0.0)[..., None] * alpha
     out_arr = np.asarray(base, dtype=np.float32) * (1 - a) + coloured * a
+    if untested:
+        keep = np.zeros((h, w), dtype=bool)
+        for e in effects:
+            box = _clip_box(e.bbox, w, h)
+            if box is not None:
+                x1, y1, x2, y2 = box
+                keep[y1:y2, x1:x2] = True
+        _grey_untested(out_arr, [i.bbox for i in snapshot.items if i.ref in untested], keep)
     img = Image.fromarray(np.clip(out_arr, 0, 255).astype(np.uint8))
     # The signed map keeps the light screenshot, so outline the choice in navy.
     _outline(img, snapshot, effects, chosen_ref, runner_up_ref, chosen_colour=(16, 38, 110))
     if legend:
-        strip = legend_strip(w, cap_nats, alpha, floor, choice_label, threshold_nats, k)
+        strip = legend_strip(w, cap_nats, alpha, floor, choice_label, threshold_nats, k, untested=bool(untested))
         full = Image.new("RGB", (w, h + strip.height), (255, 255, 255))
         full.paste(img, (0, 0))
         full.paste(strip, (0, h))

@@ -1,17 +1,17 @@
-"""Tests for the gaze replay builder (no model, no browser)."""
+"""Tests for the gaze replay data and the report page builder (no model, no browser)."""
 
 from __future__ import annotations
 
-import re
+import json
 
 import numpy as np
 from PIL import Image
 
 from human.capture.models import BoundingBox, InteractiveElement, SectionCrop
+from human.visualization.report_page import build_report_html
 from human.visualization.spotlight import (
     VIEW_H,
     VIEW_W,
-    build_playback_html,
     fixations,
     landing_html,
     seen_maps,
@@ -58,18 +58,22 @@ def test_scan_path_follows_the_windows_in_order(tmp_path):
     assert all(0 <= x < VIEW_W and 0 <= y < VIEW_H for _, x, y in path)
 
 
-def test_html_is_fully_filled_in(tmp_path):
+def test_report_page_is_filled_in_and_cannot_be_broken_by_page_text(tmp_path):
     shot = tmp_path / "shot.png"
     Image.new("RGB", (VIEW_W, 2000), "white").save(shot)
     crop = _crop(tmp_path, BoundingBox(x=0, y=0, width=VIEW_W, height=VIEW_H))
     button = InteractiveElement(
-        tag="button", text="Join <now>", href=None,
+        tag="button", text="Join </script><b>now", href=None,
         bbox=BoundingBox(x=1000, y=300, width=80, height=40), section_idx=0, conversion_score=5,
     )
+    scan = {"meta": {"url": "https://whop.com/tjr/"}, "capture": {"elements": [{"text": button.text}]}}
 
-    page = build_playback_html("https://whop.com/tjr/", shot, [crop], [button], _predict)
+    page = build_report_html(scan, shot, [crop], [button], _predict)
 
-    assert not re.search(r"__[A-Z0-9_]+__", page)
-    assert "const MODE = 'playback'" in page and "whop.com/tjr ·" in page
-    assert "Join &lt;now&gt;" in page  # page text is escaped
-    assert not re.search(r"__[A-Z0-9_]+__", landing_html())
+    assert "__DATA__" not in page
+    assert page.count("</script>") == 1  # page text cannot close the script the data sits in
+    data = json.loads(page.split("const D = ", 1)[1].split(";  // filled in", 1)[0])
+    assert data["cta"]["label"] == "Join </script><b>now" and data["cta"]["section"] == 0
+    assert set(data["masks"]) == {"1s", "3s", "7s"} and set(data["thumbs"]["0"]) == {"1s", "3s", "7s"}
+    assert data["seen"][-1][0] == 7 and data["scan"] == scan
+    assert "Legible" in landing_html()
