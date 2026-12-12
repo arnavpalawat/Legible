@@ -204,8 +204,11 @@ def run(task: Task, *, model: str = harness.DEFAULT_MODEL, repeat: int = 0, max_
     writes_log = out / "writes" / f"{stem}.jsonl"
     writes_log.parent.mkdir(parents=True, exist_ok=True)
 
+    cfg = mcp_config(url, cassette, writes_log)
+    if os.environ.get("BILT_MEMBER_MCP") == "off":  # control: the same run without Bilt's Member MCP connected
+        del cfg["mcpServers"]["bilt"]
     r = harness.run_agent(
-        SYSTEM_PROMPT, task.prompt, mcp_config(url, cassette, writes_log),
+        SYSTEM_PROMPT, task.prompt, cfg,
         ["mcp__store", "mcp__bilt"],  # every tool of both servers, nothing else
         model=model, max_turns=max_turns, timeout=timeout,
         transcript_path=out / "raw" / f"{stem}.jsonl",
