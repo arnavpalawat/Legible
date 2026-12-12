@@ -10702,3 +10702,605 @@ Leave Momentum Labs alone. It is not the issue I would spend time on.
 | #2 | “silent audio, no text” | The screenshot stimulus visibly contains text. Use **“No separate audio or text input”** if that accurately describes the model inputs. |
 
 **My final judging advice:** Stop polishing the shell. The typography, surfaces, navigation and overall visual consistency are already competitive. Spend the remaining time connecting **finding → page location → visual evidence → recorded run**. That continuous journey is what would move my vote from shortlist to winner.
+
+
+---
+
+## v2 critique 1: Overview
+
+_2026-12-12 09:37 UTC, model `gpt-6.3-astra`, reasoning effort high_
+
+Screenshots attached: `glowup-fitness_overview-fold_dark_1280.png`, `cryptovault-signals_overview-fold_light_1440.png`, `glowup-fitness_overview_dark_1280.png`
+
+### Prompt
+
+````
+You are a ruthless senior product designer judging "Best UI/UX" at a hackathon. The judges are Vert's co-founder and CTO; they reward the best-designed, most intuitive experience. Reference bar: boat.dev, Linear, Vercel, Stripe Sessions, Arc.
+
+Product: Legible. A Whop store page now gets two visitors: people (we PREDICT where they look with a gaze model, Foveacast; never call it eye-tracking) and AI shoppers (we RECORD benchmark runs of an AI agent shopping via a browser or via the store's MCP server). The app shows both on the same page, and one ranked list of fixes.
+
+Art direction (fixed, do not argue with it): near-monochrome black/white like boat.dev, Inter + JetBrains Mono, color only for data: warm amber = people/gaze, electric cyan = AI shopper path and step dots. Dark default, light toggle. Hero = the real store page, split by a draggable handle: predicted gaze heat on the left, clean page on the right, with the AI shopper's browser path drawn over it as numbered steps landing on the buttons it picked. Big numbers from the production benchmark: 2 vs 4.5 steps, 6.7x fewer tokens.
+
+Attached: (1) Overview above the fold, dark, 1280x800, GlowUp store. (2) Overview above the fold, light, 1440x900, CryptoVault store (its browser runs never placed a pick on the page, so the path is only a rail of steps). (3) Overview full page, dark, 1280.
+
+Critique hard. Give me the 8 most important problems, ranked by how much they would cost us with these judges, each with a concrete fix (sizes, positions, copy). Be specific about what you see; do not give generic advice. Do not suggest adding color beyond the two data colors, and do not suggest inventing any number.
+````
+
+### Response
+
+# Legible — Best UI/UX jury critique
+
+**Verdict: This looks like a beautifully designed announcement for a product that I should already be using.**
+
+The art direction is strong enough to win. The restraint, typography, real store imagery, and contrast between the two data layers give Legible an identity that most hackathon entries won't have. The dark GlowUp screenshot, in particular, is immediately recognizable.
+
+But the experience is still organized around **explaining what you built rather than letting me discover what you found.**
+
+If I'm Vert's co-founder, I'm looking for the moment I understand why a merchant needs this. If I'm the CTO, I'm looking for the moment I can trust what the visualization is telling me. Right now, both moments require too much interpretation.
+
+Here's where I'd take points off, in descending order.
+
+---
+
+## 01 — Your headline and your biggest numbers tell two completely different stories
+
+**Severity: Critical · First impression and comprehension**
+
+The left side says:
+
+> Two visitors.  
+> One page.
+
+The right side says:
+
+> 2 vs 4.5 &nbsp;&nbsp;&nbsp; 6.7×
+
+My immediate interpretation is that these numbers compare the two visitors. They don't. They compare **two ways the AI shopper accesses the store**.
+
+That's a fundamental information hierarchy problem. You've made the visually obvious interpretation the incorrect one.
+
+Compounding it, the benchmark is across four stores, while the store selector, introductory copy, and visualization are all about GlowUp Fitness specifically. The only thing communicating that distinction is a tiny, low-contrast monospace line above the numbers.
+
+### Fix
+
+Keep the headline. Keep the numbers. Give the benchmark a proper identity and make the comparison self-labeling.
+
+I'd restructure the top like this:
+
+```text
+Two visitors.                    AI SHOPPER BENCHMARK · 4 STORES
+One page.
+                                 2      vs   4.5          6.7×
+                                 MCP         Browser      fewer tokens
+                                 steps to checkout        11.8k vs 78.9k
+```
+
+- Headline: **60–64px Inter, 600 weight, 0.96 line height**, rather than the current roughly 72px.
+- Benchmark eyebrow: **12px JetBrains Mono, medium weight**, sufficiently bright to be read without effort.
+- Both step counts: **64–72px**, with the browser result in secondary neutral ink. Stop rendering `4.5` at a third of the size of `2`.
+- Put `MCP` and `Browser` directly underneath their respective values.
+- Keep `6.7×` visually dominant at approximately **80px**.
+- Move the model identifier, time, cost, and completion details out of this hero and into the benchmark section below.
+
+Replace:
+
+> People look. AI shoppers act. Here is how both moved through GlowUp Fitness.
+
+With:
+
+> See where people are predicted to look and what AI shoppers actually did.
+
+The existing copy is punchier, but it inaccurately implies that you observed both visitors. This is one place where precision is worth more than cleverness.
+
+**The test:** Someone should be able to glance at the header for two seconds and correctly explain what `2 vs 4.5` compares.
+
+---
+
+## 02 — The product's actual payoff is buried nearly two screens below the fold
+
+**Severity: Critical · Product usefulness**
+
+In the full-page screenshot, the first recommendation starts at approximately **y = 1712px**. The first meaningful action button, `See all 2 fixes`, is at approximately **y = 2032px**.
+
+On the 1280 × 800 screen, I can't even see the bottom of the main visualization.
+
+Before I learn what I should change about my store, you make me consume:
+
+- A marketing headline.
+- A production-wide benchmark.
+- A large visualization.
+- A second introductory headline.
+- A store-specific benchmark.
+- Two terminal-style execution logs.
+- Two substantial vertical gaps.
+
+That's backwards for a merchant-facing product.
+
+**The heatmap is the hook. The ranked fixes are the product.** They should feel physically connected.
+
+### Fix
+
+Put a compact, actionable finding immediately beneath the visualization, visible at the bottom of the initial viewport.
+
+```text
+┌───────────────────────────────────────────────────────────────────────────┐
+│                                                                           │
+│                      Interactive store visualization                     │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
+
+ ●  Top fix     Small text in an area of low predicted attention    View 2 fixes →
+```
+
+- **52–56px tall**, full visualization width.
+- 16–20px horizontal padding.
+- A single neutral hairline separating it from the visualization, not another floating card.
+- Amber dot for a people-related finding; cyan for an AI-related one.
+- `Top fix` in 12px mono; finding in 15px medium Inter.
+- `View 2 fixes →` in a high-contrast, 36px-tall button, using the real existing count.
+- Clicking the finding takes me directly to its highlighted location on the store page. Clicking the button opens the ranked list.
+
+Then reorder the rest of the overview:
+
+1. Headline and benchmark.
+2. Interactive store visualization.
+3. Ranked fixes.
+4. Browser vs MCP evidence.
+5. Methodology/footer.
+
+The executive overview should communicate **what happened → what to change → how you know**.
+
+Right now it's what happened → how you know → a lot more about how you know → what to change.
+
+---
+
+## 03 — The cyan path is visually spectacular but semantically dishonest about what constitutes a run
+
+**Severity: Critical · Technical credibility**
+
+Look closely at GlowUp.
+
+I see a cyan step `2` labeled `read page`. From there, two curved paths lead to two different `3` markers on two different purchase buttons. Both say:
+
+> Buy Now, picked in 2 runs
+
+Meanwhile, the legend says:
+
+> AI shopper path, browser run
+
+Singular.
+
+Which run is this?
+
+Did the agent choose both products? Did the run branch? Am I seeing several runs overlaid? Why do two steps share the same number? Where is step 1?
+
+I can infer what you're doing. I shouldn't have to. A technical judge will notice this immediately, and once they start questioning the visualization, they're evaluating your data model instead of enjoying your product.
+
+### Fix
+
+**Separate a recorded journey from an aggregate selection map.** They are different visualizations with different purposes.
+
+Put a compact segmented control in the visualization toolbar:
+
+```text
+[ Recorded run ] [ All picks ]                       ↻ Replay
+```
+
+**Recorded run — default:**
+
+- Show one real browser execution, with a continuous, unambiguous sequence.
+- Default to a recorded run with a page-mapped selection when one exists.
+- Show the task or selected run using a compact dropdown, e.g. `Progressive program ▾`.
+- Preserve the actual recorded step numbers.
+- Keep the beginning of the journey visible, even if the store screenshot is cropped to the relevant section.
+- Draw only the path belonging to that execution.
+- Make `Replay` replay that specific execution.
+
+**All picks:**
+
+- Show both outlined Buy Now buttons.
+- Label them `Picked in 2 runs`, using the actual recorded aggregates.
+- Remove the branching trajectory and sequential step numbers. Those imply a single chronological journey.
+- Use the same cyan, with a **1.5–2px outline** and a small attached count label.
+
+The design can retain all of its visual drama. It just needs to distinguish **sequence from frequency**.
+
+This is probably the most important trust improvement you can make for the CTO.
+
+---
+
+## 04 — The split-screen interaction is your signature feature, and you're making people guess how it works
+
+**Severity: High · Interaction design and discoverability**
+
+The center handle is tasteful. It's also doing almost nothing to establish the mental model.
+
+In GlowUp, the two sides happen to correspond almost perfectly to two separate pricing cards. The left says `People, predicted`; the right says `AI shopper, recorded`.
+
+That creates a very plausible but incorrect reading:
+
+> People prefer the Starter Plan. AI shoppers prefer Premium Transformation.
+
+In reality, the division is just the current position of the reveal slider. The cyan path can cross both halves. The gaze layer is being progressively revealed over the same underlying page.
+
+CryptoVault makes this clearer because the headline crosses the divider, but there the black handle almost disappears against the dark store.
+
+And the control that would help someone explore the AI layer — `replay` — is below the fold in both initial screenshots.
+
+### Fix
+
+Give the visualization a dedicated, compact control row above the image.
+
+```text
+● Predicted gaze     Foveacast · first 3s       ● Recorded browser path     ↻ Replay
+```
+
+- **40–44px row height**.
+- Labels in **13px Inter medium**.
+- Methodology in 12px mono, secondary neutral.
+- 7–8px amber and cyan data dots.
+- A proper **32px-tall Replay control**, not a faint footer link.
+- Remove the floating black text pills near the center of the screenshot. They're occupying the area where users are trying to understand the interaction.
+
+For the divider itself:
+
+- Keep the **1px vertical divider**.
+- Increase the handle from approximately 40px to **44px**, with a **56px invisible hit target**.
+- Use a high-contrast neutral fill, a 1px neutral outline, and a subtle shadow that survives both light and dark store content.
+- Replace `<>` with a proper horizontal comparison/drag icon.
+- On first exposure, show a small tooltip immediately above the handle:
+
+  **Drag to reveal predicted gaze**
+
+- A subtle initial movement of the divider by roughly 24px and back over 600–800ms would teach the interaction without requiring a tutorial. Respect reduced-motion preferences.
+
+The cyan layer should remain visible as the user drags the gaze reveal. The interaction should make it obvious that these are **two independent layers on one page**, not two separate audience territories.
+
+This is where you should aim for Arc-level interaction polish. It's the moment people will remember.
+
+---
+
+## 05 — CryptoVault's no-pick state looks like a broken version of GlowUp
+
+**Severity: High · Completeness and handling real data**
+
+The light screenshot exposes a major weakness that the dark screenshot conceals.
+
+On the far right, I see:
+
+```text
+1   open page
+2   read page
+3   click
+4   run code
+5   click
+6   click
+```
+
+They're attached to a glowing vertical rail that has no apparent relationship to anything on the page.
+
+There is a `View plans` button right there. None of the clicks connect to it. Why?
+
+Without your explanation in the prompt, I would assume the path renderer failed to locate its targets.
+
+That's particularly dangerous in a hackathon. A judge switching stores should feel like they're discovering different findings, not discovering the boundaries of the demo.
+
+### Fix
+
+Treat **recorded steps without page-mapped targets** as a first-class visualization state.
+
+Instead of leaving a disconnected luminous wire over the store, create a compact, deliberately designed event rail attached to the right edge.
+
+```text
+┌───────────────────────────────┐
+│ ● Browser activity        ↻  │
+│                               │
+│  1   Open page                │
+│  2   Read page                │
+│  3   Click                    │
+│  4   Run code                 │
+│  5   Click                    │
+│  6   Click                    │
+│                               │
+│ No picks were mapped to       │
+│ elements on this page.        │
+└───────────────────────────────┘
+```
+
+- **212–232px wide**, inset 16px from the image's top-right.
+- Neutral, nearly opaque surface matching the application theme.
+- 12px corner radius, 1px neutral border.
+- 20–22px cyan numbered markers with a 1px connecting line.
+- **36–40px per event**, rather than spacing steps uniformly across the entire height of the visualization.
+- Step labels in 13px Inter, not tiny black monospace tags scattered over the image.
+- Allow the rail to collapse so the page can be inspected without obstruction.
+- If actual recorded event details exist, expose them on selection. Don't manufacture target names.
+
+The important copy is:
+
+> **No picks were mapped to elements on this page.**
+
+Not “The agent didn't click.” Not “The agent couldn't find checkout.” Neither follows from the available evidence.
+
+An honest, designed limitation is much more impressive than an unexplained visualization. This state could actually increase the CTO's confidence in your work.
+
+---
+
+## 06 — The first recommendation feels generated, not designed to help someone fix their store
+
+**Severity: High · Quality of the product's output**
+
+This is the recommendation you have chosen to represent the value of the entire application:
+
+> Small text in a section with low predicted gaze
+
+Followed by:
+
+> 1 small element, mean predicted gaze 0.035 over the first 3 seconds.
+
+And the proposed solution:
+
+> Increase its size or contrast.
+
+Which text?
+
+In the accompanying image, an amber outline surrounds the **entire navigation bar**. Within that navigation bar, I can see a logo and a Buy Now button. The screenshot is so reduced that I can't determine what the system actually flagged.
+
+The number `0.035` is technically precise but practically uninterpretable without a scale or reference. The recommendation is generic enough that I could have written it without seeing the store.
+
+For a product named **Legible**, this is an especially unfortunate place to lose clarity.
+
+### Fix
+
+Make the recommendation visually and linguistically specific to the detected element.
+
+Use this structure:
+
+```text
+01 / 02                                      ● People · Predicted
+
+Make [actual element text] easier to read
+
+Foveacast predicts low attention around this element
+during the first 3 seconds.
+
+Increase the text size or improve its contrast
+against the background.
+
+[ Show on page → ]                         View evidence
+```
+
+Replace the placeholder using the real flagged text or an actual accessible element name. If you only have section-level identification, say so rather than claiming more precision.
+
+For the existing screenshot:
+
+- Show a **zoomed crop of the flagged region**, not an entire store hero reduced to half-column width.
+- Keep approximately **48px of surrounding context**.
+- Outline the detected element itself in **2px amber** if its bounds are available.
+- Use a neutral scrim outside the relevant region so I can identify it immediately.
+- If only section coordinates are available, retain the section outline and describe the finding at that level.
+- Move `0.035` and its metric definition into `View evidence`. Preserve the measurement; stop making it the merchant's problem to interpret it.
+
+Also change `Humans` to **People**. You use `People` in the headline and hero, then switch terminology in the recommendation. The change makes the product feel assembled from separate components.
+
+The recommendation should be useful even if I never read the methodology.
+
+---
+
+## 07 — Your benchmark evidence creates apparent contradictions and then asks me to decode terminal logs
+
+**Severity: Medium-high · Information architecture and technical polish**
+
+The full-page screenshot contains three different sets of step counts:
+
+| Location | MCP | Browser |
+|---|---:|---:|
+| Top benchmark | 2 | 4.5 |
+| GlowUp benchmark | 2 | 3.5 |
+| Execution example | 2 | 4 |
+
+All can legitimately be correct. But the interface does not establish the scopes clearly enough.
+
+The top section is a production-wide benchmark. The second appears to be a store-specific summary. The last is an individual recorded example.
+
+Then there's a second inconsistency: your summary metrics are ordered **MCP first, browser second**, while your two log panels are **browser first, MCP second**.
+
+You've made me mentally transpose the comparison at exactly the point where I should be validating the result.
+
+Finally, the same long shopping prompt is printed twice in the terminal panels. That's expensive space to spend on duplicated, low-contrast text.
+
+### Fix
+
+Turn this section into a properly scoped comparison inspector.
+
+Replace:
+
+> Same request. Two ways in.
+
+With:
+
+> **How AI shops at GlowUp Fitness**
+
+And below it:
+
+> Recorded browser and MCP runs for this store.
+
+Then create a compact summary table using the existing data:
+
+| GlowUp Fitness | Store MCP | Browser |
+|---|---:|---:|
+| Median steps | **2** | 3.5 |
+| Mean tokens per run | **10.8k** | 51.8k |
+| Median time | **8.7s** | 11.8s |
+
+Use **the same column order everywhere**.
+
+Below the summary, create a separate example-run inspector:
+
+```text
+Recorded example                              Progressive program ▾
+
+“I'm committed to training and want the GlowUp Fitness program
+ with progressive training and more workout variety. Get me the
+ checkout link for it.”
+
+STORE MCP                                BROWSER
+01  Search products                      01  Open store
+02  Create checkout link                 02  Read page
+                                         03  Open selected product
+                                         04  Read page
+
+✓ Checkout link                          ✓ Checkout link
+
+2 steps · 10.9k tokens · 11.0s           4 steps · 50.1k tokens · 12.3s
+
+[ Replay comparison ]                              View raw trace ↗
+```
+
+Use human-readable event descriptions where supported by the actual trace. Keep the original tool names, arguments, destinations, and model identifier accessible through `View raw trace`.
+
+Design details:
+
+- 14px Inter for readable step descriptions.
+- 12px JetBrains Mono for step numbers and technical metadata.
+- 40px row height.
+- 24px gap between columns.
+- One shared task description above both panels.
+- Label individual runs as examples, not benchmark totals.
+
+**Don't remove the technical proof. Make it progressively inspectable.** That's the difference between a developer demo and a mature technical product.
+
+---
+
+## 08 — You're confusing low contrast with premium restraint, particularly in the data layer
+
+**Severity: Medium · Craft, readability and visual consistency**
+
+The palette itself is right. The execution is too timid in some areas and too loud in others.
+
+### What's too quiet
+
+In the dark screenshot:
+
+- `production benchmark, 4 stores, claude-sonnet-5-5`
+- `7.4s vs 14.3s median`
+- The information after the colored legend labels.
+- The secondary values in the store-specific metrics.
+- The shopping prompts inside the trace cards.
+- The footer explanation distinguishing predictions from measurements.
+
+These are some of the most important pieces of information on the page. Several are rendered in approximately 12px mono in very dark gray against black.
+
+The light screenshot has the equivalent problem, with mid-gray technical details disappearing into white.
+
+### What's too loud
+
+- The cyan trajectory has a fairly pronounced atmospheric glow.
+- Both Buy Now buttons have their own outline, marker, and persistent black annotation.
+- The left GlowUp heat layer looks like a uniform gray wash with a red hotspot, while CryptoVault produces a much more saturated red/yellow-looking field.
+
+The app's restrained chrome and its visualization currently feel like they came from different design systems.
+
+### Fix
+
+Establish a small, disciplined set of neutral text tokens:
+
+| Role | Dark | Light | Usage |
+|---|---|---|---|
+| Primary | `#F5F5F5` | `#111111` | Headlines, values, actions |
+| Secondary | `#B3B3B3` | `#525252` | Body copy, explanations |
+| Metadata | `#909090` | `#666666` | Model, scope, labels |
+| Decorative | `#606060` | `#999999` | Nonessential separators and decoration only |
+
+Keep data labels at **12px minimum**, preferably 13px when communicating scope or evidence. Aim for at least 4.5:1 contrast for meaningful normal-sized text.
+
+For the visualization:
+
+- Use a **single amber-based heat ramp**, varying opacity and luminance rather than drifting toward a conventional multicolor heatmap.
+- Reduce the neutral dimming over the left GlowUp card. I should still recognize the original store design underneath.
+- Use a **1.5–2px cyan path**, with a much softer halo.
+- Preserve the cyan numbered dots as the highest-emphasis elements.
+- Show extended step annotations on hover, focus, or during replay rather than leaving every technical label permanently open.
+- Keep captured store colors intact. The monochrome and two-data-color constraint should apply to Legible's interface and overlays, not falsify the merchant's original design.
+
+The goal isn't to make it more colorful. It's to make the existing color **more meaningful per pixel**.
+
+---
+
+# The above-the-fold layout I would ship
+
+At **1280 × 800**, I would target this exact composition. All the measurements below are layout targets, not new product metrics.
+
+```text
+  0 ┌───────────────────────────────────────────────────────────────────────┐
+    │ legible  │  glowup-fitness.whop.site ▾       Overview  Page  Fixes … │
+ 64 └───────────────────────────────────────────────────────────────────────┘
+
+ 88   Two visitors.                   AI SHOPPER BENCHMARK · 4 STORES
+      One page.                       2    vs   4.5            6.7×
+                                      MCP       Browser        fewer tokens
+      [short explanatory copy]        steps to checkout        11.8k vs 78.9k
+
+232   ● Predicted gaze · First 3s    ● Recorded browser path     Run ▾  ↻ Replay
+
+272 ┌───────────────────────────────────────────────────────────────────────┐
+    │                                  │                                    │
+    │                                  │                                    │
+    │            REAL STORE            │              REAL STORE            │
+    │                                  │                             ②      │
+    │         PREDICTED GAZE          (↔)                              ╲     │
+    │                                  │                               ╲    │
+    │                                  │                           ③ ──╯    │
+    │                                  │                                    │
+    │                                  │                                    │
+714 └───────────────────────────────────────────────────────────────────────┘
+    │ ●  Top fix    Small text in an area of low attention   View 2 fixes → │
+770 └───────────────────────────────────────────────────────────────────────┘
+
+800 ─────────────────────────────── FOLD ────────────────────────────────────
+```
+
+Keep your existing **48px outside margins at 1280** and approximately **1200px maximum content width**. Those proportions are already working well.
+
+The important change is moving the store visualization from **y = 370px to approximately y = 272px**. Then reclaim the space currently spent on an externally positioned legend and make the primary finding visible.
+
+At 1440 × 900, use the additional height for the store visualization rather than scaling the introductory typography further.
+
+The result should feel like opening a beautifully designed analysis tool, not scrolling through its marketing site.
+
+---
+
+# What I would absolutely not change
+
+- **The black-and-white art direction.** You're right to resist adding decorative color.
+- **The two-dot logo.** It is simple, appropriate, and makes sense once the visualization is understood.
+- **The absence of a sidebar.** The horizontal navigation suits the scope of this product.
+- **The real store as the central visual object.** Never replace this with a generic analytics dashboard or a grid of charts.
+- **The Inter and JetBrains Mono pairing.** The problem is hierarchy and contrast, not font choice.
+- **“Two visitors. One page.”** It's memorable and earns its place once you fix the relationship to the benchmark.
+- **The large production benchmark numbers.** They're compelling. They simply need to be unmistakably scoped.
+
+And please don't solve this by introducing a dozen more bordered cards. The current open editorial composition is one of the strongest things about the design.
+
+---
+
+# If the submission deadline is close
+
+I'd prioritize implementation in this order, based on judging impact relative to effort:
+
+| Priority | Change | Why |
+|---|---|---|
+| **P0** | Compress hero, label benchmark comparisons | Fixes the very first interpretation |
+| **P0** | Put the top fix beneath the visualization and above the fold | Makes the product immediately useful |
+| **P0** | Distinguish recorded run from aggregate picks | Protects technical credibility |
+| **P0** | Move Replay and visualization controls above the image | Makes the signature interaction discoverable |
+| **P1** | Design CryptoVault's unmapped-pick state | Prevents a store switch from looking like a failed demo |
+| **P1** | Make the first fix element-specific | Demonstrates that the recommendations are real |
+| **P1** | Clarify benchmark scopes and standardize column order | Removes apparent data contradictions |
+| **P2** | Refine neutral contrast, heat ramp, and path glow | Brings the final finish up to the reference bar |
+
+**My final jury take:** Most hackathon entries lose Best UI/UX because they don't look designed. Legible is past that hurdle. You're at risk of losing because the experience makes the judges work harder than the visual design suggests they should have to.
+
+The winning moment is not when they see `6.7×`.
+
+It's when they drag the divider, replay an actual AI shopper choosing a product, discover a specific problem on the same store page, and immediately understand what to change — **without anyone on your team having to explain the screen.**
