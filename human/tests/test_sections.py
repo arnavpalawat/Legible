@@ -232,6 +232,15 @@ def test_overlap_merge():
     assert result[0].bbox.y2 == 450  # max(400, 450)
 
 
+def test_overlap_merge_keeps_nested_sections():
+    """A section nested inside a much larger one (a card in a pricing section, a page wrapper) is kept."""
+    wrapper = Section(name="top", bbox=BoundingBox(x=0, y=0, width=1280, height=3000), index=0)
+    pricing = Section(name="programs", bbox=BoundingBox(x=0, y=800, width=1280, height=900), index=1)
+    card = Section(name="Starter Plan", bbox=BoundingBox(x=100, y=900, width=300, height=500), index=2)
+    result = _merge_overlapping_sections([wrapper, pricing, card])
+    assert len(result) == 3
+
+
 def test_overlap_merge_no_overlap():
     """Non-overlapping sections are not merged."""
     sec1 = Section(
