@@ -26,7 +26,6 @@ from human.config import (
     SMOOTHING_METHOD,
     SMOOTHING_SIGMA,
     SNR_MIN_F_RATIO,
-    TRIBE_TR,
     CompositeName,
     CompositeTimeseries,
     SubCompositeTimeseries,
@@ -77,12 +76,14 @@ def _smooth(
     sigma_seconds: float,
     tr: float,
 ) -> NDArray[np.float32]:
-    """Smooth a z-scored timeseries: Savitzky-Golay (default) or Gaussian, per SMOOTHING_METHOD."""
+    """Smooth a z-scored timeseries (Savitzky-Golay or Gaussian)."""
+    T = len(z)
     if SMOOTHING_METHOD == "savgol":
         window = max(SAVGOL_WINDOW, 5)
-        if len(z) >= window:
+        if T >= window:
             return savgol_filter(z, window_length=window, polyorder=SAVGOL_POLYORDER).astype(np.float32)
         return z
+    # Gaussian fallback.
     sigma_samples = sigma_seconds / tr
     if sigma_samples > 0.5:
         return gaussian_filter1d(z, sigma=sigma_samples).astype(np.float32)
@@ -122,9 +123,6 @@ def extract_composites(
         Per-sub-composite parcel groups from ``build_sub_composite_parcel_groups()``.
     smoothing_sigma : float
         Gaussian smoothing sigma in seconds.
-
-    Each composite is z-scored across time, then smoothed: Savitzky-Golay by
-    default, Gaussian if ``SMOOTHING_METHOD == "gaussian"``.
     """
     if parcel_groups is None and masks is None:
         raise ValueError("Either parcel_groups or masks must be provided.")
@@ -209,6 +207,98 @@ def extract_composites(
     )
 
 
+# ---------------------------------------------------------------------------
+# Sub-composite extraction
+# ---------------------------------------------------------------------------
+
+
+def extract_sub_composites(
+    preds: TribePrediction,
+    sub_parcel_groups: SubParcelGroups,
+    smoothing_sigma: float = SMOOTHING_SIGMA,
+    compute_laterality: bool = False,
+) -> SubCompositeTimeseries:
+    """Extract 8 sub-composite timeseries with optional laterality indices.
+
+    Parameters
+    ----------
+    preds : TribePrediction
+        Raw TRIBE v2 output.
+    sub_parcel_groups : dict
+        From ``build_sub_composite_parcel_groups()``.
+    smoothing_sigma : float
+        Gaussian smoothing sigma in seconds.
+    compute_laterality : bool
+        If True, compute ``(L - R) / (L + R)`` laterality indices per composite.
+    """
+    from human.config import FSAVERAGE5_VERTICES_PER_HEMI
+
+    vertices = np.asarray(preds.vertices, dtype=np.float32)
+    timestamps = np.asarray(preds.timestamps, dtype=np.float32)
+
+    sub_signals: dict[str, NDArray[np.float32]] = {}
+
+    for composite_name, sub_dict in COMPOSITE_SUB_PARCELS.items():
+        for sub_name in sub_dict:
+            groups = sub_parcel_groups[composite_name][sub_name]
+            raw = _two_stage_mean(vertices, groups)
+            sub_signals[sub_name] = _smooth(_zscore(raw), smoothing_sigma, preds.tr)
+
+    # Apply DAN correction to DMN sub-score.
+    dan_z = sub_signals["dan"]
+    correction = np.where(
+        dan_z < DAN_CORRECTION_THRESHOLD,
+        DAN_CORRECTION_WEIGHT,
+        1.0,
+    ).astype(np.float32)
+    # Re-extract DMN raw for correction (we need the pre-zscore values).
+    dmn_groups = sub_parcel_groups["engagement"]["dmn"]
+    dmn_raw = _two_stage_mean(vertices, dmn_groups)
+    corrected_dmn_raw = dmn_raw * correction
+    sub_signals["dmn"] = _smooth(_zscore(corrected_dmn_raw), smoothing_sigma, preds.tr)
+
+    # Laterality indices.
+    laterality: dict[str, object] | None = None
+    if compute_laterality:
+        laterality = {}
+        hemi_n = FSAVERAGE5_VERTICES_PER_HEMI
+        for composite_name, sub_dict in COMPOSITE_SUB_PARCELS.items():
+            # Collect all parcel groups for this composite.
+            all_groups = []
+            for sub_name in sub_dict:
+                all_groups.extend(sub_parcel_groups[composite_name][sub_name])
+
+            # Separate left and right hemisphere indices.
+            lh_groups = [(n, idx[idx < hemi_n]) for n, idx in all_groups]
+            rh_groups = [(n, idx[idx >= hemi_n]) for n, idx in all_groups]
+
+            lh_mean = _two_stage_mean(vertices, [(n, i) for n, i in lh_groups if len(i) > 0])
+            rh_mean = _two_stage_mean(vertices, [(n, i) for n, i in rh_groups if len(i) > 0])
+
+            denom = np.abs(lh_mean) + np.abs(rh_mean)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                lat = np.where(denom > 1e-10, (lh_mean - rh_mean) / denom, 0.0)
+            laterality[composite_name] = lat.astype(np.float32)
+
+    return SubCompositeTimeseries(
+        dan=sub_signals["dan"],
+        van=sub_signals["van"],
+        dmn=sub_signals["dmn"],
+        visual=sub_signals["visual"],
+        vmpfc_ofc=sub_signals["vmpfc_ofc"],
+        subcortical_proxy=sub_signals["subcortical_proxy"],
+        dlpfc=sub_signals["dlpfc"],
+        cingulate_medial=sub_signals["cingulate_medial"],
+        timestamps=timestamps,
+        laterality=laterality,
+    )
+
+
+# ---------------------------------------------------------------------------
+# SNR quality check
+# ---------------------------------------------------------------------------
+
+
 def log_composite_snr(
     timeseries: CompositeTimeseries,
     section_assignments: NDArray[np.int32],
@@ -273,92 +363,6 @@ def log_composite_snr(
             logger.info("SNR: composite '%s' F-ratio=%.2f", name, f_ratio)
 
     return ratios
-# ---------------------------------------------------------------------------
-# Sub-composite extraction
-# ---------------------------------------------------------------------------
-
-
-def extract_sub_composites(
-    preds: TribePrediction,
-    sub_parcel_groups: SubParcelGroups,
-    smoothing_sigma: float = SMOOTHING_SIGMA,
-    compute_laterality: bool = False,
-) -> SubCompositeTimeseries:
-    """Extract 8 sub-composite timeseries with optional laterality indices.
-
-    Parameters
-    ----------
-    preds : TribePrediction
-        Raw TRIBE v2 output.
-    sub_parcel_groups : dict
-        From ``build_sub_composite_parcel_groups()``.
-    smoothing_sigma : float
-        Gaussian smoothing sigma in seconds.
-    compute_laterality : bool
-        If True, compute ``(L - R) / (L + R)`` laterality indices per composite.
-    """
-    from human.config import FSAVERAGE5_VERTICES_PER_HEMI
-
-    vertices = np.asarray(preds.vertices, dtype=np.float32)
-    timestamps = np.asarray(preds.timestamps, dtype=np.float32)
-
-    sub_signals: dict[str, NDArray[np.float32]] = {}
-
-    for composite_name, sub_dict in COMPOSITE_SUB_PARCELS.items():
-        for sub_name in sub_dict:
-            groups = sub_parcel_groups[composite_name][sub_name]
-            raw = _two_stage_mean(vertices, groups)
-            sub_signals[sub_name] = _smooth(_zscore(raw), smoothing_sigma, preds.tr)
-
-    # Apply DAN correction to DMN sub-score.
-    dan_z = sub_signals["dan"]
-    dmn_uncorrected = sub_signals["dmn"]
-    correction = np.where(
-        dan_z < DAN_CORRECTION_THRESHOLD,
-        DAN_CORRECTION_WEIGHT,
-        1.0,
-    ).astype(np.float32)
-    # Re-extract DMN raw for correction (we need the pre-zscore values).
-    dmn_groups = sub_parcel_groups["engagement"]["dmn"]
-    dmn_raw = _two_stage_mean(vertices, dmn_groups)
-    corrected_dmn_raw = dmn_raw * correction
-    sub_signals["dmn"] = _smooth(_zscore(corrected_dmn_raw), smoothing_sigma, preds.tr)
-
-    # Laterality indices.
-    laterality: dict[str, object] | None = None
-    if compute_laterality:
-        laterality = {}
-        hemi_n = FSAVERAGE5_VERTICES_PER_HEMI
-        for composite_name, sub_dict in COMPOSITE_SUB_PARCELS.items():
-            # Collect all parcel groups for this composite.
-            all_groups = []
-            for sub_name in sub_dict:
-                all_groups.extend(sub_parcel_groups[composite_name][sub_name])
-
-            # Separate left and right hemisphere indices.
-            lh_groups = [(n, idx[idx < hemi_n]) for n, idx in all_groups]
-            rh_groups = [(n, idx[idx >= hemi_n]) for n, idx in all_groups]
-
-            lh_mean = _two_stage_mean(vertices, [(n, i) for n, i in lh_groups if len(i) > 0])
-            rh_mean = _two_stage_mean(vertices, [(n, i) for n, i in rh_groups if len(i) > 0])
-
-            denom = np.abs(lh_mean) + np.abs(rh_mean)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                lat = np.where(denom > 1e-10, (lh_mean - rh_mean) / denom, 0.0)
-            laterality[composite_name] = lat.astype(np.float32)
-
-    return SubCompositeTimeseries(
-        dan=sub_signals["dan"],
-        van=sub_signals["van"],
-        dmn=sub_signals["dmn"],
-        visual=sub_signals["visual"],
-        vmpfc_ofc=sub_signals["vmpfc_ofc"],
-        subcortical_proxy=sub_signals["subcortical_proxy"],
-        dlpfc=sub_signals["dlpfc"],
-        cingulate_medial=sub_signals["cingulate_medial"],
-        timestamps=timestamps,
-        laterality=laterality,
-    )
 
 
 # ---------------------------------------------------------------------------

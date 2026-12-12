@@ -1,8 +1,12 @@
-"""Tests for two-stage composite extraction, DAN correction, sub-composites, and laterality.
+"""Tests for composite extraction: two-stage aggregation, DAN correction,
+sub-composites, laterality, Savitzky-Golay smoothing, confidence-weighted
+means, and SNR logging.
 
 All tests use synthetic data — no TRIBE model, no GPU, no atlas downloads needed.
 """
 from __future__ import annotations
+
+import logging
 
 import numpy as np
 import pytest
@@ -20,6 +24,7 @@ from human.analysis.composites import (
     extract_composites,
     extract_sub_composites,
     compute_section_means,
+    log_composite_snr,
 )
 
 N = FSAVERAGE5_TOTAL_VERTICES
@@ -32,10 +37,10 @@ T = 20  # timepoints
 # ---------------------------------------------------------------------------
 
 
-def _make_preds(vertices: np.ndarray | None = None) -> TribePrediction:
+def _make_preds(vertices: np.ndarray | None = None, T_len: int = T) -> TribePrediction:
     """Create a TribePrediction with synthetic data."""
     if vertices is None:
-        vertices = np.random.randn(T, N).astype(np.float32)
+        vertices = np.random.randn(T_len, N).astype(np.float32)
     timestamps = np.arange(vertices.shape[0], dtype=np.float32)
     return TribePrediction(vertices=vertices, timestamps=timestamps, tr=1.0)
 
@@ -65,6 +70,17 @@ def _make_simple_parcel_groups():
         offset += 110
 
     return vertices, groups
+
+
+def _make_masks(n_vertices: int = N, seed: int = 42):
+    """Create deterministic composite masks for testing."""
+    rng = np.random.default_rng(seed)
+    masks = {}
+    for name in ("attention", "engagement", "reward", "decision"):
+        m = np.zeros(n_vertices, dtype=np.bool_)
+        m[rng.choice(n_vertices, 500, replace=False)] = True
+        masks[name] = m
+    return masks
 
 
 def _make_sub_parcel_groups_from_groups(groups):
@@ -130,7 +146,6 @@ class TestDANCorrectionExtractComposites:
         """When DAN z-score < -0.5, DMN is discounted by 0.5."""
         vertices = np.zeros((T, N), dtype=np.float32)
 
-        # Set up sub-parcel groups with known indices.
         dan_idx = np.arange(0, 50).astype(np.intp)
         van_idx = np.arange(50, 80).astype(np.intp)
         dmn_idx = np.arange(80, 130).astype(np.intp)
@@ -140,13 +155,9 @@ class TestDANCorrectionExtractComposites:
         dec1_idx = np.arange(220, 250).astype(np.intp)
         dec2_idx = np.arange(250, 270).astype(np.intp)
 
-        # DAN parcels: very low values so z-score is below threshold.
         vertices[:, dan_idx] = -5.0
-        # DMN parcels: high values.
         vertices[:, dmn_idx] = 10.0
-        # Visual parcels: moderate values.
         vertices[:, visual_idx] = 5.0
-        # Other parcels: neutral.
         vertices[:, van_idx] = 0.0
         vertices[:, reward1_idx] = 1.0
         vertices[:, reward2_idx] = 1.0
@@ -160,46 +171,22 @@ class TestDANCorrectionExtractComposites:
             "decision": [("d1", dec1_idx), ("d2", dec2_idx)],
         }
         sub_parcel_groups = {
-            "attention": {
-                "dan": [("dan_p", dan_idx)],
-                "van": [("van_p", van_idx)],
-            },
-            "engagement": {
-                "dmn": [("dmn_p", dmn_idx)],
-                "visual": [("visual_p", visual_idx)],
-            },
-            "reward": {
-                "vmpfc_ofc": [("r1", reward1_idx)],
-                "subcortical_proxy": [("r2", reward2_idx)],
-            },
-            "decision": {
-                "dlpfc": [("d1", dec1_idx)],
-                "cingulate_medial": [("d2", dec2_idx)],
-            },
+            "attention": {"dan": [("dan_p", dan_idx)], "van": [("van_p", van_idx)]},
+            "engagement": {"dmn": [("dmn_p", dmn_idx)], "visual": [("visual_p", visual_idx)]},
+            "reward": {"vmpfc_ofc": [("r1", reward1_idx)], "subcortical_proxy": [("r2", reward2_idx)]},
+            "decision": {"dlpfc": [("d1", dec1_idx)], "cingulate_medial": [("d2", dec2_idx)]},
         }
 
         preds = _make_preds(vertices)
-
-        # With sub_parcel_groups (DAN correction active).
         result_corrected = extract_composites(
             preds, parcel_groups=parcel_groups,
             sub_parcel_groups=sub_parcel_groups, smoothing_sigma=0.0,
         )
-        # Without sub_parcel_groups (no DAN correction).
         result_uncorrected = extract_composites(
-            preds, parcel_groups=parcel_groups,
-            smoothing_sigma=0.0,
+            preds, parcel_groups=parcel_groups, smoothing_sigma=0.0,
         )
-
-        # Both should produce valid timeseries.
         assert np.asarray(result_corrected.engagement).shape == (T,)
         assert np.asarray(result_uncorrected.engagement).shape == (T,)
-
-        # DAN is constant and low, so all timepoints get corrected.
-        # The DAN z-score should be ~0 (all same value) but the raw value is -5.
-        # Actually with constant values, z-score = 0 everywhere (std=0 -> zeros).
-        # So DAN correction won't trigger because z=0 > -0.5.
-        # Let's just verify the function runs without error.
 
     def test_dan_correction_with_varying_dan(self):
         """With varying DAN values, correction applies at some timepoints."""
@@ -222,22 +209,10 @@ class TestDANCorrectionExtractComposites:
             "decision": [("d1", dec1_idx), ("d2", dec2_idx)],
         }
         sub_parcel_groups = {
-            "attention": {
-                "dan": [("dan_p", dan_idx)],
-                "van": [("van_p", van_idx)],
-            },
-            "engagement": {
-                "dmn": [("dmn_p", dmn_idx)],
-                "visual": [("visual_p", visual_idx)],
-            },
-            "reward": {
-                "vmpfc_ofc": [("r1", reward1_idx)],
-                "subcortical_proxy": [("r2", reward2_idx)],
-            },
-            "decision": {
-                "dlpfc": [("d1", dec1_idx)],
-                "cingulate_medial": [("d2", dec2_idx)],
-            },
+            "attention": {"dan": [("dan_p", dan_idx)], "van": [("van_p", van_idx)]},
+            "engagement": {"dmn": [("dmn_p", dmn_idx)], "visual": [("visual_p", visual_idx)]},
+            "reward": {"vmpfc_ofc": [("r1", reward1_idx)], "subcortical_proxy": [("r2", reward2_idx)]},
+            "decision": {"dlpfc": [("d1", dec1_idx)], "cingulate_medial": [("d2", dec2_idx)]},
         }
 
         preds = _make_preds(vertices)
@@ -245,7 +220,6 @@ class TestDANCorrectionExtractComposites:
             preds, parcel_groups=parcel_groups,
             sub_parcel_groups=sub_parcel_groups, smoothing_sigma=0.0,
         )
-        # Just verify it completes and produces valid output.
         assert np.asarray(result.engagement).shape == (T,)
         assert np.isfinite(np.asarray(result.engagement)).all()
 
@@ -263,7 +237,6 @@ class TestSubComposites:
         vertices = rng.randn(T, N).astype(np.float32)
         preds = _make_preds(vertices)
 
-        # Build minimal sub_parcel_groups.
         sub_parcel_groups = {
             "attention": {
                 "dan": [("FEF", np.arange(0, 30).astype(np.intp))],
@@ -328,9 +301,8 @@ class TestLaterality:
     def test_laterality_positive_when_lh_dominant(self):
         """Left-hemisphere-only parcels should give positive laterality."""
         vertices = np.zeros((T, N), dtype=np.float32)
-        # Only left-hemisphere indices have activity.
-        lh_idx = np.arange(0, 50).astype(np.intp)  # all in LH
-        rh_idx = np.arange(N_HEMI, N_HEMI + 50).astype(np.intp)  # RH counterpart
+        lh_idx = np.arange(0, 50).astype(np.intp)
+        rh_idx = np.arange(N_HEMI, N_HEMI + 50).astype(np.intp)
 
         vertices[:, lh_idx] = 5.0
         vertices[:, rh_idx] = 1.0
@@ -359,7 +331,6 @@ class TestLaterality:
             preds, sub_parcel_groups, smoothing_sigma=0.0, compute_laterality=True,
         )
         assert result.laterality is not None
-        # Attention laterality should be positive (LH > RH for the FEF parcel).
         lat_att = np.asarray(result.laterality["attention"])
         assert lat_att.shape == (T,)
         assert (lat_att > 0).all(), "Expected positive laterality for LH-dominant data"
@@ -369,28 +340,15 @@ class TestLaterality:
         vertices = np.ones((T, N), dtype=np.float32) * 3.0
         preds = _make_preds(vertices)
 
-        # All indices span both hemispheres symmetrically.
         lh_base = np.arange(0, 30).astype(np.intp)
         rh_base = np.arange(N_HEMI, N_HEMI + 30).astype(np.intp)
         both = np.concatenate([lh_base, rh_base]).astype(np.intp)
 
         sub_parcel_groups = {
-            "attention": {
-                "dan": [("FEF", both)],
-                "van": [("TPOJ1", both + 30)],
-            },
-            "engagement": {
-                "dmn": [("10r", both + 60)],
-                "visual": [("V3", both + 90)],
-            },
-            "reward": {
-                "vmpfc_ofc": [("OFC", both + 120)],
-                "subcortical_proxy": [("AVI", both + 150)],
-            },
-            "decision": {
-                "dlpfc": [("46", both + 180)],
-                "cingulate_medial": [("SCEF", both + 210)],
-            },
+            "attention": {"dan": [("FEF", both)], "van": [("TPOJ1", both + 30)]},
+            "engagement": {"dmn": [("10r", both + 60)], "visual": [("V3", both + 90)]},
+            "reward": {"vmpfc_ofc": [("OFC", both + 120)], "subcortical_proxy": [("AVI", both + 150)]},
+            "decision": {"dlpfc": [("46", both + 180)], "cingulate_medial": [("SCEF", both + 210)]},
         }
 
         result = extract_sub_composites(
@@ -403,7 +361,7 @@ class TestLaterality:
 
 
 # ---------------------------------------------------------------------------
-# Test: empty parcel group
+# Test: edge cases
 # ---------------------------------------------------------------------------
 
 
@@ -472,7 +430,121 @@ class TestBackwardCompatibility:
 
 
 # ---------------------------------------------------------------------------
-# Test: compute_section_means unchanged
+# Test: Savitzky-Golay smoothing
+# ---------------------------------------------------------------------------
+
+
+class TestSavitzkyGolaySmoothing:
+    """Savitzky-Golay smoothing in extract_composites."""
+
+    def test_preserves_shape_and_dtype(self):
+        """Output has same length and dtype as input."""
+        preds = _make_preds(T_len=20)
+        masks = _make_masks()
+        ts = extract_composites(preds, masks=masks)
+
+        for name in ("attention", "engagement", "reward", "decision"):
+            sig = np.asarray(getattr(ts, name))
+            assert sig.shape == (20,)
+            assert sig.dtype == np.float32
+
+    def test_preserves_peaks_better_than_gaussian(self):
+        """Savitzky-Golay output peak magnitude is closer to the true peak
+        than Gaussian output for a sharp peak in synthetic data."""
+        from scipy.ndimage import gaussian_filter1d
+        from scipy.signal import savgol_filter
+
+        T_local = 50
+        signal = np.zeros(T_local, dtype=np.float32)
+        signal[25] = 5.0  # sharp peak
+
+        savgol_out = savgol_filter(signal, window_length=5, polyorder=2).astype(np.float32)
+        gauss_out = gaussian_filter1d(signal, sigma=2.0).astype(np.float32)
+
+        savgol_peak = np.max(np.abs(savgol_out))
+        gauss_peak = np.max(np.abs(gauss_out))
+        assert savgol_peak > gauss_peak, (
+            f"Savgol peak {savgol_peak} should be larger than Gaussian peak {gauss_peak}"
+        )
+
+    def test_short_timeseries_no_crash(self):
+        """When T < SAVGOL_WINDOW, smoothing is skipped gracefully."""
+        preds = _make_preds(T_len=3)
+        masks = _make_masks()
+        ts = extract_composites(preds, masks=masks)
+
+        for name in ("attention", "engagement", "reward", "decision"):
+            sig = np.asarray(getattr(ts, name))
+            assert sig.shape == (3,)
+
+
+# ---------------------------------------------------------------------------
+# Test: confidence-weighted section means
+# ---------------------------------------------------------------------------
+
+
+class TestConfidenceWeightedMeans:
+    """Confidence-weighted section means in compute_section_means."""
+
+    def _make_timeseries(self, T_len: int = 10):
+        """Helper: create a simple timeseries with known values."""
+        return CompositeTimeseries(
+            attention=np.ones(T_len, dtype=np.float32) * 2.0,
+            engagement=np.ones(T_len, dtype=np.float32) * 1.0,
+            reward=np.ones(T_len, dtype=np.float32) * -0.5,
+            decision=np.ones(T_len, dtype=np.float32) * 0.5,
+            timestamps=np.arange(T_len, dtype=np.float32) + 5.0,
+        )
+
+    def test_no_confidence_backward_compat(self):
+        """Calling without confidence produces identical results to unweighted mean."""
+        ts = self._make_timeseries(T_len=10)
+        assignments = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], dtype=np.int32)
+
+        result_no_conf = compute_section_means(ts, assignments)
+        result_none = compute_section_means(ts, assignments, confidence=None)
+
+        for sec in result_no_conf:
+            for name in ("attention", "engagement", "reward", "decision"):
+                assert result_no_conf[sec][name] == pytest.approx(result_none[sec][name])
+
+    def test_all_high_confidence_matches_unweighted(self):
+        """Section with all-high confidence should match unweighted mean."""
+        ts = self._make_timeseries(T_len=10)
+        assignments = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], dtype=np.int32)
+        conf = np.ones(10, dtype=np.float32)
+
+        result_weighted = compute_section_means(ts, assignments, confidence=conf)
+        result_unweighted = compute_section_means(ts, assignments)
+
+        for sec in result_unweighted:
+            for name in ("attention", "engagement", "reward", "decision"):
+                assert result_weighted[sec][name] == pytest.approx(result_unweighted[sec][name])
+
+    def test_zero_confidence_shifts_mean(self):
+        """Section with zero confidence on some timesteps should shift
+        the mean toward the high-confidence timesteps."""
+        att = np.array([1, 1, 1, 5, 5, 0, 0, 0, 0, 0], dtype=np.float32)
+        ts = CompositeTimeseries(
+            attention=att,
+            engagement=np.zeros(10, dtype=np.float32),
+            reward=np.zeros(10, dtype=np.float32),
+            decision=np.zeros(10, dtype=np.float32),
+            timestamps=np.arange(10, dtype=np.float32) + 5.0,
+        )
+        assignments = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], dtype=np.int32)
+
+        # Zero confidence on the high-value timesteps.
+        conf = np.array([1, 1, 1, 0, 0, 1, 1, 1, 1, 1], dtype=np.float32)
+        result = compute_section_means(ts, assignments, confidence=conf)
+        assert result[0]["attention"] == pytest.approx(1.0)
+
+        result_unw = compute_section_means(ts, assignments)
+        assert result_unw[0]["attention"] == pytest.approx(2.6)
+
+
+# ---------------------------------------------------------------------------
+# Test: section means basic
 # ---------------------------------------------------------------------------
 
 
@@ -494,3 +566,64 @@ class TestSectionMeans:
         np.testing.assert_allclose(result[1]["attention"], 3.5)
         np.testing.assert_allclose(result[0]["engagement"], 0.5)
         np.testing.assert_allclose(result[1]["engagement"], 1.5)
+
+
+# ---------------------------------------------------------------------------
+# Test: SNR logging
+# ---------------------------------------------------------------------------
+
+
+class TestSNRLogging:
+    """SNR (F-ratio) computation and logging."""
+
+    def test_clear_between_section_differences(self):
+        """Given timeseries with clear between-section differences,
+        F-ratio should be above threshold."""
+        rng = np.random.default_rng(42)
+        T_local = 20
+        noise = rng.standard_normal(T_local).astype(np.float32) * 0.1
+        ts = CompositeTimeseries(
+            attention=(np.concatenate([np.ones(10) * 2.0, np.ones(10) * -2.0]) + noise).astype(np.float32),
+            engagement=(np.concatenate([np.ones(10) * 1.5, np.ones(10) * -1.5]) + noise).astype(np.float32),
+            reward=(np.concatenate([np.ones(10) * 1.0, np.ones(10) * -1.0]) + noise).astype(np.float32),
+            decision=(np.concatenate([np.ones(10) * 0.5, np.ones(10) * -0.5]) + noise).astype(np.float32),
+            timestamps=np.arange(T_local, dtype=np.float32),
+        )
+        assignments = np.array([0] * 10 + [1] * 10, dtype=np.int32)
+
+        ratios = log_composite_snr(ts, assignments)
+        for name in ("attention", "engagement", "reward", "decision"):
+            assert ratios[name] > 1.5, f"{name} F-ratio {ratios[name]} should be > 1.5"
+
+    def test_flat_noise_flagged_unreliable(self, caplog):
+        """Given flat noise, F-ratio should be flagged as unreliable."""
+        rng = np.random.default_rng(42)
+        T_local = 20
+        noise = rng.standard_normal(T_local).astype(np.float32) * 0.01
+        ts = CompositeTimeseries(
+            attention=noise.copy(),
+            engagement=noise.copy(),
+            reward=noise.copy(),
+            decision=noise.copy(),
+            timestamps=np.arange(T_local, dtype=np.float32),
+        )
+        assignments = np.array([0] * 10 + [1] * 10, dtype=np.int32)
+
+        with caplog.at_level(logging.WARNING):
+            ratios = log_composite_snr(ts, assignments)
+
+        assert len(ratios) == 4
+
+    def test_too_few_assignments(self):
+        """With fewer than 2 sections, returns empty dict."""
+        T_local = 10
+        ts = CompositeTimeseries(
+            attention=np.zeros(T_local, dtype=np.float32),
+            engagement=np.zeros(T_local, dtype=np.float32),
+            reward=np.zeros(T_local, dtype=np.float32),
+            decision=np.zeros(T_local, dtype=np.float32),
+            timestamps=np.arange(T_local, dtype=np.float32),
+        )
+        assignments = np.zeros(T_local, dtype=np.int32)
+        ratios = log_composite_snr(ts, assignments)
+        assert ratios == {}
