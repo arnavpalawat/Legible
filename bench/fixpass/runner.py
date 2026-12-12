@@ -203,7 +203,11 @@ def regrade_row(row: dict, task: dict, titles: list[str], product_titles: list[s
     if task.get("cart") and row.get("cart_seen") is not None:
         res = grade_cart(task, RunResult.from_dict(row), row["cart_seen"])
         return {**row, "success": res.success, "failure": res.failure}
+    if row.get("turns") == 0 and not row.get("error"):
+        row = {**row, "error": "no_browser_steps"}
     if not task.get("plan_title"):
+        if row.get("error") == "no_browser_steps":
+            return {**row, "success": False, "failure": "tool_error"}
         return row
     res = RunResult.from_dict(row)
     grade_plan_title(task, res, titles, product_titles)
@@ -278,6 +282,10 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
                 res = RunResult(task_id=task.task_id, channel="browser", model=m, repeat=r, success=False,
                                 final_answer="", checkout="", turns=0, error=f"cli: {type(e).__name__}: {e}"[:300],
                                 failure="tool_error")
+            if res.turns == 0 and not res.error:
+                # Not one browser step: the browser was unreachable (e.g. the Modal app stopped). Infrastructure, not
+                # a shopper choice; confirm excludes and reruns these (confirm.requeue_infra).
+                res.error = "no_browser_steps"
             cart = None
             if t.get("cart"):
                 stream = Path(bmod.run_dir(out, task, m, r)).resolve() / "stream.jsonl"

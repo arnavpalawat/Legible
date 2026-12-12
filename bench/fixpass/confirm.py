@@ -388,6 +388,49 @@ def _arm_tasks(task: dict, urls: dict[str, str], sha: str = "") -> tuple[list[di
     return tasks, extra
 
 
+INFRA_ERRORS = ("no_browser_steps", "cli:")
+
+
+def is_infra(row: dict) -> bool:
+    """A run that measured nothing about the page: no browser step at all, or the CLI itself crashed."""
+    e = row.get("error") or ""
+    return row.get("turns") == 0 or any(e.startswith(x) for x in INFRA_ERRORS)
+
+
+def requeue_infra(task_id: str) -> int:
+    """Rule added after the 18:00 Modal outage (Dec 12), applied the same way to every arm and every task, not
+    pre-registered: infrastructure runs (is_infra) are moved to infra_excluded.jsonl and run again, so each arm
+    still gets its pre-registered n. analyze reports how many were excluded per part and arm."""
+    out = OUT / "confirm" / slug(task_id)
+    moved = 0
+    for part in ("main", "regression", "model2"):
+        log = out / part / "runs.jsonl"
+        if not log.exists():
+            continue
+        rows = runner.load_rows(log)
+        bad = [r for r in rows if is_infra(r)]
+        if not bad:
+            continue
+        with (out / part / "infra_excluded.jsonl").open("a") as f:
+            for r in bad:
+                f.write(json.dumps(r) + "\n")
+        tmp = log.with_suffix(".jsonl.tmp")
+        tmp.write_text("".join(json.dumps(r) + "\n" for r in rows if not is_infra(r)))
+        tmp.replace(log)
+        moved += len(bad)
+    return moved
+
+
+def infra_excluded(task_id: str) -> dict[str, dict[str, int]]:
+    out = OUT / "confirm" / slug(task_id)
+    res: dict[str, dict[str, int]] = {}
+    for part in ("main", "regression", "model2"):
+        f = out / part / "infra_excluded.jsonl"
+        if f.exists():
+            res[part] = dict(Counter(r.get("arm", "?") for r in runner.load_rows(f)))
+    return res
+
+
 def stamp_rows(task_id: str) -> int:
     """Backfill variant / fix_sha256 / ts on confirm rows written before rows carried them (run dirs are bound to
     one fix by fix.sha256, checked before this). ts comes from the run's run.json mtime ("ts_source"). Returns the
@@ -454,6 +497,9 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
     if not fx["accepted"]:
         raise SystemExit(f"[confirm] the fix for {task_id} did not pass the code checks; nothing to confirm")
     _bind_runs(task_id, fx, create=True)
+    n = requeue_infra(task_id)
+    if n:
+        print(f"[confirm] {n} infrastructure runs excluded and queued again (infra_excluded.jsonl)")
     urls, files, _ = _site(task, fx)
     out = OUT / "confirm" / slug(task_id)
     titles, ptitles = screen.plan_titles(), screen.product_titles()
@@ -519,6 +565,22 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
             "checks": checks_, "accepted": all(checks_.values())}
 
 
+def planned_n_short(task: dict, rows: dict[str, list[dict]]) -> list[str]:
+    """Arms below their pre-registered n: main n_per_arm each, regression N_REGRESSION per (task, arm), model2
+    N_MODEL2 per arm."""
+    short = []
+    n = n_per_arm(task["task_id"])
+    have = Counter(r.get("arm") for r in rows["main"])
+    short += [f"main {a}: {have[a]}/{n}" for a in ARMS if have[a] < n]
+    reg = Counter((r.get("base_task"), r.get("arm")) for r in rows["regression"])
+    for t in other_tasks(task):
+        short += [f"regression {t['task_id']} {a}: {reg[(t['task_id'], a)]}/{N_REGRESSION}"
+                  for a in ("original", "fix") if reg[(t["task_id"], a)] < N_REGRESSION]
+    m2 = Counter(r.get("arm") for r in rows["model2"])
+    short += [f"model2 {a}: {m2[a]}/{N_MODEL2}" for a in ("original", "fix") if m2[a] < N_MODEL2]
+    return short
+
+
 def analyze(task_id: str) -> dict:
     task = task_by_id(task_id)
     _bind_runs(task_id, load_fix(task_id), create=False)
@@ -530,6 +592,15 @@ def analyze(task_id: str) -> dict:
                [t["task_id"] for t in other_tasks(task)])
     d["task_id"] = task_id
     d["fix_sha256"] = fix_sha(load_fix(task_id))
+    d["infra_excluded"] = infra_excluded(task_id)
+    left = sum(is_infra(r) for v in rows.values() for r in v)
+    if left:
+        raise SystemExit(f"[confirm] {left} infrastructure runs still counted; run `confirm run {task_id}` again")
+    # Every arm must reach its planned n with counted (non-infrastructure) runs, or the confirm does not count.
+    short = planned_n_short(task, rows)
+    d["planned_n_short"] = short
+    d["checks"]["planned_n_reached"] = not short
+    d["accepted"] = all(d["checks"].values())
     wrong = Counter((r.get("arm"), (r.get("plan_line") or r.get("checkout") or "")[:50]) for r in rows["main"]
                     if not r["success"])
     r = lambda kn: stats.rate(*kn)
@@ -545,6 +616,13 @@ def analyze(task_id: str) -> dict:
              f"- **Parity (copy original vs live screen):** copy {r(d['original'])} vs live {r(d['live'])}, "
              f"p = {d['p_parity']:.2g}" + (" — **PARITY GAP: the copy does not fail like the live page.**"
                                             if d["parity_gap"] else " (consistent)."),
+             "- **Infrastructure runs** (rule added after the Dec 12 18:00 Modal outage, applied identically to every "
+             "arm and model, not pre-registered): a run with zero browser steps or a crashed CLI measured nothing about "
+             "the page, so it is excluded and replaced by a fresh run until every arm reaches its planned n. "
+             "Excluded: " + (", ".join(f"{part} " + "/".join(f"{a} {k}" for a, k in sorted(v.items()))
+                                       for part, v in d["infra_excluded"].items()) or "none") + "."
+             + (f" **Arms short of planned n: {'; '.join(d['planned_n_short'])} — the confirm does not count.**"
+                if d["planned_n_short"] else " Every arm reached its planned n."),
              f"- **Second model ({MODEL2}):** original {r(d['model2']['original'])}, fix {r(d['model2']['fix'])}, "
              f"p = {d['model2']['p']:.2g}.",
              "- **Regression (store's other tasks, original copy vs fix copy):** " + ("; ".join(
@@ -553,8 +631,12 @@ def analyze(task_id: str) -> dict:
              "- **Failed runs' picks (arm, plan line / checkout):** " + ("; ".join(
                  f"{a}: {p or '(none)'} x{n}" for (a, p), n in wrong.most_common()) or "none"), ""]
     p = results_path(task_id)
-    with p.open("a") as f:
-        f.write("\n".join(lines) + "\n")
+    text = p.read_text()
+    prereg_part, _, old = text.partition("\n## Results")
+    if old:  # re-analysis replaces the earlier results section (git history keeps it); the pre-registration stays
+        lines.insert(2, "_Re-analyzed; this replaces an earlier results section (see git history)._")
+        lines.insert(3, "")
+    p.write_text(prereg_part.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
     (RESULTS / f"fixpass-confirm-{slug(task_id)}.json").write_text(json.dumps(d, indent=1) + "\n")
     return d
 
