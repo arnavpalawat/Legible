@@ -604,14 +604,14 @@ def test_scope_local_rule():
     assert {t["ref"] for t in d["tested"]} == set(sc.tested) and all(t["why"] for t in d["tested"])
 
 
-def test_scope_parent_cap_keeps_only_parent_lines():
+def test_scope_parent_cap_skips_page_wide_wrapper():
     from brain.removal import select_scope
 
     s = _nested_snapshot()
-    sc = select_scope(s, "Get the team plan", "el:2", "el:1", "local", max_all=3, common_items=3)
-    # parent subtree (6 items) > 3: only the cards and the parent's own lines
-    assert {"text:1:0", "text:2:0", "el:1", "text:3:0", "text:3:1", "el:2"} <= set(sc.tested)
-    assert any("directly in" in w for w in sc.reasons["text:1:0"])
+    sc = select_scope(s, "Get the team option", "el:2", "el:1", "local", max_all=3, common_items=3)
+    # parent subtree (6 items) > 3: a page-wide wrapper, so only the two cards (and task-word lines)
+    assert {"text:2:0", "el:1", "text:3:0", "text:3:1", "el:2"} <= set(sc.tested)
+    assert "text:1:0" not in sc.tested  # the wrapper's own heading
 
 
 def test_scoped_map_reports_untested_and_greys_them(tmp_path):

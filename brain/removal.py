@@ -195,13 +195,10 @@ def select_scope(
             continue
         sub = subtree(par)
         under = [o for o in items if o.section_idx in sub]
-        if len(under) > max_all:  # a page-wide wrapper: keep only its own lines
-            under = [o for o in items if o.section_idx == par]
-            where = f"directly in the {who}'s parent section {par} ({names.get(par, '')!r})"
-        else:
-            where = f"under the {who}'s parent section {par} ({names.get(par, '')!r})"
+        if len(under) > max_all:  # a page-wide wrapper, not a card group: adds nothing
+            continue
         for o in under:
-            add(o.ref, where)
+            add(o.ref, f"under the {who}'s parent section {par} ({names.get(par, '')!r})")
 
     tw = _words(task)
     df = Counter(w for it in items for w in _words(it.text) if w in tw)
@@ -216,8 +213,8 @@ def select_scope(
     untested = [r for r in refs if r not in reasons]
     rule = (
         f"local (page has {len(items)} rendered items > {max_all}): the choice's and the runner-up's "
-        "innermost sections, every item under their parent sections (only the parent's own lines if "
-        f"that subtree exceeds {max_all} items), and any item sharing a content word with the task "
+        f"innermost sections, every item under their parent sections (none from a parent whose subtree "
+        f"exceeds {max_all} items: a page-wide wrapper), and any item sharing a content word with the task "
         f"(words in more than {common_items} items skipped as too common)"
     )
     return Scope("local", mode, rule, tested, untested, reasons, sorted(use), common)
