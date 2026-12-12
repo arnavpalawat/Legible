@@ -187,8 +187,10 @@ def main(argv: list[str] | None = None) -> int:
     }
     if a.static_dir:
         meta["static_dir"] = a.static_dir
-    if "mcp" in channels:
+    if "mcp" in channels or "bilt" in channels:
         meta["mcp_base"] = os.environ.get("WHOPBENCH_MCP_BASE") or DEFAULT_MCP_BASE
+    if "bilt" in channels:
+        meta["bilt_member_mcp"] = "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)"
     summary = report.write_report(results, tasks, out, meta=meta)
     print(f"[bench] report: {out / 'report.md'}", file=sys.stderr)
     if a.summary and results:

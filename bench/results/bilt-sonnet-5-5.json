@@ -1,0 +1,161 @@
+{
+ "meta": {
+  "date": "2026-12-12 13:23",
+  "task_file": "whop_bilt_v1.json",
+  "models": "claude-sonnet-5-5",
+  "channels": "bilt",
+  "repeats": 4,
+  "max_turns": 20,
+  "runs": "12 of 12 planned",
+  "mcp_base": "http://localhost:8788/mcp/ (local npm run dev of this branch, BILT_CHECKOUT_STORES=*, real Bilt Checkout staging sessions)",
+  "bilt_member_mcp": "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)"
+ },
+ "overall": [
+  {
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 12,
+   "successes": 12,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 158352,
+   "median_seconds": 10.47,
+   "cost_usd": 0.4774,
+   "failures": {}
+  }
+ ],
+ "by_store": [
+  {
+   "store": "codementor-elite",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 141368,
+   "median_seconds": 10.46,
+   "cost_usd": 0.1399,
+   "failures": {}
+  },
+  {
+   "store": "designforge-pro",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 188460,
+   "median_seconds": 11.42,
+   "cost_usd": 0.1684,
+   "failures": {}
+  },
+  {
+   "store": "glowup-fitness",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 145228,
+   "median_seconds": 9.12,
+   "cost_usd": 0.1691,
+   "failures": {}
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "codementor-elite/one-on-one-bilt-points",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_64jDLeWPKlQjk $199/mo",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 141368,
+   "median_seconds": 10.46,
+   "cost_usd": 0.1399,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/pro-monthly-bilt-paid",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_357YMsGk4HPet $24/mo",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 188460,
+   "median_seconds": 11.42,
+   "cost_usd": 0.1684,
+   "failures": {}
+  },
+  {
+   "task_id": "glowup-fitness/strength-bilt-cash",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_4RxtJJunsmnN4 $29/mo",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 145228,
+   "median_seconds": 9.12,
+   "cost_usd": 0.1691,
+   "failures": {}
+  }
+ ]
+}

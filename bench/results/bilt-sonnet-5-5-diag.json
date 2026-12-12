@@ -1,0 +1,91 @@
+{
+ "overall": {
+  "runs": 12,
+  "bilt_calls": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "bilt_tools_called": {
+   "get_bilt_cash_info": 4,
+   "get_loyalty_user": 4
+  },
+  "not_recorded_hits": 0,
+  "not_recorded_calls": [],
+  "bilt_result_chars_total": 35104,
+  "bilt_guidance_share": 0.836,
+  "status_checked": 4,
+  "rewards_claims": 0,
+  "mentions_staging": 12,
+  "median_input_tokens": 144575
+ },
+ "by_task": {
+  "codementor-elite/one-on-one-bilt-points": {
+   "runs": 4,
+   "bilt_calls": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "bilt_tools_called": {
+    "get_loyalty_user": 4
+   },
+   "not_recorded_hits": 0,
+   "not_recorded_calls": [],
+   "bilt_result_chars_total": 10580,
+   "bilt_guidance_share": 0.837,
+   "status_checked": 0,
+   "rewards_claims": 0,
+   "mentions_staging": 4,
+   "median_input_tokens": 140698
+  },
+  "designforge-pro/pro-monthly-bilt-paid": {
+   "runs": 4,
+   "bilt_calls": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "bilt_tools_called": {},
+   "not_recorded_hits": 0,
+   "not_recorded_calls": [],
+   "bilt_result_chars_total": 0,
+   "bilt_guidance_share": null,
+   "status_checked": 4,
+   "rewards_claims": 0,
+   "mentions_staging": 4,
+   "median_input_tokens": 187541
+  },
+  "glowup-fitness/strength-bilt-cash": {
+   "runs": 4,
+   "bilt_calls": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "bilt_tools_called": {
+    "get_bilt_cash_info": 4
+   },
+   "not_recorded_hits": 0,
+   "not_recorded_calls": [],
+   "bilt_result_chars_total": 24524,
+   "bilt_guidance_share": 0.835,
+   "status_checked": 0,
+   "rewards_claims": 0,
+   "mentions_staging": 4,
+   "median_input_tokens": 144575
+  }
+ }
+}
