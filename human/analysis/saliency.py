@@ -40,6 +40,15 @@ class WindowResult:
     cta_mean: float  # mean saliency inside the CTA bbox (0 if no CTA)
     gaze_hits_cta: bool  # cta_mean > section_mean * CTA_GAZE_THRESHOLD
 
+    # --- Extended metrics ---
+    entropy: float = 0.0        # attention scatter (0=focused, high=scattered)
+    focus_ratio: float = 0.0    # fraction of area holding 80% of attention
+    hotspot_count: int = 0      # distinct attention peaks
+    top_half_ratio: float = 0.0 # attention in top half vs bottom half
+    left_right_balance: float = 0.5  # 0=all left, 1=all right, 0.5=balanced
+    edge_attention: float = 0.0 # attention at edges (content may be cut off)
+    center_attention: float = 0.0  # attention in center 50% of area
+
 
 @dataclass
 class SectionSaliency:
@@ -48,6 +57,12 @@ class SectionSaliency:
     section_idx: int
     windows: dict[TimeWindow, WindowResult] = field(default_factory=dict)
     appeal_score: float = 0.0  # 0-1 composite
+
+    # --- Cross-window metrics ---
+    attention_retention: float = 0.0  # 7s_mean / 1s_mean (>1 = engaging)
+    engagement_trend: str = ""  # "growing", "stable", "declining"
+    visual_complexity: float = 0.0  # avg entropy across windows
+    clarity_score: float = 0.0  # 0-1, how clear the visual hierarchy is
 
 
 def _cta_mask(
@@ -126,6 +141,69 @@ def _compute_appeal(windows: dict[TimeWindow, WindowResult]) -> float:
     return round(float(np.clip(score, 0.0, 1.0)), 4)
 
 
+def _compute_extended_metrics(hmap: NDArray[np.float32]) -> dict:
+    """Compute spatial attention metrics from a heatmap."""
+    h, w = hmap.shape
+    total = float(hmap.sum()) + 1e-10
+
+    # Entropy: how scattered is attention? Normalize heatmap as probability.
+    prob = hmap / total
+    prob_flat = prob.flatten()
+    nonzero = prob_flat[prob_flat > 1e-10]
+    entropy = float(-np.sum(nonzero * np.log2(nonzero))) if len(nonzero) > 0 else 0.0
+    # Normalize by max possible entropy (uniform distribution)
+    max_entropy = np.log2(h * w)
+    entropy_norm = entropy / max_entropy if max_entropy > 0 else 0.0
+
+    # Focus ratio: what fraction of pixels hold 80% of total attention?
+    sorted_vals = np.sort(hmap.flatten())[::-1]
+    cumsum = np.cumsum(sorted_vals)
+    threshold_idx = np.searchsorted(cumsum, total * 0.8)
+    focus_ratio = (threshold_idx + 1) / (h * w)
+
+    # Hotspot count: distinct peaks above 50% of max
+    peak_val = float(hmap.max())
+    if peak_val > 0.01:
+        from scipy import ndimage
+        binary = hmap > (peak_val * 0.5)
+        labeled, hotspot_count = ndimage.label(binary)
+    else:
+        hotspot_count = 0
+
+    # Top-half vs bottom-half attention ratio
+    top_sum = float(hmap[: h // 2, :].sum())
+    bot_sum = float(hmap[h // 2 :, :].sum())
+    top_half_ratio = top_sum / total
+
+    # Left-right balance (0.5 = perfectly balanced)
+    left_sum = float(hmap[:, : w // 2].sum())
+    right_sum = float(hmap[:, w // 2 :].sum())
+    left_right_balance = right_sum / total
+
+    # Edge attention: mean saliency in outer 10% border
+    border = max(1, int(min(h, w) * 0.1))
+    edge_mask = np.zeros_like(hmap, dtype=bool)
+    edge_mask[:border, :] = True
+    edge_mask[-border:, :] = True
+    edge_mask[:, :border] = True
+    edge_mask[:, -border:] = True
+    edge_attention = float(hmap[edge_mask].mean()) if edge_mask.any() else 0.0
+
+    # Center attention: mean saliency in center 50% area
+    ch, cw = h // 4, w // 4
+    center_attention = float(hmap[ch : h - ch, cw : w - cw].mean())
+
+    return {
+        "entropy": round(entropy_norm, 4),
+        "focus_ratio": round(focus_ratio, 4),
+        "hotspot_count": int(hotspot_count),
+        "top_half_ratio": round(top_half_ratio, 4),
+        "left_right_balance": round(left_right_balance, 4),
+        "edge_attention": round(edge_attention, 6),
+        "center_attention": round(center_attention, 6),
+    }
+
+
 def analyze_section(
     crop: SectionCrop,
     runner: FoveacastRunner,
@@ -150,12 +228,21 @@ def analyze_section(
             cta_mean = 0.0
             hits = False
 
+        ext = _compute_extended_metrics(hmap)
+
         windows[w] = WindowResult(
             window=w,
             mean=round(section_mean, 6),
             peak=round(peak, 6),
             cta_mean=round(cta_mean, 6),
             gaze_hits_cta=hits,
+            entropy=ext["entropy"],
+            focus_ratio=ext["focus_ratio"],
+            hotspot_count=ext["hotspot_count"],
+            top_half_ratio=ext["top_half_ratio"],
+            left_right_balance=ext["left_right_balance"],
+            edge_attention=ext["edge_attention"],
+            center_attention=ext["center_attention"],
         )
 
     result = SectionSaliency(
@@ -164,10 +251,36 @@ def analyze_section(
     )
     result.appeal_score = _compute_appeal(windows)
 
+    # Cross-window metrics
+    w1 = windows.get("1s")
+    w7 = windows.get("7s")
+    if w1 and w7 and w1.mean > 0.001:
+        result.attention_retention = round(w7.mean / w1.mean, 3)
+        if result.attention_retention > 1.3:
+            result.engagement_trend = "growing"
+        elif result.attention_retention < 0.5:
+            result.engagement_trend = "declining"
+        else:
+            result.engagement_trend = "stable"
+    else:
+        result.attention_retention = 0.0
+        result.engagement_trend = "flat"
+
+    # Visual complexity = avg entropy across windows
+    entropies = [wr.entropy for wr in windows.values()]
+    result.visual_complexity = round(sum(entropies) / len(entropies), 4) if entropies else 0.0
+
+    # Clarity = inverse of focus_ratio (smaller focus area = clearer hierarchy)
+    focus_ratios = [wr.focus_ratio for wr in windows.values()]
+    avg_focus = sum(focus_ratios) / len(focus_ratios) if focus_ratios else 1.0
+    result.clarity_score = round(max(0.0, 1.0 - avg_focus), 4)
+
     logger.info(
-        "Section %d: appeal=%.3f, CTA gaze=%s",
+        "Section %d: appeal=%.3f, clarity=%.3f, trend=%s, CTA gaze=%s",
         crop.section_idx,
         result.appeal_score,
+        result.clarity_score,
+        result.engagement_trend,
         {w: r.gaze_hits_cta for w, r in windows.items()},
     )
     return result

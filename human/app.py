@@ -121,47 +121,55 @@ if analyze and url:
             state="complete",
         )
 
+    # --- Diagnosis ---
+    with st.status("💡 Generating recommendations…", expanded=True) as status:
+        from human.analysis.recommendations import diagnose_page
+
+        diagnosis = diagnose_page(url, sections, elements, saliency_results)
+        status.update(
+            label=f"✅ Diagnosis complete — Grade: {diagnosis.grade}",
+            state="complete",
+        )
+
     # === RESULTS ===
 
+    # --- Score Header ---
+    st.divider()
+    score_col, grade_col, summary_col = st.columns([1, 1, 3])
+    with score_col:
+        color = (
+            "🟢" if diagnosis.overall_score >= 65
+            else "🟡" if diagnosis.overall_score >= 40
+            else "🔴"
+        )
+        st.metric("Overall Score", f"{color} {diagnosis.overall_score:.0f}/100")
+    with grade_col:
+        st.metric("Grade", diagnosis.grade)
+    with summary_col:
+        st.info(diagnosis.summary)
+    st.divider()
+
+    # --- Recommendations ---
+    st.header("💡 Recommendations")
+
+    if diagnosis.recommendations:
+        for rec in diagnosis.recommendations:
+            if rec.severity == "critical":
+                icon, color = "🔴", "red"
+            elif rec.severity == "warning":
+                icon, color = "🟡", "orange"
+            else:
+                icon, color = "🔵", "blue"
+
+            with st.expander(f"{icon} **{rec.title}**", expanded=(rec.severity == "critical")):
+                st.write(rec.description)
+                st.caption(f"`{rec.metric}`")
+    else:
+        st.success("No issues found — page looks great!")
+
+    # --- Screenshot ---
     st.header("📸 Full-Page Screenshot")
     st.image(str(ss_path), use_container_width=True)
-
-    # --- Sections ---
-    st.header("📐 Detected Sections")
-    if sections:
-        section_data = [
-            {
-                "Index": s.index,
-                "Name": s.name,
-                "Y Position": f"{s.bbox.y:.0f}px",
-                "Height": f"{s.bbox.height:.0f}px",
-                "Width": f"{s.bbox.width:.0f}px",
-            }
-            for s in sections
-        ]
-        st.dataframe(section_data, use_container_width=True, hide_index=True)
-    else:
-        st.warning("No sections detected.")
-
-    # --- Interactive Elements ---
-    st.header("🔗 Interactive Elements")
-    if elements:
-        el_data = [
-            {
-                "Tag": f"<{e.tag}>",
-                "Text": e.text[:60] or "(empty)",
-                "Section": e.section_idx if e.section_idx is not None else "—",
-                "Importance": f"{e.importance_prob:.0%}",
-                "Conv. Score": e.conversion_score or "—",
-                "Source": e.source,
-            }
-            for e in elements[:20]
-        ]
-        st.dataframe(el_data, use_container_width=True, hide_index=True)
-        if len(elements) > 20:
-            st.caption(f"Showing 20 of {len(elements)} elements.")
-    else:
-        st.warning("No interactive elements found.")
 
     # --- Heatmaps ---
     st.header("🔥 Gaze Heatmaps")
@@ -192,45 +200,53 @@ if analyze and url:
                 st.subheader(sec_name, divider="orange")
                 st.image(overlay, caption=f"{window} gaze heatmap", use_container_width=True)
 
-                # Show the original crop for comparison
+                # Find this section's saliency result
+                sec_sal = next(
+                    (r for r in saliency_results if r.section_idx == crop.section_idx),
+                    None,
+                )
+                if sec_sal:
+                    st.metric("Appeal", f"{sec_sal.appeal_score:.0%}")
+                    wr = sec_sal.windows.get(window)
+                    if wr:
+                        cta_icon = "✅" if wr.gaze_hits_cta else "❌"
+                        st.caption(
+                            f"Mean: {wr.mean:.4f} | Peak: {wr.peak:.3f} | "
+                            f"CTA gaze: {cta_icon}"
+                        )
+
                 with st.expander("Original crop"):
                     st.image(img, use_container_width=True)
 
-    # --- Scores ---
-    st.header("📊 Appeal Scores")
+    # --- Detailed Data ---
+    with st.expander("📐 Sections & Elements (raw data)"):
+        st.subheader("Sections")
+        if sections:
+            section_data = [
+                {
+                    "Index": s.index,
+                    "Name": s.name,
+                    "Y Position": f"{s.bbox.y:.0f}px",
+                    "Height": f"{s.bbox.height:.0f}px",
+                }
+                for s in sections
+            ]
+            st.dataframe(section_data, use_container_width=True, hide_index=True)
 
-    if saliency_results:
-        score_cols = st.columns(len(saliency_results))
-        for i, result in enumerate(saliency_results):
-            sec_name = next(
-                (s.name for s in sections if s.index == result.section_idx),
-                f"Section {result.section_idx}",
-            )
-            with score_cols[i % len(score_cols)]:
-                score_pct = result.appeal_score * 100
-                st.metric(sec_name, f"{score_pct:.0f}%")
-
-                # CTA gaze breakdown
-                for w, wr in result.windows.items():
-                    icon = "✅" if wr.gaze_hits_cta else "❌"
-                    st.caption(f"{w}: {icon} CTA gaze | peak={wr.peak:.3f}")
-
-        # Bar chart
-        import pandas as pd
-
-        chart_data = pd.DataFrame(
-            {
-                "Section": [
-                    next(
-                        (s.name for s in sections if s.index == r.section_idx),
-                        f"Section {r.section_idx}",
-                    )
-                    for r in saliency_results
-                ],
-                "Appeal Score": [r.appeal_score for r in saliency_results],
-            }
-        )
-        st.bar_chart(chart_data, x="Section", y="Appeal Score")
+        st.subheader("Interactive Elements")
+        if elements:
+            el_data = [
+                {
+                    "Tag": f"<{e.tag}>",
+                    "Text": e.text[:60] or "(empty)",
+                    "Section": e.section_idx if e.section_idx is not None else "—",
+                    "Source": e.source,
+                }
+                for e in elements[:20]
+            ]
+            st.dataframe(el_data, use_container_width=True, hide_index=True)
+            if len(elements) > 20:
+                st.caption(f"Showing 20 of {len(elements)} elements.")
 
     # Cleanup
     shutil.rmtree(work_dir, ignore_errors=True)
