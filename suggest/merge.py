@@ -29,7 +29,7 @@ ISSUE_TEXT: dict[str, tuple[str, str]] = {
 
 _SEV = {"critical": 3, "warning": 2, "info": 1}
 _SEV_NAME = {3: "critical", 2: "warning", 1: "info"}
-_CLAIM_RANK = {"intervention": 3, "behavior": 2, "prediction": 1}
+_CLAIM_RANK = {"intervention": 3, "behavior": 2, "prediction": 1, "heuristic": 0}
 
 
 def page_key(url: str) -> str:
