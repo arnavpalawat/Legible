@@ -1,0 +1,169 @@
+# Agent brain (deliverable 2c): spec v2
+
+Owner: Krish. Status: **proposed. Needs approval on issue #1** because it replaces the method in `docs/workflows/agent-brain.md`. No code yet. *Unverified* marks assumptions to test before building on them.
+
+Reviewed adversarially by Codex (`gpt-5.6-terra`) and two Fable reviewers (science validity; demo and feasibility), Dec 11. §12 lists where this spec differs from the playbook and why.
+
+---
+
+## 1. What it shows, and the honest claim
+
+For **one decision** by Qwen, an open-weight model, shopping a store page:
+
+1. **Its odds on every button.** We read the model's preference for each option it could click.
+   - **Hesitation** = how close the top two options are.
+2. **Which page text moved the choice.** We neutralize each element's text, re-score, and paint how far the choice moved onto the screenshot. This is the **agent brain map**.
+3. **The flip.** Neutralizing one line flips the choice. Neutralizing a similar line the map ranked low changes nothing.
+
+**The claim, worded exactly:**
+> "On this page and task, neutralizing X's text moved Qwen's preference from A to B by Δ, more than any other element. It held in k of K shuffles of the button labels."
+
+Rules for how we talk about it:
+- It is about **Qwen**, **the text the model reads**, and **this task**. It shows that the element was *needed* for the choice, not that it was the only cause.
+- The map is labelled **"effect of each element's text on the choice, drawn at its location"**. Never say "what the agent saw" or "what it was thinking".
+- For Claude and GPT we **measure behavior** (§8). Never describe their internals.
+- Say "we read the open model's full preference scores and test each element by removal". Say "we look inside" only if the optional gradient layer (§7) ships.
+
+## 2. Built on the human pipeline (reuse, don't duplicate)
+
+| Human side (exists) | Agent brain uses it as |
+|---|---|
+| `human/capture/browser.py`: String CDP via Playwright, with a local Chromium fallback | The same browser and capture. No separate runner |
+| `human/capture/models.py` `CaptureResult`: screenshot, sections, interactive elements with bounding boxes | The **frozen snapshot**. Same screenshot and coordinates, so the human and agent maps line up exactly |
+| `Section` and `section_idx` everywhere (crops, saliency, recommendations) | Brain results are **summed per section** as well as per element |
+| `human/visualization/heatmap.py`: warm colour table + blend | A **cool** colour table with the same blend. Arnav owns that file: add a sibling function, or ask first |
+| Saliency metrics `entropy`, `focus_ratio`, `hotspot_count` | Parallel names: `hesitation_margin`, `effect_focus` (the top element's share of the total effect), `effect_hotspots` (elements with a significant effect) |
+| `human/analysis/recommendations.py` `Recommendation(title, description, severity, category, section_idx, metric)` | Brain findings are emitted in **the same format**, so the Fix screen shows both visitors in one list |
+
+**Gap to fill:** `extract_interactive_elements` only finds buttons and links. The brain also needs the **text blocks** around them (prices, headings, "Students save 50%"), because those usually move the choice. Add a text-block extractor that maps each block to a `section_idx` in the same way. It's a new file, so it doesn't touch Arnav's.
+
+**Two maps, two names:**
+- The compilation playbook's agent heatmap is **where swarm agents clicked**. Call it the "agent click map".
+- This one is **what moved Qwen's choice**. Call it the "agent brain map".
+- Never mix them up on the side-by-side screen.
+
+## 3. What the model sees
+
+- **Snapshot:** one page from `CaptureResult`, frozen as JSON (elements, text blocks, sections, bounding boxes, screenshot path). No live browsing in v1.
+- **Prompt:** the task, then the page as one line per element or text block, grouped under section headings:
+  ```
+  ## Pricing
+  [B] button "Join monthly - $29/mo"
+  [C] button "Join annual - $249/yr"
+  text "Students save 50% with code STUDENT"
+  ```
+- **Clickable options:** the interactive elements, 15–40 of them, each with a **single-token ID** (a capital letter).
+  - *Unverified:* that A–Z are single tokens in Qwen's tokenizer. Check first.
+  - If they aren't, fall back to scoring the whole `click(XX)` string for each candidate.
+- **Action-first:** the output starts with `click(`. Reasoning isn't allowed before the action. The demo explains one decision, not a run.
+
+## 4. Scoring and hesitation (one forward pass)
+
+- Force the prefix `click(` and read the next-token probabilities **restricted to the valid IDs**. That gives the full option distribution in one pass.
+- **`valid_mass`** = total probability on valid IDs. If it's low, the model wasn't really choosing among the options, so discard the step.
+- **Hesitation = `hesitation_margin`:** the log-odds gap between the top two options. Use the margin, not normalized entropy, because adding irrelevant options shouldn't change the hesitation.
+- The step's "choice" is the model's top option on this exact prompt (the HF argmax). There's nothing to reproduce from a separate run.
+
+## 5. Gate: does the choice follow content or labels?
+
+Small models are biased by position and by the ID letter.
+
+- Before explaining anything, re-score under **K shuffles** of element order and ID letters: K=5 for the demo, 10 if there's time.
+- **Proceed only if the choice stays on the same content in ≥4 of 5** (or ≥8 of 10).
+- Every later result is averaged over the shuffles.
+
+## 6. The agent brain map (removal, not gradients)
+
+- **For every element and text block:** neutralize its text, keep its ID, role, line and the option list, then re-score. Record **Δmargin**, the change in log-odds of chosen vs runner-up, in nats.
+- **Two neutral baselines:** blank text, and a generic placeholder ("Button"/"Text"). Report both, because a neutral label is itself a change.
+- **Average over the K shuffles.** The map is the signed Δ per element, painted on its bounding box in the cool palette and summed per section.
+- **Own label vs context, reported separately.** The chosen button's own text is often the main driver, and that's a valid finding. Context elements (prices, notes) are the interesting fix targets.
+- **Redundancy:** removing one element at a time misses duplicates (the same price shown twice). Do pairwise removals for the top 3–5.
+- **Control comes for free:** every element gets tested, so the distribution of Δ across all N elements is the control. Report the hero element's rank in it.
+
+## 7. The hero flip, and optional extras
+
+- **Hero:** a **minimal-pair edit**. Remove only the one phrase ("Students save 50%"), which is the same unit the fix loop edits. Show the flip, its Δ, its rank among all elements, and one similar low-ranked element that doesn't flip.
+- **Picking it honestly:**
+  - Choose a real near-tie (monthly vs annual on a plans page).
+  - Screen 10–20 task wordings and say in the demo that this example was selected for showing high hesitation, which is what the product surfaces.
+  - If nothing flips, report the margin moving ("cut the lead by N%") instead.
+- **Optional, only if time is left:** one contrastive gradient × input pass. Show it only alongside its **rank correlation with the removal map**, which is the honest faithfulness number.
+- **Cut:** integrated gradients, attention rollout and logit lens.
+
+## 8. Does it carry over to Claude and GPT? (measured, not claimed)
+
+- **Same snapshot, same top-5 edits,** run on Claude and GPT as **choice frequency over ≥10 samples** per condition. This is behavior only.
+- **Report directional agreement,** e.g. "4 of the 5 elements that moved Qwen moved Claude the same way."
+- **Confirming on the real page (the fix loop):** edit the actual page, re-capture it, rerun the agents, and compare turns and success with ≥10 runs per condition. Include one generic LLM-suggested edit as a control. This needs the benchmark runner (§11).
+
+## 9. Bilt / MCP: behavioral A/B, not attribution
+
+The main Bilt gaps are **tools that don't exist** (points valuation, redemption at checkout). You can't attribute to something that isn't there. So:
+
+- **The gateway** (in front of the Bilt Member MCP, using replay recordings, with writes mocked) serves **A/B variants**: rewritten tool descriptions, and **one mock added tool** (e.g. a points quote).
+- **Measure on Claude and GPT:** success, friction (actual turns ÷ shortest path) and failure type, before and after.
+- **The gap report** = failure-type counts plus the A/B differences.
+- **Optional:** one Qwen tool-choice figure that reuses the §4 scorer over tool names. Label it illustrative and Qwen-only.
+- **Constraint:** the hackathon Bilt sign-in only allows `localhost:45454` redirects, so the gateway **runs locally for one member**. There's no hosted multi-member sign-in.
+
+## 10. Output (per explained decision)
+
+```json
+{
+  "snapshot_id": "whop-plans-2026-12-12", "url": "...", "screenshot": "...png",
+  "task": "...", "model": "Qwen2.5-7B-Instruct", "map_type": "agent_brain",
+  "choice": "C", "runner_up": "B", "valid_mass": 0.97,
+  "hesitation_margin": 0.21,
+  "shuffle_gate": {"k": 5, "consistent": 5},
+  "candidates": [{"id": "C", "p": 0.52}, {"id": "B", "p": 0.41}],
+  "elements": [{"ref": "text:pricing:2", "section_idx": 2, "bbox": [0, 0, 0, 0],
+                "delta_margin": {"blank": -0.9, "placeholder": -0.7},
+                "kind": "context", "rank": 1}],
+  "sections": [{"section_idx": 2, "section_name": "Pricing", "effect": 0.81}],
+  "effect_focus": 0.62, "effect_hotspots": 2,
+  "hero": {"edit": "remove 'Students save 50%'", "flipped": true, "new_choice": "B",
+           "delta_margin": -0.9, "rank": 1, "control_ref": "text:hero:1", "control_flipped": false},
+  "transfer": {"claude": {"agree": 4, "of": 5, "samples": 10}, "gpt": null},
+  "recommendations": [{"title": "...", "description": "...", "severity": "warning", "category": "agent_decision",
+                       "section_idx": 2, "metric": "delta_margin: -0.9"}]
+}
+```
+
+Heatmap PNG: cool palette, same size and crop as the human section heatmaps.
+
+## 11. Where it runs, and the build order
+
+- **Dev:** Krish's Mac (Apple Silicon, MPS) with a small Qwen (0.5B). All the code is written and tested here at no cost.
+- **Demo:** a 7B-class Qwen instruct model on a rented GPU. About 24–48 GB is enough for forward passes. **Nothing gets rented without Krish's go.**
+- **Not built here:** the benchmark runner. §8's fix-loop confirmation and the whole Bilt A/B depend on it, so it needs its own owner.
+
+| Step | Work | Go/no-go |
+|---|---|---|
+| 1 | Snapshot: `capture_page` on one plans page + a text-block extractor → frozen JSON | The JSON has elements, text blocks, sections and bounding boxes |
+| 2 | Scorer (0.5B, Mac): prompt, forced `click(`, option odds, `valid_mass`, margin | **G1:** ranked options print, `valid_mass` > 0.8 |
+| 3 | Shuffle gate | **G2:** the choice follows content |
+| 4 | Removal map (2 baselines, shuffle-averaged) + per-section sums + cool PNG | **G3:** the map is non-trivial (some elements' Δ is far above the rest) |
+| 5 | Switch to 7B on the GPU and screen tasks for a near-tie | **G4:** a flip that holds in ≥4/5 shuffles while the control doesn't flip. If there's no flip, report the margin move |
+| 6 | Claude/GPT transfer on the top-5 edits | Agreement count |
+| 7 | JSON + PNG into the app's agent view, side by side with Foveacast | Demo footage recorded |
+| 8 (optional) | Gradient × input + rank correlation; Bilt Qwen tool-choice figure | Only if 1–7 are done |
+
+## 12. Differences from `docs/workflows/agent-brain.md` (for approval)
+
+| Playbook | This spec | Why |
+|---|---|---|
+| Decision read at one digit of `el_N` | Single-token IDs and one forced-prefix pass, or whole-action scoring | `el_1` is a prefix of `el_12`, so the digit doesn't identify the choice |
+| Reasoning allowed before the action | Action-first | Otherwise the attribution lands on the model's own reasoning |
+| Unsigned \|grad×input\|, normalized | Signed **removal** Δmargin per element | Real units, direction kept, and it *is* the removal test |
+| Attention rollout as a cross-check | Dropped | Not a valid measure of influence in decoder models |
+| Example deletes the clicked element itself ("causal") | Neutralize text, keep the option list; report own-label and context separately | Deleting the chosen option only proves it can't be clicked |
+| Entropy over top vocabulary tokens | Margin over valid options plus `valid_mass` | IDs span tokens; entropy grows with irrelevant options |
+| No label/position control | Shuffle gate before any explanation | Small models follow ID and position priors |
+| 30-step trajectories with `generate()` | One frozen decision first; runs later | Ships a demo in hours, not days |
+
+## 13. Open questions
+1. Approve this spec as the replacement for the playbook's method (Krish + Arnav, on issue #1).
+2. Who owns the benchmark runner?
+3. A GPU for the 7B run: which provider, and what budget?
+4. Arnav: may the brain add a cool-palette function next to `heatmap.py`, or should it live in `brain/`?
