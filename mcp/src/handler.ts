@@ -7,8 +7,11 @@ import { agentsMd } from "./agents-md.ts";
 import { createWhop, type Whop } from "./whop.ts";
 import { createResolver, parseStoreRef, StoreNotFound, type Resolver } from "./resolve.ts";
 import { runIdFrom, type LogSink } from "./log.ts";
+import { biltFromEnv, LINK_SEGMENT, type BiltStoreCheckout } from "./bilt-store-checkout.ts";
 
 const PATH = /^\/mcp\/([^/]{1,100})(\/agents\.md|\/llms\.txt)?\/?$/;
+// /mcp/<store>/bilt-checkout/<token>: a pay-with-Bilt link (bilt-store-checkout.ts).
+const BILT_LINK = new RegExp(`^/mcp/([^/]{1,100})/${LINK_SEGMENT}/([A-Za-z0-9_-]{1,2048})/?$`);
 const USAGE = "Use /mcp/<whop-route> (whop.com/<route>), /mcp/<sub>.whop.site, or /mcp/biz_<company-id>.";
 
 // One client and resolver per process, so their caches are shared by every request a warm instance serves.
@@ -23,10 +26,14 @@ function resolverFor(whop: Whop) {
 export interface HandleOptions {
   /** Where per-call log lines go; default `MCPLOG {json}` on stdout (the Netlify function log). */
   log?: LogSink;
+  /** Pay with Bilt; default from the environment (BILT_CHECKOUT_*). */
+  bilt?: BiltStoreCheckout;
 }
 
-export async function handle(req: Request, whop: Whop = sharedWhop, { log }: HandleOptions = {}): Promise<Response> {
+export async function handle(req: Request, whop: Whop = sharedWhop, { log, bilt = biltFromEnv() }: HandleOptions = {}): Promise<Response> {
   const url = new URL(req.url);
+  const link = BILT_LINK.exec(url.pathname);
+  if (link) return bilt.handleLink(req, decodeURIComponent(link[1]), link[2]);
   const m = PATH.exec(url.pathname);
   const ref = m && parseStoreRef(m[1]);
   if (!m || !ref) return new Response(`Not found. ${USAGE}`, { status: 404 });
@@ -45,7 +52,7 @@ export async function handle(req: Request, whop: Whop = sharedWhop, { log }: Han
   }
 
   // Stateless: a fresh server and transport per request, so it runs in serverless functions.
-  const server = createStoreServer(ref, whop, { resolver, base, runId: runIdFrom(req, url), log });
+  const server = createStoreServer(ref, whop, { resolver, base, runId: runIdFrom(req, url), log, bilt });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);

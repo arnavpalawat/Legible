@@ -24,6 +24,7 @@ export interface Variant {
   id: string; title: string | null; description: string | null; formatted_price: string;
   billing_type: string; billing_period: number | null; trial_period_days: number | null;
   expiration_days: number | null; purchase_url: string; visibility: string;
+  initial_price_due?: (Money & { decimals?: number }) | null; // what the first payment charges, e.g. {usd, "19.00"}
   account: { id: string } | null; product: { id: string; title: string } | null;
 }
 
