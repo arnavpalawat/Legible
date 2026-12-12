@@ -70,38 +70,20 @@ def _get_atlas():
 
 
 
-async def _capture(url: str, out_dir: Path):
-    """Run Layer 1 capture."""
-    from playwright.async_api import async_playwright
-    from human.capture.crops import capture_screenshot, generate_section_crops
-    from human.capture.elements import extract_interactive_elements
-    from human.capture.sections import extract_sections
-    from human.capture.scroll import smooth_scroll
-
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=True)
-        page = await browser.new_page(viewport={"width": 1280, "height": 800})
-        await page.goto(url, wait_until="networkidle", timeout=60_000)
-
-        sections = await extract_sections(page)
-        elements = await extract_interactive_elements(page, sections)
-
-        # Scroll recording
-        scroll_log, video_path, _sticky_header_px = await smooth_scroll(page, out_dir)
-
-        # Screenshot (scroll back to top)
-        await page.evaluate("window.scrollTo(0, 0)")
-        await page.wait_for_timeout(300)
-        ss_path = await capture_screenshot(page, out_dir)
-
-        await browser.close()
-
-    crops = generate_section_crops(ss_path, sections, out_dir / "crops")
-    return ss_path, sections, elements, crops, scroll_log
+def _extract_store_id(url: str) -> str | None:
+    """Extract the Whop store route from a whop.com URL."""
+    import re
+    m = re.match(r"https?://(?:www\.)?whop\.com/([^/?#]+)", url)
+    if m and m.group(1) not in ("checkout", "hub", "apps", "settings"):
+        return m.group(1)
+    return None
 
 
 def _run_capture(url: str, out_dir: Path):
-    return asyncio.run(_capture(url, out_dir))
+    """Run the full Layer 1 pipeline via capture_page(), with Whop enrichment."""
+    from human.capture.pipeline import capture_page
+    store_id = _extract_store_id(url)
+    return asyncio.run(capture_page(url, out_dir, store_id=store_id))
 
 
 def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path,
@@ -296,9 +278,16 @@ if analyze and url:
     # =====================================================================
     with st.status("Layer 1: Capturing page...", expanded=True) as status:
         st.write(f"Navigating to `{url}`")
-        ss_path, sections, elements, crops, scroll_log = _run_capture(url, work_dir)
+        capture_result = _run_capture(url, work_dir)
+        ss_path = capture_result.screenshot_path
+        sections = capture_result.sections
+        elements = capture_result.elements
+        crops = capture_result.crops
+        scroll_log = capture_result.scroll_log
+        whop_matched = sum(1 for e in elements if e.source == "whop_funnel")
+        whop_info = f", {whop_matched} Whop-matched" if whop_matched else ""
         status.update(
-            label=f"Layer 1 complete — {len(sections)} sections, {len(elements)} elements",
+            label=f"Layer 1 complete — {len(sections)} sections, {len(elements)} elements{whop_info}",
             state="complete",
         )
 
@@ -379,17 +368,6 @@ if analyze and url:
             gpu_available = _torch.cuda.is_available()
         except ImportError:
             gpu_available = False
-
-        from human.capture.models import CaptureResult
-        capture_result = CaptureResult(
-            url=url,
-            screenshot_path=ss_path,
-            video_path=None,
-            scroll_log=scroll_log,
-            sections=sections,
-            elements=elements,
-            crops=crops,
-        )
 
         scan_result = build_scan_result(
             capture=capture_result,
@@ -722,6 +700,8 @@ if analyze and url:
                     "Text": e.text[:60] or "(empty)",
                     "Section": e.section_idx if e.section_idx is not None else "—",
                     "Source": e.source,
+                    "Whop Price": e.whop_price or "—",
+                    "Whop Product": e.whop_product_id or "—",
                 }
                 for e in elements[:20]
             ]
