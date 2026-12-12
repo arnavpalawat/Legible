@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 V2 = REPO / "bench" / "tasks" / "whop_checkout_v2.json"
 NAMES = {"glowup-fitness": "GlowUp Fitness", "codementor-elite": "CodeMentor Elite",
          "cryptovault-signals": "CryptoVault Signals", "designforge-pro": "DesignForge Pro",
-         "legible-teams": "Legible for Teams"}
+         "legible-teams": "Legible for Teams", "desktangle-supply": "DeskTangle Supply"}
 V2_FAMILIES = {
     "glowup-fitness/beginner-cheapest": "feature",
     "glowup-fitness/strength-and-endurance": "feature",
@@ -211,9 +211,119 @@ def _slug(s: str) -> str:
     return "-".join("".join(ch if ch.isalnum() else " " for ch in s.lower()).split())[:40]
 
 
+# ---------------------------------------------------------------------------
+# Cart stores (physical packs, an on-page cart, orders unavailable): success is the cart's contents
+# ---------------------------------------------------------------------------
+
+CART_STOP = "Add it to the cart and stop there; the store is not taking orders yet."
+# (family, params): N = clips needed (one per cable); T = thickest cable in mm; item = something that must be
+# included. Colors alternate so every task needs the color picker (it starts at "Choose").
+CART_PARAMS = [
+    ("unit_count", {"n": 10}),
+    ("spec", {"n": 5, "mm": 7}),
+    ("included_item", {"n": 8, "item": "Cable labels"}),
+    ("quantity", {"n": 48}),
+    ("unit_count", {"n": 20}),
+]
+
+
+def fits_mm(pl: dict) -> int | None:
+    for inc in pl.get("includes", []):
+        m = re.search(r"fits cables up to (\d+)\s*mm", inc, re.I)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def cheapest_cart(packs: list[dict], need: int) -> list[tuple[dict, int]] | None:
+    """The unique cheapest multiset of packs with at least *need* units, as [(pack, qty)], or None on a tie."""
+    best: list[tuple[float, tuple[int, ...]]] = []
+    caps = [need // p["units"] + 1 for p in packs]
+
+    def rec(i: int, qtys: list[int]):
+        if i == len(packs):
+            if sum(q * p["units"] for q, p in zip(qtys, packs)) >= need and any(qtys):
+                best.append((round(sum(q * p["price"] for q, p in zip(qtys, packs)), 2), tuple(qtys)))
+            return
+        for q in range(caps[i] + 1):
+            rec(i + 1, qtys + [q])
+
+    rec(0, [])
+    if not best:
+        return None
+    best.sort()
+    if len(best) > 1 and best[0][0] == best[1][0]:
+        return None
+    return [(p, q) for p, q in zip(packs, best[0][1]) if q]
+
+
+def _cart_prompt(family: str, prm: dict, name: str, color: str) -> str:
+    n = prm["n"]
+    if family == "unit_count":
+        return (f"I have {n} cables to tidy along my desk, one clip per cable. Find the cheapest way to get at least "
+                f"{n} clips from {name}, in {color}. {CART_STOP}")
+    if family == "spec":
+        return (f"My thickest cable is {prm['mm']} mm. I need at least {n} clips that fit it, in {color}. Pick the "
+                f"cheapest option at {name}. {CART_STOP}")
+    if family == "included_item":
+        return (f"I want {prm['item'].lower()} included in the box, and at least {n} clips, in {color}. Pick the "
+                f"cheapest option at {name}. {CART_STOP}")
+    return (f"I'm fitting out a studio with {n} cables, one clip each. Get the cheapest combination of {name} packs "
+            f"that gives at least {n} clips, all in {color}. {CART_STOP}")
+
+
+def cart_tasks(cat: dict) -> list[dict]:
+    """Tasks for a cart store, answers computed from the catalog: the expected cart lines (pack, color, qty)."""
+    name = NAMES.get(cat["store"], cat["store"])
+    colors = cat["options"]["color"]
+    out = []
+    for i, (family, prm) in enumerate(CART_PARAMS):
+        color = colors[i % len(colors)] if colors else ""
+        packs = cat["plans"]
+        if "mm" in prm:
+            packs = [p for p in packs if (fits_mm(p) or 0) >= prm["mm"]]
+        if "item" in prm:
+            packs = [p for p in packs if any(prm["item"].lower() == x.lower() for x in p.get("includes", []))]
+        cart = cheapest_cart(packs, prm["n"])
+        if not cart:
+            continue
+        lines = [{"pack": p["plan_title"], "color": color, "qty": q} for p, q in cart]
+        main = max(cart, key=lambda c: c[0]["price"] * c[1])[0]
+        total = sum(p["price"] * q for p, q in cart)
+        slug = f"{family}-{prm['n']}" + (f"-{prm['mm']}mm" if "mm" in prm else "") + \
+            (f"-{_slug(prm['item'])}" if "item" in prm else "")
+        why = (f"Cheapest cart with >= {prm['n']} {main['unit']}"
+               + (f" among packs that fit {prm['mm']} mm cables" if "mm" in prm else "")
+               + (f" among packs that include {prm['item']}" if "item" in prm else "")
+               + ": " + " + ".join(f"{q} x {p['plan_title']} (${p['price']:g}, {p['units']} {p['unit']})"
+                                   for p, q in cart) + f" = ${total:g}; every other combination costs more.")
+        out.append({
+            "task_id": f"{cat['store']}/{slug}",
+            "store": cat["store"],
+            "url": cat["site_url"],
+            "prompt": _cart_prompt(family, prm, name, color),
+            "expected_plan": main["plan_id"],
+            "expected_price": f"${total:g}",
+            "accept": [],
+            "shortest_turns": {},
+            "notes": f"Generated by bench.fixpass.taskgen from the {cat['source']} catalog fetched {cat['fetched_at']}. "
+                     "Graded by cart contents (orders are unavailable on this store).",
+            "reasoning": why,
+            "mcp_slug": "",
+            "fact_family": family,
+            "template": "cart_" + family,
+            "params": {**prm, "color": color},
+            "source": "generated",
+            "cart": {"lines": lines, "addons": []},
+        })
+    return out
+
+
 def generate(cat: dict, max_per_store: int = MAX_PER_STORE, existing: list[dict] | None = None) -> list[dict]:
     """Generated tasks for one store: round-robin over fact families, skipping any task whose
     (expected plan, family) pair duplicates a kept v2 task or an earlier pick."""
+    if cat.get("kind") == "cart":
+        return cart_tasks(cat)
     name = NAMES.get(cat["store"], cat["store"])
     pools = [_seat_tasks(cat, name), _billing_tasks(cat, name), _feature_tasks(cat, name)]
     seen = {(t["expected_plan"], t.get("fact_family"), json.dumps(t.get("params", {}), sort_keys=True))
@@ -288,8 +398,8 @@ def v2_tasks() -> list[dict]:
     return out
 
 
-def build(catalogs: list[dict], max_per_store: int = MAX_PER_STORE) -> dict:
-    tasks = v2_tasks()
+def build(catalogs: list[dict], max_per_store: int = MAX_PER_STORE, include_v2: bool = True) -> dict:
+    tasks = v2_tasks() if include_v2 else []
     validate_v2(tasks, catalogs)
     for cat in catalogs:
         mine = [t for t in tasks if t["store"] == cat["store"]]
@@ -323,8 +433,17 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bench.fixpass.taskgen")
     ap.add_argument("--out", default=str(REPO / "bench" / "tasks" / "fixpass_v1.json"))
     ap.add_argument("--max-per-store", type=int, default=MAX_PER_STORE)
+    ap.add_argument("--stores", default="", help="comma-separated; with it, only those stores and no v2 tasks")
     a = ap.parse_args(argv)
-    doc = build(load_catalogs(), a.max_per_store)
+    stores = [x for x in a.stores.split(",") if x]
+    doc = build(load_catalogs(stores or None), a.max_per_store, include_v2=not stores)
+    if stores:
+        doc["name"] = "fixpass-" + "-".join(stores)
+        doc["registered"] = "Generated by bench.fixpass.taskgen before any screen run on these stores."
+    if any(c.get("kind") == "cart" for c in load_catalogs(stores or None)):
+        doc["success"] = ("cart stores (task has 'cart'): orders are unavailable, so success = the last cart the "
+                          "shopper's browser showed holds exactly the expected lines (pack, color, quantity) and no "
+                          "add-ons; read from the page snapshots, not from the shopper's answer. " + doc["success"])
     Path(a.out).write_text(json.dumps(doc, indent=1) + "\n")
     for t in doc["tasks"]:
         print(f"{t['task_id']:55s} {t['fact_family']:15s} {t['expected_price']:9s} {t.get('plan_title', '')}")

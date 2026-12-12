@@ -90,3 +90,43 @@ def test_build_keeps_v2_and_no_duplicate_questions():
     assert all(t.get("fact_family") for t in doc["tasks"])
     # the v2 team-seats-year question is not regenerated
     assert "designforge-pro/seats_period-3-seats-12mo" not in ids
+
+
+# --- cart stores (DeskTangle Supply) -------------------------------------------------------------------------
+
+BUNDLE = ("var c=[{name:`Clip Set`,price:14,clips:6,img:`/img/a.png`,blurb:`Starter.`,inc:[`6 magnetic clips`,"
+          "`Fits cables up to 6 mm`],spec:`Kraft box · 6 clips · Graphite or Sand`},"
+          "{name:`Desk Kit`,price:24,clips:12,img:`/img/b.png`,blurb:`Full desk.`,inc:[`12 magnetic clips`,"
+          "`Fits cables up to 8 mm`,`Placement card`],spec:`Kraft box · 12 clips · Graphite or Sand`},"
+          "{name:`Studio Kit`,price:39,clips:24,img:`/img/c.png`,blurb:`Studio.`,inc:[`24 magnetic clips`,"
+          "`Fits cables up to 10 mm`,`Cable labels`],spec:`Kraft box · 24 clips · Graphite or Sand`}],"
+          "l=[`Graphite`,`Sand`];x=[` Add tie straps (10-pack) +`,v(5)]")
+
+
+def test_cart_catalog_from_bundle():
+    cat = C.from_cart_page("dt", "https://dt.whop.site/", files={"assets/r.js": BUNDLE,
+                                                                 "index.html": "<title>DT | x</title>"})
+    assert [(p["plan_title"], p["price"], p["units"]) for p in cat["plans"]] == \
+        [("Clip Set", 14, 6), ("Desk Kit", 24, 12), ("Studio Kit", 39, 24)]
+    assert cat["options"]["color"] == ["Graphite", "Sand"] and cat["addons"][0]["price"] == 5
+    assert G.fits_mm(cat["plans"][1]) == 8
+
+
+def test_cheapest_cart_is_exhaustive_and_refuses_ties():
+    cat = C.from_cart_page("dt", "https://dt.whop.site/", files={"assets/r.js": BUNDLE})
+    packs = cat["plans"]
+    name = lambda cart: [(p["plan_title"], q) for p, q in cart]  # noqa: E731
+    assert name(G.cheapest_cart(packs, 10)) == [("Desk Kit", 1)]          # 24 < 2 x Clip Set 28
+    assert name(G.cheapest_cart(packs, 16)) == [("Clip Set", 1), ("Desk Kit", 1)]  # 38 < Studio 39
+    assert name(G.cheapest_cart(packs, 48)) == [("Studio Kit", 2)]
+    tie = [dict(packs[0], price=12.0), dict(packs[1])]                     # 2 x 12 = 24 = Desk Kit
+    assert G.cheapest_cart(tie, 12) is None
+
+
+def test_cart_tasks_have_computed_carts():
+    cat = C.from_cart_page("dt", "https://dt.whop.site/", files={"assets/r.js": BUNDLE})
+    tasks = _by_id(G.cart_tasks(cat))
+    assert tasks["dt/spec-5-7mm"]["cart"]["lines"] == [{"pack": "Desk Kit", "color": "Sand", "qty": 1}]
+    assert tasks["dt/included_item-8-cable-labels"]["cart"]["lines"][0]["pack"] == "Studio Kit"
+    assert tasks["dt/quantity-48"]["cart"]["lines"] == [{"pack": "Studio Kit", "color": "Sand", "qty": 2}]
+    assert all(t["accept"] == [] and "plan_title" not in t for t in tasks.values())

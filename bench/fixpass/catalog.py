@@ -6,7 +6,7 @@ cards on the page (``source: "page_cards"``). Tasks, their answers and the
 fix checks ("no new facts") all read from this one JSON shape:
 
     {"store": "designforge-pro",            # the <slug>.whop.site subdomain, or our own store's key
-     "source": "whop_api" | "page_cards",
+     "source": "whop_api" | "page_cards" | "page_bundle",
      "company_id": "biz_...", "company_route": "designforge-pro-2627",
      "site_url": "https://designforge-pro.whop.site/",   # where the browser shopper starts
      "fetched_at": "2026-12-12T20:00:00Z",
@@ -17,6 +17,11 @@ fix checks ("no new facts") all read from this one JSON shape:
                 "trial_days": 0, "visibility": "visible",
                 "checkout_url": "https://whop.com/checkout/plan_...",
                 "product_url": "https://whop.com/<company_route>/<product_route>"}]}
+
+Cart stores (CART_STORES: physical goods with an on-page cart and no Whop checkout) are read from the
+page's own JS bundle (``source: "page_bundle"``, ``kind: "cart"``): each pack is a "plan" with
+``billing: "one_time"``, ``unit``/``units`` (e.g. 12 clips), ``includes``, and the catalog gains ``options``
+(colors) and ``addons`` (cart extras such as tie straps). Those are graded by cart contents (runner.py).
 
 stdlib only. Read-only: nothing here writes to Whop.
 """
@@ -39,6 +44,11 @@ TEST_STORES = {
     "codementor-elite": "codementor-elite",
     "cryptovault-signals": "cryptovault-signals-99f7",
     "designforge-pro": "designforge-pro-2627",
+}
+
+# Physical-goods stores with an on-page cart (orders unavailable): whop.site slug -> page URL. Read-only.
+CART_STORES = {
+    "desktangle-supply": "https://desktangle-supply.whop.site/",
 }
 
 _WORD_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
@@ -94,6 +104,47 @@ def from_whop(store: str, company_route: str, site_url: str = "", api_key: str |
 # ---------------------------------------------------------------------------
 # Facts derived from catalog text, in code (tasks and checks use these)
 # ---------------------------------------------------------------------------
+
+_JS_OBJ = re.compile(r"\{name:`(?P<name>[^`]+)`,price:(?P<price>[\d.]+),(?P<unit>[a-z]+):(?P<units>\d+),"
+                     r"img:`[^`]*`,blurb:`(?P<blurb>[^`]*)`,inc:\[(?P<inc>[^\]]*)\],spec:`(?P<spec>[^`]*)`\}")
+_JS_OPTS = re.compile(r"\b[a-z]=\[((?:`[A-Z][a-z]+`,?)+)\]")
+_JS_ADDON = re.compile(r"` Add (?P<title>[^`+]+?) \+`,[a-z]\((?P<price>[\d.]+)\)")
+
+
+def from_cart_page(store: str, site_url: str, files: dict[str, str] | None = None) -> dict:
+    """Catalog of a cart store from the pack data in its own JS bundle (the page renders from that array).
+    *files* ({path: text}) skips the network (tests)."""
+    if files is None:
+        from bench import static_site  # noqa: PLC0415
+        files = {k: v.decode("utf-8", "replace") for k, v in static_site.mirror(site_url).items()
+                 if Path(k).suffix in (".js", ".html")}
+    packs, colors, addons = [], [], []
+    for _, text in sorted(files.items()):
+        first = _JS_OBJ.search(text)
+        packs += [m.groupdict() for m in _JS_OBJ.finditer(text)]
+        if first and not colors:
+            m = _JS_OPTS.search(text, first.start())
+            colors = re.findall(r"`([^`]+)`", m.group(1)) if m else []
+        addons += [{"title": m["title"].strip(), "price": float(m["price"])} for m in _JS_ADDON.finditer(text)]
+    if not packs:
+        raise ValueError(f"{site_url}: no pack data found in the page bundle")
+    title = re.search(r"<title>([^<|]*)", files.get("index.html", ""))
+    product = {"id": f"{store}:packs", "title": title.group(1).strip() if title else store, "route": "",
+               "headline": "", "description": ""}
+    plans = []
+    for pk in packs:
+        inc = re.findall(r"`([^`]+)`", pk["inc"])
+        plans.append({"plan_id": f"pack:{pk['name']}", "product_id": product["id"],
+                      "product_title": product["title"], "plan_title": pk["name"],
+                      "description": " ".join([pk["blurb"], pk["spec"] + "."] + [i + "." for i in inc]),
+                      "includes": inc, "spec": pk["spec"], "price": float(pk["price"]), "currency": "usd",
+                      "billing": "one_time", "billing_period_days": None, "trial_days": 0, "visibility": "visible",
+                      "unit": pk["unit"], "units": int(pk["units"]), "checkout_url": "", "product_url": site_url})
+    return {"store": store, "source": "page_bundle", "kind": "cart", "company_id": "", "company_route": "",
+            "site_url": site_url, "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "products": [product], "plans": plans, "options": {"color": colors, "quantity": [1, 20]},
+            "addons": addons}
+
 
 def plan_text(cat: dict, plan: dict) -> str:
     """Everything the catalog says about a plan: product title/headline/description + plan title/description."""
@@ -184,6 +235,8 @@ def main() -> int:
     for store, route in TEST_STORES.items():
         p = save(from_whop(store, route))
         print(p)
+    for store, url in CART_STORES.items():
+        print(save(from_cart_page(store, url)))
     return 0
 
 
