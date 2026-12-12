@@ -1,0 +1,10 @@
+[  17.5s] Layer 1: 9 sections, 25 elements, 9 crops, 198 scroll entries, whop_store=no
+[  26.1s] Layer 2: 9 sections scored
+[  26.3s] atlas hcp_mmp1: composite vertices {'attention': 1659, 'engagement': 2411, 'reward': 1064, 'decision': 1401}
+[  26.3s] Layer 3: calling tribe_predict on GPU
+[ 152.4s] TRIBE real: (12, 20484)
+[ 152.4s] Layer 3: real_tribe=True
+[ 152.4s] Layer 4: 9 sections with scroll data
+[ 152.4s] Layer 5: human_score=33.4
+[ 152.5s] Layer 6: scan_result.json written
+[ 152.5s] findings: 5

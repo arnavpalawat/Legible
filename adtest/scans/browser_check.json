@@ -1,0 +1,399 @@
+{
+  "build": "8079dd199c7a96e3",
+  "visits": [
+    {
+      "path": "/",
+      "variant": "a",
+      "forced": false,
+      "gpc": false,
+      "notice": "Design study: this page records scroll and clicks under a random ID. No name, email or IP address is stored. Details",
+      "anchors": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "hero_button": {
+        "text": "Shop kits",
+        "y": 619.75,
+        "h": 18
+      },
+      "drawer_open": true,
+      "checkout_says_no_payment": true,
+      "checkout_url": "http://127.0.0.1:8765/checkout",
+      "console": [],
+      "third_party_requests": [],
+      "records": [
+        {
+          "active_ms": 5000,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3000,
+            1499,
+            1500,
+            0,
+            0,
+            0
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 0,
+          "cta": [],
+          "cta_band": -1,
+          "cta_first_ms": -1,
+          "doc_h": 2774,
+          "final": false,
+          "forced": false,
+          "iat": 1797112366,
+          "ip_loads_10min": 0,
+          "max_y": 2120,
+          "pv": "92a5a7a1c79b5276",
+          "received": "2026-12-12T21:52:51Z",
+          "seq": 1,
+          "t_ms": 5002,
+          "v": 1,
+          "variant": "a",
+          "vh": 800,
+          "vid": "b35834903a5282e9dfbfbf77ac37c303",
+          "vw": 1280
+        },
+        {
+          "active_ms": 9334,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3000,
+            1499,
+            2084,
+            4251,
+            3750,
+            3250
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 0,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 2774,
+          "final": false,
+          "forced": false,
+          "iat": 1797112366,
+          "ip_loads_10min": 0,
+          "max_y": 2774,
+          "pv": "92a5a7a1c79b5276",
+          "received": "2026-12-12T21:52:55Z",
+          "seq": 2,
+          "t_ms": 9335,
+          "v": 1,
+          "variant": "a",
+          "vh": 800,
+          "vid": "b35834903a5282e9dfbfbf77ac37c303",
+          "vw": 1280
+        },
+        {
+          "active_ms": 9982,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3000,
+            1499,
+            2732,
+            4251,
+            3750,
+            3250
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 1,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 2775,
+          "final": false,
+          "forced": false,
+          "iat": 1797112366,
+          "ip_loads_10min": 0,
+          "max_y": 2774,
+          "pv": "92a5a7a1c79b5276",
+          "received": "2026-12-12T21:52:56Z",
+          "seq": 3,
+          "t_ms": 9983,
+          "v": 1,
+          "variant": "a",
+          "vh": 800,
+          "vid": "b35834903a5282e9dfbfbf77ac37c303",
+          "vw": 1280
+        },
+        {
+          "active_ms": 11211,
+          "anchors_found": 32,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3000,
+            1499,
+            2732,
+            4251,
+            3750,
+            4479
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 1,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 800,
+          "final": true,
+          "forced": false,
+          "iat": 1797112366,
+          "ip_loads_10min": 0,
+          "max_y": 2774,
+          "pv": "92a5a7a1c79b5276",
+          "received": "2026-12-12T21:52:57Z",
+          "seq": 6,
+          "t_ms": 11212,
+          "v": 1,
+          "variant": "a",
+          "vh": 800,
+          "vid": "b35834903a5282e9dfbfbf77ac37c303",
+          "vw": 1280
+        }
+      ]
+    },
+    {
+      "path": "/?v=b",
+      "variant": "b",
+      "forced": true,
+      "gpc": false,
+      "notice": "Design study: this page records scroll and clicks under a random ID. No name, email or IP address is stored. Details",
+      "anchors": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "hero_button": {
+        "text": "Shop clip kits \u00b7 from $14",
+        "y": 606.5,
+        "h": 44.5
+      },
+      "drawer_open": true,
+      "checkout_says_no_payment": true,
+      "checkout_url": "http://127.0.0.1:8765/checkout",
+      "console": [],
+      "third_party_requests": [],
+      "records": [
+        {
+          "active_ms": 5001,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3001,
+            1501,
+            1500,
+            0,
+            0,
+            0
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 0,
+          "cta": [],
+          "cta_band": -1,
+          "cta_first_ms": -1,
+          "doc_h": 2774,
+          "final": false,
+          "forced": true,
+          "iat": 1797112379,
+          "ip_loads_10min": 1,
+          "max_y": 2120,
+          "pv": "3fe43f546e091125",
+          "received": "2026-12-12T21:53:04Z",
+          "seq": 1,
+          "t_ms": 5001,
+          "v": 1,
+          "variant": "b",
+          "vh": 800,
+          "vid": "411d1d08c1d4851e1bc5c8e876ff8d32",
+          "vw": 1280
+        },
+        {
+          "active_ms": 9336,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3001,
+            1501,
+            2085,
+            4251,
+            3750,
+            3251
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 0,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 2774,
+          "final": false,
+          "forced": true,
+          "iat": 1797112379,
+          "ip_loads_10min": 1,
+          "max_y": 2774,
+          "pv": "3fe43f546e091125",
+          "received": "2026-12-12T21:53:08Z",
+          "seq": 2,
+          "t_ms": 9336,
+          "v": 1,
+          "variant": "b",
+          "vh": 800,
+          "vid": "411d1d08c1d4851e1bc5c8e876ff8d32",
+          "vw": 1280
+        },
+        {
+          "active_ms": 9982,
+          "anchors_found": 63,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3001,
+            1501,
+            2731,
+            4251,
+            3750,
+            3251
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 1,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 2775,
+          "final": false,
+          "forced": true,
+          "iat": 1797112379,
+          "ip_loads_10min": 1,
+          "max_y": 2774,
+          "pv": "3fe43f546e091125",
+          "received": "2026-12-12T21:53:09Z",
+          "seq": 3,
+          "t_ms": 9982,
+          "v": 1,
+          "variant": "b",
+          "vh": 800,
+          "vid": "411d1d08c1d4851e1bc5c8e876ff8d32",
+          "vw": 1280
+        },
+        {
+          "active_ms": 11212,
+          "anchors_found": 32,
+          "aux": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "band_ms": [
+            3001,
+            1501,
+            2731,
+            4251,
+            3750,
+            4481
+          ],
+          "build": "8079dd199c7a96e3",
+          "checkout": 1,
+          "cta": [
+            1
+          ],
+          "cta_band": 2,
+          "cta_first_ms": 9335,
+          "doc_h": 800,
+          "final": true,
+          "forced": true,
+          "iat": 1797112379,
+          "ip_loads_10min": 1,
+          "max_y": 2774,
+          "pv": "3fe43f546e091125",
+          "received": "2026-12-12T21:53:10Z",
+          "seq": 5,
+          "t_ms": 11212,
+          "v": 1,
+          "variant": "b",
+          "vh": 800,
+          "vid": "411d1d08c1d4851e1bc5c8e876ff8d32",
+          "vw": 1280
+        }
+      ]
+    },
+    {
+      "path": "/?v=a",
+      "variant": "a",
+      "forced": true,
+      "gpc": true,
+      "notice": "Design study page. Your browser asked not to be measured, so nothing is recorded. Details",
+      "anchors": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "hero_button": {
+        "text": "Shop kits",
+        "y": 619.75,
+        "h": 18
+      },
+      "console": [],
+      "third_party_requests": [],
+      "records": []
+    }
+  ],
+  "all_records": 8
+}
