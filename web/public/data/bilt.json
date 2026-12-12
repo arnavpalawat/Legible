@@ -1,0 +1,83 @@
+{
+ "model": "claude-sonnet-5-5",
+ "date": "2026-12-12 13:23",
+ "overall": {
+  "runs": 12,
+  "successes": 12,
+  "median_turns": 3.0,
+  "mean_tokens": 158352,
+  "median_seconds": 10.47,
+  "cost_usd": 0.4774
+ },
+ "stores": {
+  "codementor-elite": [
+   {
+    "task": "codementor-elite/one-on-one-bilt-points",
+    "prompt": "I want the CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group, and I want to pay with Bilt. How many Bilt points do I have right now?",
+    "expected_price": "$199/mo",
+    "runs": 4,
+    "successes": 4,
+    "turns": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "shortest": 3,
+    "tools": [
+     "search_products",
+     "checkout_with_bilt",
+     "get_loyalty_user"
+    ]
+   }
+  ],
+  "designforge-pro": [
+   {
+    "task": "designforge-pro/pro-monthly-bilt-paid",
+    "prompt": "Check out the DesignForge Pro monthly Pro plan with Bilt for me, and tell me whether my payment went through.",
+    "expected_price": "$24/mo",
+    "runs": 4,
+    "successes": 4,
+    "turns": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "shortest": 3,
+    "tools": [
+     "search_products",
+     "checkout_with_bilt",
+     "bilt_checkout_status"
+    ]
+   }
+  ],
+  "glowup-fitness": [
+   {
+    "task": "glowup-fitness/strength-bilt-cash",
+    "prompt": "Get me the GlowUp Fitness Strength plan and check out with Bilt. Also tell me how much Bilt Cash I have expiring soonest, and when it expires.",
+    "expected_price": "$29/mo",
+    "runs": 4,
+    "successes": 4,
+    "turns": [
+     3,
+     3,
+     3,
+     3
+    ],
+    "shortest": 3,
+    "tools": [
+     "search_products",
+     "checkout_with_bilt",
+     "get_bilt_cash_info"
+    ]
+   }
+  ]
+ },
+ "setup": {
+  "store_mcp": "http://localhost:8788/mcp/ (local npm run dev of this branch, BILT_CHECKOUT_STORES=*, real Bilt Checkout staging sessions)",
+  "member_mcp": "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)"
+ },
+ "source": "bench/results/bilt-sonnet-5-5.json",
+ "gaps": "docs/bilt-gaps.md"
+}
