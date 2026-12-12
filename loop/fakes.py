@@ -59,7 +59,7 @@ _FIXES = {
          [{"find": "Start your plan today.", "replace": "Start your plan today. Design files."}]),
         ([{"find": "Start your plan today.", "replace": "Start your plan today. Trial trial, 7 day."}],
          [{"find": "Start your plan today.", "replace": "Start your plan today. Shared files."}]),
-        ([{"find": "Start your plan today.", "replace": "Start your plan today. 7 day free trial."}],
+        ([{"find": "Start your plan today.", "replace": "Start your plan today. Solo: 7 day free trial."}],
          [{"find": "Start your plan today.", "replace": "Start your plan today. Shared design files."}]),
     ],
 }

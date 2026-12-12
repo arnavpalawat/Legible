@@ -1,0 +1,86 @@
+{
+ "store": "cryptovault-signals",
+ "source": "whop_api",
+ "company_id": "biz_KE4aDla9ydXmoe",
+ "company_route": "cryptovault-signals-99f7",
+ "site_url": "https://cryptovault-signals.whop.site/",
+ "fetched_at": "2026-12-12T20:11:16Z",
+ "products": [
+  {
+   "id": "prod_vxb1wXRY4lFwI",
+   "title": "Zeta Pro",
+   "route": "zeta-pro",
+   "headline": "",
+   "description": "Market watchlists, community access, chart context and signal discussions with selected research threads."
+  },
+  {
+   "id": "prod_0Dv8X85AYiXOP",
+   "title": "Delta Edge",
+   "route": "delta-edge-18",
+   "headline": "",
+   "description": "Chart context, market watchlists, signal discussions and community access with recurring research threads."
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "plan_zOWpaJJnfty0t",
+   "product_id": "prod_vxb1wXRY4lFwI",
+   "product_title": "Zeta Pro",
+   "plan_title": "",
+   "description": "",
+   "price": 99.9,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 365,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_zOWpaJJnfty0t",
+   "product_url": "https://whop.com/cryptovault-signals-99f7/zeta-pro"
+  },
+  {
+   "plan_id": "plan_9D2sS0Q3Xr6m0",
+   "product_id": "prod_vxb1wXRY4lFwI",
+   "product_title": "Zeta Pro",
+   "plan_title": "",
+   "description": "",
+   "price": 9.99,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+   "product_url": "https://whop.com/cryptovault-signals-99f7/zeta-pro"
+  },
+  {
+   "plan_id": "plan_JmRb3Si1Nrx5w",
+   "product_id": "prod_0Dv8X85AYiXOP",
+   "product_title": "Delta Edge",
+   "plan_title": "",
+   "description": "",
+   "price": 990.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 365,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_JmRb3Si1Nrx5w",
+   "product_url": "https://whop.com/cryptovault-signals-99f7/delta-edge-18"
+  },
+  {
+   "plan_id": "plan_B6be2vGXdfwzz",
+   "product_id": "prod_0Dv8X85AYiXOP",
+   "product_title": "Delta Edge",
+   "plan_title": "",
+   "description": "",
+   "price": 99.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_B6be2vGXdfwzz",
+   "product_url": "https://whop.com/cryptovault-signals-99f7/delta-edge-18"
+  }
+ ]
+}

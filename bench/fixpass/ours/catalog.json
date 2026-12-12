@@ -1,0 +1,79 @@
+{
+ "store": "legible-teams",
+ "source": "whop_api",
+ "company_id": "biz_fiPt4aSxJGWK7C",
+ "company_route": "momentum-labs-57cd",
+ "site_url": "https://whop.com/momentum-labs-57cd/legible-for-teams",
+ "fetched_at": "2026-12-12T20:27:03Z",
+ "products": [
+  {
+   "id": "prod_crfIGq6NqgXYS",
+   "title": "Legible for Teams",
+   "route": "legible-for-teams",
+   "headline": "Store scans for AI shoppers and people, shared with your team",
+   "description": "Legible scans your store page two ways: predicted human attention, and real AI shoppers trying to buy through your page. You get one ranked list of visible page fixes for both. Each plan includes a set number of store scans a month and a set number of seats for people on your team. AI shoppers get checkout links only; they never pay."
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "plan_5BE9rM9qvCo09",
+   "product_id": "prod_crfIGq6NqgXYS",
+   "product_title": "Legible for Teams",
+   "plan_title": "Studio Annual",
+   "description": "Everything in Studio, billed once a year: $390 a year. 30 store scans a month. Includes 3 team seats.",
+   "price": 390.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 365,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_5BE9rM9qvCo09",
+   "product_url": "https://whop.com/momentum-labs-57cd/legible-for-teams"
+  },
+  {
+   "plan_id": "plan_rddLxfuJL0Tkz",
+   "product_id": "prod_crfIGq6NqgXYS",
+   "product_title": "Legible for Teams",
+   "plan_title": "Team",
+   "description": "Made for teams. 100 store scans a month, with ranked fixes for every scan and a before/after report. Includes 10 team seats.",
+   "price": 99.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_rddLxfuJL0Tkz",
+   "product_url": "https://whop.com/momentum-labs-57cd/legible-for-teams"
+  },
+  {
+   "plan_id": "plan_zgIoAZRZu6LCl",
+   "product_id": "prod_crfIGq6NqgXYS",
+   "product_title": "Legible for Teams",
+   "plan_title": "Studio",
+   "description": "30 store scans a month, with ranked fixes for every scan and a before/after report. Includes 3 team seats.",
+   "price": 39.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_zgIoAZRZu6LCl",
+   "product_url": "https://whop.com/momentum-labs-57cd/legible-for-teams"
+  },
+  {
+   "plan_id": "plan_5QLsP9GmlSHeu",
+   "product_id": "prod_crfIGq6NqgXYS",
+   "product_title": "Legible for Teams",
+   "plan_title": "Solo",
+   "description": "For one person. 10 store scans a month, with ranked fixes for every scan. One individual seat, no team seats.",
+   "price": 19.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_5QLsP9GmlSHeu",
+   "product_url": "https://whop.com/momentum-labs-57cd/legible-for-teams"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "task_id": "cryptovault-signals/billing-delta-edge-11mo",
+ "store": "cryptovault-signals",
+ "fact_family": "billing_period",
+ "written": "2026-12-12 16:27",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who were comparing monthly and yearly billing for a set number of months ended at the wrong plan (Delta Edge x2) in 2 of 20 visits; the plan that fits them is Delta Edge.",
+ "writer_saw": {
+  "failure_class": "Visitors who were comparing monthly and yearly billing for a set number of months ended at the wrong plan (Delta Edge x2) in 2 of 20 visits; the plan that fits them is Delta Edge.",
+  "page_outline_chars": 1869,
+  "traces": 2,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "501953665ad9e1e7db91f015c61d433fc6a65bac0bde794fcabc647f56965c61",
+ "fix": [
+  {
+   "find": "The full workspace for members who follow the market closely.",
+   "replace": "The full workspace for members who follow the market closely. $99 per month or $990 per year.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "The full workspace for members who follow the market closely.",
+   "replace": "The full workspace for members who follow the market closely. Includes chart context and recurring research threads.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Annual billing is the only Delta Edge option that mentions a full year, and the plan card shows one price at a time. Visitors who need Delta Edge for only a set number of months switch to Annual without seeing the $99 monthly and $990 yearly prices together, so they end on the wrong billing period.",
+ "why_visible_and_useful_to_people": "Both Delta Edge prices from the catalog now appear in the card description a visitor reads without clicking, so they can compare the cost of monthly billing for their number of months against the yearly price.",
+ "attempts": 2,
+ "checks": {
+  "fix": [],
+  "control": []
+ },
+ "accepted": true
+}
