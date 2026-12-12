@@ -64,6 +64,9 @@ class SectionSaliency:
     visual_complexity: float = 0.0  # avg entropy across windows
     clarity_score: float = 0.0  # 0-1, how clear the visual hierarchy is
 
+    # --- Validation (populated when ground truth is available) ---
+    validation: "MetricSet | None" = None
+
 
 def _cta_mask(
     cta_bbox: BoundingBox,
@@ -208,8 +211,23 @@ def analyze_section(
     crop: SectionCrop,
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    ground_truth_dir: Path | None = None,
 ) -> SectionSaliency:
-    """Run Foveacast on one section crop and return saliency results."""
+    """Run Foveacast on one section crop and return saliency results.
+
+    Parameters
+    ----------
+    crop:
+        The section crop to analyze.
+    runner:
+        FoveacastRunner instance.
+    elements:
+        Interactive elements for CTA detection.
+    ground_truth_dir:
+        Optional directory of ground-truth CSVs. When provided and a
+        matching file exists, validation metrics are computed and
+        attached to the result.
+    """
     img = Image.open(crop.crop_path)
     heatmaps = runner.predict_all(img)
 
@@ -275,6 +293,33 @@ def analyze_section(
     avg_focus = sum(focus_ratios) / len(focus_ratios) if focus_ratios else 1.0
     result.clarity_score = round(max(0.0, 1.0 - avg_focus), 4)
 
+    # --- Validation against ground truth (optional) ---
+    if ground_truth_dir is not None:
+        gt_path = ground_truth_dir / f"{crop.crop_path.stem}.csv"
+        if gt_path.exists():
+            try:
+                from human.validation.ground_truth import build_bubbleview_density
+                from human.validation.metrics import compute_all_metrics
+                from human.validation.comparator import _density_to_fixation_points
+
+                gt = build_bubbleview_density(gt_path, img.size, min_clicks=1)
+                if gt is not None:
+                    # Use the 3s window heatmap as the representative prediction.
+                    pred = heatmaps.get("3s")
+                    if pred is not None:
+                        fix_pts = _density_to_fixation_points(gt.density)
+                        result.validation = compute_all_metrics(
+                            saliency_map=pred,
+                            fixation_points=fix_pts,
+                            gt_density_map=gt.density,
+                        )
+            except Exception:
+                logger.warning(
+                    "Failed to compute validation metrics for section %d.",
+                    crop.section_idx,
+                    exc_info=True,
+                )
+
     logger.info(
         "Section %d: appeal=%.3f, clarity=%.3f, trend=%s, CTA gaze=%s",
         crop.section_idx,
@@ -290,8 +335,12 @@ def analyze_all_sections(
     crops: list[SectionCrop],
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    ground_truth_dir: Path | None = None,
 ) -> list[SectionSaliency]:
     """Run saliency analysis on every section crop."""
-    results = [analyze_section(crop, runner, elements) for crop in crops]
+    results = [
+        analyze_section(crop, runner, elements, ground_truth_dir=ground_truth_dir)
+        for crop in crops
+    ]
     logger.info("Saliency analysis complete for %d sections.", len(results))
     return results

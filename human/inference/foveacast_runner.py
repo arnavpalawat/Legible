@@ -116,6 +116,25 @@ class FoveacastRunner:
         (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
         return heatmap[0, 0]  # (1, 1, H, W) → (H, W)
 
+    def predict_raw(
+        self,
+        image: Image.Image,
+        window: TimeWindow = "3s",
+    ) -> NDArray[np.float32]:
+        """Return the raw ONNX output without normalization.
+
+        This exposes the pre-normalized heatmap for metrics like sAUC
+        where thresholding on raw logits preserves full dynamic range.
+
+        Note: If the ONNX model itself produces [0, 1] outputs, this
+        may be identical to predict().  Verify empirically by inspecting
+        output ranges.
+        """
+        sess = self._get_session(window)
+        x = self._preprocess(image)
+        (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
+        return heatmap[0, 0]  # raw values, not min-max scaled
+
     def predict_all(
         self,
         image: Image.Image,
