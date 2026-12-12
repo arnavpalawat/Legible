@@ -63,7 +63,7 @@ class PageInputs:
     @property
     def url(self) -> str:
         for src in (self.agent, self.human):
-            if src and src.get("meta", {}).get("url"):
+            if src and (src.get("meta") or {}).get("url"):
                 return src["meta"]["url"]
         return (self.suggestions or {}).get("page_url", "")
 
@@ -110,8 +110,8 @@ def load_page(folder: str | Path | None = None, *, human: str | None = None, age
     if not (shot and shot.exists()):
         shot = next((p for p in (
             d / "screenshot.png" if d else None,
-            _resolve(d, (a or {}).get("capture", {}).get("screenshot_path")),
-            _resolve(d, (h or {}).get("capture", {}).get("screenshot_path")),
+            _resolve(d, ((a or {}).get("capture") or {}).get("screenshot_path")),
+            _resolve(d, ((h or {}).get("capture") or {}).get("screenshot_path")),
         ) if p and p.exists()), None)
     return PageInputs(folder=d, human=h, agent=a, suggestions=s, suggestions_are_sample=is_sample,
                       screenshot=shot, heatmaps=find_heatmaps(d, h))

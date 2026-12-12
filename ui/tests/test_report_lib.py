@@ -94,3 +94,11 @@ def test_header_numbers_and_runs_table():
 def test_mcp_url():
     assert rl.mcp_url("https://glowup-fitness.whop.site/") == \
         "https://legibleperi.netlify.app/mcp/glowup-fitness.whop.site"
+
+
+def test_null_blocks_are_fine(tmp_path):
+    (tmp_path / "agent_scan_result.json").write_text(json.dumps(
+        {"meta": None, "capture": None, "runs": None, "clicks": None, "scores": None, "brain": None}))
+    p = rl.load_page(tmp_path)
+    assert p.url == "" and rl.agent_summary(p.agent)["runs"] == 0 and rl.click_boxes(p.agent) == []
+    assert rl.brain_boxes(p.agent) == [] and rl.runs_table(p.agent) == []
