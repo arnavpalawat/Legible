@@ -17,6 +17,7 @@ from human.capture.crops import capture_screenshot, generate_section_crops
 from human.capture.d1_classify import classify_elements
 from human.capture.d1_semantic import analyze_sections
 from human.capture.elements import extract_interactive_elements
+from human.capture.ensemble import classify_with_ensemble
 from human.capture.models import CaptureResult
 from human.capture.scroll import smooth_scroll
 from human.capture.sections import extract_sections
@@ -117,11 +118,15 @@ async def capture_page(
         if whop_store:
             elements = enrich_from_whop(elements, whop_store)
 
-    # 8. d1 classification
+    # 8. d1 semantic analysis (section-level) — moved before classification
+    #    so the ensemble step can access per-section has_pricing flags.
+    d1_analyses = await analyze_sections(crops, sections)
+
+    # 9. d1 classification
     elements = await classify_elements(elements, crops, sections)
 
-    # 9. d1 semantic analysis (section-level)
-    d1_analyses = await analyze_sections(crops, sections)
+    # 9b. Ensemble with heuristic signals
+    elements = classify_with_ensemble(elements, d1_analyses)
 
     result = CaptureResult(
         url=url,
