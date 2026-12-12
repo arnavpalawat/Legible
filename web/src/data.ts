@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Index, Proof, Report } from "./types";
+import type { Bilt, Index, Proof, Report } from "./types";
 
 const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<unknown>>();
@@ -39,7 +39,9 @@ function useJSON<T>(path: string | null): State<T> {
 export const useIndex = () => useJSON<Index>("index.json");
 export const useReport = (slug: string | null) => useJSON<Report>(slug ? `${slug}/report.json` : null);
 /** Only stores with a tested fix have proof.json; the rest resolve to an error, which callers treat as "none". */
-export const useProof = (slug: string | null) => useJSON<Proof>(slug ? `${slug}/proof.json` : null);
+/** The pay-with-Bilt benchmark; an error (no file) means the Agent-ready screen leaves the section out. */
+export const useBilt = () => useJSON<Bilt>("bilt.json");
+export const useProof =(slug: string | null) => useJSON<Proof>(slug ? `${slug}/proof.json` : null);
 
 // Formatting: the numbers are the data's; these only round for display.
 export const fmtTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);

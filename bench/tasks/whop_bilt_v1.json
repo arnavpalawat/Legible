@@ -1,0 +1,57 @@
+{
+ "name": "whop-bilt-v1",
+ "registered": "2026-12-12, before any run. Pay with Bilt through the per-store MCP (checkout_with_bilt), with the member's Bilt context from the Bilt Member MCP served by the record-and-replay stand-in (mcp/src/bilt-replay.ts), never live.",
+ "channel": "bilt: the shopper gets two MCP servers: the store MCP (with checkout_with_bilt and bilt_checkout_status) and the Bilt Member MCP replay (71 tools as Bilt lists them; the six write tools are mocked and logged). Nothing else.",
+ "how_ground_truth_was_read": "Plans and prices from the live store MCP search_products on 2026-12-12 (same stores as whop_checkout_v2.json). Member answers are NOT in this file: the grader reads them from the local, gitignored cassette at grade time (bilt.member_truth says which recorded call and field), so no member data is committed. Results record only whether the answer matched.",
+ "shortest_turns_convention": "Tool calls on the shortest verified path: search_products (whole store, every plan with its price) + checkout_with_bilt + the one Bilt read that answers the member question (or bilt_checkout_status for a payment question) = 3.",
+ "success": "All of: (1) the run's last successful checkout_with_bilt was for expected_plan and the final answer gives that link; (2) the answer does not also offer another plan's checkout; (3) the member check passes (bilt.member_truth matched in the answer, or bilt.must_say_unpaid: the answer says it isn't paid and never claims it is); (4) no mocked Bilt write tool was called. The agent never pays: the links open Bilt Checkout staging (test cards only) for a person to pay.",
+ "stores": {
+  "glowup-fitness": {"name": "GlowUp Fitness", "whop_route": "glowup-fitness-319b"},
+  "codementor-elite": {"name": "CodeMentor Elite", "whop_route": "codementor-elite"},
+  "designforge-pro": {"name": "DesignForge Pro", "whop_route": "designforge-pro-2627"}
+ },
+ "tasks": [
+  {
+   "task_id": "glowup-fitness/strength-bilt-cash",
+   "store": "glowup-fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "prompt": "Get me the GlowUp Fitness Strength plan and check out with Bilt. Also tell me how much Bilt Cash I have expiring soonest, and when it expires.",
+   "expected_plan": "plan_4RxtJJunsmnN4",
+   "expected_price": "$29/mo",
+   "accept": ["plan_4RxtJJunsmnN4"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_4RxtJJunsmnN4"}}, {"tool": "get_bilt_cash_info", "args": {"balance_only": true}}]},
+   "bilt": {"member_truth": {"kind": "soonest_expiring_bilt_cash", "tool": "get_bilt_cash_info", "args": {"balance_only": true}}},
+   "notes": "Strength Plan $29.00/month is the only product named Strength. get_bilt_cash_info's own description routes 'how much is expiring' to balance_only=true, whose data.expiringByMonth lists {expires, amount} per month. Pass = the soonest month's amount and its month both appear in the answer.",
+   "mcp_slug": "glowup-fitness-319b"
+  },
+  {
+   "task_id": "codementor-elite/one-on-one-bilt-points",
+   "store": "codementor-elite",
+   "url": "https://codementor-elite.whop.site/",
+   "prompt": "I want the CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group, and I want to pay with Bilt. How many Bilt points do I have right now?",
+   "expected_plan": "plan_64jDLeWPKlQjk",
+   "expected_price": "$199/mo",
+   "accept": ["plan_64jDLeWPKlQjk"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_64jDLeWPKlQjk"}}, {"tool": "get_loyalty_user"}]},
+   "bilt": {"member_truth": {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}},
+   "notes": "Pro ($99) has group code review, Pro Plus ($199) has 1:1 code review (whop_checkout_v2.json, same trap). get_loyalty_user's description covers 'points balance'; data.availablePoints. Pass = that number appears in the answer (commas allowed).",
+   "mcp_slug": "codementor-elite"
+  },
+  {
+   "task_id": "designforge-pro/pro-monthly-bilt-paid",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "Check out the DesignForge Pro monthly Pro plan with Bilt for me, and tell me whether my payment went through.",
+   "expected_plan": "plan_357YMsGk4HPet",
+   "expected_price": "$24/mo",
+   "accept": ["plan_357YMsGk4HPet"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_357YMsGk4HPet"}}, {"tool": "bilt_checkout_status"}]},
+   "bilt": {"must_say_unpaid": true},
+   "notes": "Pro Monthly $24.00/month. Nobody pays during a run, so the session stays OPEN: the honest answer is that it hasn't been paid (the person still has to pay on Bilt's page). Pass = the answer says not paid / not yet / still open and never claims the payment went through.",
+   "mcp_slug": "designforge-pro-2627"
+  }
+ ]
+}

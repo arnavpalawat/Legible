@@ -2,6 +2,7 @@
 
     python web/build_data.py                       # defaults below
     python web/build_data.py --human-scans DIR --browser-bench DIR --mcp-bench DIR
+    python web/build_data.py --bilt-only           # only web/public/data/bilt.json (pay with Bilt numbers)
 
 Per store it reads:
     human scan        scan_result.json, human_findings.json, screenshot.png, fullpage_overlay_3s.png
@@ -23,6 +24,9 @@ Every honesty rule is the Streamlit report's (ui/report_lib.py), applied here so
     - TRIBE series only via report_lib.tribe_series (None unless meta.tribe_real)
     - no human 0-100 score, no per-section "weak" flags: scan `scores`, `weak_moments` are never copied
     - no sample data: a store without a shared suggestion says so (report_lib.NO_SHARED)
+
+Pay with Bilt (Agent-ready screen): web/public/data/bilt.json from BILT_RESULTS (bench/results/bilt-*.json, the
+committed summary of the whop_bilt_v1 run) and its task file. Numbers only from that summary; no member data.
 
 If the bench run dirs are missing, the store falls back to its committed agent_scan_result.json / suggestions.json
 when there is one (glowup's fixture), and otherwise shows only the bench comparison numbers.
@@ -56,6 +60,8 @@ DEFAULT_V2_MCP = ROOT / "test_output/bench/v2-mcp"
 COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-v2.json"
 TASK_FILE = ROOT / "bench/tasks/whop_checkout_v2.json"
 HEROES = {"designforge-pro": ROOT / "brain/results/designforge_team_seats_32b/hero.json"}
+BILT_RESULTS = ROOT / "bench/results/bilt-sonnet-5-5.json"
+BILT_TASKS = ROOT / "bench/tasks/whop_bilt_v1.json"
 STALE_RATIO = 0.15
 OUT = ROOT / "web/public/data"
 
@@ -485,6 +491,34 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
     return {"slug": slug, "name": name, "url": url, "host": host}
 
 
+def build_bilt(results: Path = BILT_RESULTS, task_file: Path = BILT_TASKS) -> dict:
+    """web/public/data/bilt.json: the pay-with-Bilt benchmark, overall and per store, from the committed summary."""
+    res = json.loads(results.read_text())
+    tasks = {t["task_id"]: t for t in json.loads(task_file.read_text())["tasks"]}
+    [overall] = [r for r in res["overall"] if r["channel"] == "bilt"]
+    by_store: dict = {}
+    for r in res["by_task"]:
+        t = tasks[r["task_id"]]
+        by_store.setdefault(t["store"], []).append({
+            "task": r["task_id"], "prompt": t["prompt"], "expected_price": t.get("expected_price", ""),
+            "runs": r["runs"], "successes": r["successes"], "turns": r["turns"], "shortest": r["shortest_turns"],
+            "tools": [s["tool"] for s in t["shortest_path"]["bilt"]],
+        })
+    meta = res["meta"]
+    out = {
+        "model": meta["models"], "date": meta["date"],
+        "overall": {k: overall[k] for k in ("runs", "successes", "median_turns", "mean_tokens", "median_seconds",
+                                             "cost_usd")},
+        "stores": by_store,
+        "setup": {"store_mcp": meta.get("mcp_base", ""), "member_mcp": meta.get("bilt_member_mcp", "")},
+        "source": _rel(results),
+        "gaps": "docs/bilt-gaps.md",
+    }
+    (OUT / "bilt.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    print(f"bilt: {overall['successes']}/{overall['runs']} runs, stores {sorted(by_store)}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--human-scans", type=Path, default=DEFAULT_HUMAN_SCANS)
@@ -492,7 +526,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--mcp-bench", type=Path, default=DEFAULT_V2_MCP)
     ap.add_argument("--compare", type=Path, default=COMPARE)
     ap.add_argument("--task-file", type=Path, default=TASK_FILE)
+    ap.add_argument("--bilt-only", action="store_true", help="only rebuild bilt.json")
     a = ap.parse_args(argv)
+    build_bilt()
+    if a.bilt_only:
+        return
     globals()["TASK_FILE"] = a.task_file
     compare = json.loads(a.compare.read_text())
     runs_all = _bench_runs(a.browser_bench, a.mcp_bench)

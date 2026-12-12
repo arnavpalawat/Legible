@@ -80,3 +80,15 @@ export interface Proof {
   mcp: { right: number; runs: number };
   images: { before: string; after: string };
 }
+
+/** web/public/data/bilt.json: the pay-with-Bilt benchmark (bench/results/bilt-*.json), built by build_data.py. */
+export interface BiltTask { task: string; prompt: string; expected_price: string; runs: number; successes: number; turns: number[]; shortest: number; tools: string[] }
+export interface Bilt {
+  model: string;
+  date: string;
+  overall: { runs: number; successes: number; median_turns: number; mean_tokens: number; median_seconds: number; cost_usd: number };
+  stores: Record<string, BiltTask[]>;
+  setup: { store_mcp: string; member_mcp: string };
+  source: string;
+  gaps: string;
+}
