@@ -1,4 +1,4 @@
-"""The ad test's server: serves the A/B store page and collects the anonymous events.
+"""The ad test's server: serves the A/B store page and collects the pseudonymous events.
 
 One Modal app, ``legible-adtest``, one web endpoint. Nothing here is deployed by the
 build; Krish deploys it when he runs the test (adtest/README.md):
