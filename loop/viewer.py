@@ -76,11 +76,14 @@ class Handler(BaseHTTPRequestHandler):
             cors = {"Access-Control-Allow-Origin": origin} if origin in DEV_ORIGINS else {}
             return self._send(200, body, "application/json", cors)
         rel = u.path.lstrip("/") or "index.html"
+        root = self.dist.resolve()
         path = (self.dist / rel).resolve()
-        if not path.is_relative_to(self.dist.resolve()) or not path.is_file():
+        if not path.is_relative_to(root) or not path.is_file():
             if "." in Path(rel).name:
                 return self._send(404, b"not found", "text/plain")
-            path = self.dist / "index.html"
+            path = (self.dist / "index.html").resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                return self._send(404, b"not found", "text/plain")
         ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         return self._send(200, path.read_bytes(), ctype)
 

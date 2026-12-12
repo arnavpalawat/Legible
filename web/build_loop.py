@@ -42,15 +42,42 @@ def _basename(v):
     return Path(v).name if isinstance(v, str) and ("/" in v or "\\" in v) else v
 
 
+# A whole string that is an absolute path: POSIX (/a/b), Windows drive (C:\\a) or UNC (\\\\host\\share).
+# Page text like "/ month Join Team" has no second path segment of path characters, so it is left alone.
+_ABS_PATH = re.compile(r"^(?:/[\w.~@+\- ]+(?:/[\w.~@+\- ]*)+|[A-Za-z]:[\\/].*|\\\\[^\\]+\\.*)$")
+# Home and temp directories embedded in longer text, e.g. an error message.
+_EMBEDDED = re.compile(r"(?:/(?:Users|home|private|tmp|var|Volumes|root)/|[A-Za-z]:\\Users\\)[^\s'\"),;]*")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+IMAGE_MAGIC = (b"\x89PNG", b"\xff\xd8\xff", b"RIFF")
+
+
+def _strip_path(s: str) -> str:
+    if "\n" not in s and _ABS_PATH.match(s):
+        return re.split(r"[\\/]", s.rstrip("/\\"))[-1]
+    return _EMBEDDED.sub(lambda m: re.split(r"[\\/]", m.group(0).rstrip("/\\"))[-1], s)
+
+
 def sanitize(obj):
     """Drop prompts; reduce local paths to file names."""
     if isinstance(obj, dict):
         return {k: (_basename(v) if k in PATH_KEYS else sanitize(v)) for k, v in obj.items() if k != "prompt"}
     if isinstance(obj, list):
         return [sanitize(v) for v in obj]
-    if isinstance(obj, str) and obj.startswith(("/Users/", "/home/", "/private/", "/tmp/", "/var/")):
-        return Path(obj).name
+    if isinstance(obj, str):
+        return _strip_path(obj)
     return obj
+
+
+def _screenshot(out_dir: Path, value: str) -> Path | None:
+    """Only an image file inside the loop's own out dir may be copied into the public replay."""
+    root = Path(out_dir).resolve()
+    src = Path(value)
+    src = (src if src.is_absolute() else root / src).resolve()
+    if not src.is_relative_to(root) or not src.is_file() or src.suffix.lower() not in IMAGE_SUFFIXES:
+        return None
+    with src.open("rb") as f:
+        head = f.read(8)
+    return src if head.startswith(IMAGE_MAGIC) else None
 
 
 def build(out_dir: Path, name: str, title: str | None = None, dest: Path = OUT) -> Path:
@@ -67,9 +94,8 @@ def build(out_dir: Path, name: str, title: str | None = None, dest: Path = OUT) 
     for ev in events:
         where = (ev.get("payload") or {}).get("where")
         if ev["type"] == "fix.proposed" and isinstance(where, dict) and isinstance(where.get("screenshot"), str):
-            src = Path(where["screenshot"])
-            src = src if src.is_absolute() else Path(out_dir) / src
-            if src.is_file():
+            src = _screenshot(out_dir, where["screenshot"])
+            if src:
                 assets.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, assets / src.name)
                 where["asset"] = f"{name}/{src.name}"

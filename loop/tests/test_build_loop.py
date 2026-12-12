@@ -80,3 +80,30 @@ def test_bad_inputs(tmp_path):
     with pytest.raises(ValueError):
         build_loop.build(tmp_path, "empty", dest=tmp_path / "site")
     assert build_loop.main([str(tmp_path), "--name", "empty", "--dest", str(tmp_path / "site")]) == 2
+
+
+def test_sanitize_strips_any_absolute_path_but_not_page_text():
+    s = build_loop.sanitize
+    assert s("/opt/run/out/shot.png") == "shot.png"
+    assert s("/etc/passwd") == "passwd"
+    assert s("C:\\Users\\k\\out\\shot.png") == "shot.png"
+    assert s("\\\\host\\share\\x.png") == "x.png"
+    assert s("could not read /Users/k/out/events.jsonl, skipped") == "could not read events.jsonl, skipped"
+    assert s("/ month Join Team For small studios. $199 / year") == "/ month Join Team For small studios. $199 / year"
+    assert s("$24 / month") == "$24 / month"
+
+
+def test_only_images_inside_out_dir_are_copied(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    png = out / "shot.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 16)
+    secret = tmp_path / ".env.local"
+    secret.write_text("KEY=x")
+    fake_png = out / "fake.png"
+    fake_png.write_text("KEY=x")
+    assert build_loop._screenshot(out, str(png)) == png.resolve()
+    assert build_loop._screenshot(out, "shot.png") == png.resolve()
+    assert build_loop._screenshot(out, str(secret)) is None
+    assert build_loop._screenshot(out, "../.env.local") is None
+    assert build_loop._screenshot(out, str(fake_png)) is None

@@ -112,15 +112,15 @@ class EventLog:
              task_id: str | None = None) -> dict | None:
         if self.path is None:
             return None
-        ev = {"seq": self.seq, "type": type_, "ts": _now(), "round": round_no, "task_id": task_id,
-              "payload": _scrub(payload or {})}
         try:
+            ev = {"seq": self.seq, "type": type_, "ts": _now(), "round": round_no, "task_id": task_id,
+                  "payload": _scrub(payload or {})}
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(("\n" if self.torn else "") + json.dumps(ev, ensure_ascii=False) + "\n")
             self.torn = False
             self.seq += 1
-        except (OSError, TypeError, ValueError) as e:
+        except Exception as e:  # display-only: never let the stream break the loop
             if not self.failed:
                 print(f"warning: could not write loop event ({type(e).__name__}: {e}); the loop continues",
                       file=sys.stderr)
