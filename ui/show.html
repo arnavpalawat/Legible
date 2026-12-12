@@ -194,7 +194,11 @@
     D = fromReport(R, stores.flatMap(st => { const r = reports.find(x => x.store.slug === st.slug); return r ? [{ ...st, brain: !!r.human?.tribe }] : []; }));
     TRY = await get('try.json').catch(() => null);
     if (scanId === 'preview') { job = { status: 'preview', host: 'yourstore.whop.site' }; document.body.classList.add('scanmode'); }  // the scanning screen on its own, to look at
-    else if (scanId && TRY?.api) {
+    else if (scanId === 'new' && TRY?.api) {  // opened by the Scan button: this page starts the scan itself, so the click lands here at once
+      const st = storeOf(new URLSearchParams(location.search).get('url') || '');
+      job = st ? { status: 'starting', host: st.key, url: st.url } : { status: 'failed', detail: 'Paste a Whop store: yourstore.whop.site or whop.com/yourstore' };
+      document.body.classList.add('scanmode');
+    } else if (scanId && TRY?.api) {
       job = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => ({ status: 'failed' }));
       const res = job.status === 'done' && job.result;
       if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
@@ -237,15 +241,11 @@
   // button starts a real scan of the typed store and this page reopens as that scan.
   const say = text => { $('live').textContent = text; };
   if (TRY?.api) {
-    $('try').addEventListener('submit', async e => {
+    $('try').addEventListener('submit', e => {
       e.preventDefault();
       const st = storeOf($('store').value);
       if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
-      say('Starting the scan');
-      const r = await fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: st.url }) }).catch(() => null);
-      const j = r && await r.json().catch(() => null);
-      if (!r?.ok || !j?.id) return say(typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.');
-      location.search = '?scan=' + encodeURIComponent(j.id) + '&play=1';  // a store already scanned today comes back finished: play it instead of sitting at the top
+      location.search = '?scan=new&url=' + encodeURIComponent(st.url);
     });
     // Pasting a store address starts the scan; the paste lands in the box first.
     $('store').addEventListener('paste', () => setTimeout(() => storeOf($('store').value) && $('try').requestSubmit()));
@@ -259,6 +259,7 @@
     const show = j => {
       $('scanhost').textContent = j.host || 'This scan';
       if (j.status === 'preview') $('scanstage').textContent = 'A preview of the scanning screen. No scan is running.';
+      else if (j.status === 'starting') $('scanstage').textContent = 'Starting the scan';
       else if (j.status === 'running') {
         $('scanstage').replaceChildren(el('b', {}, clock(j.elapsed || 0)), ' · ' + (STAGE[j.stage] || 'Running'));
         $('scannote').textContent = 'A scan takes several minutes. You can leave: this address reopens it.';
@@ -269,14 +270,20 @@
       }
     };
     $('scan').hidden = false; show(job);
-    if (job.status === 'running') (function poll() {
-      setTimeout(async () => {
-        const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => null);
-        if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(scanId)}&play=1`);
-        if (j) show(j);
-        if (!j || j.status === 'running') poll();
-      }, 5000);
-    })();
+    const poll = (id, wait = 5000) => setTimeout(async () => {
+      const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(id)}`).then(r => r.json()).catch(() => null);
+      if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(id)}&play=1`);
+      if (j) show(j);
+      if (!j || j.status === 'running') poll(id);
+    }, wait);
+    if (job.status === 'running') poll(scanId);
+    if (job.status === 'starting') fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: job.url }) })
+      .then(async r => ({ ok: r.ok, j: await r.json().catch(() => null) }), () => ({}))
+      .then(({ ok, j }) => {
+        if (!ok || !j?.id) return show({ host: job.host, status: 'failed', detail: typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.' });
+        history.replaceState(null, '', '?scan=' + encodeURIComponent(j.id));  // a reload reopens this scan instead of starting another
+        poll(j.id, 0);
+      });
   }
 
   // --- The network: ten thousand points in the shape of a brain, drawn in 3D behind the whole page (WebGL, no library).
