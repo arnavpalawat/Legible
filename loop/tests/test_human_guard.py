@@ -122,3 +122,14 @@ def test_brain_needs_tribe_real_flag_and_series():
     del meta_flag_missing["meta"]["tribe_real"]
     assert H.real_layers(meta_flag_missing)["brain"] is False
     assert H.real_layers(scan())["brain"] is True
+
+
+
+def test_non_finite_measurements_are_unmeasured_not_pass():
+    nan = float("nan")
+    b = scan(gaze="synthetic_random", brain_att=nan)
+    a = scan(gaze="synthetic_random", text=AFTER_TEXT, brain_att=nan)
+    assert H.check(b, a, EDITS)["status"] == "unchecked"
+    bad_series = {**TS, "attention": [nan, 0.1]}
+    assert H.real_layers(scan(timeseries=bad_series))["brain"] is False
+    assert H.real_layers(scan(timeseries={**TS, "attention": [0.1]}))["brain"] is False  # length mismatch

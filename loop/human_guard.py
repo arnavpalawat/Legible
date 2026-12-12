@@ -22,6 +22,7 @@ the guardrail reports ``unchecked`` (never ``pass``).
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Protocol
 
@@ -50,8 +51,14 @@ def _tribe_ok(scan: dict) -> bool:
     and the scan carries the TRIBE time series (non-empty, with timestamps)."""
     meta = scan.get("meta") or {}
     ts = (scan.get("brain") or {}).get("timeseries") or {}
-    series_ok = isinstance(ts, dict) and bool(ts.get("timestamps")) and all(
-        isinstance(ts.get(k), list) and len(ts[k]) > 0 for k in TRIBE_SERIES)
+    def finite(xs) -> bool:
+        try:
+            return isinstance(xs, list) and len(xs) > 0 and all(_num(x) is not None for x in xs)
+        except (TypeError, ValueError):
+            return False
+
+    series_ok = isinstance(ts, dict) and finite(ts.get("timestamps")) and all(
+        finite(ts.get(k)) and len(ts[k]) == len(ts["timestamps"]) for k in TRIBE_SERIES)
     return meta.get("tribe_real") is True and (meta.get("data_quality") or {}).get("brain") == "real_model" \
         and series_ok
 
@@ -94,6 +101,16 @@ def buy_sections(scan: dict) -> set[int]:
     return out
 
 
+def _num(x) -> float:
+    """A finite number, else ValueError (NaN/inf/bool are not measurements: the section counts as unmeasured)."""
+    if isinstance(x, bool):
+        raise ValueError("bool")
+    v = float(x)
+    if not math.isfinite(v):
+        raise ValueError("not finite")
+    return v
+
+
 def _gaze(scan: dict) -> dict[int, dict]:
     return {int(s["section_idx"]): s for s in ((scan.get("gaze") or {}).get("sections") or [])
             if s.get("section_idx") is not None}
@@ -101,7 +118,7 @@ def _gaze(scan: dict) -> dict[int, dict]:
 
 def _win(sec: dict | None, window: str, key: str) -> float | None:
     try:
-        return float(sec["windows"][window][key])
+        return _num(sec["windows"][window][key])
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -110,7 +127,7 @@ def _brain_attention(scan: dict) -> dict[int, float]:
     out = {}
     for k, v in ((scan.get("brain") or {}).get("section_means") or {}).items():
         try:
-            out[int(k)] = float(v["attention"])
+            out[int(k)] = _num(v["attention"])
         except (KeyError, TypeError, ValueError):
             continue
     return out
@@ -126,7 +143,7 @@ def _section_scores(scan: dict) -> dict[int, float]:
     out = {}
     for s in ((scan.get("scores") or {}).get("per_section") or []):
         try:
-            out[int(s["section_idx"])] = float(s["gaze_score"])
+            out[int(s["section_idx"])] = _num(s["gaze_score"])
         except (KeyError, TypeError, ValueError):
             continue
     return out

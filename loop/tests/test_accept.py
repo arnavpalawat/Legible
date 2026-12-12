@@ -142,3 +142,14 @@ def test_fix_pass_rejection_blocks(tmp_path):
 def test_no_evidence_rejects(tmp_path):
     d = ev(make_prereg(tmp_path), None)
     assert not d["accepted"] and "runs_as_planned" in d["reasons"]
+
+
+def test_duplicated_rows_do_not_count_as_runs(tmp_path):
+    """Codex: replaying one run 45 times must not pass as 45 runs."""
+    e = make_evidence()
+    for r in e["rows"]["main"]:
+        r["repeat"] = 0
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]
+    e = make_evidence()
+    e["rows"]["model2"][1]["repeat"] = "1"
+    assert "runs_as_planned" in ev(make_prereg(tmp_path), e)["reasons"]

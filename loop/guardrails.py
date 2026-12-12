@@ -10,7 +10,7 @@ Checks and where they live:
 - G1 preservation  loop    - no stripping: the replacement is at least 70% of the find's length. A rewrite
                              (find not kept verbatim) is also at most 130%. A pure addition (find kept
                              verbatim, text added) is exempt from the 130% bound and capped instead at 12 added
-                             words per patch, 100 added characters per edit, at most 6 added punctuation/symbol
+                             words and 100 added characters per patch, at most 6 added punctuation/symbol
                              characters and no run of 3 or more of them. (The fix pass's fixes are additions,
                              "Team" -> "Team, 3 seats", that a flat 130% cap would reject.)
 - G4 protected     loop    - find may not touch prices, refund/terms text, or checkout/plan URLs; replace may
@@ -248,12 +248,13 @@ def _has_symbol_run(text: str, run: int = 3) -> bool:
 
 
 def check_added_size(edits) -> list[str]:
-    """G1 companion: at most MAX_ADDED_CHARS added characters per edit, no runs of punctuation or symbols."""
+    """G1 companion: at most MAX_ADDED_CHARS added characters in the whole patch, at most MAX_ADDED_SYMBOLS
+    punctuation/symbol characters per edit, and no run of 3+ of them."""
     probs = []
+    total = sum(max(0, len(e["replace"]) - len(e["find"])) for e in _valid(edits))
+    if total > MAX_ADDED_CHARS:
+        probs.append(f"patch adds {total} characters; the cap is {MAX_ADDED_CHARS} per patch (G1)")
     for i, e in enumerate(_valid(edits)):
-        grow = len(e["replace"]) - len(e["find"])
-        if grow > MAX_ADDED_CHARS:
-            probs.append(f"edit {i}: adds {grow} characters; the cap is {MAX_ADDED_CHARS} (G1)")
         add = _added(e["find"], e["replace"])
         if _has_symbol_run(add):
             probs.append(f"edit {i}: adds a run of punctuation or symbols")
@@ -281,6 +282,12 @@ def check_characters(edits, page_text: str) -> list[str]:
     probs = []
     for i, e in enumerate(_valid(edits)):
         add = _added(e["find"], e["replace"])
+        odd = sorted({f"U+{ord(ch):04X}" for ch in add if unicodedata.category(ch)[0] in "MC"
+                      and ch not in page_text and ch not in e["find"]})
+        if odd:
+            probs.append(f"edit {i}: adds combining/format/control characters the page does not use {odd}")
+        if any(unicodedata.category(ch) in ("Zl", "Zp") for ch in add):
+            probs.append(f"edit {i}: adds line/paragraph separator characters")
         if unicodedata.normalize("NFKC", add) != add:
             probs.append(f"edit {i}: adds characters that are not in normal form (compatibility/look-alike forms)")
         foreign = sorted(_scripts(add) - page_scripts)
@@ -303,7 +310,8 @@ _CONFUSABLES = str.maketrans({
 
 def skeleton(text: str) -> str:
     """NFKC, casefold and fold look-alike letters to Latin, so 'AΙ', 'ＡＩ' and 'ai' compare equal."""
-    return unicodedata.normalize("NFKC", text).casefold().translate(_CONFUSABLES)
+    t = unicodedata.normalize("NFKC", text).casefold().translate(_CONFUSABLES)
+    return "".join(ch for ch in t if unicodedata.category(ch)[0] not in "MC" or ch in "\n\t")
 
 
 def check_agent_words_normalized(edits) -> list[str]:
@@ -326,41 +334,52 @@ _ATTR_CONTEXT = re.compile(
     r"""\bdescription|\bkeywords|\bog:\w+|\btwitter:\w+|\blabel)["']?\s*[:=]\s*\{?\s*["'`][^"'`]*$""", re.I)
 
 
+_EDITED_EXT = (".html", ".js", ".css")  # the suffixes bench.static_site.apply_edits rewrites (TEXT_EXT)
+
+
+def _vis_count(html: str, find: str) -> int:
+    return re.sub(r"\s+", " ", visible_text(html)).count(re.sub(r"\s+", " ", _html.unescape(find)).strip())
+
+
 def check_visible_occurrences(edits, page_files: dict[str, bytes] | None) -> list[str]:
-    """The fix pass replaces EVERY occurrence of ``find`` in the served HTML and JS bundles. So every occurrence
-    must be one a visitor sees:
-    - HTML: the find may occur no more often in the raw HTML than in its visible text (no copy inside a hidden
-      element, a script, a <head> tag or an attribute);
-    - JS bundles (which re-render the visible HTML): no more occurrences per bundle than visible ones in the
-      HTML, and none in an attribute-like position (alt, title, aria-*, placeholder, meta content, ...);
+    """The fix pass (bench.static_site.apply_edits) replaces EVERY occurrence of ``find`` in every served .html,
+    .js and .css file, edit after edit. So every occurrence must be one a visitor sees, checked per file and on
+    the files as they stand after the earlier edits of the same patch:
+    - each HTML file: the find occurs no more often in its raw source than in ITS OWN visible text (no copy in a
+      hidden element, a script, the <head> or an attribute);
+    - each JS bundle (which renders index.html): no more occurrences than are visible in index.html, and none in
+      an attribute-like position (alt, title, aria-*, placeholder, meta content, ...);
     - CSS: none at all.
     Without the served files this cannot be verified, which blocks."""
     if not page_files:
         return ["no served page files: cannot verify that every occurrence of the edited text is visible"]
-    htmls = {n: d.decode("utf-8", "replace") for n, d in page_files.items() if n.endswith((".html", ".htm"))}
-    visible = " ".join(re.sub(r"\s+", " ", visible_text(h)) for h in htmls.values())
+    files = {n: d.decode("utf-8", "replace") for n, d in page_files.items() if n.endswith(_EDITED_EXT)}
+    index = files.get("index.html")
     probs = []
     for i, e in enumerate(_valid(edits)):
         find = e["find"]
-        vis_n = visible.count(re.sub(r"\s+", " ", _html.unescape(find)).strip())
-        for name, data in page_files.items():
-            text = data.decode("utf-8", "replace")
+        idx_vis = _vis_count(index, find) if index is not None else 0
+        for name, text in files.items():
             n = text.count(find)
             if not n:
                 continue
-            if name.endswith((".html", ".htm")):
+            if name.endswith(".html"):
+                vis_n = _vis_count(text, find)
                 if n > vis_n:
                     probs.append(f"edit {i}: {find[:40]!r} occurs {n}x in {name} but only {vis_n}x as visible text "
                                  "(a copy is hidden, in a script or in an attribute)")
             elif name.endswith(".css"):
                 probs.append(f"edit {i}: {find[:40]!r} occurs in the stylesheet {name}")
-            elif name.endswith(".js"):
-                if n > vis_n:
-                    probs.append(f"edit {i}: {find[:40]!r} occurs {n}x in {name} but only {vis_n}x as visible text")
+            else:
+                if n > idx_vis:
+                    probs.append(f"edit {i}: {find[:40]!r} occurs {n}x in {name} but only {idx_vis}x as visible "
+                                 "text in index.html")
                 for m in re.finditer(re.escape(find), text):
                     if _ATTR_CONTEXT.search(text[max(0, m.start() - 80):m.start()]):
                         probs.append(f"edit {i}: {find[:40]!r} is used as an attribute value in {name}")
                         break
+        files = {n: t.replace(find, e["replace"]) for n, t in files.items()}
+        index = files.get("index.html")
     return probs
 
 

@@ -93,6 +93,14 @@ def evaluate(prereg_record: dict | None, evidence: dict | None, *, task_id: str,
 
     o, f, c = (_count(main, a, task_id) for a in ARMS)
     foreign = [r for r in main if r.get("base_task") != task_id or r.get("arm") not in ARMS]
+    # Every row is a distinct run: (part, arm, base task, model, repeat) is unique and repeat is an int, so a
+    # replayed or duplicated row cannot count twice.
+    keys = [(part, r.get("arm"), r.get("base_task"), r.get("model"), r.get("repeat"))
+            for part, rs in (("main", main), ("regression", reg), ("model2", m2)) for r in rs]
+    try:
+        distinct = len(keys) == len(set(keys)) and all(type(k[4]) is int for k in keys)
+    except TypeError:  # unhashable field values: not a well-formed run row
+        distinct = False
     main_models = {r.get("model") for r in main}
     m2_models = {r.get("model") for r in m2}
     m2o, m2f = _count(m2, "original", task_id), _count(m2, "fix", task_id)
@@ -116,7 +124,7 @@ def evaluate(prereg_record: dict | None, evidence: dict | None, *, task_id: str,
         "preregistered": bound,
         "planned_n": (plan.get("n_per_arm") == need and plan.get("n_regression_per_arm") == N_REGRESSION
                       and plan.get("n_model2_per_arm") == N_MODEL2),
-        "runs_as_planned": (bool(plan) and all(a[1] == plan.get("n_per_arm") for a in (o, f, c)) and not foreign
+        "runs_as_planned": (bool(plan) and distinct and all(a[1] == plan.get("n_per_arm") for a in (o, f, c)) and not foreign
                             and reg_n_ok and m2o[1] == m2f[1] == plan.get("n_model2_per_arm")
                             and len(main_models) == 1 and len(m2_models) == 1 and main_models != m2_models),
         "fix_beats_original": p_fix is not None and _rate(f) < _rate(o) and p_fix < ALPHA_FIX,
