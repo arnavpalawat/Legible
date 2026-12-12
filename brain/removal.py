@@ -45,8 +45,8 @@ is used everywhere (hero, hero_edits, recommendation text). A flip counts in
 an eligible shuffle if the edited page chooses something else; the edit flips
 if flips >= ceil(0.8 K) (the gate's bar, counted against all K). The control
 is a below-noise item of the same kind and role, closest in length to the
-edited text (within ±40% if any exist), same section preferred, given the same
-edit.
+edited text (within ±40% if any exist), same parent section preferred, given
+the same edit.
 """
 
 from __future__ import annotations
@@ -468,6 +468,27 @@ def _is_heading(it: Item) -> bool:
     return it.role == "heading"
 
 
+def _section_group(snapshot: Snapshot):
+    """idx -> the enclosing (parent) section, or the section itself if it has none.
+
+    Items sit in their innermost section (a plan card, one FAQ item), so the
+    control's "same section" preference compares parents: another FAQ item
+    counts as the same section as the FAQ line it controls for."""
+    parents = {s.idx: s.parent for s in snapshot.sections}
+    if not any(p is not None for p in parents.values()):
+        from brain.prompt import section_parents
+
+        parents = section_parents(snapshot.sections)
+
+    def group(idx: int | None) -> int | None:
+        if idx is None:
+            return None
+        p = parents.get(idx)
+        return p if p is not None else idx
+
+    return group
+
+
 def _pick_control(
     snapshot: Snapshot, rmap: RemovalMap, target: Item, target_len: int | None = None
 ) -> Item | None:
@@ -477,9 +498,12 @@ def _pick_control(
     threshold (not signal); if the map has no noise records, the lowest-ranked
     half. Same role as the target if any exist, else the same heading/non-heading
     class (never a heading for a sentence). Prefer text within ±40% of the
-    edited text's length; among those prefer the same section, then the closest
-    length. Never the target, the choice or the runner-up."""
+    edited text's length; among those prefer the same parent section (see
+    ``_section_group``), then the closest length. Never the target, the choice
+    or the runner-up."""
     eff = rmap.by_ref()
+    group = _section_group(snapshot)
+    tg = group(target.section_idx)
     n = len(rmap.effects)
     tl = target_len if target_len is not None else len(target.text)
     exclude = {target.ref, rmap.choice, rmap.runner_up}
@@ -498,15 +522,16 @@ def _pick_control(
         return None
     near = [it for it in pool if abs(len(it.text) - tl) <= 0.4 * tl]
     if near:
-        return min(near, key=lambda it: (it.section_idx != target.section_idx, abs(len(it.text) - tl),
+        return min(near, key=lambda it: (group(it.section_idx) != tg, abs(len(it.text) - tl),
                                          -eff[it.ref].rank))
-    return min(pool, key=lambda it: (abs(len(it.text) - tl), it.section_idx != target.section_idx,
+    return min(pool, key=lambda it: (abs(len(it.text) - tl), group(it.section_idx) != tg,
                                      -eff[it.ref].rank))
 
 
-def control_match(rmap: RemovalMap, target: Item, control: Item, target_len: int) -> dict:
+def control_match(snapshot: Snapshot, rmap: RemovalMap, target: Item, control: Item, target_len: int) -> dict:
     """How the control was matched, for result.json and the recommendation text."""
     e = rmap.by_ref()[control.ref]
+    group = _section_group(snapshot)
     chars = len(control.text)
     return {
         "ref": control.ref,
@@ -519,7 +544,8 @@ def control_match(rmap: RemovalMap, target: Item, control: Item, target_len: int
         "of": len(rmap.effects),
         "effect": mean_effect(e),
         "signal": rmap.is_signal(control.ref),
-        "same_section": control.section_idx == target.section_idx,
+        "same_section": group(control.section_idx) == group(target.section_idx),  # same parent section
+        "same_innermost_section": control.section_idx == target.section_idx,
         "role": control.role,
         "target_role": target.role,
     }
@@ -580,7 +606,7 @@ def find_hero(
         (c,) = evaluate_edits(scorer, snapshot, task, gate, rmap.choice, rmap.runner_up,
                               [(control.ref, d, ov)], min_valid_mass, [txt])
         c.role = "control"
-        c.control = control_match(rmap, target, control, tlen)
+        c.control = control_match(snapshot, rmap, target, control, tlen)
         control_flipped = c.flips >= need
         tried.append(c)
 
@@ -784,7 +810,7 @@ def build_recommendations(
             ctrl = (
                 f" Control: the same edit on {label(hero.control_ref)}, a {matched}{m['role']} line "
                 f"({m['chars']} characters vs {m['target_chars']} for the edited text; "
-                f"{'same' if m['same_section'] else 'different'} section; removal-map rank {m['rank']} of "
+                f"{'same' if m['same_section'] else 'different'} page section; removal-map rank {m['rank']} of "
                 f"{m['of']}, effect {m['effect']:+.2f} nats, "
                 f"{'above' if m['signal'] else 'below'} the noise threshold) moved the lead by "
                 f"{c.delta_margin:+.2f} nats and flipped the choice in {c.flips} of {c.eligible} eligible "

@@ -218,17 +218,41 @@ def test_control_matches_kind_role_noise_and_length(fake_run):
     assert abs(len(c.text) - len(target.text)) <= 0.4 * len(target.text)
 
 
-def test_control_prefers_same_section_within_length_band(fake_run):
+def _add_quiet_line(s, rmap, ref, text, section_idx):
     from dataclasses import replace
 
-    s, _, _, rmap = fake_run
     target = next(i for i in s.items if i.ref == "text:1:2")
-    # a same-section, same-role, below-noise line within ±40%: preferred over the closer-length footer line
-    extra = replace(target, ref="text:1:9", text="Prices shown in US dollars, tax incl.", bbox=(0, 450, 10, 10))
-    s.items.append(extra)
-    rmap.effects.append(replace(rmap.by_ref()["text:2:0"], ref="text:1:9", section_idx=1, rank=99))
-    rmap.noise["text:1:9"] = rmap.noise["text:2:0"]
+    s.items.append(replace(target, ref=ref, text=text, section_idx=section_idx, bbox=(0, 450, 10, 10)))
+    rmap.effects.append(replace(rmap.by_ref()["text:2:0"], ref=ref, section_idx=section_idx, rank=99))
+    rmap.noise[ref] = rmap.noise["text:2:0"]
+    return target
+
+
+LINE_45 = "Prices are shown in US dollars, tax included."  # 45 chars: |Δlen| 10 vs footer's 8
+
+
+def test_control_prefers_same_section_within_length_band(fake_run):
+    s, _, _, rmap = fake_run
+    target = _add_quiet_line(s, rmap, "text:1:9", LINE_45, 1)
+    assert len(LINE_45) == 45
+    # same section and within ±40%: preferred over the closer-length footer line
     assert _pick_control(s, rmap, target).ref == "text:1:9"
+
+
+def test_control_prefers_same_parent_section(fake_run):
+    from brain.schema import SnapshotSection
+
+    s, _, _, rmap = fake_run
+    s.sections.append(SnapshotSection(3, "Student FAQ item", (0, 440, 1200, 40), parent=1))
+    for sec in s.sections[:3]:
+        sec.parent = None
+    target = _add_quiet_line(s, rmap, "text:3:0", LINE_45, 3)
+    c = _pick_control(s, rmap, target)
+    assert c.ref == "text:3:0"  # a child of Pricing counts as the same section as a Pricing line
+    from brain.removal import control_match
+
+    m = control_match(s, rmap, target, c, len(target.text))
+    assert m["same_section"] and not m["same_innermost_section"]
 
 
 def test_control_never_heading_for_sentence(fake_run):

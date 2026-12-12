@@ -65,7 +65,8 @@ def _snapshot_from_dict(d: dict) -> Snapshot:
         url=d.get("url", ""),
         screenshot_path=d.get("screenshot_path", ""),
         page_size=tuple(int(x) for x in d.get("page_size", (0, 0))),
-        sections=[SnapshotSection(s["idx"], s["name"], t4(s["bbox"])) for s in d.get("sections", [])],
+        sections=[SnapshotSection(s["idx"], s["name"], t4(s["bbox"]), s.get("parent"))
+                  for s in d.get("sections", [])],
         items=[
             Item(
                 ref=i["ref"],
