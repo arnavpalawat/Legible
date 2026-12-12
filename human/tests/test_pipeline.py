@@ -145,4 +145,4 @@ async def test_capture_page_with_store_id(output_dir: Path):
     assert isinstance(result, CaptureResult)
     # Elements should have been classified with defaults.
     for el in result.elements:
-        assert el.source in ("detected", "d1_classified", "whop_funnel")
+        assert el.source in ("detected", "d1_classified", "d1_decision", "d1_ensemble", "whop_funnel")

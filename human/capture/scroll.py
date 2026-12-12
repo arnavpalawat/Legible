@@ -18,23 +18,39 @@ from human.capture.models import ScrollEntry
 logger = logging.getLogger(__name__)
 
 SCROLL_SPEED_PX_PER_SEC = 200
-LOG_INTERVAL_MS = 100
+LOG_INTERVAL_MS = 50
 
 
 async def smooth_scroll(
     page: Page,
     output_dir: Path,
-) -> tuple[list[ScrollEntry], Path | None]:
-    """Scroll the page top-to-bottom and return ``(scroll_log, video_path)``.
+) -> tuple[list[ScrollEntry], Path | None, int]:
+    """Scroll the page top-to-bottom and return ``(scroll_log, video_path, sticky_header_px)``.
 
     *video_path* may be ``None`` if video recording is not available (e.g.
     remote CDP without video support).  The scroll log is always populated.
+    *sticky_header_px* is the detected height of any fixed/sticky header element.
     """
     scroll_log: list[ScrollEntry] = []
 
     # Ensure we're at the top.
     await page.evaluate("window.scrollTo(0, 0)")
     await page.wait_for_timeout(200)
+
+    # Detect sticky/fixed header elements before scrolling.
+    sticky_header_height: int = 0
+    try:
+        sticky_header_height = int(await page.evaluate("""() => {
+            const els = [...document.querySelectorAll('*')].filter(el => {
+                const s = getComputedStyle(el);
+                return s.position === 'fixed' || s.position === 'sticky';
+            });
+            return els
+                .filter(el => el.getBoundingClientRect().top < 100)
+                .reduce((max, el) => Math.max(max, el.getBoundingClientRect().height), 0);
+        }"""))
+    except Exception:
+        logger.debug("Could not detect sticky header; assuming 0.", exc_info=True)
 
     # Get total scrollable height.
     total_height: float = await page.evaluate(
@@ -45,8 +61,8 @@ async def smooth_scroll(
 
     if max_scroll <= 0:
         logger.info("Page is not scrollable (height=%d, viewport=%d).", total_height, viewport_height)
-        scroll_log.append(ScrollEntry(timestamp_ms=0, scroll_y=0.0))
-        return scroll_log, None
+        scroll_log.append(ScrollEntry(timestamp_ms=0, scroll_y=0.0, scroll_height=total_height))
+        return scroll_log, None, sticky_header_height
 
     # Calculate timing.
     scroll_duration_s = max_scroll / SCROLL_SPEED_PX_PER_SEC
@@ -74,7 +90,14 @@ async def smooth_scroll(
 
         now_ms = int(time.monotonic() * 1000) - start_ms
         current_y: float = await page.evaluate("() => window.scrollY")
-        scroll_log.append(ScrollEntry(timestamp_ms=now_ms, scroll_y=current_y))
+        current_scroll_height: float = await page.evaluate(
+            "() => document.documentElement.scrollHeight"
+        )
+        scroll_log.append(ScrollEntry(
+            timestamp_ms=now_ms,
+            scroll_y=current_y,
+            scroll_height=current_scroll_height,
+        ))
 
         if i < steps:
             await page.wait_for_timeout(LOG_INTERVAL_MS)
@@ -91,4 +114,4 @@ async def smooth_scroll(
         logger.debug("Video recording not available; scroll log only.", exc_info=True)
 
     logger.info("Scroll complete: %d log entries.", len(scroll_log))
-    return scroll_log, video_path
+    return scroll_log, video_path, sticky_header_height

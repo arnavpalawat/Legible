@@ -1,0 +1,56 @@
+{
+ "stores": [
+  {
+   "slug": "glowup-fitness",
+   "name": "GlowUp Fitness",
+   "url": "https://glowup-fitness.whop.site",
+   "host": "glowup-fitness.whop.site"
+  },
+  {
+   "slug": "codementor-elite",
+   "name": "CodeMentor Elite",
+   "url": "https://codementor-elite.whop.site",
+   "host": "codementor-elite.whop.site"
+  },
+  {
+   "slug": "cryptovault-signals",
+   "name": "CryptoVault Signals",
+   "url": "https://cryptovault-signals.whop.site",
+   "host": "cryptovault-signals.whop.site"
+  },
+  {
+   "slug": "designforge-pro",
+   "name": "DesignForge Pro",
+   "url": "https://designforge-pro.whop.site",
+   "host": "designforge-pro.whop.site"
+  }
+ ],
+ "bench": {
+  "overall": {
+   "browser": {
+    "runs": 35,
+    "successes": 30,
+    "success_rate": 0.857,
+    "median_turns": 4,
+    "mean_tokens": 75347,
+    "median_seconds": 14.79,
+    "cost_usd": 1.3736,
+    "model": "claude-sonnet-5-5"
+   },
+   "mcp": {
+    "runs": 21,
+    "successes": 21,
+    "success_rate": 1.0,
+    "median_turns": 2,
+    "mean_tokens": 11603,
+    "median_seconds": 8.08,
+    "cost_usd": 0.2855,
+    "model": "claude-sonnet-5-5"
+   }
+  },
+  "notes": [
+   "v2 tasks (Polly's rewritten stores, live 2026-12-12); MCP 3 repeats, browser 5 repeats; claude-sonnet-5-5; browser on Modal (Playwright MCP), max 30 turns"
+  ],
+  "source": "bench/results/mcp-vs-browser-sonnet-5-5-v2.json"
+ }
+}

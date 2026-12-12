@@ -56,7 +56,7 @@ def map_timesteps_to_sections(
         stim_time_ms = int(stim_time_s * 1000)
 
         # Interpolate scroll position at stimulus time.
-        scroll_y = _interpolate_scroll(scroll_log, stim_time_ms)
+        scroll_y = interpolate_scroll(scroll_log, stim_time_ms)
 
         # Viewport center in page coordinates.
         viewport_center_y = scroll_y + TRIBE_HEIGHT / 2.0
@@ -72,7 +72,7 @@ def map_timesteps_to_sections(
     return assignments
 
 
-def _interpolate_scroll(log: list[ScrollEntry], t_ms: int) -> float:
+def interpolate_scroll(log: list[ScrollEntry], t_ms: int) -> float:
     """Linearly interpolate scroll_y at time t_ms."""
     if not log:
         return 0.0

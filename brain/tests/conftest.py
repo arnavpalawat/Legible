@@ -13,7 +13,6 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 def _no_string(monkeypatch: pytest.MonkeyPatch) -> None:
     """Never reach the paid String browser from tests."""
     monkeypatch.delenv("STRING_API_KEY", raising=False)
-    monkeypatch.delenv("BRAIN_USE_STRING", raising=False)
 
 
 @pytest.fixture

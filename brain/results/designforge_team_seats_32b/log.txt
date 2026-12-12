@@ -1,0 +1,14 @@
+$ python -m brain.run --snapshot /tmp/run/snap.json --task My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost. --model Qwen/Qwen2.5-32B-Instruct --k 10 --pairs 4 --device cuda --dtype bfloat16 --batch-size 4 --out /tmp/run/out --edits /tmp/run/edits.json --contrast el:7
+exit 0
+
+--- stdout ---
+model Qwen/Qwen2.5-32B-Instruct on cuda; label scheme token
+choice el:9 runner-up el:8 margin 11.250 valid_mass 0.999 gate 10/10 pass (1.9s)
+removal map: 39 items, 3 context items above noise, focus 0.46, hotspots 2 (65.3s)
+hero: "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)" flipped=False (7/10 eligible, 7/10) Δ=-21.607 rank 11 control text:7:4 flipped=False Δ=-0.050 (82.3s)
+wrote /tmp/run/out/result.json
+wrote /tmp/run/out/effect_map.png
+1151 renderings scored in 80.5s (70 ms each)
+
+--- stderr ---
+

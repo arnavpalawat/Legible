@@ -1,0 +1,75 @@
+{
+ "meta": {
+  "date": "2026-12-12 13:30",
+  "task_file": "whop_bilt_v1.json",
+  "models": "claude-sonnet-5-5",
+  "channels": "bilt",
+  "repeats": 4,
+  "max_turns": 20,
+  "runs": "4 of 4 planned",
+  "mcp_base": "http://localhost:8788/mcp/ (local npm run dev of this branch, BILT_CHECKOUT_STORES=*, real Bilt Checkout staging sessions)",
+  "bilt_member_mcp": "NOT connected (BILT_MEMBER_MCP=off): control for bilt-sonnet-5-5, same task, prompt and store MCP"
+ },
+ "overall": [
+  {
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 21276,
+   "median_seconds": 11.65,
+   "cost_usd": 0.1102,
+   "failures": {}
+  }
+ ],
+ "by_store": [
+  {
+   "store": "designforge-pro",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 21276,
+   "median_seconds": 11.65,
+   "cost_usd": 0.1102,
+   "failures": {}
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "designforge-pro/pro-monthly-bilt-paid",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_357YMsGk4HPet $24/mo",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 21276,
+   "median_seconds": 11.65,
+   "cost_usd": 0.1102,
+   "failures": {}
+  }
+ ]
+}

@@ -73,6 +73,7 @@ class FoveacastRunner:
 
     def __init__(self) -> None:
         self._sessions: dict[TimeWindow, object] = {}
+        self._calibration_params: dict | None = None  # lazy-loaded
 
     def _get_session(self, window: TimeWindow) -> object:
         """Return (and cache) the ONNX InferenceSession for *window*."""
@@ -96,10 +97,19 @@ class FoveacastRunner:
         arr = arr.transpose(2, 0, 1)                  # (3, H, W)
         return arr[np.newaxis]                         # (1, 3, H, W)
 
+    def _get_calibration_params(self) -> dict:
+        """Return (and cache) calibration parameters from JSON."""
+        if self._calibration_params is None:
+            from human.inference.calibration import load_params
+            self._calibration_params = load_params()
+        return self._calibration_params
+
     def predict(
         self,
         image: Image.Image,
         window: TimeWindow = "3s",
+        *,
+        calibrate: bool = False,
     ) -> NDArray[np.float32]:
         """Return a (H, W) saliency heatmap in [0, 1] for the given time window.
 
@@ -109,19 +119,50 @@ class FoveacastRunner:
             Any PIL image (will be resized to 320×240 internally).
         window:
             One of ``"1s"``, ``"3s"``, ``"7s"``.
+        calibrate:
+            If True, apply post-inference calibration using stored parameters.
         """
         sess = self._get_session(window)
         x = self._preprocess(image)
         # Model expects input named "input", outputs "output".
         (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
-        return heatmap[0, 0]  # (1, 1, H, W) → (H, W)
+        result = heatmap[0, 0]  # (1, 1, H, W) → (H, W)
+
+        if calibrate:
+            from human.inference.calibration import calibrate_heatmap
+            params = self._get_calibration_params().get(window)
+            if params is not None:
+                result = calibrate_heatmap(result, params)
+
+        return result
+
+    def predict_raw(
+        self,
+        image: Image.Image,
+        window: TimeWindow = "3s",
+    ) -> NDArray[np.float32]:
+        """Return the raw ONNX output without normalization.
+
+        This exposes the pre-normalized heatmap for metrics like sAUC
+        where thresholding on raw logits preserves full dynamic range.
+
+        Note: If the ONNX model itself produces [0, 1] outputs, this
+        may be identical to predict().  Verify empirically by inspecting
+        output ranges.
+        """
+        sess = self._get_session(window)
+        x = self._preprocess(image)
+        (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
+        return heatmap[0, 0]  # raw values, not min-max scaled
 
     def predict_all(
         self,
         image: Image.Image,
+        *,
+        calibrate: bool = False,
     ) -> dict[TimeWindow, NDArray[np.float32]]:
         """Run all 3 time windows and return ``{window: heatmap}``."""
-        return {w: self.predict(image, w) for w in _WINDOWS}
+        return {w: self.predict(image, w, calibrate=calibrate) for w in _WINDOWS}
 
     @property
     def windows(self) -> tuple[TimeWindow, ...]:

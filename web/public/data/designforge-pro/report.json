@@ -1,0 +1,1260 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "designforge-pro",
+  "name": "DesignForge Pro",
+  "url": "https://designforge-pro.whop.site",
+  "host": "designforge-pro.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 1691,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 65
+   }
+  },
+  {
+   "idx": 1,
+   "name": "Section 1",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 513.59375
+   }
+  },
+  {
+   "idx": 2,
+   "name": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Design assets and starter materials for independent and team workflows",
+   "bbox": {
+    "x": 256,
+    "y": 161,
+    "w": 768,
+    "h": 337.59375
+   }
+  },
+  {
+   "idx": 4,
+   "name": "pricing",
+   "bbox": {
+    "x": 0,
+    "y": 578.59375,
+    "w": 1280,
+    "h": 702.96875
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Plans",
+   "bbox": {
+    "x": 304,
+    "y": 659.59375,
+    "w": 672,
+    "h": 77.59375
+   }
+  },
+  {
+   "idx": 6,
+   "name": "Section 6",
+   "bbox": {
+    "x": 64,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Section 7",
+   "bbox": {
+    "x": 358,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 8,
+   "name": "Section 8",
+   "bbox": {
+    "x": 652,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 9,
+   "name": "Section 9",
+   "bbox": {
+    "x": 946,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 10,
+   "name": "Section 10",
+   "bbox": {
+    "x": 0,
+    "y": 1281.5625,
+    "w": 1280,
+    "h": 324
+   }
+  },
+  {
+   "idx": 11,
+   "name": "About DesignForge Pro",
+   "bbox": {
+    "x": 304,
+    "y": 1361.5625,
+    "w": 672,
+    "h": 164
+   }
+  },
+  {
+   "idx": 12,
+   "name": "Section 12",
+   "bbox": {
+    "x": 0,
+    "y": 1605.5625,
+    "w": 1280,
+    "h": 85
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "stale_scan": false,
+  "scanned_at": "2026-12-12T09:57:25.765240+00:00",
+  "tribe": {
+   "seconds": [
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0
+   ],
+   "regions": [
+    {
+     "name": "fronto-parietal (FEF, IPS, TPJ)",
+     "values": [
+      -0.2988,
+      -0.3871,
+      -0.5009,
+      -0.54,
+      -0.413,
+      -0.0906,
+      0.3617,
+      0.8001,
+      1.0685
+     ]
+    },
+    {
+     "name": "visual cortex (V1-V4, MT)",
+     "values": [
+      0.1202,
+      0.2041,
+      0.3174,
+      0.389,
+      0.3573,
+      0.1746,
+      -0.1628,
+      -0.5614,
+      -0.8384
+     ]
+    },
+    {
+     "name": "orbitofrontal/medial prefrontal (OFC, vmPFC)",
+     "values": [
+      0.7936,
+      0.6821,
+      0.4832,
+      0.2475,
+      0.021,
+      -0.1983,
+      -0.444,
+      -0.7031,
+      -0.8819
+     ]
+    },
+    {
+     "name": "lateral prefrontal/cingulate (dlPFC, ACC)",
+     "values": [
+      -0.0517,
+      -0.1906,
+      -0.3856,
+      -0.5027,
+      -0.4266,
+      -0.1396,
+      0.2584,
+      0.617,
+      0.8214
+     ]
+    }
+   ],
+   "stimulus": "video only (the full-page screenshot panned along the scroll log), with no separate audio or text input to the model",
+   "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
+  },
+  "n_findings": 3
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 11,
+   "runs": 16
+  },
+  "clicks": [
+   {
+    "text": "See all features",
+    "bbox": {
+     "x": 383,
+     "y": 1035.97,
+     "w": 220,
+     "h": 44
+    },
+    "n_clicks": 4,
+    "on_success": 4,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 7,
+    "runs": [
+     "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r0",
+     "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r1",
+     "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r2",
+     "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r4"
+    ]
+   },
+   {
+    "text": "See all features",
+    "bbox": {
+     "x": 971,
+     "y": 1055.97,
+     "w": 220,
+     "h": 44
+    },
+    "n_clicks": 3,
+    "on_success": 0,
+    "on_failure": 3,
+    "outcome": "failure",
+    "section_idx": 9,
+    "runs": [
+     "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r0",
+     "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r2",
+     "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r4"
+    ]
+   }
+  ],
+  "click_steps": 16,
+  "runs": [
+   {
+    "id": "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 5,
+    "tokens": 53524,
+    "seconds": 15.98,
+    "cost_usd": 0.0281738,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-monthly-f7/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 4,
+    "tokens": 52008,
+    "seconds": 14.37,
+    "cost_usd": 0.0240034,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-monthly-f7/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r2",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 5,
+    "tokens": 53075,
+    "seconds": 13.69,
+    "cost_usd": 0.025828200000000003,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-monthly-f7/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r3",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 3,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 65743,
+    "seconds": 16.14,
+    "cost_usd": 0.0314737,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-monthly-f7/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wODV0NGo0bzN0MmgxcjJ0MXE0aiIsInQiOjE3OTcwNjczNzIzMDUsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r4",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 4,
+    "success": true,
+    "failure": null,
+    "turns": 5,
+    "tokens": 53161,
+    "seconds": 14.14,
+    "cost_usd": 0.026652500000000003,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-monthly-f7/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": false,
+    "failure": "wrong_plan",
+    "turns": 4,
+    "tokens": 51725,
+    "seconds": 14.79,
+    "cost_usd": 0.024186000000000003,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/team-bd/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": false,
+    "failure": "wrong_plan",
+    "turns": 3,
+    "tokens": 40136,
+    "seconds": 10.04,
+    "cost_usd": 0.019081300000000002,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r2",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": false,
+    "failure": "wrong_plan",
+    "turns": 4,
+    "tokens": 51583,
+    "seconds": 12.42,
+    "cost_usd": 0.021989300000000003,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/team-bd/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r3",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 3,
+    "success": false,
+    "failure": "wrong_plan",
+    "turns": 3,
+    "tokens": 40153,
+    "seconds": 9.81,
+    "cost_usd": 0.0195972,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r4",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 4,
+    "success": false,
+    "failure": "wrong_plan",
+    "turns": 4,
+    "tokens": 51615,
+    "seconds": 12.62,
+    "cost_usd": 0.0221761,
+    "shortest": 5,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "See all features",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/team-bd/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 12023,
+    "seconds": 5.81,
+    "cost_usd": 0.0147806,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_357YMsGk4HPet",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11988,
+    "seconds": 6.86,
+    "cost_usd": 0.013179,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_357YMsGk4HPet",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-upfront:mcp:claude-sonnet-5-5:r2",
+    "task_id": "designforge-pro/team-seats-upfront",
+    "task": "team-seats-upfront",
+    "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 12038,
+    "seconds": 6.96,
+    "cost_usd": 0.0151112,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_357YMsGk4HPet",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 12086,
+    "seconds": 8.43,
+    "cost_usd": 0.0155234,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 12065,
+    "seconds": 8.71,
+    "cost_usd": 0.015401000000000001,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team-seats-year:mcp:claude-sonnet-5-5:r2",
+    "task_id": "designforge-pro/team-seats-year",
+    "task": "team-seats-year",
+    "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 12124,
+    "seconds": 8.27,
+    "cost_usd": 0.015949,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 2
+ },
+ "bench": {
+  "browser": {
+   "runs": 10,
+   "successes": 5,
+   "success_rate": 0.5,
+   "median_turns": 4.0,
+   "mean_tokens": 51272,
+   "median_seconds": 13.91,
+   "cost_usd": 0.2432,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "mean_tokens": 12054,
+   "median_seconds": 7.62,
+   "cost_usd": 0.0899,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "team-seats-upfront",
+    "channel": "browser",
+    "expected": "plan_357YMsGk4HPet $24/mo",
+    "turns": [
+     5,
+     4,
+     5,
+     6,
+     5
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 5
+   },
+   {
+    "task": "team-seats-upfront",
+    "channel": "mcp",
+    "expected": "plan_357YMsGk4HPet $24/mo",
+    "turns": [
+     2,
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 2
+   },
+   {
+    "task": "team-seats-year",
+    "channel": "browser",
+    "expected": "plan_4j2r1JE4B2UdI $199/yr",
+    "turns": [
+     3,
+     4,
+     3,
+     4,
+     4
+    ],
+    "outcomes": [
+     "wrong_plan",
+     "wrong_plan",
+     "wrong_plan",
+     "wrong_plan",
+     "wrong_plan"
+    ],
+    "shortest": 5
+   },
+   {
+    "task": "team-seats-year",
+    "channel": "mcp",
+    "expected": "plan_4j2r1JE4B2UdI $199/yr",
+    "turns": [
+     2,
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 2
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s0:key_info_hidden",
+   "title": "An edit here changed which plan the AI shopper picked",
+   "fix": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
+   "detail": "In Qwen/Qwen2.5-32B-Instruct, the edit \"show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)\" moved its choice from 'Choose plan' (Team) to 'Choose plan' (Pro Annual) in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a matched control edit did not.",
+   "affects": "AI shoppers",
+   "severity": "critical",
+   "priority": 80,
+   "where": "The full asset library with a commercial-use license, month to month.",
+   "bbox": {
+    "x": 383,
+    "y": 928.19,
+    "w": 207,
+    "h": 71.19
+   },
+   "evidence": {
+    "agent": [
+     "Tested by editing the page: Open model (Qwen/Qwen2.5-32B-Instruct): this edit changed its pick in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a same-size control edit didn't"
+    ]
+   },
+   "claims": [
+    "intervention"
+   ],
+   "sources": [
+    "brain"
+   ],
+   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page, the batch planned before any run (Fisher p = 0.002 fix vs original, 0.46 control vs original; with 30 more runs each added after: 42%, 0% and 33%, p = 3.4e-7): 53% before, 0% after the fix, 33% with a same-size control edit (15 runs each)",
+   "where_label": "The full asset library with a commercial-use license, month to month."
+  },
+  {
+   "id": "s1:cta_unclear",
+   "title": "AI shopper picked the wrong plan",
+   "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
+   "detail": "Asked to \"My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.\", it ended at the wrong plan's checkout after clicking \"See all features\", a label shared by several plans.",
+   "affects": "AI shoppers",
+   "severity": "critical",
+   "priority": 70,
+   "where": "See all features",
+   "bbox": null,
+   "evidence": {
+    "agent": [
+     "Observed in 5 runs: AI shopper (claude-sonnet-5-5) via the browser picked the wrong plan in 5 of 5 runs (task: team-seats-year)"
+    ]
+   },
+   "claims": [
+    "behavior"
+   ],
+   "sources": [
+    "bench"
+   ],
+   "verified": null,
+   "where_label": "See all features"
+  },
+  {
+   "id": "s2:other",
+   "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
+   "fix": "",
+   "detail": "Model prediction for an average viewer in section 'Section 2': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 42,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   },
+   "evidence": {
+    "human": [
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.21σ, visual cortex (V1-V4, MT)=-0.05σ)",
+     "Page structure check: Small tap targets (1 undersized element)"
+    ]
+   },
+   "claims": [
+    "heuristic",
+    "prediction"
+   ],
+   "sources": [
+    "d1_rule",
+    "tribe"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
+  },
+  {
+   "id": "s3:plans_hard_to_compare",
+   "title": "Many interactive elements in one section",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "The page structure check counted 8 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Many interactive elements in one section (8 interactive elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_357YMsGk4HPet",
+   "task": "team-seats-upfront",
+   "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+   "runs": 3,
+   "successes": 3
+  },
+  {
+   "link": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+   "task": "team-seats-year",
+   "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+   "runs": 3,
+   "successes": 3
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}

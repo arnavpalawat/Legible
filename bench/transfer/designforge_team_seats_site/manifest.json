@@ -1,0 +1,79 @@
+{
+  "source_url": "https://designforge-pro.whop.site/",
+  "variants": {
+    "8001": {
+      "name": "original",
+      "url": "http://127.0.0.1:8001/",
+      "edits": [],
+      "index_sha256": "8c9b9ae51e518c6abc056ec08dfa1e7a2c9562c025a906ff905b3209ea2ff523",
+      "files": [
+        "assets/index-BZX5-QTL.js",
+        "assets/routes-B37_gpjo.js",
+        "assets/styles-DEeo8Qci.css",
+        "index.html"
+      ]
+    },
+    "8002": {
+      "name": "fix",
+      "url": "http://127.0.0.1:8002/",
+      "edits": [
+        {
+          "find": "The full asset library with a commercial-use license, month to month.",
+          "replace": "The full asset library with a commercial-use license, month to month. Includes 3 team seats.",
+          "replaced": 2,
+          "files": {
+            "index.html": 1,
+            "assets/routes-B37_gpjo.js": 1
+          }
+        },
+        {
+          "find": "The full asset library with a commercial-use license, paid yearly.",
+          "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats.",
+          "replaced": 2,
+          "files": {
+            "index.html": 1,
+            "assets/routes-B37_gpjo.js": 1
+          }
+        }
+      ],
+      "index_sha256": "6e41c0da53ce80418fb17f5260d9f2ddd7b087c0c854502bd967eddbcb855343",
+      "files": [
+        "assets/index-BZX5-QTL.js",
+        "assets/routes-B37_gpjo.js",
+        "assets/styles-DEeo8Qci.css",
+        "index.html"
+      ]
+    },
+    "8003": {
+      "name": "control",
+      "url": "http://127.0.0.1:8003/",
+      "edits": [
+        {
+          "find": "The full asset library with a commercial-use license, month to month.",
+          "replace": "The full asset library with a commercial-use license, month to month. Figma, SVG and PNG files.",
+          "replaced": 2,
+          "files": {
+            "index.html": 1,
+            "assets/routes-B37_gpjo.js": 1
+          }
+        },
+        {
+          "find": "The full asset library with a commercial-use license, paid yearly.",
+          "replace": "The full asset library with a commercial-use license, paid yearly. Figma, SVG and PNG files.",
+          "replaced": 2,
+          "files": {
+            "index.html": 1,
+            "assets/routes-B37_gpjo.js": 1
+          }
+        }
+      ],
+      "index_sha256": "ae492d859723366a0b23c10a42a2e78700be6cbe96bccd992893293fd6449f8c",
+      "files": [
+        "assets/index-BZX5-QTL.js",
+        "assets/routes-B37_gpjo.js",
+        "assets/styles-DEeo8Qci.css",
+        "index.html"
+      ]
+    }
+  }
+}

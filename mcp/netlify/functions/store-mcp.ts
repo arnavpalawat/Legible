@@ -3,4 +3,4 @@ import { handle } from "../../src/handler.ts";
 
 export default (req: Request) => handle(req);
 
-export const config = { path: ["/mcp/:store", "/mcp/:store/agents.md", "/mcp/:store/llms.txt"] };
+export const config = { path: ["/mcp/:store", "/mcp/:store/agents.md", "/mcp/:store/llms.txt", "/mcp/:store/bilt-checkout/:token"] };

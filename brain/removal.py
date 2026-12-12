@@ -211,9 +211,12 @@ def removal_map(
     n_pairs: int = 4,
     threshold_nats: float = NOISE_NATS,
     min_valid_mass: float = LOW_VALID_MASS,
+    contrast: str | None = None,
 ) -> RemovalMap:
+    """``contrast``: measure every Δ as the lead of the choice over this ref instead
+    of over the runner-up (e.g. the right answer, to ask what kept the model off it)."""
     baselines = list(baselines)
-    choice, runner_up = gate.base.choice, gate.base.runner_up
+    choice, runner_up = gate.base.choice, contrast or gate.base.runner_up
     perms = gate.permutations
     base_margins = [margin_between(s, choice, runner_up) for s in gate.shuffled]
     base_ok = [s.valid_mass >= min_valid_mass for s in gate.shuffled]
@@ -804,7 +807,14 @@ def build_recommendations(
         c = edit_by_role(tried or [], "control")
         K = len(rmap.base_margins)
         ctrl = ""
-        if hero.control_ref and c is not None and c.control:
+        if c is not None and c.control and c.control.get("proposed"):
+            # A proposed matched control (brain.run --edits): its own edit, not "the same edit elsewhere".
+            ctrl = (
+                f" Control: {c.edit} ({len(c.edited_text)} characters vs {len(h.edited_text) if h else '?'}) "
+                f"moved the lead by {c.delta_margin:+.2f} nats and flipped the choice in {c.flips} of "
+                f"{c.eligible} eligible shuffles."
+            )
+        elif hero.control_ref and c is not None and c.control:
             m = c.control
             matched = "length-matched " if m["length_matched"] else ""
             ctrl = (

@@ -150,13 +150,41 @@ ISSUE_OF: dict[str, str] = {
     "cross_model.dark_pattern_impact": "attention_hierarchy",
     "tribe_cross.dark_pattern_brain_impact": "attention_hierarchy",
     "tribe.fake_urgency": "attention_hierarchy",
+    # --- newly mapped (Dec 12 integration pass) ---
+    # Clear signal-to-issue relationship:
+    "tribe.auto_scroll": "key_info_hidden",                     # content scrolled past = effectively hidden
+    "tribe.reward_decay": "trust_missing",                      # reward fading = value proposition weakening
+    "tribe.reward_anticipation_failure": "trust_missing",       # engagement without reward = value not felt
+    "tribe_cross.looks_good_doesnt_convert": "cta_unclear",     # strong gaze but no conversion
+    "tribe_cross.optimal_page_length": "key_info_hidden",       # content after attention drop = hidden
+    "cross_model.optimal_page_length": "key_info_hidden",       # same pattern, non-TRIBE variant
+    "d1_rule.accessibility_violations": "checkout_friction",    # accessibility issues block interaction
+    "d1_rule.layout_shift_risk": "attention_hierarchy",         # layout shifts disrupt visual flow
+    # scroll-derived detections
+    "scroll.fast_skip": "key_info_hidden",                      # section scrolled past too quickly
+    "scroll.back_scroll": "plans_hard_to_compare",              # section revisited multiple times
+    "scroll.prolonged_pause": "trust_missing",                  # long pause suggesting hesitation
+    # weak-moment-derived detections (TRIBE, only when tribe_real=True)
+    "tribe.weak_all_low": "attention_hierarchy",                # dead zone — nothing registers
+    "tribe.weak_cognitive_overload": "plans_hard_to_compare",   # decision network overwhelmed
+    "tribe.weak_deliberation_no_value": "trust_missing",        # deliberating without reward
+    "tribe.weak_disengaged": "key_info_hidden",                 # checked out — content missed
+    "tribe.weak_focus_drift": "attention_hierarchy",            # focus drifted away
+    "tribe.weak_shallow_processing": "attention_hierarchy",     # visual content not processed
+    # Deliberately left as "other" (genuinely ambiguous — these patterns don't map cleanly to one issue):
+    #   tribe.emotional_flatline       — full baseline across all composites; not clearly one issue
+    #   tribe.dmn_intrusion            — complete disengagement; more diagnostic than actionable
+    #   tribe.audio_visual_conflict    — rapid engagement oscillation; cause is unclear without context
+    #   tribe.section_transition_disorientation — attention spikes at boundaries; layout vs. content issue
 }
 
 _CLAIM_OF_SOURCE = {"foveacast": "prediction", "tribe": "prediction", "tribe_cross": "prediction",
-                    "cross_model": "prediction", "d1_rule": "heuristic", "d1_semantic": "heuristic"}
+                    "cross_model": "prediction", "d1_rule": "heuristic", "d1_semantic": "heuristic",
+                    "scroll": "prediction"}
 _WHO_OF_SOURCE = {"foveacast": "Predicted gaze", "tribe": "Predicted brain response (TRIBE)",
                   "tribe_cross": "Predicted brain response + gaze", "cross_model": "Predicted gaze + page structure",
-                  "d1_rule": "Page structure check", "d1_semantic": "Page content check"}
+                  "d1_rule": "Page structure check", "d1_semantic": "Page content check",
+                  "scroll": "Predicted scroll behavior"}
 
 
 def _bbox(sections: list[Any], idx: int | None) -> tuple[float, float, float, float] | None:
@@ -173,7 +201,8 @@ def _section_name(sections: list[Any], idx: int | None) -> str:
     return next((s.name for s in sections if getattr(s, "index", None) == idx), "") if idx is not None else ""
 
 
-def detection_to_finding(det: Any, url: str, sections: list[Any]) -> Finding:
+def detection_to_finding(det: Any, url: str, sections: list[Any], *,
+                         fix_hints: dict[int, list[str]] | None = None) -> Finding:
     """One UxDetection -> one Finding (side="human")."""
     src = det.source
     who = _WHO_OF_SOURCE.get(src, "Model")
@@ -185,6 +214,11 @@ def detection_to_finding(det: Any, url: str, sections: list[Any]) -> Finding:
     summary = (f"{title} ({metric})" if is_tribe_source(src) and metric
                else title if is_tribe_source(src)
                else f"{who}: {title}" + (f" ({metric})" if metric else ""))
+    fix = ""
+    if fix_hints and det.section_idx is not None:
+        hints = fix_hints.get(det.section_idx, [])
+        if hints:
+            fix = hints[0]
     return Finding(
         finding_id=f"human:{det.detection_id}{sec}",
         side="human",
@@ -199,12 +233,14 @@ def detection_to_finding(det: Any, url: str, sections: list[Any]) -> Finding:
         evidence={"detection_id": det.detection_id, "category": det.category, "metric": metric,
                   "section_idx": det.section_idx},
         summary=summary,
+        fix=fix,
         confidence=float(det.confidence),
     )
 
 
 def detections_to_findings(detections: list[Any], url: str, sections: list[Any], *,
-                           tribe_real: bool = False) -> list[Finding]:
+                           tribe_real: bool = False,
+                           fix_hints: dict[int, list[str]] | None = None) -> list[Finding]:
     """Map detections, dropping TRIBE-based ones when TRIBE ran on synthetic data and LOW_SIGNAL ones always. Exact
     repeats (same id, section, title and metric) collapse; a second distinct detection with the same id and section
     gets a numbered id."""
@@ -220,7 +256,7 @@ def detections_to_findings(detections: list[Any], url: str, sections: list[Any],
         if key in exact:
             continue
         exact.add(key)
-        f = detection_to_finding(det, url, sections)
+        f = detection_to_finding(det, url, sections, fix_hints=fix_hints)
         n = seen.get(f.finding_id, 0)
         seen[f.finding_id] = n + 1
         if n:
@@ -232,9 +268,19 @@ def detections_to_findings(detections: list[Any], url: str, sections: list[Any],
 def findings_from_pipeline(url: str, sections: list[Any], elements: list[Any], saliency_results: list[Any],
                            d1_analyses: list[Any] | None = None, *, tribe_timeseries: Any = None,
                            tribe_section_means: dict | None = None, tribe_section_assignments: Any = None,
-                           tribe_report: Any = None, tribe_real: bool = False) -> list[Finding]:
-    """Run every detection module on the pipeline outputs (same inputs as diagnose_page_v2) -> Findings."""
+                           tribe_report: Any = None, tribe_real: bool = False,
+                           scroll_behaviors: list[Any] | None = None,
+                           weak_moments: list[Any] | None = None,
+                           fix_hints: dict[int, list[str]] | None = None) -> list[Finding]:
+    """Run every detection module on the pipeline outputs (same inputs as diagnose_page_v2) -> Findings.
+
+    scroll_behaviors: optional list of ScrollBehavior from Layer 4.
+    weak_moments: optional list of WeakMoment from Layer 3.
+    fix_hints: optional dict of section_idx -> list[str] from the behavior profile compilation.
+    When provided, each finding's `fix` field is set to the first hint for its section.
+    """
     from human.analysis.detections import cross_model, d1_rules, foveacast_rules, tribe_cross_model, tribe_rules
+    from human.analysis.detections import scroll_rules, weak_moment_rules
 
     dets: list[Any] = []
 
@@ -248,6 +294,9 @@ def findings_from_pipeline(url: str, sections: list[Any], elements: list[Any], s
     run("d1_rules", d1_rules.detect_all, sections, elements, saliency_results)
     if d1_analyses:
         run("cross_model", cross_model.detect_all, sections, elements, saliency_results, d1_analyses)
+    if scroll_behaviors:
+        run("scroll", scroll_rules.detect_all, scroll_behaviors,
+            section_means=tribe_section_means if tribe_real else None)
     if tribe_real and tribe_timeseries is not None and tribe_section_means is not None \
             and tribe_section_assignments is not None:
         run("tribe", tribe_rules.detect_all, sections=sections, elements=elements, timeseries=tribe_timeseries,
@@ -258,4 +307,9 @@ def findings_from_pipeline(url: str, sections: list[Any], elements: list[Any], s
                 saliency=saliency_results, d1_analyses=d1_analyses, timeseries=tribe_timeseries,
                 section_means=tribe_section_means, section_assignments=tribe_section_assignments,
                 real_tribe=True)
-    return detections_to_findings(dets, url, sections, tribe_real=tribe_real)
+        # Weak moments: deduplicate against existing TRIBE detections for the same section
+        if weak_moments:
+            tribe_sections = {d.section_idx for d in dets if d.source in ("tribe", "tribe_cross") and d.section_idx is not None}
+            run("weak_moments", weak_moment_rules.detect_all, weak_moments,
+                existing_tribe_sections=tribe_sections)
+    return detections_to_findings(dets, url, sections, tribe_real=tribe_real, fix_hints=fix_hints)

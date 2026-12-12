@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-
 from human.capture.models import BoundingBox, InteractiveElement
+from human.capture.whop_client import WhopPlan, WhopProduct, WhopStore
 from human.capture.whop_enrich import enrich_from_whop
 
 
@@ -19,95 +17,94 @@ def _make_element(href: str | None = None, text: str = "Click") -> InteractiveEl
     )
 
 
-def _make_httpx_response(json_data: dict) -> MagicMock:
-    """Create a mock httpx.Response with sync .json() and .raise_for_status()."""
-    resp = MagicMock()
-    resp.json.return_value = json_data
-    resp.raise_for_status.return_value = None
-    return resp
+def _make_store() -> WhopStore:
+    plan = WhopPlan(
+        plan_id="plan_abc",
+        product_id="prod_123",
+        title="Monthly",
+        price="$99/mo",
+        billing_type="recurring",
+        billing_period_days=30,
+        trial_days=7,
+        purchase_url="https://whop.com/checkout/plan_abc",
+    )
+    product = WhopProduct(
+        product_id="prod_123",
+        title="CodeMentor Elite",
+        description="Coding mentorship",
+        member_count=150,
+        avg_rating=4.8,
+        review_count=42,
+        plans=[plan],
+    )
+    return WhopStore(
+        company_id="biz_xyz",
+        name="CodeMentor Elite",
+        route="codementor-elite",
+        description="Coding mentorship platform",
+        target_audience="developers",
+        products=[product],
+        reviews=[{"id": "rev_1", "stars": 5, "description": "Great!"}],
+        funnel_urls={"https://whop.com/checkout/plan_abc"},
+    )
 
 
-@pytest.mark.asyncio
-async def test_no_api_key_returns_unchanged():
-    """Without WHOP_API_KEY, elements are returned unchanged."""
-    elements = [_make_element(href="/checkout/plan_1")]
-    with patch.dict("os.environ", {}, clear=True):
-        result = await enrich_from_whop(elements, "store_123")
-    assert result[0].source == "detected"
-
-
-@pytest.mark.asyncio
-async def test_matching_href_gets_whop_funnel():
+def test_url_match_tags_whop_funnel():
     """Elements with hrefs matching funnel URLs get whop_funnel tagging."""
-    plans_response = _make_httpx_response({
-        "data": [{"purchase_url": "https://whop.com/checkout/plan_1"}],
-    })
-    products_response = _make_httpx_response({"data": []})
-
-    async def mock_get(url, **kwargs):
-        if "plans" in url:
-            return plans_response
-        return products_response
-
-    with patch.dict("os.environ", {"WHOP_API_KEY": "test_key"}):
-        with patch("human.capture.whop_enrich.httpx.AsyncClient") as MockClient:
-            client_instance = AsyncMock()
-            client_instance.get = AsyncMock(side_effect=mock_get)
-            client_instance.__aenter__ = AsyncMock(return_value=client_instance)
-            client_instance.__aexit__ = AsyncMock(return_value=False)
-            MockClient.return_value = client_instance
-
-            elements = [
-                _make_element(href="https://whop.com/checkout/plan_1", text="Buy"),
-                _make_element(href="/about", text="About"),
-            ]
-            result = await enrich_from_whop(elements, "store_123")
+    store = _make_store()
+    elements = [
+        _make_element(href="https://whop.com/checkout/plan_abc", text="Buy Now"),
+        _make_element(href="/about", text="About"),
+    ]
+    result = enrich_from_whop(elements, store)
 
     assert result[0].source == "whop_funnel"
     assert result[0].importance_prob == 1.0
     assert result[0].conversion_score == 5
+    assert result[0].whop_plan_id == "plan_abc"
+    assert result[0].whop_product_id == "prod_123"
+    assert result[0].whop_price == "$99/mo"
+    assert result[0].whop_trial_days == 7
+    assert result[0].whop_member_count == 150
     # Non-matching element stays as detected.
     assert result[1].source == "detected"
+    assert result[1].whop_plan_id is None
 
 
-@pytest.mark.asyncio
-async def test_api_failure_returns_unchanged():
-    """If the Whop API fails, elements are returned unchanged."""
-    with patch.dict("os.environ", {"WHOP_API_KEY": "test_key"}):
-        with patch("human.capture.whop_enrich.httpx.AsyncClient") as MockClient:
-            client_instance = AsyncMock()
-            client_instance.get = AsyncMock(side_effect=Exception("API down"))
-            client_instance.__aenter__ = AsyncMock(return_value=client_instance)
-            client_instance.__aexit__ = AsyncMock(return_value=False)
-            MockClient.return_value = client_instance
+def test_price_text_match():
+    """Elements with price text get Whop metadata."""
+    store = _make_store()
+    elements = [_make_element(text="Get access for $99/mo")]
+    result = enrich_from_whop(elements, store)
 
-            elements = [_make_element(href="/checkout")]
-            result = await enrich_from_whop(elements, "store_123")
-
-    assert result[0].source == "detected"
+    assert result[0].whop_plan_id == "plan_abc"
+    assert result[0].whop_price == "$99/mo"
 
 
-@pytest.mark.asyncio
-async def test_does_not_mutate_original():
+def test_product_title_match():
+    """Elements with product title text get Whop metadata."""
+    store = _make_store()
+    elements = [_make_element(text="Check out CodeMentor Elite today")]
+    result = enrich_from_whop(elements, store)
+
+    assert result[0].whop_product_id == "prod_123"
+    assert result[0].whop_member_count == 150
+
+
+def test_does_not_mutate_original():
     """Original elements are not mutated."""
-    plans_response = _make_httpx_response({"data": [{"purchase_url": "/checkout/plan_1"}]})
-    products_response = _make_httpx_response({"data": []})
-
-    async def mock_get(url, **kwargs):
-        if "plans" in url:
-            return plans_response
-        return products_response
-
-    original = _make_element(href="/checkout/plan_1")
-
-    with patch.dict("os.environ", {"WHOP_API_KEY": "test_key"}):
-        with patch("human.capture.whop_enrich.httpx.AsyncClient") as MockClient:
-            client_instance = AsyncMock()
-            client_instance.get = AsyncMock(side_effect=mock_get)
-            client_instance.__aenter__ = AsyncMock(return_value=client_instance)
-            client_instance.__aexit__ = AsyncMock(return_value=False)
-            MockClient.return_value = client_instance
-
-            await enrich_from_whop([original], "store_123")
-
+    store = _make_store()
+    original = _make_element(href="https://whop.com/checkout/plan_abc")
+    enrich_from_whop([original], store)
     assert original.source == "detected"
+    assert original.whop_plan_id is None
+
+
+def test_no_match_returns_clean():
+    """Elements that don't match anything keep defaults."""
+    store = _make_store()
+    elements = [_make_element(href="/contact", text="Contact Us")]
+    result = enrich_from_whop(elements, store)
+    assert result[0].source == "detected"
+    assert result[0].whop_product_id is None
+    assert result[0].whop_plan_id is None

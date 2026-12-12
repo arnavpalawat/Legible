@@ -1,0 +1,741 @@
+{
+ "snapshot_id": "designforge-pro-plans-2026-12-12",
+ "url": "https://designforge-pro.whop.site/",
+ "screenshot_path": "screenshot.png",
+ "page_size": [
+  1280,
+  1691
+ ],
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": [
+    0,
+    0,
+    1280,
+    65
+   ],
+   "parent": null
+  },
+  {
+   "idx": 1,
+   "name": "Section 1",
+   "bbox": [
+    0,
+    65,
+    1280,
+    513.59
+   ],
+   "parent": 2
+  },
+  {
+   "idx": 2,
+   "name": "Section 2",
+   "bbox": [
+    0,
+    65,
+    1280,
+    1540.56
+   ],
+   "parent": null
+  },
+  {
+   "idx": 3,
+   "name": "Design assets and starter materials for independent and team workflows",
+   "bbox": [
+    256,
+    161,
+    768,
+    337.59
+   ],
+   "parent": 1
+  },
+  {
+   "idx": 4,
+   "name": "pricing",
+   "bbox": [
+    0,
+    578.59,
+    1280,
+    702.97
+   ],
+   "parent": 2
+  },
+  {
+   "idx": 5,
+   "name": "Plans",
+   "bbox": [
+    304,
+    659.59,
+    672,
+    77.59
+   ],
+   "parent": 4
+  },
+  {
+   "idx": 6,
+   "name": "Section 6",
+   "bbox": [
+    64,
+    777.19,
+    270,
+    423.38
+   ],
+   "parent": 4
+  },
+  {
+   "idx": 7,
+   "name": "Section 7",
+   "bbox": [
+    358,
+    777.19,
+    270,
+    423.38
+   ],
+   "parent": 4
+  },
+  {
+   "idx": 8,
+   "name": "Section 8",
+   "bbox": [
+    652,
+    777.19,
+    270,
+    423.38
+   ],
+   "parent": 4
+  },
+  {
+   "idx": 9,
+   "name": "Section 9",
+   "bbox": [
+    946,
+    777.19,
+    270,
+    423.38
+   ],
+   "parent": 4
+  },
+  {
+   "idx": 10,
+   "name": "Section 10",
+   "bbox": [
+    0,
+    1281.56,
+    1280,
+    324
+   ],
+   "parent": 2
+  },
+  {
+   "idx": 11,
+   "name": "About DesignForge Pro",
+   "bbox": [
+    304,
+    1361.56,
+    672,
+    164
+   ],
+   "parent": 10
+  },
+  {
+   "idx": 12,
+   "name": "Section 12",
+   "bbox": [
+    0,
+    1605.56,
+    1280,
+    85
+   ],
+   "parent": null
+  }
+ ],
+ "items": [
+  {
+   "ref": "el:0",
+   "kind": "element",
+   "role": "link",
+   "text": "DesignForge Pro",
+   "bbox": [
+    96,
+    10,
+    138.72,
+    44
+   ],
+   "section_idx": 0,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:3:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Design assets and starter materials for independent and team workflows",
+   "bbox": [
+    278.75,
+    152,
+    722.5,
+    197
+   ],
+   "section_idx": 3,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:3:1",
+   "kind": "text",
+   "role": "text",
+   "text": "Ready-to-use interface resources and creative files that help you start every project from a solid foundation.",
+   "bbox": [
+    325,
+    364,
+    630,
+    49
+   ],
+   "section_idx": 3,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:1",
+   "kind": "element",
+   "role": "link",
+   "text": "View plans",
+   "bbox": [
+    573,
+    449,
+    134,
+    49.59
+   ],
+   "section_idx": 3,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:5:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Plans",
+   "bbox": [
+    595.23,
+    656.59,
+    89.52,
+    46
+   ],
+   "section_idx": 5,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:5:1",
+   "kind": "text",
+   "role": "text",
+   "text": "Pick the plan that fits how you work.",
+   "bbox": [
+    500,
+    713.59,
+    280,
+    20
+   ],
+   "section_idx": 5,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:6:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Free Tier",
+   "bbox": [
+    89,
+    803.19,
+    85,
+    26
+   ],
+   "section_idx": 6,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:6:1",
+   "kind": "text",
+   "role": "price",
+   "text": "$0",
+   "bbox": [
+    89,
+    843.19,
+    43.2,
+    46
+   ],
+   "section_idx": 6,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:6:2",
+   "kind": "text",
+   "role": "text",
+   "text": "free",
+   "bbox": [
+    136.2,
+    862.19,
+    31,
+    20
+   ],
+   "section_idx": 6,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:6:3",
+   "kind": "text",
+   "role": "price",
+   "text": "Free, no payment ($0.00 upfront)",
+   "bbox": [
+    89,
+    891.19,
+    165,
+    37
+   ],
+   "section_idx": 6,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:6:4",
+   "kind": "text",
+   "role": "text",
+   "text": "Limited sample assets to try the library.",
+   "bbox": [
+    89,
+    948.19,
+    209,
+    45.59
+   ],
+   "section_idx": 6,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:2",
+   "kind": "element",
+   "role": "button",
+   "text": "See all features",
+   "bbox": [
+    89,
+    1030.38,
+    220,
+    44
+   ],
+   "section_idx": 6,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "el:3",
+   "kind": "element",
+   "role": "link",
+   "text": "Choose plan",
+   "bbox": [
+    89,
+    1123.97,
+    220,
+    51.59
+   ],
+   "section_idx": 6,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:7:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Pro Monthly",
+   "bbox": [
+    383,
+    803.19,
+    117,
+    26
+   ],
+   "section_idx": 7,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:7:1",
+   "kind": "text",
+   "role": "price",
+   "text": "$24",
+   "bbox": [
+    383,
+    843.19,
+    63.31,
+    46
+   ],
+   "section_idx": 7,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:7:2",
+   "kind": "text",
+   "role": "price",
+   "text": "/month",
+   "bbox": [
+    450.31,
+    862.19,
+    55,
+    20
+   ],
+   "section_idx": 7,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:7:3",
+   "kind": "text",
+   "role": "price",
+   "text": "Billed monthly ($24.00 upfront)",
+   "bbox": [
+    383,
+    891.19,
+    205,
+    17
+   ],
+   "section_idx": 7,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:7:4",
+   "kind": "text",
+   "role": "text",
+   "text": "The full asset library with a commercial-use license, month to month.",
+   "bbox": [
+    383,
+    928.19,
+    207,
+    71.19
+   ],
+   "section_idx": 7,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:4",
+   "kind": "element",
+   "role": "button",
+   "text": "See all features",
+   "bbox": [
+    383,
+    1035.97,
+    220,
+    44
+   ],
+   "section_idx": 7,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "el:5",
+   "kind": "element",
+   "role": "link",
+   "text": "Choose plan",
+   "bbox": [
+    383,
+    1123.97,
+    220,
+    51.59
+   ],
+   "section_idx": 7,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:8:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Pro Annual",
+   "bbox": [
+    677,
+    803.19,
+    103,
+    26
+   ],
+   "section_idx": 8,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:8:1",
+   "kind": "text",
+   "role": "price",
+   "text": "$199",
+   "bbox": [
+    677,
+    843.19,
+    80.41,
+    46
+   ],
+   "section_idx": 8,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:8:2",
+   "kind": "text",
+   "role": "price",
+   "text": "/year",
+   "bbox": [
+    761.41,
+    862.19,
+    40,
+    20
+   ],
+   "section_idx": 8,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:8:3",
+   "kind": "text",
+   "role": "price",
+   "text": "Billed once a year ($199.00 upfront)",
+   "bbox": [
+    677,
+    891.19,
+    182,
+    37
+   ],
+   "section_idx": 8,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:8:4",
+   "kind": "text",
+   "role": "text",
+   "text": "The full asset library with a commercial-use license, paid yearly.",
+   "bbox": [
+    677,
+    948.19,
+    220,
+    71.19
+   ],
+   "section_idx": 8,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:6",
+   "kind": "element",
+   "role": "button",
+   "text": "See all features",
+   "bbox": [
+    677,
+    1055.97,
+    220,
+    44
+   ],
+   "section_idx": 8,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "el:7",
+   "kind": "element",
+   "role": "link",
+   "text": "Choose plan",
+   "bbox": [
+    677,
+    1123.97,
+    220,
+    51.59
+   ],
+   "section_idx": 8,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:9:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "Team",
+   "bbox": [
+    971,
+    803.19,
+    52,
+    26
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:9:1",
+   "kind": "text",
+   "role": "text",
+   "text": "Best Value",
+   "bbox": [
+    1099,
+    806.19,
+    80,
+    15
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:9:2",
+   "kind": "text",
+   "role": "price",
+   "text": "$499",
+   "bbox": [
+    971,
+    843.19,
+    87.41,
+    46
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:9:3",
+   "kind": "text",
+   "role": "price",
+   "text": "/year",
+   "bbox": [
+    1062.41,
+    862.19,
+    40,
+    20
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:9:4",
+   "kind": "text",
+   "role": "price",
+   "text": "Billed once a year ($499.00 upfront)",
+   "bbox": [
+    971,
+    891.19,
+    186,
+    37
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:9:5",
+   "kind": "text",
+   "role": "text",
+   "text": "Everything in Pro, plus a shared workspace for your team.",
+   "bbox": [
+    971,
+    948.19,
+    210,
+    71.19
+   ],
+   "section_idx": 9,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:8",
+   "kind": "element",
+   "role": "button",
+   "text": "See all features",
+   "bbox": [
+    971,
+    1055.97,
+    220,
+    44
+   ],
+   "section_idx": 9,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "el:9",
+   "kind": "element",
+   "role": "link",
+   "text": "Choose plan",
+   "bbox": [
+    971,
+    1123.97,
+    220,
+    51.59
+   ],
+   "section_idx": 9,
+   "clickable": true,
+   "visible": true
+  },
+  {
+   "ref": "text:11:0",
+   "kind": "text",
+   "role": "heading",
+   "text": "About DesignForge Pro",
+   "bbox": [
+    304,
+    1359.56,
+    316.25,
+    39
+   ],
+   "section_idx": 11,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:11:1",
+   "kind": "text",
+   "role": "text",
+   "text": "DesignForge Pro collects design assets, interface resources and creative starter materials in one place. It is built for independent designers and teams who want a dependable starting point instead o\u2026",
+   "bbox": [
+    304,
+    1416.56,
+    672,
+    105
+   ],
+   "section_idx": 11,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "text:12:0",
+   "kind": "text",
+   "role": "text",
+   "text": "\u00a9 2026 DesignForge Pro",
+   "bbox": [
+    64,
+    1639.56,
+    166,
+    17
+   ],
+   "section_idx": 12,
+   "clickable": false,
+   "visible": true
+  },
+  {
+   "ref": "el:10",
+   "kind": "element",
+   "role": "link",
+   "text": "Skip to content",
+   "bbox": [
+    -1,
+    -1,
+    1,
+    1
+   ],
+   "section_idx": null,
+   "clickable": true,
+   "visible": true
+  }
+ ]
+}

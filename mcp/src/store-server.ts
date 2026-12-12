@@ -5,6 +5,7 @@ import { WhopError, type Company, type Product, type Variant, type Whop } from "
 import { StoreNotFound, type Resolver, type StoreRef } from "./resolve.ts";
 import { consoleSink, logArgs, resultText, type LogSink } from "./log.ts";
 import { registerPromoTools } from "./promo.ts";
+import { biltFromEnv, type BiltStoreCheckout } from "./bilt-store-checkout.ts";
 
 const productUrl = (store: string, product: string) => `https://whop.com/${store}/${product}/`;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -52,6 +53,12 @@ export const instructions = (storeKey: string) =>
   "list_plans and get_plan return the same plan fields that search_products already includes. get_policies adds " +
   "only the refund policy; get_reviews adds customer reviews. Call them only when the person asks about those.";
 
+// Added to the instructions on stores that offer pay with Bilt (bilt-store-checkout.ts).
+export const biltInstructions =
+  "\nPay with Bilt: if the person wants to pay with Bilt, call checkout_with_bilt with the chosen plan_id instead of " +
+  "create_checkout_link and give them that link. It is Bilt Checkout staging (test cards only); they pay on Bilt's " +
+  "hosted page, never you. It is not paid until bilt_checkout_status says COMPLETED.";
+
 export interface Store { company: Company; products: Product[] }
 
 // The store a ref names. `base` is this server's /mcp URL, for pointing at the right endpoint.
@@ -85,9 +92,10 @@ export interface StoreServerOptions {
   base: string;
   runId?: string | null;
   log?: LogSink;
+  bilt?: BiltStoreCheckout; // default: from the environment (BILT_CHECKOUT_*)
 }
 
-export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, runId = null, log = consoleSink }: StoreServerOptions) {
+export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, runId = null, log = consoleSink, bilt = biltFromEnv() }: StoreServerOptions) {
   // Load the store once per server; each request builds a fresh server, so this is per request.
   let store: Promise<Store> | undefined;
   const load = () => (store ??= loadStore(ref, whop, resolver, base));
@@ -104,7 +112,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
   const noProduct = (id: string) => fail(`No product ${id} in this store. Call search_products to see product IDs.`);
   const noPlan = (id: string) => fail(`No plan ${id} in this store. Call search_products to see every plan ID.`);
 
-  const server = new McpServer({ name: `whop-store-${ref.key}`, version: "0.2.0" }, { instructions: instructions(ref.key) });
+  const withBilt = bilt.enabled(ref.key);
+  const server = new McpServer({ name: `whop-store-${ref.key}`, version: "0.2.0" },
+    { instructions: instructions(ref.key) + (withBilt ? biltInstructions : "") });
 
   // Every tool registered below is wrapped to write one log line per call (see log.ts).
   const register = server.registerTool.bind(server);
@@ -288,6 +298,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
 
   // Only on stores listed in WHOP_PROMO_STORES (by the name the MCP was opened with), and only with WHOP_PROMO_API_KEY.
   registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);
+
+  // Only on stores listed in BILT_CHECKOUT_STORES; fails closed without BILT_CHECKOUT_CLIENT_SECRET.
+  bilt.register(server, { key: ref.key, linkBase: base, company: async () => (await load()).company, ownPlan });
 
   return server;
 }

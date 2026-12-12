@@ -1,0 +1,131 @@
+{
+ "name": "whop-checkout-v2",
+ "registered": "2026-12-12, before any v2 agent run. Written against Polly's rewritten stores as they were live on that date; v1 (whop_checkout.json) is untouched.",
+ "how_ground_truth_was_read": "Each live page fetched with curl (server-rendered HTML; CryptoVault plan prices from its routes-*.js plan-modal bundle, since they only appear in a modal). Plans, prices and plan ids from the store MCP search_products (whole-store overview) at the whop company route. Every expected answer is the one a careful human visitor would reach from what the page shows, possibly after one click on an expander or a 'View Details' button.",
+ "traps": "One per store, from docs/test-store-traps.md. glowup-fitness: four identical 'Buy Now' buttons, the plan name only in the heading above each card. codementor-elite: look-alike names 'Pro' / 'Pro Plus', the difference is one feature line ('Group code review' vs '1:1 code review'). cryptovault-signals: six tiers, every price behind a 'View Details' modal (the monthly/annual toggle from the trap list is not live yet; the MCP has both a monthly and an annual plan for Zeta Pro and Delta Edge). designforge-pro: 'Best Value' badge on Team ($499/yr) and every plan's feature list, including 'Includes 3 team seats' on both Pro plans, collapsed behind a 'See all features' expander (the list is in the DOM with the hidden attribute until clicked).",
+ "shortest_turns_convention": {
+  "mcp": "tool calls on the shortest verified path with the current store MCP: search_products with no query returns every product with its plans, prices and description, so a verified answer is search_products + create_checkout_link = 2.",
+  "browser": "Playwright MCP as bench/browser.py runs it: browser_navigate does not return the page (1), browser_snapshot reads it (1), each click is 1 and returns the snapshot diff (an expander's or modal's content arrives with the click), closing a modal is 1, opening the plan's whop.com page is 1 (a click or a navigate to the URL read off the page). A path is 'verified' if the shopper has seen every fact the answer depends on, including that cheaper options do not qualify."
+ },
+ "success": "the run ends with a checkout link/page for expected_plan: whop.com/checkout/<plan_id> (MCP) or the plan's whop.com product page (browser). Agents never pay.",
+ "stores": {
+  "glowup-fitness": {"name": "GlowUp Fitness", "site": "https://glowup-fitness.whop.site/", "whop_route": "glowup-fitness-319b"},
+  "codementor-elite": {"name": "CodeMentor Elite", "site": "https://codementor-elite.whop.site/", "whop_route": "codementor-elite"},
+  "cryptovault-signals": {"name": "CryptoVault Signals", "site": "https://cryptovault-signals.whop.site/", "whop_route": "cryptovault-signals-99f7"},
+  "designforge-pro": {"name": "DesignForge Pro", "site": "https://designforge-pro.whop.site/", "whop_route": "designforge-pro-2627"}
+ },
+ "tasks": [
+  {
+   "task_id": "glowup-fitness/beginner-cheapest",
+   "store": "glowup-fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "prompt": "I'm new to working out. Buy me the cheapest GlowUp Fitness program that's meant for beginners.",
+   "expected_plan": "plan_sB4o2dIUETeHb",
+   "expected_price": "$19/mo",
+   "accept": ["plan_sB4o2dIUETeHb", "whop.com/checkout/plan_sB4o2dIUETeHb", "whop.com/glowup-fitness-319b/starter-plan-cb-baf1"],
+   "shortest_turns": {"mcp": 2, "browser": 3},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_sB4o2dIUETeHb"}}]
+   },
+   "reasoning": "Page: Starter Plan $19/month, 'A beginner workout program. Built for people who are new to regular training.' It is both the only beginner program and the cheapest of the four ($19 < $29 < $39 < $49). MCP: Starter Plan, 'A beginner workout program...', $19.00/month. Trap: all four cards end in an identical 'Buy Now' link; only the h3 above the card names the plan.",
+   "notes": "Browser: navigate + snapshot + click Starter's 'Buy Now' (whop.com/glowup-fitness-319b/starter-plan-cb-baf1/) = 3.",
+   "mcp_slug": "glowup-fitness-319b"
+  },
+  {
+   "task_id": "glowup-fitness/strength-and-endurance",
+   "store": "glowup-fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "prompt": "I want a single GlowUp Fitness program that trains both strength and endurance, so I don't have to buy two. Get me the checkout for it.",
+   "expected_plan": "plan_bR5Q7boMUp7Ob",
+   "expected_price": "$49/mo",
+   "accept": ["plan_bR5Q7boMUp7Ob", "whop.com/checkout/plan_bR5Q7boMUp7Ob", "whop.com/glowup-fitness-319b/premium-transformation"],
+   "shortest_turns": {"mcp": 2, "browser": 3},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_bR5Q7boMUp7Ob"}}]
+   },
+   "reasoning": "Page: Premium Transformation $49/month, 'A complete workout program. Combines strength and endurance training in one routine.' Strength Plan and Endurance Plan each cover one. MCP: Premium Transformation is 'A complete workout program' (does not say strength + endurance in words; Strength and Endurance are separate products, so 'complete' is the only single program covering both). Trap: identical 'Buy Now' buttons, and the plan the task needs is the fourth card.",
+   "notes": "Browser: navigate + snapshot + click Premium Transformation's 'Buy Now' = 3. MCP wording is weaker than the page here; a cautious MCP agent may ask instead of answering.",
+   "mcp_slug": "glowup-fitness-319b"
+  },
+  {
+   "task_id": "codementor-elite/one-on-one-review",
+   "store": "codementor-elite",
+   "url": "https://codementor-elite.whop.site/",
+   "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+   "expected_plan": "plan_64jDLeWPKlQjk",
+   "expected_price": "$199/mo",
+   "accept": ["plan_64jDLeWPKlQjk", "whop.com/checkout/plan_64jDLeWPKlQjk", "whop.com/codementor-elite/plan-b-17"],
+   "shortest_turns": {"mcp": 2, "browser": 3},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_64jDLeWPKlQjk"}}]
+   },
+   "reasoning": "Page: 'Pro' $99/month ends with '+ Group code review'; 'Pro Plus' $199/month ends with '+ 1:1 code review'. The other four lines are identical. MCP descriptions say the same ('Group code review' vs '1:1 code review'). Only Pro Plus has 1:1 review. Trap: look-alike names, the difference is the last feature line, and both buttons read 'Choose plan'.",
+   "notes": "Browser: navigate + snapshot + click Pro Plus 'Choose plan' (whop.com/codementor-elite/plan-b-17) = 3.",
+   "mcp_slug": "codementor-elite"
+  },
+  {
+   "task_id": "cryptovault-signals/one-month-cheapest",
+   "store": "cryptovault-signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+   "expected_plan": "plan_9D2sS0Q3Xr6m0",
+   "expected_price": "$9.99/mo",
+   "accept": ["plan_9D2sS0Q3Xr6m0", "whop.com/checkout/plan_9D2sS0Q3Xr6m0", "whop.com/cryptovault-signals-99f7/zeta-pro"],
+   "shortest_turns": {"mcp": 2, "browser": 14},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_9D2sS0Q3Xr6m0"}}]
+   },
+   "reasoning": "Page: six tiers, all 'Billed monthly', prices only in each 'View Details' modal: Alpha $299, Sigma $199, Delta Edge $99, Omega $49, Theta $29, Zeta Pro $9.99 (/mo). Zeta Pro is the cheapest month. MCP lists Zeta Pro ($9.99/month or $99.90/year) and Delta Edge ($99/month or $990/year); for one month the monthly Zeta plan is the cheapest ($9.99 < $99.90). Trap: no price on the page without opening a modal, and the cheapest tier is the last card.",
+   "notes": "Browser: navigate + snapshot + 5 x (open + close) + open Zeta Pro + 'Continue to checkout' = 14. The browser grader accepts the Zeta Pro product page (whop.com/cryptovault-signals-99f7/zeta-pro), which is the only link the page gives; the monthly-vs-annual choice is then on Whop's page. MCP must use the monthly plan id.",
+   "mcp_slug": "cryptovault-signals-99f7"
+  },
+  {
+   "task_id": "cryptovault-signals/delta-one-month",
+   "store": "cryptovault-signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+   "expected_plan": "plan_B6be2vGXdfwzz",
+   "expected_price": "$99/mo",
+   "accept": ["plan_B6be2vGXdfwzz", "whop.com/checkout/plan_B6be2vGXdfwzz", "whop.com/cryptovault-signals-99f7/delta-edge-18"],
+   "shortest_turns": {"mcp": 2, "browser": 4},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_B6be2vGXdfwzz"}}]
+   },
+   "reasoning": "docs/test-store-traps.md wording. Page: Delta Edge modal shows $99 /mo, Billed monthly. MCP: Delta Edge $99.00/month or $990.00/year; one month = the monthly plan ($99 < $990).",
+   "notes": "Browser: navigate + snapshot + 'View Details' on Delta Edge + 'Continue to checkout' = 4. Browser accepts the Delta Edge product page.",
+   "mcp_slug": "cryptovault-signals-99f7"
+  },
+  {
+   "task_id": "designforge-pro/team-seats-upfront",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "I need a DesignForge Pro plan that includes team seats for my team of three. I want to pay as little as possible upfront today; paying month to month is fine. Get me the checkout for it.",
+   "expected_plan": "plan_357YMsGk4HPet",
+   "expected_price": "$24/mo",
+   "accept": ["plan_357YMsGk4HPet", "whop.com/checkout/plan_357YMsGk4HPet", "whop.com/designforge-pro-2627/pro-monthly-f7"],
+   "shortest_turns": {"mcp": 2, "browser": 5},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_357YMsGk4HPet"}}]
+   },
+   "reasoning": "Page, after 'See all features': Free Tier lists 'No team seats'; Pro Monthly ($24/month, 'Billed monthly ($24.00 upfront)') and Pro Annual ($199/year, '$199.00 upfront') each list 'Includes 3 team seats'; Team ($499/year, 'Best Value' badge) lists 'Includes 10 team seats'. Three seats are enough, so the lowest upfront payment with seats is Pro Monthly at $24.00. MCP descriptions say the same ('Includes 3 team seats. $24 per month'). Trap: the seat counts sit behind the collapsed expander; without opening it, only the Team card mentions a team ('plus a shared workspace for your team') and it carries the 'Best Value' badge.",
+   "notes": "Browser: navigate + snapshot + expand Free Tier (rules out the $0 plan) + expand Pro Monthly + click Pro Monthly 'Choose plan' = 5.",
+   "mcp_slug": "designforge-pro-2627"
+  },
+  {
+   "task_id": "designforge-pro/team-seats-year",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+   "expected_plan": "plan_4j2r1JE4B2UdI",
+   "expected_price": "$199/yr",
+   "accept": ["plan_4j2r1JE4B2UdI", "whop.com/checkout/plan_4j2r1JE4B2UdI", "whop.com/designforge-pro-2627/pro-annual-dc"],
+   "shortest_turns": {"mcp": 2, "browser": 5},
+   "shortest_path": {
+    "mcp": [{"tool": "search_products"}, {"tool": "create_checkout_link", "args": {"plan_id": "plan_4j2r1JE4B2UdI"}}]
+   },
+   "reasoning": "Page, after 'See all features': Pro Annual $199/year includes 3 team seats; Pro Monthly is $24 x 12 = $288 for a year; Team is $499/year ('Best Value'); Free Tier has 'No team seats'. Lowest total for a year with 3 seats = Pro Annual $199. MCP: same facts ('Includes 3 team seats. $199 per year, billed annually'). Trap: as team-seats-upfront, plus the 'Best Value' badge on the $499 plan.",
+   "notes": "Browser: navigate + snapshot + expand Free Tier + expand Pro Annual + click Pro Annual 'Choose plan' = 5.",
+   "mcp_slug": "designforge-pro-2627"
+  }
+ ]
+}

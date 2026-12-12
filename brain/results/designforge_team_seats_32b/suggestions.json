@@ -1,0 +1,155 @@
+{
+  "page_url": "https://designforge-pro.whop.site/",
+  "generated_at": "2026-12-12T09:52:27+00:00",
+  "suggestions": [
+    {
+      "suggestion_id": "s0:key_info_hidden",
+      "issue": "key_info_hidden",
+      "title": "An edit here changed which plan the AI shopper picked",
+      "fix": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
+      "affects": [
+        "agent"
+      ],
+      "severity": "critical",
+      "priority": 80,
+      "anchor": {
+        "page_url": "https://designforge-pro.whop.site/",
+        "bbox": [
+          383,
+          928.19,
+          207,
+          71.19
+        ],
+        "section_name": "",
+        "element_text": "The full asset library with a commercial-use license, month to month."
+      },
+      "why": {
+        "agent": [
+          "Open model (Qwen/Qwen2.5-32B-Instruct): this edit changed its pick in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a same-size control edit didn't"
+        ]
+      },
+      "finding_ids": [
+        "agent:brain:designforge-pro-plans-2026-12-12:text:7:4"
+      ],
+      "verified": {
+        "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page (planned first 15 runs each: 8, 0 and 5 wrong; 30 more each added after)",
+        "before": 0.422,
+        "after": 0.0,
+        "control": 0.333,
+        "n": 45
+      }
+    },
+    {
+      "suggestion_id": "s1:cta_unclear",
+      "issue": "cta_unclear",
+      "title": "AI shopper picked the wrong plan",
+      "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
+      "affects": [
+        "agent"
+      ],
+      "severity": "critical",
+      "priority": 70,
+      "anchor": {
+        "page_url": "https://designforge-pro.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": "See all features"
+      },
+      "why": {
+        "agent": [
+          "AI shopper (claude-sonnet-5-5) via the browser picked the wrong plan in 5 of 5 runs"
+        ]
+      },
+      "finding_ids": [
+        "agent:wrong_plan:designforge-pro/team-seats-year:browser:claude-sonnet-5-5"
+      ],
+      "verified": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "agent:wrong_plan:designforge-pro/team-seats-year:browser:claude-sonnet-5-5",
+      "side": "agent",
+      "issue": "cta_unclear",
+      "title": "AI shopper picked the wrong plan",
+      "detail": "Asked to \"My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.\", it ended at the wrong plan's checkout after clicking \"See all features\", a label shared by several plans.",
+      "severity": "critical",
+      "claim": "behavior",
+      "source": "bench",
+      "anchor": {
+        "page_url": "https://designforge-pro.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": "See all features"
+      },
+      "evidence": {
+        "task_id": "designforge-pro/team-seats-year",
+        "channel": "browser",
+        "model": "claude-sonnet-5-5",
+        "runs": 5,
+        "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+        "expected": "plan_4j2r1JE4B2UdI",
+        "rate": 1.0,
+        "first_wrong_steps": [
+          3,
+          null,
+          3,
+          null,
+          3
+        ]
+      },
+      "summary": "AI shopper (claude-sonnet-5-5) via the browser picked the wrong plan in 5 of 5 runs",
+      "fix": "",
+      "confidence": 0.5
+    },
+    {
+      "finding_id": "agent:brain:designforge-pro-plans-2026-12-12:text:7:4",
+      "side": "agent",
+      "issue": "key_info_hidden",
+      "title": "An edit here changed which plan the AI shopper picked",
+      "detail": "In Qwen/Qwen2.5-32B-Instruct, the edit \"show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)\" moved its choice from 'Choose plan' (Team) to 'Choose plan' (Pro Annual) in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a matched control edit did not.",
+      "severity": "critical",
+      "claim": "intervention",
+      "source": "brain",
+      "anchor": {
+        "page_url": "https://designforge-pro.whop.site/",
+        "bbox": [
+          383,
+          928.19,
+          207,
+          71.19
+        ],
+        "section_name": "",
+        "element_text": "The full asset library with a commercial-use license, month to month."
+      },
+      "evidence": {
+        "model": "Qwen/Qwen2.5-32B-Instruct",
+        "task": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+        "choice": "el:9",
+        "new_choice": "el:7",
+        "flips": 7,
+        "eligible": 10,
+        "flipped": false,
+        "delta_margin_nats": -21.606751752736454,
+        "contrast": "el:7",
+        "control_ref": "text:7:4",
+        "shuffle_gate": {
+          "k": 10,
+          "consistent": 10,
+          "passed": true
+        },
+        "verification": {
+          "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page (planned first 15 runs each: 8, 0 and 5 wrong; 30 more each added after)",
+          "before": 0.422,
+          "after": 0.0,
+          "control": 0.333,
+          "n": 45
+        }
+      },
+      "summary": "Open model (Qwen/Qwen2.5-32B-Instruct): this edit changed its pick in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a same-size control edit didn't",
+      "fix": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
+      "confidence": 0.7
+    }
+  ],
+  "schema_version": "1.0"
+}
