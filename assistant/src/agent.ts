@@ -62,6 +62,8 @@ export async function createAssistant(deps: AssistantDeps) {
   const cart = new Map<string, CartLine>();
   let lastSessionId: string | undefined;
   const messages: Param[] = [];
+  // The model has no clock; the date is fixed per conversation so the prompt stays cacheable.
+  const system = `${SYSTEM}\nToday is ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}.`;
 
   // Sorted so the tool list is byte-identical every request and stays prompt-cached.
   const listed = (await bilt.listTools()).tools;
@@ -150,7 +152,7 @@ export async function createAssistant(deps: AssistantDeps) {
       const stream = anthropic.beta.messages.stream({
         model: deps.model ?? "claude-opus-5-5",
         max_tokens: 64000,
-        system: SYSTEM,
+        system,
         tools,
         messages,
         output_config: { effort: "medium" },
