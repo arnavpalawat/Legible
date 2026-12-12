@@ -317,22 +317,24 @@ Docs (`rl-loop.md`, `rl-loop-reward.md`, `rl-loop-guardrails.md`) written alongs
 
 ### G1: Content Preservation Constraint (anti agent-turn-optimization)
 
-The policy **cannot delete content blocks**. Every `EditAction` must satisfy:
+The policy **cannot delete content blocks**. What the code does (`loop/guardrails.py`, `check_content_preservation`
+and `check_added_size`), per edit, on the text with tags stripped:
 
-```python
-def validate_content_preservation(edit: EditAction) -> bool:
-    """Replace text must be within ±30% length of find text."""
-    find_len = len(edit.find.strip())
-    replace_len = len(edit.replace.strip())
-    if find_len == 0:
-        return False  # no empty finds
-    ratio = replace_len / find_len
-    return 0.7 <= ratio <= 1.3
-```
+- **No stripping.** The replacement is at least 70% of the find's length. Always.
+- **A rewrite** (the find is not kept verbatim inside the replacement) is also at most 130% of the find's length.
+- **A pure addition** (the find is kept verbatim and text is added to it, e.g. `Team` -> `Team, 3 seats`) is exempt
+  from the 130% bound, because it deletes nothing. It is capped instead:
+  - at most 100 added characters per edit (`len(replace) - len(find)`);
+  - at most 12 added words per patch (the fix pass's size check);
+  - at most 6 added punctuation/symbol characters (Unicode categories P and S) per edit;
+  - no run of 3 or more punctuation/symbol characters in the added text.
+- An empty find, or a find with no visible text, is rejected.
 
-This prevents the policy from gutting social proof, testimonials, trust signals, or detailed descriptions to make the page simpler for agents. The policy can **rephrase, reformat, and restructure** but not **strip**.
+This prevents the policy from gutting social proof, testimonials, trust signals, or detailed descriptions to make the
+page simpler for agents, and from padding a kept sentence with filler or symbol runs. The policy can **rephrase,
+reformat, and restructure** but not **strip**.
 
-Implemented in: `loop/policy.py` — validation step before returning edits.
+Implemented in: `loop/guardrails.py`, run on every fix and control before any agent run.
 
 ### G2: Per-Section Score Floors (anti localized damage)
 
@@ -539,7 +541,7 @@ T4 GPU is sufficient for Qwen 72B inference with quantization (AWQ/GPTQ). Much c
 policy.generate_edits()
     │
     ├─ G4: Drop edits in protected zones (regex)
-    ├─ G1: Drop edits that delete >30% of content
+    ├─ G1: Drop edits that strip content (<70%) or add too much (see G1)
     ├─ G5: Warn on style-only edits
     │
     ▼
