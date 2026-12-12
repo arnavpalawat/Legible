@@ -381,7 +381,7 @@ flowchart TB
 | 0:00–0:20 | **Problem.** "Whop tells you *where* buyers leave, not *why*. And more and more of your buyers aren't people at all." | A real creator's funnel with the drop highlighted; then an agent trying to shop the store and failing |
 | 0:20–0:50 | **Human visitor.** "We predict how an average viewer's brain responds to your page, and where their eyes go." | Saliency overlay; TRIBE timeline dipping at the pricing block |
 | 0:50–1:30 | **Agent visitor.** "We sent 240 AI shoppers into your store. Here's where they got lost. One click makes your store agent-ready, and the same swarm over MCP finishes in a fraction of the turns." | Agent-ready screen; WhopBench table with turns dropping from browser to MCP |
-| 1:30–2:05 | **Agent brain.** "We look inside an open model as it shops, to see *why* it chose that button, then prove it by removing the element." | Side by side: human heatmap and agent heatmap; removal test flips the decision |
+| 1:30–2:05 | **Agent brain.** "We read an open model's preference for every button as it shops, then test each line of your page by removing it. This line is what moved its choice. Take it out and the choice flips." | Side by side: human heatmap and the agent brain map (effect of each line on the choice); the removal flips the decision, the matched control doesn't |
 | 2:05–2:40 | **Fix.** "Readable fixes that help both visitors. Same loop, re-scored." | Before/after: Human +X, Agent turns −Y across all models |
 | 2:40–3:00 | **Real creator + business.** "Built with [creator], [result]. $19/mo on Whop." | Creator quote or screenshot (Forward Deployed evidence); pricing |
 

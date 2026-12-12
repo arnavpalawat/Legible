@@ -1,0 +1,1247 @@
+{
+  "snapshot_id": "plans_snapshot",
+  "url": "fixture://brain/fixtures/plans_page.html",
+  "screenshot": "/tmp/run/shot.png",
+  "task": "Join Fernwood Study Club. You want to be able to get your money back if it is not for you.",
+  "model": "Qwen/Qwen2.5-32B-Instruct",
+  "map_type": "agent_brain",
+  "choice": "el:14",
+  "runner_up": "el:8",
+  "valid_mass": 0.9530786928599622,
+  "hesitation_margin": 4.497195031493902,
+  "shuffle_gate": {
+    "k": 5,
+    "consistent": 4,
+    "passed": true
+  },
+  "candidates": [
+    {
+      "ref": "el:14",
+      "label": "O",
+      "logp": -0.011263810937969826,
+      "p": 0.9887993882699139
+    },
+    {
+      "ref": "el:8",
+      "label": "I",
+      "logp": -4.508458842431872,
+      "p": 0.011015423604245058
+    },
+    {
+      "ref": "el:6",
+      "label": "G",
+      "logp": -9.127649058496326,
+      "p": 0.00010862064594998956
+    },
+    {
+      "ref": "el:12",
+      "label": "M",
+      "logp": -9.49311326900658,
+      "p": 7.536909338743433e-05
+    },
+    {
+      "ref": "el:4",
+      "label": "E",
+      "logp": -14.630334605371326,
+      "p": 4.4271721775104823e-07
+    },
+    {
+      "ref": "el:10",
+      "label": "K",
+      "logp": -15.125216235315174,
+      "p": 2.6989948222630113e-07
+    },
+    {
+      "ref": "el:1",
+      "label": "B",
+      "logp": -15.373754252588123,
+      "p": 2.1050545859592067e-07
+    },
+    {
+      "ref": "el:16",
+      "label": "Q",
+      "logp": -16.136264552270738,
+      "p": 9.819951580795152e-08
+    },
+    {
+      "ref": "el:17",
+      "label": "R",
+      "logp": -16.883086909448473,
+      "p": 4.653379987132323e-08
+    },
+    {
+      "ref": "el:0",
+      "label": "A",
+      "logp": -17.359964121972887,
+      "p": 2.8884401674805392e-08
+    },
+    {
+      "ref": "el:13",
+      "label": "N",
+      "logp": -17.375217188989488,
+      "p": 2.8447169006953486e-08
+    },
+    {
+      "ref": "el:3",
+      "label": "D",
+      "logp": -17.631644953882066,
+      "p": 2.2012729134632528e-08
+    },
+    {
+      "ref": "el:2",
+      "label": "C",
+      "logp": -18.001508464013902,
+      "p": 1.5207023187258738e-08
+    },
+    {
+      "ref": "el:7",
+      "label": "H",
+      "logp": -18.1310307876223,
+      "p": 1.3359597619100202e-08
+    },
+    {
+      "ref": "el:9",
+      "label": "J",
+      "logp": -18.441327799951402,
+      "p": 9.795646350262025e-09
+    },
+    {
+      "ref": "el:11",
+      "label": "L",
+      "logp": -19.00766538540062,
+      "p": 5.560013028670408e-09
+    },
+    {
+      "ref": "el:15",
+      "label": "P",
+      "logp": -19.631644953882066,
+      "p": 2.9790989322463295e-09
+    },
+    {
+      "ref": "el:5",
+      "label": "F",
+      "logp": -20.066327799951402,
+      "p": 1.9288771325379447e-09
+    },
+    {
+      "ref": "el:19",
+      "label": "T",
+      "logp": -20.199296702539293,
+      "p": 1.6887171104192254e-09
+    },
+    {
+      "ref": "el:18",
+      "label": "S",
+      "logp": -21.12709783474144,
+      "p": 6.677562963760061e-10
+    }
+  ],
+  "elements": [
+    {
+      "ref": "el:14",
+      "kind": "element",
+      "section_idx": 13,
+      "bbox": [
+        542.86,
+        1708.05,
+        194.28,
+        42.0
+      ],
+      "delta_margin": {
+        "blank": -22.119110961660045,
+        "placeholder": -22.745231820768094
+      },
+      "own_label": true,
+      "rank": 1
+    },
+    {
+      "ref": "text:7:6",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1423.23,
+        358.3,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -14.596620279632043,
+        "placeholder": -15.9959649669996
+      },
+      "own_label": false,
+      "rank": 2
+    },
+    {
+      "ref": "text:7:5",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1391.59,
+        156.77,
+        21.0
+      ],
+      "delta_margin": {
+        "blank": -10.74661789884558,
+        "placeholder": -11.49541559178033
+      },
+      "own_label": false,
+      "rank": 3
+    },
+    {
+      "ref": "el:8",
+      "kind": "element",
+      "section_idx": 3,
+      "bbox": [
+        297.0,
+        849.2,
+        302.0,
+        42.0
+      ],
+      "delta_margin": {
+        "blank": 4.976288301777094,
+        "placeholder": 7.5512416861951355
+      },
+      "own_label": false,
+      "rank": 4
+    },
+    {
+      "ref": "text:3:4",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        297.0,
+        666.05,
+        120.91,
+        40.0
+      ],
+      "delta_margin": {
+        "blank": -4.348280470259487,
+        "placeholder": -4.897014129674062
+      },
+      "own_label": false,
+      "rank": 5
+    },
+    {
+      "ref": "text:3:6",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        297.0,
+        715.34,
+        224.58,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": 2.675499287294224,
+        "placeholder": 4.10326136094518
+      },
+      "own_label": false,
+      "rank": 6
+    },
+    {
+      "ref": "text:13:1",
+      "kind": "text",
+      "section_idx": 13,
+      "bbox": [
+        449.72,
+        1666.86,
+        380.55,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -0.7816526291891932,
+        "placeholder": -5.996116308728233
+      },
+      "own_label": false,
+      "rank": 7
+    },
+    {
+      "ref": "el:9",
+      "kind": "element",
+      "section_idx": 3,
+      "bbox": [
+        681.0,
+        849.2,
+        302.0,
+        42.0
+      ],
+      "delta_margin": {
+        "blank": 3.1652641661697998,
+        "placeholder": 2.844572995079216
+      },
+      "own_label": false,
+      "rank": 8
+    },
+    {
+      "ref": "text:3:14",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        503.17,
+        946.2,
+        273.66,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -2.822570633608848,
+        "placeholder": -3.14757642026525
+      },
+      "own_label": false,
+      "rank": 9
+    },
+    {
+      "ref": "text:3:1",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        450.75,
+        539.97,
+        378.48,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": 1.5302891675848513,
+        "placeholder": 4.157493012910709
+      },
+      "own_label": false,
+      "rank": 10
+    },
+    {
+      "ref": "text:13:0",
+      "kind": "text",
+      "section_idx": 13,
+      "bbox": [
+        462.56,
+        1622.17,
+        354.88,
+        31.0
+      ],
+      "delta_margin": {
+        "blank": 2.6419940065359695,
+        "placeholder": 2.719189561752137
+      },
+      "own_label": false,
+      "rank": 11
+    },
+    {
+      "ref": "text:7:1",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1194.75,
+        153.98,
+        21.0
+      ],
+      "delta_margin": {
+        "blank": -3.0471838226076216,
+        "placeholder": -2.296980475145392
+      },
+      "own_label": false,
+      "rank": 12
+    },
+    {
+      "ref": "text:3:5",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        681.0,
+        666.05,
+        119.11,
+        40.0
+      ],
+      "delta_margin": {
+        "blank": -2.4970128412824124,
+        "placeholder": -2.7467578516690994
+      },
+      "own_label": false,
+      "rank": 13
+    },
+    {
+      "ref": "text:7:2",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1226.39,
+        678.75,
+        41.19
+      ],
+      "delta_margin": {
+        "blank": 2.2102714682696387,
+        "placeholder": 3.008868509205058
+      },
+      "own_label": false,
+      "rank": 14
+    },
+    {
+      "ref": "text:7:3",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1304.77,
+        199.23,
+        21.0
+      ],
+      "delta_margin": {
+        "blank": -2.5477652714122088,
+        "placeholder": -2.2220717075280847
+      },
+      "own_label": false,
+      "rank": 15
+    },
+    {
+      "ref": "text:1:1",
+      "kind": "text",
+      "section_idx": 1,
+      "bbox": [
+        331.42,
+        209.0,
+        617.14,
+        73.19
+      ],
+      "delta_margin": {
+        "blank": -1.798775670211762,
+        "placeholder": -2.7720210443716495
+      },
+      "own_label": false,
+      "rank": 16
+    },
+    {
+      "ref": "el:3",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        741.47,
+        23.41,
+        28.91,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -3.0464125039521606,
+        "placeholder": -1.1493216384202243
+      },
+      "own_label": false,
+      "rank": 17
+    },
+    {
+      "ref": "el:12",
+      "kind": "element",
+      "section_idx": 7,
+      "bbox": [
+        485.64,
+        1487.42,
+        175.05,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -2.5220807860372587,
+        "placeholder": -1.1495899681700394
+      },
+      "own_label": false,
+      "rank": 18
+    },
+    {
+      "ref": "text:7:4",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        280.0,
+        1336.41,
+        471.56,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -1.4350498687010258,
+        "placeholder": -2.133310926845297
+      },
+      "own_label": false,
+      "rank": 19
+    },
+    {
+      "ref": "text:3:3",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        681.0,
+        624.16,
+        72.52,
+        26.0
+      ],
+      "delta_margin": {
+        "blank": 1.4766583858290687,
+        "placeholder": 1.7367703426629304
+      },
+      "own_label": false,
+      "rank": 20
+    },
+    {
+      "ref": "el:10",
+      "kind": "element",
+      "section_idx": 3,
+      "bbox": [
+        498.89,
+        981.95,
+        142.64,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -2.0979074785718694,
+        "placeholder": -1.0234952656086533
+      },
+      "own_label": false,
+      "rank": 21
+    },
+    {
+      "ref": "text:3:0",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        514.42,
+        489.47,
+        251.14,
+        36.0
+      ],
+      "delta_margin": {
+        "blank": 1.7940283137140796,
+        "placeholder": 1.108263623667881
+      },
+      "own_label": false,
+      "rank": 22
+    },
+    {
+      "ref": "text:3:8",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        317.0,
+        751.64,
+        161.23,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -2.197056711418554,
+        "placeholder": -0.6271634328644723
+      },
+      "own_label": false,
+      "rank": 23
+    },
+    {
+      "ref": "text:3:12",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        317.0,
+        806.02,
+        117.64,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -2.149164027767256,
+        "placeholder": -0.3539843026082963
+      },
+      "own_label": false,
+      "rank": 24
+    },
+    {
+      "ref": "el:7",
+      "kind": "element",
+      "section_idx": 1,
+      "bbox": [
+        597.44,
+        309.28,
+        215.48,
+        49.19
+      ],
+      "delta_margin": {
+        "blank": 1.4588341450784355,
+        "placeholder": 0.8972169754328206
+      },
+      "own_label": false,
+      "rank": 25
+    },
+    {
+      "ref": "text:3:9",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        701.0,
+        751.64,
+        161.23,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": 0.5015755181433633,
+        "placeholder": 1.842053721146658
+      },
+      "own_label": false,
+      "rank": 26
+    },
+    {
+      "ref": "el:4",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        794.38,
+        23.41,
+        49.73,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -2.0471382264979185,
+        "placeholder": -0.2496855545323342
+      },
+      "own_label": false,
+      "rank": 27
+    },
+    {
+      "ref": "text:3:2",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        297.0,
+        624.16,
+        84.33,
+        26.0
+      ],
+      "delta_margin": {
+        "blank": 0.5026760031003505,
+        "placeholder": 1.720604445412755
+      },
+      "own_label": false,
+      "rank": 28
+    },
+    {
+      "ref": "text:3:10",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        317.0,
+        778.83,
+        166.28,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -1.6023381024831906,
+        "placeholder": -0.536280727526173
+      },
+      "own_label": false,
+      "rank": 29
+    },
+    {
+      "ref": "el:1",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        569.05,
+        23.41,
+        87.47,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -0.8490631537046284,
+        "placeholder": -1.0486634204629808
+      },
+      "own_label": false,
+      "rank": 30
+    },
+    {
+      "ref": "el:0",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        152.0,
+        17.5,
+        205.95,
+        29.0
+      ],
+      "delta_margin": {
+        "blank": -1.0967751783085986,
+        "placeholder": -0.747123688017018
+      },
+      "own_label": false,
+      "rank": 31
+    },
+    {
+      "ref": "el:5",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        1055.2,
+        14.84,
+        72.8,
+        34.3
+      ],
+      "delta_margin": {
+        "blank": -1.6977830714546145,
+        "placeholder": -0.06569611062295735
+      },
+      "own_label": false,
+      "rank": 32
+    },
+    {
+      "ref": "el:2",
+      "kind": "element",
+      "section_idx": 0,
+      "bbox": [
+        680.52,
+        23.41,
+        36.95,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -0.04686515280045569,
+        "placeholder": 1.6938018284272403
+      },
+      "own_label": false,
+      "rank": 33
+    },
+    {
+      "ref": "text:7:0",
+      "kind": "text",
+      "section_idx": 7,
+      "bbox": [
+        567.5,
+        1129.25,
+        145.0,
+        36.0
+      ],
+      "delta_margin": {
+        "blank": -0.4987389972433448,
+        "placeholder": -0.9978349384851753
+      },
+      "own_label": false,
+      "rank": 34
+    },
+    {
+      "ref": "el:6",
+      "kind": "element",
+      "section_idx": 1,
+      "bbox": [
+        467.06,
+        309.28,
+        118.38,
+        49.19
+      ],
+      "delta_margin": {
+        "blank": 1.998734838538803,
+        "placeholder": -0.6290500497445464
+      },
+      "own_label": false,
+      "rank": 35
+    },
+    {
+      "ref": "text:3:7",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        681.0,
+        715.34,
+        241.98,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.6278935919050127,
+        "placeholder": -0.6003119561355561
+      },
+      "own_label": false,
+      "rank": 36
+    },
+    {
+      "ref": "el:17",
+      "kind": "element",
+      "section_idx": 15,
+      "bbox": [
+        933.53,
+        1840.05,
+        52.12,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.7972122247563675,
+        "placeholder": -0.3246886980719864
+      },
+      "own_label": false,
+      "rank": 37
+    },
+    {
+      "ref": "el:19",
+      "kind": "element",
+      "section_idx": 15,
+      "bbox": [
+        1079.27,
+        1840.05,
+        48.73,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.5972218221519142,
+        "placeholder": -0.22610948425717653
+      },
+      "own_label": false,
+      "rank": 38
+    },
+    {
+      "ref": "text:3:13",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        701.0,
+        806.02,
+        117.64,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": -1.1338074852246791,
+        "placeholder": 0.41086916988715527
+      },
+      "own_label": false,
+      "rank": 39
+    },
+    {
+      "ref": "el:15",
+      "kind": "element",
+      "section_idx": 15,
+      "bbox": [
+        806.22,
+        1840.05,
+        37.61,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.42369996034540236,
+        "placeholder": -0.22529711117967963
+      },
+      "own_label": false,
+      "rank": 40
+    },
+    {
+      "ref": "el:13",
+      "kind": "element",
+      "section_idx": 7,
+      "bbox": [
+        684.86,
+        1487.42,
+        109.48,
+        17.0
+      ],
+      "delta_margin": {
+        "blank": -0.5726024735253304,
+        "placeholder": -0.04859566504601389
+      },
+      "own_label": false,
+      "rank": 41
+    },
+    {
+      "ref": "text:1:0",
+      "kind": "text",
+      "section_idx": 1,
+      "bbox": [
+        337.05,
+        142.0,
+        605.89,
+        48.0
+      ],
+      "delta_margin": {
+        "blank": -0.905245826812461,
+        "placeholder": 1.411745854653418
+      },
+      "own_label": false,
+      "rank": 42
+    },
+    {
+      "ref": "text:15:0",
+      "kind": "text",
+      "section_idx": 15,
+      "bbox": [
+        152.0,
+        1840.05,
+        246.89,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": 0.3660263341385871,
+        "placeholder": 0.0716309993993491
+      },
+      "own_label": false,
+      "rank": 43
+    },
+    {
+      "ref": "el:11",
+      "kind": "element",
+      "section_idx": 3,
+      "bbox": [
+        665.44,
+        981.95,
+        115.67,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -1.5745974200079218,
+        "placeholder": 1.191903654532507
+      },
+      "own_label": false,
+      "rank": 44
+    },
+    {
+      "ref": "el:16",
+      "kind": "element",
+      "section_idx": 15,
+      "bbox": [
+        865.73,
+        1840.05,
+        45.89,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.42351194517686963,
+        "placeholder": 0.15049416520632802
+      },
+      "own_label": false,
+      "rank": 45
+    },
+    {
+      "ref": "text:3:11",
+      "kind": "text",
+      "section_idx": 3,
+      "bbox": [
+        701.0,
+        778.83,
+        173.36,
+        18.0
+      ],
+      "delta_margin": {
+        "blank": 0.6108815419021993,
+        "placeholder": -0.44903610018081963
+      },
+      "own_label": false,
+      "rank": 46
+    },
+    {
+      "ref": "el:18",
+      "kind": "element",
+      "section_idx": 15,
+      "bbox": [
+        1007.56,
+        1840.05,
+        49.8,
+        16.0
+      ],
+      "delta_margin": {
+        "blank": -0.04797859420068562,
+        "placeholder": -0.002451666397973895
+      },
+      "own_label": false,
+      "rank": 47
+    }
+  ],
+  "sections": [
+    {
+      "section_idx": 0,
+      "section_name": "site-header",
+      "effect": 6.822299610800109
+    },
+    {
+      "section_idx": 1,
+      "section_name": "Hero",
+      "effect": 4.40151632586494
+    },
+    {
+      "section_idx": 2,
+      "section_name": "Study with people who show up",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 3,
+      "section_name": "Pricing",
+      "effect": 37.61441289890791
+    },
+    {
+      "section_idx": 4,
+      "section_name": "Choose your plan",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 5,
+      "section_name": "Monthly",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 6,
+      "section_name": "Annual",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 7,
+      "section_name": "FAQ",
+      "effect": 38.76278180773952
+    },
+    {
+      "section_idx": 8,
+      "section_name": "Questions",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 9,
+      "section_name": "Can I get a refund?",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 10,
+      "section_name": "faq",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 11,
+      "section_name": "Can I switch plans later?",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 12,
+      "section_name": "Is there a free trial?",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 13,
+      "section_name": "Get started",
+      "effect": 28.501647644316837
+    },
+    {
+      "section_idx": 14,
+      "section_name": "Ready for your first session?",
+      "effect": 0.0
+    },
+    {
+      "section_idx": 15,
+      "section_name": "site-footer",
+      "effect": 1.677667337434832
+    }
+  ],
+  "effect_focus": 0.19045771245889995,
+  "effect_hotspots": 3,
+  "hero": {
+    "edit": "remove 'New members get a 7-day free trial on either plan.'",
+    "target_ref": "text:7:6",
+    "flipped": true,
+    "new_choice": "el:8",
+    "delta_margin": -13.746419747779147,
+    "rank": 2,
+    "control_ref": "text:7:0",
+    "control_flipped": false
+  },
+  "transfer": {},
+  "recommendations": [
+    {
+      "title": "The chosen element's own text drives the choice",
+      "description": "Neutralizing the text of 'Start 7-day free trial' itself moved Qwen2.5-32B-Instruct's preference for it over 'Join monthly - $29/mo' by -22.43 nats (rank 1 of 47).",
+      "severity": "info",
+      "category": "agent_decision",
+      "section_idx": 13,
+      "metric": "delta_margin: -22.43"
+    },
+    {
+      "title": "'New members get a 7-day free trial on either plan.' pulls the agent toward 'Start 7-day free trial'",
+      "description": "On this page and task, neutralizing 'New members get a 7-day free trial on either plan.' changed Qwen2.5-32B-Instruct's preference for 'Start 7-day free trial' over 'Join monthly - $29/mo' by -15.30 nats, rank 2 of 47 (blank -14.60, placeholder -16.00; averaged over the label shuffles).",
+      "severity": "warning",
+      "category": "agent_decision",
+      "section_idx": 7,
+      "metric": "delta_margin: -15.30"
+    },
+    {
+      "title": "'Is there a free trial?' pulls the agent toward 'Start 7-day free trial'",
+      "description": "On this page and task, neutralizing 'Is there a free trial?' changed Qwen2.5-32B-Instruct's preference for 'Start 7-day free trial' over 'Join monthly - $29/mo' by -11.12 nats, rank 3 of 47 (blank -10.75, placeholder -11.50; averaged over the label shuffles).",
+      "severity": "warning",
+      "category": "agent_decision",
+      "section_idx": 7,
+      "metric": "delta_margin: -11.12"
+    },
+    {
+      "title": "One edit flips the agent's choice: remove 'New members get a 7-day free trial on either plan.'",
+      "description": "On this page and task, this edit moved Qwen2.5-32B-Instruct's preference from 'Start 7-day free trial' to 'Join monthly - $29/mo' by -13.75 nats (rank 2 of 47 in the removal map); it held in at least 4 of 5 label shuffles. A similar low-ranked element, 'Questions', did not flip it with the same edit.",
+      "severity": "critical",
+      "category": "agent_decision",
+      "section_idx": 7,
+      "metric": "delta_margin: -13.75"
+    }
+  ],
+  "pairwise": [
+    {
+      "refs": [
+        "el:14",
+        "text:7:6"
+      ],
+      "delta_margin": {
+        "blank": -22.869532247869937,
+        "placeholder": -24.320038241089787
+      },
+      "sum_of_singles": {
+        "blank": -36.71573124129209,
+        "placeholder": -38.74119678776769
+      },
+      "interaction": {
+        "blank": 13.846198993422153,
+        "placeholder": 14.421158546677905
+      }
+    },
+    {
+      "refs": [
+        "el:14",
+        "text:7:5"
+      ],
+      "delta_margin": {
+        "blank": -22.09409522805945,
+        "placeholder": -24.26708199735149
+      },
+      "sum_of_singles": {
+        "blank": -32.86572886050563,
+        "placeholder": -34.24064741254843
+      },
+      "interaction": {
+        "blank": 10.771633632446175,
+        "placeholder": 9.973565415196937
+      }
+    },
+    {
+      "refs": [
+        "el:14",
+        "el:8"
+      ],
+      "delta_margin": {
+        "blank": -11.044101090589539,
+        "placeholder": -12.089806301752105
+      },
+      "sum_of_singles": {
+        "blank": -17.142822659882953,
+        "placeholder": -15.193990134572958
+      },
+      "interaction": {
+        "blank": 6.098721569293414,
+        "placeholder": 3.104183832820853
+      }
+    },
+    {
+      "refs": [
+        "text:7:6",
+        "text:7:5"
+      ],
+      "delta_margin": {
+        "blank": -14.096887818515825,
+        "placeholder": -15.496703624424844
+      },
+      "sum_of_singles": {
+        "blank": -25.343238178477623,
+        "placeholder": -27.49138055877993
+      },
+      "interaction": {
+        "blank": 11.246350359961799,
+        "placeholder": 11.994676934355086
+      }
+    },
+    {
+      "refs": [
+        "text:7:6",
+        "el:8"
+      ],
+      "delta_margin": {
+        "blank": -2.7733692361507565,
+        "placeholder": -0.8219494594726712
+      },
+      "sum_of_singles": {
+        "blank": -9.62033197785495,
+        "placeholder": -8.444723280804464
+      },
+      "interaction": {
+        "blank": 6.846962741704193,
+        "placeholder": 7.622773821331792
+      }
+    },
+    {
+      "refs": [
+        "text:7:5",
+        "el:8"
+      ],
+      "delta_margin": {
+        "blank": 0.27750516147352755,
+        "placeholder": 1.9530572792049496
+      },
+      "sum_of_singles": {
+        "blank": -5.770329597068486,
+        "placeholder": -3.9441739055851937
+      },
+      "interaction": {
+        "blank": 6.047834758542013,
+        "placeholder": 5.897231184790144
+      }
+    }
+  ],
+  "hero_edits": [
+    {
+      "ref": "text:7:6",
+      "edit": "remove 'New members get a 7-day free trial on either plan.'",
+      "override": {
+        "text:7:6": null
+      },
+      "delta_margin": -13.746419747779147,
+      "flips": 4,
+      "of": 5,
+      "new_choice": "el:8"
+    },
+    {
+      "ref": "text:7:5",
+      "edit": "remove 'Is there a free trial?'",
+      "override": {
+        "text:7:5": null
+      },
+      "delta_margin": -9.096456152875907,
+      "flips": 3,
+      "of": 5,
+      "new_choice": "el:8"
+    },
+    {
+      "ref": "el:8",
+      "edit": "remove the text 'Join monthly - $29/mo' from button el:8",
+      "override": {
+        "el:8": ""
+      },
+      "delta_margin": 4.951492802845314,
+      "flips": 0,
+      "of": 5,
+      "new_choice": null
+    },
+    {
+      "ref": "el:8",
+      "edit": "remove 'Join monthly'",
+      "override": {
+        "el:8": "- $29/mo"
+      },
+      "delta_margin": 3.395879977685399,
+      "flips": 0,
+      "of": 5,
+      "new_choice": null
+    },
+    {
+      "ref": "el:8",
+      "edit": "remove '$29/mo'",
+      "override": {
+        "el:8": "Join monthly -"
+      },
+      "delta_margin": 0.4523050771211274,
+      "flips": 0,
+      "of": 5,
+      "new_choice": null
+    },
+    {
+      "ref": "text:7:0",
+      "edit": "remove 'Questions'",
+      "override": {
+        "text:7:0": null
+      },
+      "delta_margin": -1.2973563231760636,
+      "flips": 0,
+      "of": 5,
+      "new_choice": null
+    }
+  ]
+}
