@@ -7,6 +7,7 @@ This file holds Layer 3 (TRIBE v2 brain composites) and cross-layer settings.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Literal
 
@@ -395,3 +396,34 @@ class PageBehaviorCompilation:
     flow_components: dict = field(default_factory=dict)  # smoothness, momentum, recovery, cta_proximity
     score_partial: bool = False  # True when brain layer was unavailable
     fusion_metadata: dict = field(default_factory=dict)  # normalization params, weight rationale
+
+
+# ---------------------------------------------------------------------------
+# Data quality tracking (Plan 10 — synthetic-real data gap)
+# ---------------------------------------------------------------------------
+
+
+class DataQuality(Enum):
+    """Quality tier for a pipeline layer's data source."""
+
+    REAL_MODEL = "real_model"
+    SYNTHETIC_CALIBRATED = "synthetic_calibrated"
+    SYNTHETIC_RANDOM = "synthetic_random"
+    MISSING = "missing"
+
+
+QUALITY_WEIGHTS: dict[DataQuality, float] = {
+    DataQuality.REAL_MODEL: 1.0,
+    DataQuality.SYNTHETIC_CALIBRATED: 0.3,
+    DataQuality.SYNTHETIC_RANDOM: 0.0,
+    DataQuality.MISSING: 0.0,
+}
+
+
+@dataclass
+class DataQualityInfo:
+    """Per-layer data quality classification for a scan."""
+
+    gaze: DataQuality = DataQuality.MISSING
+    brain: DataQuality = DataQuality.MISSING
+    scroll: DataQuality = DataQuality.MISSING
