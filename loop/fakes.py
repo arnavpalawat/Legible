@@ -8,6 +8,7 @@ The scripted store has two failing tasks that exercise every branch of the loop:
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -67,6 +68,7 @@ _FIXES = {
 class FakeEngine:
     def __init__(self, out_dir: Path):
         self.out_dir = Path(out_dir)
+        self.n_per_arm = 45  # what the fix pass runs for a baseline >= 20% (both scripted tasks)
         self.writes: dict[str, int] = {}
         self.calls: list[str] = []
 
@@ -97,22 +99,35 @@ class FakeEngine:
 
     def confirm(self, task: dict, fix: dict, screen_rows: list[dict] | None,
                 other_tasks: list[dict] | None) -> dict:
-        self.calls.append(f"confirm:{task['task_id']}")
-        prereg = self.out_dir / "fake_prereg" / f"{task['task_id']}.md"
-        prereg.parent.mkdir(parents=True, exist_ok=True)
-        edits = [f"- `{e['find']}` -> `{e['replace']}`" for e in fix["patch"] + fix["control"]]
-        prereg.write_text("# Fix pass confirm (fake)\n## Pre-registration\n" + "\n".join(edits) + "\n")
-        good = task["task_id"] == "demo-seats"
-        return {
-            "accepted": good, "before": [20, 45], "after": [3, 45] if good else [8, 45],
-            "control": [19, 45] if good else [9, 45], "p": 0.00004 if good else 0.0006,
-            "p_control": 0.83 if good else 0.002,
-            "regression": [{"task_id": o["task_id"], "original": [1, 10], "fix": [1, 10], "p": 1.0,
-                            "regression": False} for o in other_tasks or []],
-            "second_model": {"original": [12, 30], "fix": [4, 30], "p": 0.04},
-            "parity": {"live": list(_SCREEN[task["task_id"]]), "p": 0.8, "gap": False},
-            "checks": {}, "results_file": str(prereg),
-        }
+        """Writes the fix file and raw run rows the way the fix pass does (one directory per task), then returns
+        the fix pass's summary dict. The loop decides from the rows, not from this dict."""
+        tid = task["task_id"]
+        self.calls.append(f"confirm:{tid}")
+        good = tid == "demo-seats"
+        fails = {"original": 20, "fix": 3 if good else 8, "control": 19 if good else 9}
+        n = self.n_per_arm
+
+        def rows(arm, base, k, m, model):
+            return [{"arm": arm, "base_task": base, "model": model, "repeat": i, "success": i >= k} for i in range(m)]
+
+        main = [r for a in ("original", "fix", "control") for r in rows(a, tid, fails[a], n, "claude-sonnet-5-5")]
+        reg = [r for o in other_tasks or [] for a in ("original", "fix")
+               for r in rows(a, o["task_id"], 1, 10, "claude-sonnet-5-5")]
+        m2 = rows("original", tid, 12, 30, "claude-haiku-5-5") + rows("fix", tid, 4, 30, "claude-haiku-5-5")
+        d = Path(self.evidence_dir(task))
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "evidence.json").write_text(json.dumps({
+            "fix_file": {"fix": fix["patch"], "control": fix["control"]},
+            "rows": {"main": main, "regression": reg, "model2": m2}}))
+        (d / "prereg.md").write_text("fix pass pre-registration (fake)\n")
+        return {"accepted": good, "before": [fails["original"], n], "after": [fails["fix"], n],
+                "control": [fails["control"], n], "results_file": str(d / "prereg.md")}
+
+    def evidence_dir(self, task: dict) -> str:
+        return str(self.out_dir / "fake_confirm" / task["task_id"])
+
+    def confirm_evidence(self, task: dict) -> dict:
+        return json.loads((Path(self.evidence_dir(task)) / "evidence.json").read_text())
 
     def ship(self, task: dict, fix: dict) -> dict:
         self.calls.append(f"ship:{task['task_id']}")
@@ -123,11 +138,11 @@ class FakeEngine:
         return CATALOG
 
     def prior_confirm(self, task: dict) -> str | None:
-        p = self.out_dir / "fake_prereg" / f"{task['task_id']}.md"
+        p = Path(self.evidence_dir(task))
         return str(p) if p.exists() else None
 
-    def page_html(self, store_url: str) -> str:
-        return PAGE_HTML
+    def page_files(self, store_url: str) -> dict[str, bytes]:
+        return {"index.html": PAGE_HTML.encode()}
 
 
 class FakeCritic:

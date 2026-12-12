@@ -22,7 +22,10 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from loop import accept, budget as B, guardrails, human_guard
+import hashlib
+import sys
+
+from loop import accept, budget as B, guardrails, human_guard, prereg
 from loop.engine import Engine, EngineUnavailable
 from loop.history import (CONFIRM_ERROR, CONFIRMED, EXHAUSTED, NOT_CONFIRMED, OPEN, History, load_checkpoint,
                           save_checkpoint)
@@ -53,21 +56,20 @@ class _Stop(Exception):
         self.reason, self.detail = reason, detail
 
 
-def _fails_n(x) -> int:
-    try:
-        return int(x[1])
-    except (TypeError, ValueError, IndexError):
-        return 0
+
+def evidence_run_count(evidence: dict | None) -> int:
+    """Shopper runs the confirm actually made (raw rows of main + regression + second model)."""
+    rows = (evidence or {}).get("rows") or {}
+    return sum(len(rows.get(k) or []) for k in ("main", "regression", "model2"))
 
 
-def confirm_run_count(res: dict) -> int:
-    """Shopper runs a confirm result reports (arms + regression + second model)."""
-    n = sum(_fails_n(res.get(k)) for k in ("before", "after", "control"))
-    for r in res.get("regression") or []:
-        if isinstance(r, dict):
-            n += _fails_n(r.get("original")) + _fails_n(r.get("fix"))
-    m2 = res.get("second_model") or {}
-    return n + _fails_n(m2.get("original")) + _fails_n(m2.get("fix"))
+def scan_sha256(scan: dict | None) -> str | None:
+    return hashlib.sha256(prereg.canonical(scan)).hexdigest() if scan else None
+
+
+WAIVER_WARNING = ("WARNING: --allow-unchecked-human is on. Fixes can be accepted WITHOUT the human guardrail "
+                  "(no real-model check that attention on the key information and buy button did not drop). "
+                  "Every such fix is marked 'human check waived' in trajectory.json and the summary.")
 
 
 class Loop:
@@ -92,6 +94,7 @@ class Loop:
             "config": cfg, "budget": self.budget.to_dict(), "screen_rows_charged": self.screen_rows_charged,
             "history": self.history.to_dict(), "combined_patch": self.history.combined_patch(),
             "shipped": self.shipped,
+            "human_check_waived": [a["task_id"] for a in self.history.accepted if a.get("human_check") == "waived"],
             "human_score": {"value": None, "note": "#55 hook (loop/human_guard.human_score_hook): not used yet"},
         })
 
@@ -111,6 +114,8 @@ class Loop:
 
     # --- main --------------------------------------------------------------------------------------------
     def run(self) -> dict:
+        if self.cfg.allow_unchecked_human:
+            print(WAIVER_WARNING, file=sys.stderr)
         if self.cfg.resume:
             self._restore()
         try:
@@ -147,7 +152,8 @@ class Loop:
             raise _Stop(STOP_NOTHING_FAILING)
 
         catalog = self.engine.catalog(url)
-        page_html = self.engine.page_html(url)
+        page_files = self.engine.page_files(url)
+        page_html = page_files["index.html"].decode("utf-8", "replace")
         page_text = guardrails.visible_text(page_html)
 
         # Round r = every open task's r-th fix attempt. Counted per task from the history, so a resumed run
@@ -163,7 +169,7 @@ class Loop:
             round_no = min(tk[t]["attempts"] for t in todo) + 1
             for tid in todo:
                 if tk[tid]["attempts"] + 1 == round_no or tk[tid].get("confirm_started"):
-                    self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_html, page_text)
+                    self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_files, page_text)
                     self.checkpoint()
         states = [v["state"] for v in self.history.tasks.values()]
         if all(s == CONFIRMED for s in states):
@@ -174,7 +180,7 @@ class Loop:
 
     # --- one attempt -------------------------------------------------------------------------------------
     def _attempt(self, round_no: int, task: dict, tasks: list[dict], rows: list[dict], catalog: dict,
-                 page_html: str, page_text: str) -> dict:
+                 page_files: dict[str, bytes], page_text: str) -> dict:
         tid = task["task_id"]
         rec: dict = {"round": round_no, "task_id": tid, "fix": None, "guardrails": None, "conflicts": None,
                      "critic": None, "human": None, "confirm": None, "decision": None, "outcome": None,
@@ -197,6 +203,7 @@ class Loop:
         if started:  # resumed after a crash mid-confirm: finish THAT pre-registered confirm, never a new fix
             fx = {"patch": started["patch"], "control": started["control"]}
             rec["fix"] = {**fx, "resumed_confirm": True}
+            human_waived = bool(started.get("human_waived"))
         else:
             prior = self.engine.prior_confirm(task)
             if prior:  # a confirm already ran (or was pre-registered) for this task: never test it twice
@@ -204,15 +211,25 @@ class Loop:
                 return done("not_confirmed", [f"a pre-registered confirm already exists for this task ({prior}); "
                                               "one confirm per task"])
             try:
-                fx = self._fix_and_checks(rec, task, rows, catalog, page_html, page_text)
+                fx = self._fix_and_checks(rec, task, rows, catalog, page_files, page_text)
             except _Stop as s:
                 done("stopped_budget", [s.detail])
                 raise
             if fx is None:
                 return self.history.record(rec)
-            # Pre-registration is per task: once the confirm starts, a resume must finish it with this fix.
+            human_waived = bool((rec.get("human") or {}).get("waived"))
+            # The loop's own pre-registration, hashed into trajectory.json BEFORE the confirm starts. A resume
+            # finishes this confirm with this fix and this plan; accept.evaluate checks the evidence against it.
+            scr = self.history.tasks[tid].get("screen") or {}
+            plan = prereg.write(
+                Path(self.cfg.out_dir), task_id=tid, store_url=self.cfg.url, patch=fx["patch"],
+                control=fx["control"], n_per_arm=accept.required_n(rate), n_regression_per_arm=accept.N_REGRESSION,
+                n_model2_per_arm=accept.N_MODEL2, other_task_ids=[t["task_id"] for t in others],
+                live=[int(scr.get("failures") or 0), int(scr.get("runs") or 0)], alphas=accept.ALPHAS,
+                evidence_dir=self.engine.evidence_dir(task), evidence_dir_absent=True)
+            self.history.tasks[tid]["prereg"] = {"path": plan["path"], "sha256": plan["sha256"]}
             self.history.tasks[tid]["confirm_started"] = {"round": round_no, "patch": fx["patch"],
-                                                          "control": fx["control"]}
+                                                          "control": fx["control"], "human_waived": human_waived}
             self.checkpoint()
 
         try:
@@ -224,20 +241,29 @@ class Loop:
             self.history.set_state(tid, CONFIRM_ERROR)
             return done("error", [f"confirm failed: {type(e).__name__}: {str(e)[:200]}; "
                                   "rerun with --resume to finish the same pre-registered confirm"])
-        self.budget.charge(agent_runs=confirm_run_count(res) or confirm_cost)
+        try:
+            evidence = self.engine.confirm_evidence(task)
+        except EngineUnavailable:
+            raise
+        except Exception as e:  # noqa: BLE001 - no evidence, no accept
+            evidence = None
+            rec["evidence_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        self.budget.charge(agent_runs=evidence_run_count(evidence) or confirm_cost)
         self.history.tasks[tid].pop("confirm_started", None)
-        rec["confirm"] = res
-        decision = accept.evaluate(res, rate, other_task_ids=[t["task_id"] for t in others],
-                                   patch=fx["patch"], control=fx["control"])
+        # The fix pass's own counts and p-values are not used; the decision's counts come from the raw rows.
+        rec["confirm"] = {k: v for k, v in (res or {}).items() if k in ("accepted", "results_file", "checks")}
+        decision = accept.evaluate(self.history.tasks[tid].get("prereg"), evidence, task_id=tid, patch=fx["patch"],
+                                   control=fx["control"], engine_accepted=(res or {}).get("accepted") is True)
         rec["decision"] = decision
+        rec["prereg"] = self.history.tasks[tid].get("prereg")
         if decision["accepted"]:
-            self.history.accept(tid, round_no, fx["patch"])
-            return done("accepted", [])
+            self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
+            return done("accepted", ["human check waived"] if human_waived else [])
         self.history.set_state(tid, NOT_CONFIRMED)
         return done("not_confirmed", decision["reasons"])
 
-    def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict, page_html: str,
-                        page_text: str) -> dict | None:
+    def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict,
+                        page_files: dict[str, bytes], page_text: str) -> dict | None:
         """Write one fix and run every check that comes before the confirm. Returns the fix, or None after
         setting rec["outcome"] and rec["reasons"] on a rejection (the task stays open for the next round)."""
 
@@ -258,8 +284,9 @@ class Loop:
         if fx.get("accepted") is not True:
             return reject("rejected", ["the fix pass's own code checks rejected the patch"])
 
-        g_fix = guardrails.check_patch(patch, catalog=catalog, page_html=page_html)
-        g_ctrl = guardrails.check_patch(control, catalog=catalog, page_html=page_html)
+        page_html = page_files["index.html"].decode("utf-8", "replace")
+        g_fix = guardrails.check_patch(patch, catalog=catalog, page_html=page_html, page_files=page_files)
+        g_ctrl = guardrails.check_patch(control, catalog=catalog, page_html=page_html, page_files=page_files)
         rec["guardrails"] = {"fix": g_fix, "control": g_ctrl}
         blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
         if blocking:
@@ -284,7 +311,8 @@ class Loop:
                 return reject("rejected", ["human guardrail unchecked (no real-model scan of the key information "
                                            "and buy button); blocked unless --allow-unchecked-human"]
                               + rec["human"].get("warnings", []))
-            rec["human"]["waived"] = "unchecked, allowed by --allow-unchecked-human"
+            rec["human"]["waived"] = "human check waived (--allow-unchecked-human)"
+            print(f"WARNING: human check waived for {task['task_id']}", file=sys.stderr)
         return fx
 
     def _human_check(self, patch: list[dict]) -> dict:
@@ -300,7 +328,9 @@ class Loop:
         after = self.scanner.scan(self.cfg.url, patch)
         if gpu and after is not None:
             self.budget.charge(scans=1)
-        return human_guard.check(self.baseline_scan, after, patch)
+        result = human_guard.check(self.baseline_scan, after, patch)
+        result["scan_sha256"] = {"before": scan_sha256(self.baseline_scan), "after": scan_sha256(after)}
+        return result
 
     # --- ship --------------------------------------------------------------------------------------------
     def _ship(self) -> None:
