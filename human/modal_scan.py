@@ -418,9 +418,16 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
             save_fullpage_overlay(ss_path, sections, crops, saliency_results, runner,
                                   out / "fullpage_overlay_3s.png", window="3s")
             files["fullpage_overlay_3s.png"] = (out / "fullpage_overlay_3s.png").read_bytes()
+            sal_by_idx = {s.section_idx: s for s in saliency_results}
             for crop in crops:
-                img = Image.open(crop.crop_path)
-                hm = overlay_heatmap(img, runner.predict(img, "3s"), alpha=0.5)
+                # Use cached heatmap from Layer 2 if available.
+                sal = sal_by_idx.get(crop.section_idx)
+                if sal and sal.heatmaps and "3s" in sal.heatmaps:
+                    img = Image.open(crop.crop_path)
+                    hm = overlay_heatmap(img, sal.heatmaps["3s"], alpha=0.5)
+                else:
+                    img = Image.open(crop.crop_path)
+                    hm = overlay_heatmap(img, runner.predict(img, "3s"), alpha=0.5)
                 hp = out / "heatmaps" / f"section_{crop.section_idx:03d}_3s.png"
                 hp.parent.mkdir(exist_ok=True)
                 hm.save(hp)

@@ -17,6 +17,8 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from human.capture.models import BoundingBox, InteractiveElement, SectionCrop
+from scipy import ndimage as _ndimage
+
 from human.inference.foveacast_runner import (
     FOVEACAST_H,
     FOVEACAST_W,
@@ -63,6 +65,9 @@ class SectionSaliency:
     engagement_trend: str = ""  # "growing", "stable", "declining"
     visual_complexity: float = 0.0  # avg entropy across windows
     clarity_score: float = 0.0  # 0-1, how clear the visual hierarchy is
+
+    # --- Cached raw heatmaps (avoid redundant ONNX re-inference) ---
+    heatmaps: dict[str, object] | None = None  # {window: ndarray (H, W) float32}
 
     # --- Validation (populated when ground truth is available) ---
     validation: "MetricSet | None" = None
@@ -167,9 +172,8 @@ def _compute_extended_metrics(hmap: NDArray[np.float32]) -> dict:
     # Hotspot count: distinct peaks above 50% of max
     peak_val = float(hmap.max())
     if peak_val > 0.01:
-        from scipy import ndimage
         binary = hmap > (peak_val * 0.5)
-        labeled, hotspot_count = ndimage.label(binary)
+        labeled, hotspot_count = _ndimage.label(binary)
     else:
         hotspot_count = 0
 
@@ -268,6 +272,7 @@ def analyze_section(
     result = SectionSaliency(
         section_idx=crop.section_idx,
         windows=windows,
+        heatmaps=heatmaps,
     )
     result.appeal_score = _compute_appeal(windows)
 
@@ -340,11 +345,23 @@ def analyze_all_sections(
     ground_truth_dir: Path | None = None,
     *,
     calibrate: bool = False,
+    max_workers: int = 4,
 ) -> list[SectionSaliency]:
-    """Run saliency analysis on every section crop."""
-    results = [
-        analyze_section(crop, runner, elements, ground_truth_dir=ground_truth_dir, calibrate=calibrate)
-        for crop in crops
-    ]
+    """Run saliency analysis on every section crop.
+
+    Uses thread-based parallelism (ONNX Runtime releases the GIL during
+    inference, so threads provide real concurrency for the CPU-bound path).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _analyze(crop: SectionCrop) -> SectionSaliency:
+        return analyze_section(crop, runner, elements, ground_truth_dir=ground_truth_dir, calibrate=calibrate)
+
+    if len(crops) <= 1:
+        results = [_analyze(c) for c in crops]
+    else:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(crops))) as pool:
+            results = list(pool.map(_analyze, crops))
+
     logger.info("Saliency analysis complete for %d sections.", len(results))
     return results

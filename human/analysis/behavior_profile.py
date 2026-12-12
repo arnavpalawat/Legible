@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections import Counter, defaultdict
 from dataclasses import asdict
 
 import numpy as np
@@ -76,6 +77,11 @@ def compile_behavior(
     if suppress_brain:
         weak_moments = []
 
+    # Pre-group weak moments by section_idx for O(1) lookup.
+    _wm_by_section: dict[int | None, list] = defaultdict(list)
+    for wm in weak_moments:
+        _wm_by_section[wm.section_idx].append(wm)
+
     # Median dwell for scroll scoring.
     dwells = [sb.dwell_sec for sb in scroll_behaviors]
     median_dwell = float(np.median(dwells)) if dwells else 0.0
@@ -104,7 +110,7 @@ def compile_behavior(
 
         # Build sub-dicts.
         gaze_dict = _build_gaze_dict(sal)
-        brain_dict = _build_brain_dict(brain_profile, weak_moments, idx, composites)
+        brain_dict = _build_brain_dict(brain_profile, _wm_by_section.get(idx, []), idx, composites)
         scroll_dict = _build_scroll_dict(scroll)
 
         # Compute raw scores.
@@ -318,7 +324,6 @@ def _compute_scroll_score(scroll: ScrollBehavior | None, median_dwell: float) ->
 
 def _count_micro_clusters(pause_events: list) -> int:
     """Count clusters of 3+ micro-pauses in the same section."""
-    from collections import Counter
     micro_by_section: Counter = Counter()
     for p in pause_events:
         if p.tier == "micro" and p.section_idx is not None:
@@ -383,8 +388,7 @@ def _build_brain_dict(
         d["emotion_confidence"] = round(profile.emotion_confidence, 3)
         d["buying_impact"] = profile.buying_impact
 
-    # Section-specific weak moments.
-    sec_wm = [wm for wm in weak_moments if wm.section_idx == section_idx]
+    # Section-specific weak moments (pre-filtered by caller).
     d["weak_moments"] = [
         {
             "start_sec": wm.start_s,
@@ -392,7 +396,7 @@ def _build_brain_dict(
             "pattern": wm.pattern,
             "diagnosis": wm.diagnosis,
         }
-        for wm in sec_wm
+        for wm in weak_moments
     ]
     return d
 
