@@ -245,7 +245,7 @@
       const r = await fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: st.url }) }).catch(() => null);
       const j = r && await r.json().catch(() => null);
       if (!r?.ok || !j?.id) return say(typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.');
-      location.search = '?scan=' + encodeURIComponent(j.id);
+      location.search = '?scan=' + encodeURIComponent(j.id) + '&play=1';  // a store already scanned today comes back finished: play it instead of sitting at the top
     });
     // Pasting a store address starts the scan; the paste lands in the box first.
     $('store').addEventListener('paste', () => setTimeout(() => storeOf($('store').value) && $('try').requestSubmit()));
@@ -651,7 +651,7 @@
     });
   }
   addEventListener('scroll', onScroll, { passive: true });
-  if (params.get('play') && D.series && !calm) {
+  if (params.get('play') && D.series && !calm && !SCAN) {
     history.replaceState(null, '', '?scan=' + encodeURIComponent(scanId));  // a reload or a shared link does not replay
     let mine = true; const t0 = performance.now();
     for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, () => { mine = false; }, { once: true, passive: true });
