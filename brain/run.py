@@ -4,8 +4,9 @@
         --model Qwen/Qwen2.5-0.5B-Instruct --k 5 --out out/
 
 score -> shuffle gate -> removal map (+ pairwise) -> hero -> result.json.
-If the gate fails, result.json is still written with the gate info, and the
-removal map and hero are skipped. If ``brain.viz.render_effect_map`` exists,
+If the gate fails or valid_mass is below --min-valid-mass (default 0.8, §4),
+result.json is still written with the scores and gate info, and the removal
+map and hero are skipped. If ``brain.viz.render_effect_map`` exists,
 one cool-palette PNG per baseline is written too (effect_map_<baseline>.png).
 
 result.json is ``BrainResult.to_dict()`` plus two keys the schema has no
@@ -22,7 +23,7 @@ import time
 from pathlib import Path
 
 from brain.gate import shuffle_gate
-from brain.removal import build_recommendations, find_hero, pairs_to_dicts, removal_map
+from brain.removal import LOW_VALID_MASS, build_recommendations, find_hero, pairs_to_dicts, removal_map
 from brain.schema import BrainResult, Item, Snapshot, SnapshotSection
 from brain.scorer import DEFAULT_MODEL, Scorer
 
@@ -71,9 +72,14 @@ def explain(
     seed: int = 0,
     n_pairs: int = 4,
     hero_top_n: int = 3,
+    min_valid_mass: float = LOW_VALID_MASS,
     log=print,
 ) -> tuple[BrainResult, dict]:
-    """Run the whole pipeline. Returns (result, extras for result.json)."""
+    """Run the whole pipeline. Returns (result, extras for result.json).
+
+    The removal map and hero run only if the gate passes and valid_mass is at
+    least ``min_valid_mass`` (§4: a low valid_mass step is discarded).
+    """
     t0 = time.perf_counter()
     gate = shuffle_gate(scorer, snapshot, task, k=k, seed=seed)
     base = gate.base
@@ -97,7 +103,11 @@ def explain(
     )
     extras: dict = {"pairwise": [], "hero_edits": []}
     rmap = hero = None
-    if gate.gate.passed:
+    explained = gate.gate.passed and base.valid_mass >= min_valid_mass
+    if not explained:
+        log("not explained: " + ("gate failed" if not gate.gate.passed else
+                                 f"valid_mass {base.valid_mass:.3f} < {min_valid_mass}"))
+    if explained:
         rmap = removal_map(scorer, snapshot, task, gate, n_pairs=n_pairs)
         log(f"removal map: {len(rmap.effects)} items, focus {rmap.effect_focus:.2f}, "
             f"hotspots {rmap.effect_hotspots} ({time.perf_counter() - t0:.1f}s)")
@@ -117,7 +127,8 @@ def explain(
             log(f"hero: {hero.edit!r} flipped={hero.flipped} Δ={hero.delta_margin:+.3f} rank {hero.rank} "
                 f"control {hero.control_ref} flipped={hero.control_flipped} ({time.perf_counter() - t0:.1f}s)")
     result.recommendations = build_recommendations(
-        snapshot, task, scorer.model_id, base, k, gate.gate.consistent, gate.gate.passed, rmap, hero
+        snapshot, task, scorer.model_id, base, k, gate.gate.consistent, gate.gate.passed, rmap, hero,
+        min_valid_mass=min_valid_mass,
     )
     return result, extras
 
@@ -156,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--pairs", type=int, default=4, help="pairwise removals among the top N (0 = off)")
+    ap.add_argument("--min-valid-mass", type=float, default=LOW_VALID_MASS,
+                    help="skip the explanation below this valid_mass (spec G1: 0.8)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--dtype", default="float32", choices=["float32", "bfloat16", "float16"])
     ap.add_argument("--batch-size", type=int, default=8)
@@ -165,7 +178,9 @@ def main(argv: list[str] | None = None) -> int:
     snapshot = load(a.snapshot)
     scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size)
     print(f"model {a.model} on {scorer.device}; label scheme {scorer.scheme_for(snapshot).mode}")
-    result, extras = explain(scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs)
+    result, extras = explain(
+        scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass
+    )
     write_outputs(result, extras, snapshot, Path(a.out))
     n = sum(b for b, _ in scorer.forward_times)
     secs = sum(t for _, t in scorer.forward_times)

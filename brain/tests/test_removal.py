@@ -219,6 +219,17 @@ def test_explain_and_write_with_fake(tmp_path, fake_run):
     assert _snapshot_from_dict(json.loads(json.dumps(asdict(s)))) == s
 
 
+def test_low_valid_mass_is_not_explained(fake_run):
+    from brain.run import explain
+
+    s, sc, _, _ = fake_run  # fake valid_mass is 0.9
+    result, extras = explain(sc, s, TASK, k=5, min_valid_mass=0.95, log=lambda *_: None)
+    assert result.shuffle_gate.passed and result.elements == [] and result.hero is None
+    assert extras == {"pairwise": [], "hero_edits": []}
+    assert [r.severity for r in result.recommendations][0] == "critical"
+    assert result.recommendations[0].metric == "valid_mass: 0.90"
+
+
 # ---------------------------------------------------------------------------
 # Real model
 # ---------------------------------------------------------------------------

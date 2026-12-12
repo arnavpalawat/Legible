@@ -353,6 +353,7 @@ def build_recommendations(
     rmap: RemovalMap | None,
     hero: Hero | None,
     max_items: int = 3,
+    min_valid_mass: float = LOW_VALID_MASS,
 ) -> list[BrainRecommendation]:
     items = {it.ref: it for it in snapshot.items}
     name = _model_name(model)
@@ -362,7 +363,7 @@ def build_recommendations(
         it = items.get(ref)
         return f"'{_short(it.text)}'" if it else ref
 
-    if base.valid_mass < LOW_VALID_MASS:
+    if base.valid_mass < min_valid_mass:
         recs.append(
             BrainRecommendation(
                 title="The model is not choosing among this page's options",
