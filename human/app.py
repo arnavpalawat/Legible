@@ -96,13 +96,56 @@ def _run_capture(url: str, out_dir: Path):
 # ---------------------------------------------------------------------------
 
 
+def _get_tribe_server_url() -> str | None:
+    """Read TRIBE_SERVER_URL from env or Streamlit secrets."""
+    import os
+    url = os.environ.get("TRIBE_SERVER_URL")
+    if not url:
+        try:
+            url = st.secrets.get("TRIBE_SERVER_URL")
+        except Exception:
+            pass
+    return url or None
+
+
+def _try_remote_tribe(work_dir, sections, elements, scroll_log, screenshot_path) -> dict | None:
+    """Attempt Layer 3 via remote TRIBE server. Returns None on failure."""
+    server_url = _get_tribe_server_url()
+    if not server_url:
+        return None
+
+    from human.inference.tribe_client import TribeClient
+    client = TribeClient(server_url)
+
+    if not client.is_available():
+        logger.info("Remote TRIBE server not available at %s", server_url)
+        return None
+
+    # Need a video to send. Synthesize from screenshot + scroll.
+    from human.inference.video_prep import normalize_video
+    from human.capture.models import CaptureResult
+
+    capture = CaptureResult(
+        url="", screenshot_path=screenshot_path, video_path=None,
+        scroll_log=scroll_log, sections=sections, elements=elements, crops=[],
+    )
+    video_path, _ = normalize_video(capture, work_dir / "tribe_remote")
+
+    result = client.predict(video_path, sections, scroll_log, elements)
+    if result is not None:
+        logger.info("Remote TRIBE inference succeeded.")
+    return result
+
+
+
 def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path,
                         saliency_results=None):
     """Run Layer 3: TRIBE inference + composites + consumer behavior.
 
-    Two-tier fallback:
-      1. Modal GPU (tribe_predict on H100)
-      2. Synthetic brain data (saliency-conditioned or random)
+    Three-tier fallback:
+      1. Remote TRIBE server (H200 via TRIBE_SERVER_URL)
+      2. Modal GPU (tribe_predict on H100)
+      3. Synthetic brain data (saliency-conditioned or random)
 
     When *saliency_results* are provided and TRIBE is unavailable, uses
     saliency-conditioned composites (SYNTHETIC_CALIBRATED) instead of
@@ -120,6 +163,17 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
         generate_random_fallback,
     )
 
+    # --- Tier 1: Remote TRIBE server ---
+    remote_result = _try_remote_tribe(work_dir, sections, elements, scroll_log, screenshot_path)
+    if remote_result is not None:
+        # Remote TRIBE is real model data.
+        remote_result.setdefault("quality_info", DataQualityInfo(
+            gaze=DataQuality.REAL_MODEL,
+            brain=DataQuality.REAL_MODEL,
+            scroll=DataQuality.REAL_MODEL,
+        ))
+        return remote_result
+
     atlas, masks = _get_atlas()
     used_real_tribe = False
     preds = None
@@ -134,7 +188,8 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
             )
             used_real_tribe = True
 
-    # --- Tier 2: Synthetic fallback ---
+
+    # --- Tier 3: Synthetic fallback ---
     if preds is None:
         T = max(10, len(scroll_log) // 10) if scroll_log else 15
         seed = hash(str(sections)[:50]) % 2**32
