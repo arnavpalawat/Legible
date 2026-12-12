@@ -90,6 +90,32 @@ class ScrollEntry:
 
     timestamp_ms: int
     scroll_y: float
+    scroll_height: float | None = None
+
+
+@dataclass(frozen=True)
+class PauseEvent:
+    """A detected pause during scrolling, classified by tier."""
+
+    start_ms: int
+    end_ms: int
+    duration_ms: int
+    mean_speed: float  # px/s during the pause window
+    tier: str  # "micro", "reading", "extended"
+    section_idx: int | None = None
+
+
+@dataclass(frozen=True)
+class RevisitEvent:
+    """A structured revisit event for a page section."""
+
+    section_idx: int
+    visit_number: int  # 2, 3, etc.
+    gap_ms: int  # time between exit and re-entry
+    gap_px: int  # max scroll distance from section during gap
+    dwell_on_revisit_ms: int  # how long section was in viewport this time
+    backtrack_type: str  # "simple", "continued", "full"
+    is_meaningful: bool  # passes all noise filters
 
 
 @dataclass
