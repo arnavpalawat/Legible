@@ -59,8 +59,36 @@ async def capture_page(
         logger.info("Navigating to %s", url)
         await page.goto(url, wait_until="networkidle", timeout=60_000)
 
-        # 2. Extract sections
+        # 1b. Wait for SPA hydration
+        try:
+            await page.wait_for_function(
+                """() => {
+                    // Next.js
+                    if (window.__NEXT_DATA__) return true;
+                    // Vue
+                    if (document.querySelector('[data-v-]') || document.querySelector('.__vue-app__')) return true;
+                    // React
+                    if (document.querySelector('[data-reactroot]')) return true;
+                    // Generic: DOM stable
+                    return document.readyState === 'complete';
+                }""",
+                timeout=5000,
+            )
+        except Exception:
+            pass  # Timeout is fine -- we tried
+
+        # 2. Extract sections (DOM-only first pass)
         sections = await extract_sections(page)
+
+        # 2b. Visual fallback: if too few sections, take screenshot early and re-run
+        screenshot_path_early = None
+        if len(sections) < 3:
+            page_height = await page.evaluate("() => document.body.scrollHeight")
+            if page_height > 2000:
+                await page.evaluate("window.scrollTo(0, 0)")
+                await page.wait_for_timeout(300)
+                screenshot_path_early = await capture_screenshot(page, output)
+                sections = await extract_sections(page, screenshot_path=screenshot_path_early)
 
         # 3. Extract interactive elements
         elements = await extract_interactive_elements(page, sections)
@@ -68,11 +96,13 @@ async def capture_page(
         # 4. Scroll recording (video + scroll log)
         scroll_log, video_path = await smooth_scroll(page, output)
 
-        # 5. Full-page screenshot
-        # Scroll back to top first so the screenshot captures the full page.
-        await page.evaluate("window.scrollTo(0, 0)")
-        await page.wait_for_timeout(300)
-        screenshot_path = await capture_screenshot(page, output)
+        # 5. Full-page screenshot (skip if already captured for visual fallback)
+        if screenshot_path_early is not None:
+            screenshot_path = screenshot_path_early
+        else:
+            await page.evaluate("window.scrollTo(0, 0)")
+            await page.wait_for_timeout(300)
+            screenshot_path = await capture_screenshot(page, output)
 
     # --- Steps below don't need the browser ---
 
