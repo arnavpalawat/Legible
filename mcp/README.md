@@ -1,0 +1,34 @@
+# mcp/: Legible's MCP servers (deliverable 3)
+
+Node ≥ 23.6 runs the TypeScript directly; there is no build step. `npm install`, then `npm test`.
+
+## Whop store MCP
+
+Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable HTTP, stateless), where the slug is the store's whop.com route, e.g. `tpnetrading`. It needs **no Whop API key**: it uses Whop's public products, variants, reviews and company endpoints, which were checked live on Dec 11. If `WHOP_API_KEY` is set, Whop returns more fields.
+
+| Tool | Source |
+|---|---|
+| `search_products(query?)` | `GET /products?account_id=` |
+| `list_plans(product_id)` | `GET /variants?product_ids=` (`/plans` is deprecated) |
+| `get_plan(plan_id)` | `GET /variants/{id}` |
+| `get_reviews(product_id)` | `GET /reviews?product_id=` |
+| `get_policies()` | Company and product descriptions. There is no refund-policy source yet |
+| `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
+
+- Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
+- `/mcp/<slug>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- **Local:** `npm run dev`, then `claude mcp add --transport http whop-tpnetrading http://localhost:8787/mcp/tpnetrading`.
+- **Live check:** `npm run smoke [slug]` runs every tool against the real store.
+- **Netlify:** `netlify/functions/store-mcp.ts` serves the same handler. The repo root is an npm workspace, so `npm install` at the root installs `mcp/`'s dependencies.
+
+## Bilt record-and-replay MCP
+
+A stand-in for the Bilt Member MCP for benchmark runs (see `docs/bilt-track.md`). It speaks stdio.
+
+1. Sign in: run `node src/bilt-auth.ts login` and follow the phone-code sign-in. The refresh token is saved to `../.env.bilt-tokens` (gitignored, mode 600).
+2. Record: `node src/bilt-replay-cli.ts record bilt-cassette.json`. Read tools go to the real Bilt MCP, at most one call per second (under the 60/min limit), and each response is saved.
+3. Replay: `node src/bilt-replay-cli.ts replay bilt-cassette.json`. It serves recordings only and never contacts Bilt. A call that wasn't recorded returns `[NOT_RECORDED]`.
+
+In **both** modes, the six write tools (card freeze/unfreeze, reservations, fitness bookings) are never sent to Bilt. They return a mock, and each attempt is logged to `<cassette>.writes.jsonl` as "would have". Real bookings belong in the live demo only, through the real Bilt MCP, after the member says OK.
+
+**Cassettes hold real member data.** They are gitignored (`*cassette*.json`), so never commit or share them.

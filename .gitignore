@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+# Bilt recordings hold real member data: never commit
+*cassette*.json
+*.writes.jsonl

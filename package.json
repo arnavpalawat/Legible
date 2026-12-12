@@ -1,0 +1,9 @@
+{
+  "name": "eeg-peri",
+  "private": true,
+  "workspaces": ["mcp", "assistant"],
+  "scripts": {
+    "test": "npm test --workspaces",
+    "typecheck": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --allowImportingTsExtensions --skipLibCheck --types node assistant/src/*.ts mcp/src/*.ts netlify/functions/*.ts"
+  }
+}

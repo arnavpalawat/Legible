@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { handle } from "../src/handler.ts";
+import { createWhop } from "../src/whop.ts";
+
+// Fake Whop API: one store (acme) with one product and one plan, plus another store's plan.
+const variant = (id: string, account: string) => ({
+  id, title: "Monthly", description: null, formatted_price: "$10.00 / month", billing_type: "renewal",
+  billing_period: 30, trial_period_days: 7, expiration_days: null, visibility: "visible",
+  purchase_url: `https://whop.com/checkout/${id}`, account: { id: account }, product: { id: "prod_1", title: "Course" },
+});
+const routes: Record<string, unknown> = {
+  "/companies/acme": { id: "biz_acme", title: "Acme", route: "acme", description: "We teach things." },
+  "/products?account_id=biz_acme": { data: [
+    { id: "prod_1", title: "Course", route: "c", headline: "Learn fast", description: "Video lessons", member_count: 5,
+      average_review_rating: 4.5, published_reviews_count: 2, default_variant: { id: "plan_1" } },
+  ] },
+  "/variants?product_ids=prod_1": { data: [variant("plan_1", "biz_acme")] },
+  "/variants/plan_1": variant("plan_1", "biz_acme"),
+  "/variants/plan_other": variant("plan_other", "biz_other"),
+  "/reviews?product_id=prod_1": { data: [{ id: "r1", title: "Great", description: "Loved it", stars: 5, paid_for_product: true, published_at: "2026-12-01" }] },
+};
+const fakeFetch = (async (input: string | URL) => {
+  const u = new URL(String(input));
+  const q = [...u.searchParams].filter(([k]) => !["first", "order"].includes(k)).map(([k, v]) => `${k}=${v}`).join("&");
+  const key = u.pathname.replace("/api/v1", "") + (q ? `?${q}` : "");
+  return key in routes ? Response.json(routes[key]) : new Response("not found", { status: 404 });
+}) as typeof fetch;
+const whop = createWhop(fakeFetch, undefined);
+
+async function connect(slug: string) {
+  const client = new Client({ name: "test", version: "0" });
+  const transport = new StreamableHTTPClientTransport(new URL(`http://test/mcp/${slug}`), {
+    fetch: ((url: string | URL, init?: RequestInit) => handle(new Request(url, init), whop)) as typeof fetch,
+  });
+  await client.connect(transport);
+  return client;
+}
+const call = async (client: Client, name: string, args: Record<string, unknown> = {}) => {
+  const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+  return { isError: !!r.isError, text: r.content[0].text, data: r.isError ? undefined : JSON.parse(r.content[0].text) };
+};
+
+test("lists the six tools", async () => {
+  const client = await connect("acme");
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map((t) => t.name).sort(),
+    ["create_checkout_link", "get_plan", "get_policies", "get_reviews", "list_plans", "search_products"]);
+});
+
+test("search, plans, reviews and policies return store data", async () => {
+  const client = await connect("acme");
+  assert.equal((await call(client, "search_products", { query: "video" })).data[0].product_id, "prod_1");
+  assert.equal((await call(client, "search_products", { query: "nothing-matches" })).data.length, 0);
+  const plans = (await call(client, "list_plans", { product_id: "prod_1" })).data;
+  assert.equal(plans[0].plan_id, "plan_1");
+  assert.equal(plans[0].trial_days, 7);
+  assert.equal((await call(client, "get_reviews", { product_id: "prod_1" })).data.reviews[0].stars, 5);
+  assert.equal((await call(client, "get_policies")).data.about, "We teach things.");
+});
+
+test("checkout returns a link, only for this store's plans", async () => {
+  const client = await connect("acme");
+  assert.equal((await call(client, "create_checkout_link", { plan_id: "plan_1" })).data.checkout_url,
+    "https://whop.com/checkout/plan_1");
+  assert.ok((await call(client, "create_checkout_link", { plan_id: "plan_other" })).isError);
+  assert.ok((await call(client, "get_plan", { plan_id: "plan_missing" })).isError);
+  assert.ok((await call(client, "list_plans", { product_id: "prod_other" })).isError);
+});
+
+test("unknown store errors at the tool, bad paths 404, agents.md renders", async () => {
+  const client = await connect("nostore");
+  assert.ok((await call(client, "search_products")).isError);
+  assert.equal((await handle(new Request("http://test/mcp/../etc"), whop)).status, 404);
+  const md = await (await handle(new Request("http://test/mcp/acme/agents.md"), whop)).text();
+  assert.match(md, /claude mcp add --transport http whop-acme http:\/\/test\/mcp\/acme/);
+  assert.equal((await handle(new Request("http://test/mcp/nostore/agents.md"), whop)).status, 404);
+});
