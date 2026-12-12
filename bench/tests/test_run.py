@@ -70,7 +70,7 @@ def test_browser_run_task_adapter_opens_remote_once(monkeypatch, tmp_path):
     def run_browser_task(task, model, repeat, out_root, mcp_url, capture, max_turns=30):
         assert mcp_url == "https://modal.example/mcp"
         return RunResult(task_id=task.task_id, channel="browser", model=model, repeat=repeat, success=False,
-                         final_answer="", checkout="https://whop.com/codementor-elite/plan-b-17", turns=2)
+                         final_answer="", checkout="https://whop.com/codementor-elite/plan-b-17", turns=3)
 
     import sys
     monkeypatch.setitem(sys.modules, "bench.browser", types.SimpleNamespace(run_browser_task=run_browser_task))
