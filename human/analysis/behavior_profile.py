@@ -19,6 +19,8 @@ from human.analysis import score_fusion, section_classifier
 from human.analysis.saliency import SectionSaliency, WindowResult
 from human.capture.models import InteractiveElement, Section
 from human.config import (
+    DataQuality,
+    DataQualityInfo,
     PageBehaviorCompilation,
     PageBehaviorReport,
     ScrollBehavior,
@@ -45,13 +47,21 @@ def compile_behavior(
     weak_moments: list[WeakMoment],
     section_means: dict[int, dict[str, float]] | None,
     elements: list[InteractiveElement] | None = None,
+    quality_info: DataQualityInfo | None = None,
 ) -> PageBehaviorCompilation:
     """Compile Phase 2-4 outputs into a unified page behavior report.
 
     Uses confidence-weighted adaptive fusion with sigmoid normalization
     and GMM-based weak-section classification.
+
+    When *quality_info* is provided, brain-dependent weak moments are
+    suppressed for SYNTHETIC_RANDOM brain data.
     """
     elements = elements or []
+    suppress_brain = (
+        quality_info is not None
+        and quality_info.brain == DataQuality.SYNTHETIC_RANDOM
+    )
 
     # Index inputs by section_idx for O(1) lookup.
     sal_by_idx: dict[int, SectionSaliency] = {s.section_idx: s for s in saliency_results}
@@ -61,6 +71,10 @@ def compile_behavior(
         brain_by_idx = {p.section_idx: p for p in behavior_report.sections}
     section_means = section_means or {}
     tribe_available = behavior_report is not None
+
+    # Suppress weak moments when brain is synthetic random.
+    if suppress_brain:
+        weak_moments = []
 
     # Median dwell for scroll scoring.
     dwells = [sb.dwell_sec for sb in scroll_behaviors]
@@ -138,8 +152,8 @@ def compile_behavior(
             fusion_weights=weights,
         )
 
-        diagnosis = _generate_diagnosis(gaze_dict, brain_dict, scroll_dict, scores)
-        fix_hints = _generate_fix_hints(gaze_dict, brain_dict, scroll_dict, scores)
+        diagnosis = _generate_diagnosis(gaze_dict, brain_dict, scroll_dict, scores, suppress_brain)
+        fix_hints = _generate_fix_hints(gaze_dict, brain_dict, scroll_dict, scores, suppress_brain)
 
         profiles.append(UnifiedSectionProfile(
             section_idx=idx,
@@ -437,6 +451,7 @@ def _build_scroll_dict(scroll: ScrollBehavior | None) -> dict:
 
 def _generate_diagnosis(
     gaze: dict, brain: dict, scroll: dict, scores: SectionScores,
+    suppress_brain: bool = False,
 ) -> str:
     """Rule-based 1-2 sentence diagnosis from merged signals."""
     parts: list[str] = []
@@ -450,14 +465,15 @@ def _generate_diagnosis(
     elif ttc == "1s":
         parts.append("CTA captures attention immediately")
 
-    # Brain signal.
-    signal = brain.get("primary_signal", "")
-    if signal in ("friction", "cognitive_overload"):
-        parts.append(f"brain signals {signal.replace('_', ' ')}")
-    elif signal in ("boredom", "skepticism"):
-        parts.append(f"brain shows {signal}")
-    elif signal in ("desire", "trust", "urgency"):
-        parts.append(f"brain responds with {signal}")
+    # Brain signal (skip when brain data is synthetic random).
+    if not suppress_brain:
+        signal = brain.get("primary_signal", "")
+        if signal in ("friction", "cognitive_overload"):
+            parts.append(f"brain signals {signal.replace('_', ' ')}")
+        elif signal in ("boredom", "skepticism"):
+            parts.append(f"brain shows {signal}")
+        elif signal in ("desire", "trust", "urgency"):
+            parts.append(f"brain responds with {signal}")
 
     # Scroll signal.
     scroll_sigs = scroll.get("signals", [])
@@ -473,11 +489,15 @@ def _generate_diagnosis(
             return "This section underperforms across all signals."
         return "This section performs adequately across gaze, brain, and scroll signals."
 
-    return ". ".join(parts[:2]).capitalize() + "."
+    result = ". ".join(parts[:2]).capitalize() + "."
+    if suppress_brain:
+        result += " Brain data unavailable -- scores based on gaze only."
+    return result
 
 
 def _generate_fix_hints(
     gaze: dict, brain: dict, scroll: dict, scores: SectionScores,
+    suppress_brain: bool = False,
 ) -> list[str]:
     """2-4 actionable hints based on weakest scores."""
     hints: list[str] = []
@@ -489,7 +509,7 @@ def _generate_fix_hints(
         if gaze.get("clarity_score", 1) < 0.4:
             hints.append("Simplify visual layout to reduce attention scatter")
 
-    if scores.brain_score < 40:
+    if not suppress_brain and scores.brain_score < 40:
         signal = brain.get("primary_signal", "")
         if signal == "friction":
             hints.append("Reframe the value proposition to reduce deliberation friction")
