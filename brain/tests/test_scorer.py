@@ -179,7 +179,7 @@ def test_build_trie_shares_prefixes_and_reads_every_token():
 
 def test_sequence_spellings_include_bracket_form():
     seq = pick_label_scheme_offline()
-    assert seq.action_texts("CS") == ["click(CS)", "click[CS]"]
+    assert seq.action_texts("CS") == ["click(CS)", "click[CS]", "click([CS])"]
 
 
 def pick_label_scheme_offline():

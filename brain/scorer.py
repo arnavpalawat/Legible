@@ -21,8 +21,9 @@ job's tokens see only cache positions ``< lcp`` and its own earlier tokens.
 
 Sequence mode (past 52 options) scores every label as the whole action
 ``click(XX)`` (teacher-forced log-prob of its canonical tokens), plus the
-``click[XX]`` spelling, summed (the same rule as the ``[X`` alternates in
-token mode: the page shows ``[XX]`` and the 32B echoes it). The label
+``click[XX]`` and ``click([XX])`` spellings, summed (the same rule as the
+``[X`` alternates in token mode: the page shows ``[XX]`` and the 32B echoes
+it). The label
 token paths form a trie (``click`` and ``(`` are shared); all trie nodes are
 fed in one forward after the head, each node seeing the head and its own
 ancestors, at position ``len(head) + depth``. That is the same computation as
@@ -88,6 +89,8 @@ class Scorer:
         batch_size: int = 8,
         prefix_cache: bool = True,
         pack_tokens: int = 3072,
+        attn_backend: str | None = None,
+        exact_heads: bool = False,
     ):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -101,10 +104,26 @@ class Scorer:
         self.batch_size = batch_size
         self.prefix_cache = prefix_cache
         self.pack_tokens = pack_tokens  # query tokens per packed forward (shared-prefix path)
+        self.attn_backend = attn_backend  # None = PyTorch's choice; else pin the SDPA kernel (see _ctx)
+        # exact_heads: every job's own prompt head runs as a plain causal forward (no shared prefix,
+        # no custom mask); only the label tokens / trie use the mask. Slow; the check's reference.
+        self.exact_heads = exact_heads
         self._schemes: dict[int, LabelScheme] = {}
         self._action_ids: dict[tuple[str, ...], dict[str, list[int]]] = {}
         self.tokens_computed = 0  # query tokens run through the model (shared-prefix path)
         self.forward_times: list[tuple[int, float]] = []  # (batch size, seconds)
+
+    def _ctx(self):
+        """Context pinning the SDPA kernel ("efficient", "math", "flash", "cudnn"), or a no-op."""
+        import contextlib
+
+        if not self.attn_backend:
+            return contextlib.nullcontext()
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+
+        names = {"efficient": SDPBackend.EFFICIENT_ATTENTION, "math": SDPBackend.MATH,
+                 "flash": SDPBackend.FLASH_ATTENTION, "cudnn": SDPBackend.CUDNN_ATTENTION}
+        return sdpa_kernel([names[b] for b in self.attn_backend.split(",")])
 
     # -- labels ----------------------------------------------------------
 
@@ -181,7 +200,7 @@ class Scorer:
             mask[n, : len(e)] = 1
         t0 = time.perf_counter()
         head = self.model.get_output_embeddings()
-        with torch.inference_mode():
+        with torch.inference_mode(), self._ctx():
             hidden = self.model.base_model(input_ids=ids.to(self.device),
                                            attention_mask=mask.to(self.device)).last_hidden_state
             if spans is not None:
@@ -211,7 +230,7 @@ class Scorer:
 
     def _score_sequence(self, r: Rendered, s: LabelScheme) -> Scored:
         """Whole-action fallback: log P(spelling) per candidate, teacher-forced,
-        summed over the label's spellings (``click(XX)``, ``click[XX]``)."""
+        summed over the label's spellings (``LabelScheme.action_texts``)."""
         head = prompt_text(self.tokenizer, r, "")
         head_ids = self.tokenizer(head, add_special_tokens=False)["input_ids"]
         rows = [(lab, t) for lab in r.label_of.values() for t in s.action_texts(lab)]
@@ -238,7 +257,7 @@ class Scorer:
         return self.tokenizer(prompt_text(self.tokenizer, r, prefix), add_special_tokens=False)["input_ids"]
 
     def _paths(self, s: LabelScheme, labels: Iterable[str], head: str, head_ids: list[int]) -> dict[str, list[list[int]]]:
-        """Token ids of each spelling of each label (``click(XX)``, ``click[XX]``)
+        """Token ids of each spelling of each label (``LabelScheme.action_texts``)
         after the assistant header (sequence mode).
 
         Tokenized once per label set against a short probe head and checked
@@ -268,7 +287,7 @@ class Scorer:
         import torch
 
         t0 = time.perf_counter()
-        with torch.inference_mode():
+        with torch.inference_mode(), self._ctx():
             out = self.model.base_model(input_ids=torch.tensor([ids], device=self.device), use_cache=True)
         kv = _kv_layers(out.past_key_values)
         self.tokens_computed += len(ids)
@@ -290,10 +309,32 @@ class Scorer:
             key = (id(j.snapshot), j.task, tuple(p.order), tuple(sorted(p.label_of.items())))
             groups.setdefault(key, []).append(n)
         out: list[Scored | None] = [None] * len(jobs)
+        t_start = last = time.perf_counter()
         for idxs in groups.values():
+            if len(jobs) >= 100 and time.perf_counter() - last > 60:
+                last = time.perf_counter()
+                done = sum(x is not None for x in out)
+                print(f"  scored {done}/{len(jobs)} renderings in {last - t_start:.0f}s "
+                      f"({self.tokens_computed} query tokens so far)", flush=True)
             j0 = jobs[idxs[0]]
             sch = self.scheme_for(j0.snapshot)
             kv, base = None, []
+            if self.exact_heads:
+                for n in idxs:
+                    j = jobs[n]
+                    r = render(j.snapshot, j.task, perms[n], j.neutralize, j.baseline, j.text_override)
+                    ids = self._head_ids(r, sch)
+                    kv1 = self._base_cache(ids)
+                    lcp = len(ids) - 1
+                    if sch.mode == "token":
+                        seg = _Segment(ids[lcp:], lcp, 1, [], {})
+                    else:
+                        paths = self._paths(sch, r.label_of.values(), prompt_text(self.tokenizer, r, ""), ids)
+                        nodes, parents, reads = build_trie(paths)
+                        seg = _Segment(ids[lcp:] + nodes, lcp, 1, parents, reads)
+                    self._run_pack([(n, r, seg)], kv1, sch, out)
+                    del kv1
+                continue
             if len(idxs) > 1:  # one unedited head per group, reused by every job in it
                 base = self._head_ids(render(j0.snapshot, j0.task, perms[idxs[0]]), sch)
                 kv = self._base_cache(base)
@@ -336,7 +377,7 @@ class Scorer:
                 reads.append([last] + [offsets[k] + seg.n_head + i for i in range(len(seg.parents))])
         t0 = time.perf_counter()
         head = self.model.get_output_embeddings()
-        with torch.inference_mode():
+        with torch.inference_mode(), self._ctx():
             cache = None
             if kv is not None:
                 from transformers import DynamicCache
@@ -351,27 +392,46 @@ class Scorer:
                 past_key_values=cache,
                 use_cache=cache is not None,
             ).last_hidden_state[0]
+            # Gather only the (row, token) log-probs the scores need; never ship [rows, V] to the CPU.
+            rows_l, toks_l = [], []
+            base_row = 0
+            for (n, r, seg), rs in zip(pending, reads):
+                if sch.mode == "token":
+                    for lab in r.label_of.values():
+                        for tok in (sch.token_ids[lab], *sch.alt_token_ids.get(lab, [])):
+                            rows_l.append(base_row)
+                            toks_l.append(tok)
+                else:
+                    for spellings in seg.reads.values():
+                        for steps in spellings:
+                            for node, tok in steps:
+                                rows_l.append(base_row + node + 1)
+                                toks_l.append(tok)
+                base_row += len(rs)
             rows = torch.tensor([q for rs in reads for q in rs], device=hidden.device)
-            lps = torch.log_softmax(head(hidden[rows]).float(), dim=-1).cpu()
-            del cache, hidden
+            lps = torch.log_softmax(head(hidden[rows]).float(), dim=-1)
+            vals = lps[torch.tensor(rows_l, device=lps.device), torch.tensor(toks_l, device=lps.device)].cpu().tolist()
+            del cache, hidden, lps
         if self.device.type == "mps":
             torch.mps.synchronize()
         self.tokens_computed += len(ids)
         self.forward_times.append((len(segs), time.perf_counter() - t0))
         at = 0
-        for (n, r, seg), rs in zip(pending, reads):
-            lp = lps[at : at + len(rs)]
-            at += len(rs)
+        for n, r, seg in pending:
             if sch.mode == "token":
-                raw = {
-                    lab: float(torch.logsumexp(lp[0, [sch.token_ids[lab], *sch.alt_token_ids.get(lab, [])]], 0))
-                    for lab in r.label_of.values()
-                }
+                raw = {}
+                for lab in r.label_of.values():
+                    k = 1 + len(sch.alt_token_ids.get(lab, []))
+                    raw[lab] = _lse(vals[at : at + k])
+                    at += k
             else:
-                raw = {
-                    lab: _lse([sum(float(lp[node + 1, tok]) for node, tok in steps) for steps in spellings])
-                    for lab, spellings in seg.reads.items()
-                }
+                raw = {}
+                for lab, spellings in seg.reads.items():
+                    tot = []
+                    for steps in spellings:
+                        tot.append(sum(vals[at : at + len(steps)]))
+                        at += len(steps)
+                    raw[lab] = _lse(tot)
             out[n] = _scored(r, raw)
 
 

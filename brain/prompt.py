@@ -145,11 +145,13 @@ class LabelScheme:
         return f"{FORCED_TEXT}{label})"
 
     def action_texts(self, label: str) -> list[str]:
-        """Every spelling that names ``label`` in sequence mode: ``click(XX)``
-        and ``click[XX]`` (the page shows labels as ``[XX]`` and models echo
-        that notation). Same rule as ``alt_token_ids`` in token mode; the
-        label's probability is the sum over spellings."""
-        return [self.action_text(label), f"{FORCED_TEXT[:-1]}[{label}]"]
+        """Every spelling that names ``label`` in sequence mode: ``click(XX)``,
+        ``click[XX]`` and ``click([XX])``. The page shows labels as ``[XX]``
+        and models echo that notation, alone or inside the parentheses
+        (Qwen2.5-32B on designforge-pro put 0.32 on ``click([``, Dec 12).
+        Same rule as ``alt_token_ids`` in token mode; the label's probability
+        is the sum over spellings."""
+        return [self.action_text(label), f"{FORCED_TEXT[:-1]}[{label}]", f"{FORCED_TEXT}[{label}])"]
 
 
 def _probe_prompt(tokenizer) -> str:
