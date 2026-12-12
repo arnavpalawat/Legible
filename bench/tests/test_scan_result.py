@@ -109,3 +109,27 @@ def test_cli_reads_bench_dir(tmp_path):
     main(["--bench-dir", str(tmp_path / "bench"), "--page", URL, "--out", str(out)])
     d = json.loads(out.read_text())
     assert d["runs"][0]["task_id"] == "glowup-fitness/cheapest-program" and d["clicks"][0]["ref"] == "el:3"
+
+
+def test_null_bboxes_and_layout_shift_still_pick_the_right_button(tmp_path):
+    shifted = json.loads(json.dumps(SNAP))
+    for it in shifted["items"]:
+        if it["bbox"]:
+            it["bbox"] = [it["bbox"][0], it["bbox"][1] + 900, it["bbox"][2], it["bbox"][3]]  # run saw a taller page
+    canon = json.loads(json.dumps(SNAP))
+    canon["items"].append({"ref": "el:9", "kind": "element", "role": "link", "text": "x", "bbox": None,
+                           "section_idx": None, "clickable": True})
+    r = _run(tmp_path, "glow/prog", 0, "https://whop.com/g/premium-transformation-x1")
+    r["steps"][1]["snapshot"] = str(tmp_path / "shifted.json")
+    (tmp_path / "shifted.json").write_text(json.dumps(shifted))
+    res = build_agent_scan_result([r], URL, task_urls=TASK_URLS, brain_snapshot=canon)
+    assert [c["ref"] for c in res["clicks"]] == ["el:4"]  # Premium's button, not the first "Buy Now"
+
+
+def test_section_match_is_one_to_one(tmp_path):
+    human = {"meta": {"url": URL}, "capture": {"sections": [
+        {"idx": 1, "name": "Starter", "bbox": {"x": 120, "y": 1400, "w": 500, "h": 420}}]}}
+    snap = json.loads(json.dumps(SNAP))
+    snap["sections"].append({"idx": 9, "name": "starter-inner", "bbox": [125, 1405, 490, 410], "parent": 7})
+    res = build_agent_scan_result([], URL, task_urls=TASK_URLS, brain_snapshot=snap, human_scan=human)
+    assert list(res["match"]["agent_section_to_human"].values()) == [1]

@@ -36,7 +36,9 @@ def _box(b) -> dict | None:
     return {"x": b[0], "y": b[1], "w": b[2], "h": b[3]}
 
 
-def _iou(a: dict, b: dict) -> float:
+def _iou(a: dict | None, b: dict | None) -> float:
+    if not a or not b:
+        return 0.0
     x1, y1 = max(a["x"], b["x"]), max(a["y"], b["y"])
     x2, y2 = min(a["x"] + a["w"], b["x"] + b["w"]), min(a["y"] + a["h"], b["y"] + b["h"])
     inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
@@ -44,7 +46,9 @@ def _iou(a: dict, b: dict) -> float:
     return inter / union if union > 0 else 0.0
 
 
-def _contains_center(outer: dict, inner: dict) -> bool:
+def _contains_center(outer: dict | None, inner: dict | None) -> bool:
+    if not outer or not inner:
+        return False
     cx, cy = inner["x"] + inner["w"] / 2, inner["y"] + inner["h"] / 2
     return outer["x"] <= cx <= outer["x"] + outer["w"] and outer["y"] <= cy <= outer["y"] + outer["h"]
 
@@ -97,15 +101,15 @@ def _human_section(box: dict | None, human_sections: list[dict]) -> int | None:
 def _build_capture(snap: dict | None, human_sections: list[dict]) -> dict:
     if not snap:
         return {"sections": [], "elements": [], "text_blocks": [], "screenshot_path": None, "page_size": None}
-    sections = [{"idx": s["idx"], "name": s["name"], "parent": s.get("parent"), "bbox": _box(s["bbox"]),
-                 "human_section_idx": _human_section(_box(s["bbox"]), human_sections)}
+    sections = [{"idx": s["idx"], "name": s["name"], "parent": s.get("parent"), "bbox": _box(s.get("bbox")),
+                 "human_section_idx": _human_section(_box(s.get("bbox")), human_sections)}
                 for s in snap.get("sections", [])]
     elements, texts = [], []
     for it in snap.get("items", []):
-        row = {"ref": it["ref"], "role": it.get("role", ""), "text": it.get("text", ""), "bbox": _box(it["bbox"]),
-               "section_idx": it.get("section_idx"), "clickable": bool(it.get("clickable")),
-               "visible": it.get("visible", True),
-               "human_section_idx": _human_section(_box(it["bbox"]), human_sections)}
+        row = {"ref": it["ref"], "role": it.get("role", ""), "text": it.get("text", ""),
+               "bbox": _box(it.get("bbox")), "section_idx": it.get("section_idx"),
+               "clickable": bool(it.get("clickable")), "visible": it.get("visible", True),
+               "human_section_idx": _human_section(_box(it.get("bbox")), human_sections)}
         (elements if it.get("kind", "element") == "element" else texts).append(row)
     return {"sections": sections, "elements": elements, "text_blocks": texts,
             "screenshot_path": snap.get("screenshot_path"), "page_size": snap.get("page_size")}
@@ -142,21 +146,24 @@ def _build_clicks(runs: list[dict], page: str, canon: dict | None, human_section
         # buttons apart, alongside the agent's own description of the element.
         segs = [x for x in urlsplit(step.get("url", "")).path.split("/") if x]
         after = segs[-1].replace("-", " ") if segs else ""  # last segment only: the store route matches the header
-        m = match_click(snap, step.get("clicked_text", ""), context=[after] if after.strip() else None,
-                        element=str((step.get("args") or {}).get("element", "")))
+        ctx = [after] if after.strip() else None
+        elem = str((step.get("args") or {}).get("element", ""))
+        m = match_click(snap, step.get("clicked_text", ""), context=ctx, element=elem)
         own = next((it for it in snap.get("items", []) if m.ref and it["ref"] == m.ref), None)
         target = None
-        if own and canon_items:  # same element in the canonical capture: best box overlap, then same text
-            target = max(canon_items, key=lambda it: (_iou(_box(it["bbox"]), _box(own["bbox"])),
-                                                      it.get("text") == own.get("text")))
-            if _iou(_box(target["bbox"]), _box(own["bbox"])) < 0.3:
-                target = next((it for it in canon_items if it.get("text") == own.get("text")), None)
+        if own and canon_items:  # same element in the canonical capture: best box overlap ...
+            target = max(canon_items, key=lambda it: _iou(_box(it.get("bbox")), _box(own.get("bbox"))))
+            if _iou(_box(target.get("bbox")), _box(own.get("bbox"))) < 0.3:
+                # ... else match the click again on the canonical capture, with the same context, so identical
+                # labels are still told apart (no "first item with this text")
+                cm = match_click(canon, step.get("clicked_text", ""), context=ctx, element=elem)
+                target = next((it for it in canon_items if cm.ref and it["ref"] == cm.ref), None)
         ref = target["ref"] if target else (m.ref or f"unmatched:{m.text or step.get('clicked_text', '')}")
         src = target or own
         row = agg.setdefault(ref, {
             "ref": ref, "text": (src or {}).get("text", m.text or step.get("clicked_text", "")),
-            "bbox": _box(src["bbox"]) if src else None, "section_idx": (src or {}).get("section_idx"),
-            "human_section_idx": _human_section(_box(src["bbox"]) if src else None, human_sections),
+            "bbox": _box((src or {}).get("bbox")), "section_idx": (src or {}).get("section_idx"),
+            "human_section_idx": _human_section(_box((src or {}).get("bbox")), human_sections),
             "n_clicks": 0, "n_on_successful_runs": 0, "n_on_failed_runs": 0, "n_first_wrong_click": 0,
             "match_method": m.method, "runs": []})
         row["n_clicks"] += 1
@@ -232,21 +239,30 @@ def _build_scores(run_rows: list[dict], clicks: list[dict], capture: dict, brain
 def _build_match(capture: dict, human_sections: list[dict]) -> dict | None:
     if not human_sections:
         return None
-    mapping, unmatched = {}, []
-    for s in capture["sections"]:
-        best = max(human_sections, key=lambda h: _iou(h["bbox"], s["bbox"]), default=None)
-        if best and _iou(best["bbox"], s["bbox"]) >= 0.3:
-            mapping[str(s["idx"])] = best["idx"]
-        else:
-            unmatched.append(s["idx"])
-    return {"method": "section bbox IoU >= 0.3; elements and clicks by the smallest human section holding "
-                      "their center", "agent_section_to_human": mapping, "unmatched_agent_sections": unmatched}
+    # One-to-one, greedy by overlap: each human section is used once. Every agent section, element and click
+    # still carries human_section_idx (containment), so nothing is lost when a section has no 1:1 partner.
+    pairs = sorted(((_iou(h.get("bbox"), s.get("bbox")), s["idx"], h["idx"])
+                    for s in capture["sections"] for h in human_sections), reverse=True)
+    mapping: dict[str, int] = {}
+    used: set = set()
+    for iou, a, h in pairs:
+        if iou < 0.3:
+            break
+        if str(a) not in mapping and h not in used:
+            mapping[str(a)] = h
+            used.add(h)
+    unmatched = [s["idx"] for s in capture["sections"] if str(s["idx"]) not in mapping]
+    return {"method": "one-to-one section pairing by bbox IoU >= 0.3; human_section_idx on every section, element "
+                      "and click = the smallest human section holding its center",
+            "agent_section_to_human": mapping, "unmatched_agent_sections": unmatched}
 
 
 def build_agent_scan_result(runs: list[dict], page_url: str, *, task_urls: dict[str, str] | None = None,
                             brain: dict | None = None, brain_snapshot: dict | None = None,
                             human_scan: dict | None = None) -> dict:
-    """`runs` = graded runs; only runs whose task starts on this page, or that act on it, are kept."""
+    """`runs` = graded runs. Kept: runs whose task starts on this page (both channels: MCP runs never open the
+    page but are this store's benchmark, so they count in `runs` and `scores`), and any run that acts on the
+    page. `meta.n_runs_acting_on_page` counts only runs with a click or snapshot on the page itself."""
     human_sections = (human_scan or {}).get("capture", {}).get("sections", [])
     key = page_key(page_url)
     runs = [r for r in runs if page_key((task_urls or {}).get(r["task_id"], "")) == key
