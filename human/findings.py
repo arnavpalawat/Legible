@@ -59,7 +59,7 @@ TRIBE_PATTERN: dict[str, str] = {
     "tribe.reward_decay": "{reward} peaks early, then drops in later sections",
     "tribe.visual_expectation_violation": "a mid-page spike in {engagement}",
     "tribe.post_cta_hesitation": "at the buy button: high {decision}, below-average {reward}",
-    "tribe.dmn_intrusion": "all four composites below baseline",
+    "tribe.dmn_intrusion": "{attention} and {engagement} low, {reward} near baseline, {decision} below average",
     "tribe.audio_visual_conflict": "{engagement} oscillating quickly",
     "tribe.section_transition_disorientation": "{attention} spikes at section boundaries",
     "tribe_cross.looks_good_doesnt_convert": "strong predicted gaze with {reward} active and high {decision}",
@@ -99,6 +99,15 @@ def tribe_wording(detection_id: str, metric: str, section_name: str = "") -> tup
 
 def is_tribe_source(source: str | None) -> bool:
     return source in ("tribe", "tribe_cross")
+
+
+def is_reportable(finding: dict, *, tribe_real: bool) -> bool:
+    """For a Finding dict read from a file (human_findings.json, suggestions.json): False for LOW_SIGNAL detections,
+    and for TRIBE-derived ones unless TRIBE ran on real data."""
+    did = (finding.get("evidence") or {}).get("detection_id") or ""
+    if did in LOW_SIGNAL:
+        return False
+    return tribe_real or not (is_tribe_source(finding.get("source")) or did.startswith("tribe"))
 
 # detection_id -> shared issue type. Unlisted ids map to "other".
 ISSUE_OF: dict[str, str] = {

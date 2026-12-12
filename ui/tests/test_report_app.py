@@ -52,8 +52,13 @@ def test_glowup_fixture_renders(monkeypatch):
     assert [h.value for h in at.header] == ["Agent runs", "Fixes", "Make your store agent-ready"]
     assert at.metric[0].value == "8/8 runs succeeded"
     assert any("legibleperi.netlify.app/mcp/glowup-fitness.whop.site" in c.value for c in at.code)
-    _assert_honest(at)
-    assert [i.value for i in at.info] == [rl.NO_SHARED]  # only an agent-side suggestion here
+    text = _assert_honest(at)
+    assert [i.value for i in at.info] == [rl.NO_SHARED]  # no suggestion shared by both sides on glowup yet
+    # real TRIBE v2 scan (PR #23): shown only as predicted regional activity, with the thin-stimulus caveat
+    assert "TRIBE brain model ran on real data from a thin input (video only" in text
+    assert "A model prediction, not a brain measurement or an emotion. Input was thin: video only" in text
+    assert [label for label, _ in rl.load_page(FIX).heatmaps] == ["window 3s"]  # predicted gaze is shown
+    assert "Excessive Line Length" not in (FIX / "suggestions.json").read_text()
 
 
 def test_all_inputs_render(monkeypatch, tmp_path):

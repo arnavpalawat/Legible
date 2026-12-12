@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
 
-from human.findings import LOW_SIGNAL, is_tribe_source, tribe_wording
+from human.findings import REGION_SHORT, is_reportable, is_tribe_source, tribe_wording
 
 MCP_BASE = "https://legibleperi.netlify.app/mcp/"
 CAPTURE_WIDTH = 1280
@@ -128,25 +128,39 @@ def tribe_real(human: dict | None) -> bool:
     return ((human or {}).get("meta") or {}).get("tribe_real") is True
 
 
-def _finding_ok(f: dict, tribe_ok: bool) -> bool:
-    did = (f.get("evidence") or {}).get("detection_id") or ""
-    if did in LOW_SIGNAL:
-        return False
-    return tribe_ok or not (is_tribe_source(f.get("source")) or did.startswith("tribe"))
+def tribe_series(human: dict | None) -> dict[str, list[float]] | None:
+    """TRIBE composite timeseries keyed by the regions each composite is made of, plus "seconds". None unless the
+    scan says TRIBE was real. Only the z-scored predicted activity, no interpretive labels."""
+    if not tribe_real(human):
+        return None
+    ts = ((human or {}).get("brain") or {}).get("timeseries") or {}
+    secs = ts.get("timestamps") or []
+    if not secs:
+        return None
+    out = {REGION_SHORT[k]: list(ts[k]) for k in REGION_SHORT if len(ts.get(k) or []) == len(secs)}
+    return {"seconds": list(secs), **out} if out else None
+
+
+def tribe_stimulus(human: dict | None) -> str:
+    return str(((human or {}).get("meta") or {}).get("tribe_stimulus") or "")
 
 
 def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
-    """Drop findings the report must not show (TRIBE-derived when TRIBE wasn't real, LOW_SIGNAL detections) and
-    suggestions left with none of their findings. TRIBE findings that stay are reworded as predicted regional
-    activity (files built before human/findings.py did that themselves)."""
+    """Drop findings the report must not show (TRIBE-derived when TRIBE wasn't real, LOW_SIGNAL detections), and
+    every suggestion that can't be checked against the findings in this report (no finding_ids, or ids missing
+    from it) or has none left. TRIBE findings that stay are reworded as predicted regional activity (files built
+    before human/findings.py did that themselves); a suggestion titled after a dropped finding takes the title of
+    its strongest remaining one."""
     if not report:
         return report
     findings = report.get("findings") or []
     known = {f.get("finding_id") for f in findings}
     keep: list[dict] = []
     retitle: dict[str, str] = {}
+    dropped_titles: set[str] = set()
     for f in findings:
-        if not _finding_ok(f, tribe_real):
+        if not is_reportable(f, tribe_real=tribe_real):
+            dropped_titles.add(f.get("title", ""))
             continue
         if is_tribe_source(f.get("source")):
             ev = f.get("evidence") or {}
@@ -160,14 +174,16 @@ def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
     sugg = []
     for s in report.get("suggestions") or []:
         ids = s.get("finding_ids") or []
-        if ids and all(i in known for i in ids):  # its findings are in this report: filter by them
-            kept = [i for i in ids if i in by_id]
-            if not kept:
-                continue
-            sides = {by_id[i].get("side") for i in kept}
-            s = {**s, "finding_ids": kept, "affects": [x for x in ("human", "agent") if x in sides],
-                 "title": retitle.get(s.get("title", ""), s.get("title", ""))}
-        sugg.append(s)
+        if not ids or not all(i in known for i in ids):
+            continue  # can't check what it rests on: don't show it
+        kept = [i for i in ids if i in by_id]
+        if not kept:
+            continue
+        sides = {by_id[i].get("side") for i in kept}
+        title = s.get("title", "")
+        title = retitle.get(title, by_id[kept[0]].get("title", title) if title in dropped_titles else title)
+        sugg.append({**s, "finding_ids": kept, "affects": [x for x in ("human", "agent") if x in sides],
+                     "title": title})
     return {**report, "findings": keep, "suggestions": sugg}
 
 

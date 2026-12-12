@@ -38,8 +38,9 @@ def human_note(p: rl.PageInputs) -> str:
     if not p.human:
         return "Humans: no human scan for this page yet."
     gaze = "predicted gaze (Foveacast) below" if p.heatmaps else "no predicted-gaze heatmap saved with this scan"
-    brain = ("the TRIBE brain model ran on real data, and any finding from it names predicted activity of brain "
-             "regions, not emotions" if rl.tribe_real(p.human) else "nothing from the TRIBE brain model is shown, because it did not run on real data for this scan")
+    stim = rl.tribe_stimulus(p.human)
+    brain = ("the TRIBE brain model ran on real data" + (f" from a thin input ({stim})" if stim else "")
+             + "; it predicts activity of brain regions, not emotions" if rl.tribe_real(p.human) else "nothing from the TRIBE brain model is shown, because it did not run on real data for this scan")
     return f"Humans: {gaze}; {brain}. Predictions about an average viewer, not measurements of real visitors."
 
 
@@ -82,6 +83,12 @@ def how_they_see_it(p: rl.PageInputs) -> None:
         else:
             st.image(shot, width="stretch")
             st.caption("No human scan for this page yet.")
+        if series := rl.tribe_series(p.human):
+            st.line_chart(series, x="seconds", y=[k for k in series if k != "seconds"])
+            stim = rl.tribe_stimulus(p.human)
+            st.caption("Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, "
+                       "z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement or an emotion."
+                       + (f" Input was thin: {stim}." if stim else ""))
     with right:
         st.subheader("How AI shoppers see it")
         st.image(rl.draw_boxes(shot, rl.click_boxes(p.agent), page_width=width),

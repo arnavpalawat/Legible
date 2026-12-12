@@ -34,8 +34,12 @@ def _report():
              "finding_ids": ["h:tribe"]},
             {"suggestion_id": "s3", "title": "Mixed", "affects": ["human", "agent"], "priority": 50,
              "finding_ids": ["h:tribe", "a:run"]},
-            {"suggestion_id": "s4", "title": "From an older file", "affects": ["human"], "priority": 10,
-             "finding_ids": ["gone"], "why": {"human": ["kept as written"]}}]
+            {"suggestion_id": "s4", "title": "Emotional Flatline", "affects": ["human"], "priority": 10,
+             "finding_ids": ["gone"], "why": {"human": ["Price Pain Response"]}},
+            {"suggestion_id": "s5", "title": "No ids", "affects": ["human", "agent"], "priority": 90,
+             "finding_ids": [], "why": {"human": ["invented"]}},
+            {"suggestion_id": "s6", "title": "Excessive Line Length", "affects": ["human"], "priority": 40,
+             "finding_ids": ["h:wide", "h:gaze"]}]
     return {"page_url": URL, "suggestions": sugg, "findings": fs}
 
 
@@ -43,7 +47,7 @@ def test_load_glowup_fixture():
     p = rl.load_page(FIX)
     assert p.agent and p.url == "https://glowup-fitness.whop.site/"
     assert p.screenshot and p.screenshot.name == "screenshot.png"
-    assert p.heatmaps == [] and (p.human is None or p.human.get("capture"))
+    assert len(p.heatmaps) == 1 and p.human["capture"]["sections"] and rl.tribe_real(p.human)
 
 
 def test_no_sample_data_anywhere():
@@ -70,9 +74,9 @@ def test_clean_report_without_real_tribe():
     ids = [f["finding_id"] for f in rep["findings"]]
     assert "h:tribe" not in ids and "h:wide" not in ids  # TRIBE (synthetic) and LOW_SIGNAL dropped
     by_id = {s["suggestion_id"]: s for s in rep["suggestions"]}
-    assert set(by_id) == {"s0", "s3", "s4"}  # s1, s2 had nothing left
+    assert set(by_id) == {"s0", "s3", "s6"}  # s1, s2 had nothing left; s4, s5 can't be checked against findings
+    assert by_id["s6"]["title"] == "Banner blindness" and by_id["s6"]["finding_ids"] == ["h:gaze"]
     assert by_id["s3"]["affects"] == ["agent"] and by_id["s3"]["finding_ids"] == ["a:run"]
-    assert by_id["s4"]["why"] == {"human": ["kept as written"]}  # findings not in the report: left alone
     assert "flatline" not in json.dumps(rep).lower()
 
 
@@ -86,6 +90,18 @@ def test_clean_report_with_real_tribe_rewords_it():
                      for k in ("title", "detail", "summary")).lower()  # ids in `evidence` are never shown
     assert "flatline" not in shown and "excessive line length" not in shown
     assert rl.clean_report(None, tribe_real=True) is None
+
+
+def test_tribe_series_only_when_real():
+    human = {"meta": {"tribe_real": False, "tribe_stimulus": "video only"},
+             "brain": {"timeseries": {"attention": [0.1, 0.2], "engagement": [0.0, 1.0], "reward": [1, 2],
+                                      "decision": [3, 4], "timestamps": [5.0, 6.0]}}}
+    assert rl.tribe_series(human) is None
+    human["meta"]["tribe_real"] = True
+    s = rl.tribe_series(human)
+    assert s["seconds"] == [5.0, 6.0] and "visual cortex (V1-V4, MT)" in s and len(s) == 5
+    assert not [k for k in s if k in ("attention", "engagement", "reward", "decision")]
+    assert rl.tribe_stimulus(human) == "video only" and rl.tribe_series({"meta": {"tribe_real": True}}) is None
 
 
 def test_shared_suggestions():
@@ -141,7 +157,7 @@ def test_evidence_by_side_uses_findings_claims():
     assert ev["agent"][0].startswith("Observed in 4 runs: ")
     assert ev["agent"][1].startswith("Tested by editing the page: ")
     # without findings, fall back to the suggestion's own `why`
-    assert rl.evidence_by_side(rep["suggestions"][4], []) == {"human": ["kept as written"]}
+    assert rl.evidence_by_side(rep["suggestions"][4], []) == {"human": ["Price Pain Response"]}
 
 
 def test_affects_and_verified():

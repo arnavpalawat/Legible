@@ -17,6 +17,7 @@ from pathlib import Path
 
 from bench.scan_result import build_agent_scan_result, load_runs
 from bench.tasks import load_tasks
+from human.findings import is_reportable
 from suggest.build import agent_findings_for_page
 from suggest.merge import build_report, page_key
 from suggest.schema import Finding
@@ -48,6 +49,8 @@ def main(argv: list[str] | None = None) -> None:
     human = json.loads(Path(a.human).read_text()) if a.human else None
     if human:
         (out / "scan_result.json").write_text(json.dumps(human, indent=2, ensure_ascii=False))
+        for overlay in sorted(Path(a.human).parent.glob("fullpage_overlay_*.png")):  # predicted-gaze heatmaps
+            shutil.copy2(overlay, out / overlay.name)
     scan = build_agent_scan_result(runs, PAGE, task_urls={k: v["url"] for k, v in tasks.items()}, human_scan=human)
     # The screenshot path is relative to the canonical snapshot's folder: find that snapshot and copy its image.
     shot = scan["capture"].get("screenshot_path")
@@ -68,6 +71,9 @@ def main(argv: list[str] | None = None) -> None:
 
     raw = json.loads(Path(a.human_findings).read_text()) if a.human_findings else []
     raw = raw.get("findings", []) if isinstance(raw, dict) else raw
+    # Same rules as the report page: no LOW_SIGNAL detections, no TRIBE findings unless TRIBE ran on real data.
+    tribe_real = ((human or {}).get("meta") or {}).get("tribe_real") is True
+    raw = [d for d in raw if is_reportable(d, tribe_real=tribe_real)]
     report = build_report(PAGE, [Finding.from_dict(d) for d in raw], agent_findings_for_page(PAGE, a.bench_dir))
     rep = report.to_dict()
     for f in rep["findings"]:
