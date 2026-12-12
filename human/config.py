@@ -205,3 +205,34 @@ class WeakMoment:
     section_idx: int | None  # which page section, if mapped
     diagnosis: str  # human-readable explanation
     composites: dict[CompositeName, float] = field(default_factory=dict)  # mean z-scores during the moment
+
+
+# ---------------------------------------------------------------------------
+# Scroll & dwell analysis (Phase 4)
+# ---------------------------------------------------------------------------
+
+ScrollSignal = Literal[
+    "fast_scroll_through",   # mean_speed > 2× page average
+    "slow_reading",          # mean_speed < 0.5× page average
+    "paused",                # speed < 10 px/s for > 0.5s
+    "revisited",             # section entered viewport 2+ times
+    "quick_exit",            # dwell < 1s and speed > page average
+]
+
+
+@dataclass
+class ScrollBehavior:
+    """Per-section scroll behavior metrics."""
+
+    section_idx: int
+    dwell_sec: float
+    mean_speed_px_per_sec: float
+    min_speed_px_per_sec: float
+    paused: bool
+    pause_count: int
+    total_pause_sec: float
+    revisited: bool
+    revisit_count: int
+    entry_time_sec: float
+    exit_time_sec: float
+    signals: list[str] = field(default_factory=list)  # ScrollSignal tags
