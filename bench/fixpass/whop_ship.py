@@ -662,6 +662,11 @@ def make_variant_products(base_product_id: str, variants: dict[str, list[dict]],
             "account_id": OUR_COMPANY, "title": base["title"], "route": route,
             "headline": base.get("headline"), "description": base.get("description"),
             "visibility": "hidden", "tax_category": "software_business"})
+        # Record the copy at once, so a run killed mid-creation leaves a registry entry delete_variant_products
+        # can clean up (a killed confirm left an unrecorded hidden copy on Dec 12).
+        reg[name] = {"product_id": prod["id"], "route": route, "url": product_url(route), "plan_ids": {},
+                     "edits": edits, "created_at": _now(), "partial": True}
+        _write("variants.json", reg, ours_dir)
         new_plans, idmap = [], {}
         for v in sorted(plans, key=lambda v: v.get("created_at") or ""):  # same order as the base
             if v.get("visibility") not in (None, "visible"):

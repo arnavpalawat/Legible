@@ -601,13 +601,16 @@ def analyze(task_id: str) -> dict:
     d["planned_n_short"] = short
     d["checks"]["planned_n_reached"] = not short
     d["accepted"] = all(d["checks"].values())
+    d["status"] = "incomplete" if short else ("accepted" if d["accepted"] else "rejected")
     wrong = Counter((r.get("arm"), (r.get("plan_line") or r.get("checkout") or "")[:50]) for r in rows["main"]
                     if not r["success"])
     r = lambda kn: stats.rate(*kn)
     lines = ["", f"## Results (analyzed {datetime.now().strftime('%Y-%m-%d %H:%M')})", "",
-             f"**Decision: {'ACCEPTED' if d['accepted'] else 'NOT ACCEPTED'}** "
-             f"({', '.join(k for k, v in d['checks'].items() if not v) or 'all checks pass'}"
-             f"{' failed' if not d['accepted'] else ''})", "",
+             (f"**Decision: INCOMPLETE — not counted.** {len(short)} arm(s) short of the planned n (listed below); "
+              "the numbers in this section are partial and support no conclusion." if short else
+              f"**Decision: {'ACCEPTED' if d['accepted'] else 'NOT ACCEPTED'}** "
+              f"({', '.join(k for k, v in d['checks'].items() if not v) or 'all checks pass'}"
+              f"{' failed' if not d['accepted'] else ''})"), "",
              "| arm | failures (95% CI) | per batch of 15 | Fisher vs original |", "|---|---|---|---|",
              f"| original | {r(d['original'])} | {', '.join(d['batches'].get('original', []))} | — |",
              f"| fix | {r(d['fix'])} | {', '.join(d['batches'].get('fix', []))} | p = {d['p_fix']:.2g} |",
