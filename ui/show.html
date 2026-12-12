@@ -43,37 +43,35 @@
   .lightup span { color: var(--muted); transition: color 400ms var(--ease); }
   .lightup span.lit { color: var(--text); }
 
-  /* --- Hero --- */
-  .hero { position: relative; min-height: 100vh; padding: var(--pad); display: flex; flex-direction: column; }
+  /* --- Hero: a pinned scene. The brain network is the canvas; the headline sits over it and leaves as you scroll --- */
+  .xv { position: relative; height: 560vh; padding: 0; }
+  .xv.still { height: 100vh; }  /* no brain prediction to play: the scene is one screen */
+  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; cursor: grab; touch-action: pan-y;
+            background: radial-gradient(60% 55% at 55% 50%, #1e1e21, transparent 72%); }
+  .xv-pin.drag { cursor: grabbing; user-select: none; }
+  #net { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; }
+  .hero h1 { font-size: clamp(40px, 5.6vw, 88px); max-width: 11ch; }
   .brand { font-size: 20px; line-height: 24px; font-weight: 600; }
   .brand span { color: var(--accent); }
   .hero-main { margin: auto 0; padding: 64px 0 48px; }
   .hero .label { margin-bottom: 24px; }
   .lede { max-width: 56ch; margin-top: 32px; font-size: clamp(17px, 1.5vw, 22px); line-height: 1.45; }
+  .hero .lede { max-width: 40ch; font-size: 15px; line-height: 24px; color: var(--text2); }
   .stats { display: flex; flex-wrap: wrap; gap: 24px 64px; padding-top: 32px; border-top: 1px solid var(--line); }
   .stats dt { font-size: 13px; line-height: 20px; color: var(--text2); }
   .stats dd { margin: 4px 0 0; font: 500 clamp(28px, 3vw, 44px)/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .stats dd small { font: 400 14px/20px var(--sans); color: var(--muted); letter-spacing: 0; }
   .stats dd.words { font: 500 clamp(18px, 1.6vw, 24px)/1.3 var(--sans); letter-spacing: 0; max-width: 24ch; }
-  .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px;
-         text-decoration: none; }
+  .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px; }
   .cue i { position: relative; width: 1px; height: 40px; background: var(--line); overflow: hidden; }
   .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
                   animation: drip 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
   @keyframes drip { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
-
-  /* --- Pinned, scroll-driven view --- */
-  .xv { position: relative; height: 520vh; padding: 0; margin-top: clamp(96px, 12vw, 176px); }
-  .xv[hidden] { display: none; }
-  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden;
-            background: radial-gradient(60% 55% at 45% 50%, #1e1e21, transparent 72%); }
-  .xv-head { position: absolute; left: var(--pad); top: clamp(32px, 6vh, 64px); z-index: 1; }
+  .xv-head { position: absolute; left: var(--pad); top: clamp(32px, 6vh, 64px); }
   .xv-head h2 { font-size: clamp(24px, 2.6vw, 40px); max-width: 12ch; margin-top: 8px; }
-  .xv-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .xv-lines line { stroke: var(--muted); stroke-width: 1; }
-  .xv-lines circle { fill: var(--accent); }
-  .xv-lines g, .xv-tag { opacity: 0; transition: opacity 400ms var(--ease); }
-  .xv-lines g.on, .xv-tag.on { opacity: 1; }
+  .xv-head, .bx-foot, .xv-tag { opacity: 0; transition: opacity 500ms var(--ease); }
+  .xv-head.in, .bx-foot.in, .xv-tag.on { opacity: 1; }
   .xv-tag { position: absolute; right: var(--pad); top: 0; text-align: right; white-space: nowrap;
             font: 12px/16px var(--mono); color: var(--muted); }
   .xv-tag b { display: block; font: 500 clamp(17px, 1.6vw, 24px)/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
@@ -98,24 +96,13 @@
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; font-size: 13px; color: var(--text2); }
   .key li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--tone); }
 
-  /* --- Exploded brain: the four region groups of the brain model come apart, then the scan's timeline plays --- */
-  .bx-scene { position: absolute; inset: 0; perspective: 1800px; }
-  .bx { position: absolute; transform-style: preserve-3d; will-change: transform; }
-  .bpart { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
-  .bpart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: scaleX(-1); }  /* drawn facing left; shown facing the labels */
-  .bside { fill: #0c0c0d; }
-  .bpart i { position: absolute; width: 1px; height: 1px; }  /* where this part's label line lands */
-  .bfill { fill: #3a3a3e; }
-  .bgyri { fill: none; stroke: var(--bg); stroke-width: 2.5; stroke-linecap: round; opacity: .32; }
-  .bcut { fill: none; stroke: var(--bg); stroke-width: 5; stroke-linejoin: round; }
-  .brim { fill: none; stroke: rgb(255 255 255 / .28); stroke-width: 2.5; }
-  .bghost path { fill: rgb(237 237 237 / .03); stroke: rgb(237 237 237 / .22); stroke-width: 1.5; stroke-dasharray: 4 6; }
+  /* --- What sits around the network once it is apart: the clock, the key, and one label per region group --- */
   .clock { margin-top: 32px; opacity: 0; transition: opacity 400ms var(--ease); }
   .clock.on { opacity: 1; }
   .clock output { display: block; font: 500 clamp(40px, 5vw, 72px)/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   .clock output small { font: 400 16px/24px var(--sans); color: var(--muted); letter-spacing: 0; }
   .clock p { margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--text2); }
-  .bx-foot { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 46ch; display: grid; gap: 12px; }
+  .bx-foot { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 44ch; display: grid; gap: 12px; }
   .bx-tag svg { display: block; width: 168px; height: 28px; margin: 8px 0 4px auto; overflow: visible; }
   .bx-tag svg * { vector-effect: non-scaling-stroke; fill: none; }
   .bx-tag polyline { stroke: var(--text2); stroke-width: 1.5; stroke-linejoin: round; }
@@ -132,7 +119,7 @@
   th.n, td.n { text-align: right; }
   td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text2); }
   th:last-child, td:last-child { padding-right: 0; }
-  .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; margin-top: 32px; }
+  .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 12px; margin-top: 32px; }
   details { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
   summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; list-style: none; font-size: 14px; }
   summary::-webkit-details-marker { display: none; }
@@ -169,15 +156,20 @@
     .split { grid-template-columns: minmax(0, 1fr); }
     .split.flip > .says { order: 0; }
     .says { position: static; }
-    .xv-tag b { font-size: 15px; }
-    .cue { display: none; }
+    .xv-tag { right: auto; left: 0; width: 44%; text-align: left; white-space: normal; }
+    .xv-tag b { font-size: 14px; line-height: 18px; }
+    .bx-tag svg, .bx-tag span, .cue { display: none; }
+    .bx-foot { right: var(--pad); gap: 8px; }
+    .bx-foot .small { font-size: 12px; line-height: 16px; }
+    .clock { margin-top: 12px; }
+    .hero h1 { font-size: clamp(36px, 10vw, 56px); }
+    .stats { gap: 16px 32px; padding-top: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .w > span, .fade, .mark { transform: none; opacity: 1; transition: none; }
     .shot { clip-path: none; }
     .lightup span { color: var(--text); }
-    .xv { height: 100vh; }
     .cue i::after { animation: none; }
     .dot, .bar { display: none; }
   }
@@ -187,15 +179,28 @@
 <div class="bar" id="bar"></div>
 <div class="dot" id="dot" aria-hidden="true"></div>
 
-<header class="hero reveal">
-  <p class="brand">Legible<span>.</span></p>
-  <a class="cue label" href="#humans">Scroll <i aria-hidden="true"></i></a>
-  <div class="hero-main">
-    <p class="label fade" id="url"></p>
-    <h1>How people and AI shoppers see this store</h1>
-    <p class="lede lightup" id="note"></p>
+<header class="xv" id="top">
+  <div class="xv-pin" id="pin">
+    <canvas id="net" role="img" aria-label="A brain drawn as a network of points and links. Scrolling separates it into four region groups and plays the brain model's predicted activity for this page; the values are in the labels beside it."></canvas>
+    <div class="hero reveal" id="hero">
+      <p class="brand">Legible<span>.</span></p>
+      <p class="cue label"><span id="cue">Scroll</span> <i aria-hidden="true"></i></p>
+      <div class="hero-main">
+        <p class="label fade" id="url"></p>
+        <h1>How people and AI shoppers see this store</h1>
+        <p class="lede fade" id="note" style="--d: 4"></p>
+      </div>
+      <dl class="stats" id="stats"></dl>
+    </div>
+    <div class="xv-head" id="bhead">
+      <p class="label">Brain model · predicted</p><h2>What the brain model predicts</h2>
+      <div class="clock" id="clock"><output id="clocksec"></output><p id="clockon"></p></div>
+    </div>
+    <div class="bx-foot" id="bfoot">
+      <ul class="key"><li style="--tone: var(--accent)">above its own average</li><li style="--tone: #6096ff">below it</li><li style="--tone: #85858b">not in these composites</li></ul>
+      <p class="small" id="braincap"></p>
+    </div>
   </div>
-  <dl class="stats" id="stats"></dl>
 </header>
 
 <section class="split reveal" id="humans">
@@ -203,29 +208,8 @@
     <p class="label">01 · People</p>
     <h2>How humans see it</h2>
     <p id="humansays"></p>
-    <div id="brain"></div>
   </div>
   <div id="humanshots"></div>
-</section>
-
-<section class="xv" id="bxv" hidden>
-  <div class="xv-pin" id="bpin">
-    <div class="xv-head reveal">
-      <p class="label">Exploded view · brain model</p><h2>What the brain model predicts</h2>
-      <div class="clock" id="clock"><output id="clocksec"></output><p id="clockon"></p></div>
-    </div>
-    <div class="bx-scene"><div class="bx" id="bx"></div></div>
-    <svg class="xv-lines" id="bxlines" aria-hidden="true"></svg>
-    <div class="bx-foot">
-      <ul class="key"><li style="--tone: var(--accent)">above its own average</li><li style="--tone: #4f7fd9">below it</li><li style="--tone: #3a3a3e">not in these composites</li></ul>
-      <p class="small" id="braincap"></p>
-    </div>
-  </div>
-  <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs id="bdefs">
-    <clipPath id="b-cerebrum"><path d="M60,250 C55,170 110,95 200,65 C290,35 410,40 490,90 C560,135 600,200 590,250 C582,300 560,335 520,345 C480,356 450,340 420,352 C380,368 330,395 270,395 C225,395 190,380 185,350 C182,330 195,318 175,312 C140,302 95,318 75,295 C64,282 60,268 60,250 Z"/></clipPath>
-    <clipPath id="b-rest"><path d="M430,352 C470,335 560,340 585,375 C600,400 570,440 510,445 C460,448 425,425 420,395 C418,378 420,362 430,352 Z M380,372 C400,368 420,372 425,392 C430,420 440,450 446,476 L404,476 C400,450 392,425 384,405 C378,392 374,380 380,372 Z"/></clipPath>
-    <linearGradient id="b-shade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
-  </defs></svg>
 </section>
 
 <section class="split flip reveal" id="agents">
@@ -307,7 +291,6 @@
     $('humansays').textContent = D.sections.length ? 'No predicted-gaze heatmap was saved with this scan. These are the page sections the human scan found.' : 'No human scan for this page yet.';
     $('humanshots').append(shot(D.shot, D.sections, 'Page sections from the human scan'));
   }
-  if (D.series) $('brain').append(el('p', {}, 'The brain model\'s prediction for the same scroll is taken apart in the next view.'));
 
   // --- AI shoppers ---
   if (D.shot) {
@@ -356,110 +339,231 @@
     })();
   }
 
-  // --- Exploded brain: a schematic left hemisphere cut into the model's four region groups. Scroll takes it apart,
-  //     then runs the scan's timeline: each part warms above its average and cools below it. ---
-  const bxv = $('bxv'), bpin = $('bpin'), bx = $('bx'), brain = [];
-  let brainTime = () => {};
-  if (D.series) {
-    bxv.hidden = false;
-    const NS = 'http://www.w3.org/2000/svg', T = D.series.seconds, names = Object.keys(D.series).filter(k => k !== 'seconds');
-    const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
-    // Shared corner points, so neighbouring parts meet exactly. Units: the 640 x 480 drawing.
-    const P = { a: [235, 20], b: [228, 120], c: [215, 210], d: [198, 300], e: [20, 236], f: [120, 244], g: [170, 262], h: [300, 285],
-                i: [400, 262], j: [468, 238], k: [478, 20], l: [472, 120], m: [486, 300], n: [505, 430], s: [200, 430] };
-    const PARTS = [  // series it shows (by the start of its name), outline, label point, and where it goes: x, y, towards you
-      { key: 'lateral prefrontal', zone: [[20, 20], 'a', 'b', 'c', 'd', 'g', 'f', 'e'], at: [135, 150], move: [-55, -35, 60] },
-      { key: 'orbitofrontal', zone: ['e', 'f', 'g', 'd', 's', [20, 430]], at: [125, 282], move: [-60, 55, 20] },
-      { key: 'fronto-parietal', zone: ['a', 'k', 'l', 'j', 'i', 'h', 'd', 'c', 'b'], at: [350, 140], move: [0, -75, 110] },
-      { key: 'visual', zone: ['k', [640, 20], [640, 430], 'n', 'm', 'j', 'l'], at: [535, 205], move: [80, -5, 30] },
-      { zone: ['d', 'h', 'i', 'j', 'm', 'n', 's'], at: [330, 335], move: [5, 65, 140] },  // temporal lobe: in none of the four
-      { rest: true, at: [500, 395], move: [45, 50, -30] },                                  // cerebellum and brainstem
-    ];
-    let folds = '';  // wavy lines that read as folds; the same on every part, so they line up when assembled
-    for (let r = 0; r < 12; r++) {
-      folds += `M30,${50 + r * 34}`;
-      for (let x = 50; x <= 620; x += 18) folds += ` L${x},${(50 + r * 34 + Math.sin(x * .055 + r * 1.7) * 9 + Math.sin(x * .017 + r * 2.9) * 13).toFixed(1)}`;
-    }
-    const sv = (tag, attrs, ...kids) => { const n = svgEl(tag, attrs); n.append(...kids); return n; };
-    const ghost = el('div', { className: 'bpart bghost' });
-    ghost.append(sv('svg', { viewBox: '0 0 640 480' }, sv('path', { d: document.querySelector('#b-cerebrum path').getAttribute('d') })));
-    bx.append(ghost);
-    PARTS.forEach((part, n) => {
-      const pts = part.rest ? '' : part.zone.map(q => (P[q] || q).join(',')).join(' ');
-      if (!part.rest) $('bdefs').append(sv('clipPath', { id: 'bz' + n }, sv('polygon', { points: pts })));
-      const body = sv('g', part.rest ? {} : { 'clip-path': `url(#bz${n})` },
-        sv('rect', { class: 'bfill', width: 640, height: 480 }), sv('rect', { fill: 'url(#b-shade)', width: 640, height: 480 }),
-        sv('path', { class: 'bgyri', d: folds }),
-        part.rest ? '' : sv('polygon', { class: 'bcut', points: pts }),
-        sv('path', { class: 'brim', d: document.querySelector(part.rest ? '#b-rest path' : '#b-cerebrum path').getAttribute('d') }));
-      const node = el('div', { className: 'bpart' }, el('i', { style: `left: ${(640 - part.at[0]) / 6.4}%; top: ${part.at[1] / 4.8}%` }));
-      const whole = `url(#${part.rest ? 'b-rest' : 'b-cerebrum'})`;
-      const side = sv('g', { transform: 'translate(0 12)' }, sv('g', { 'clip-path': whole },
-        sv('rect', { class: 'bside', width: 640, height: 480, ...(part.rest ? {} : { 'clip-path': `url(#bz${n})` }) })));
-      node.prepend(sv('svg', { viewBox: '0 0 640 480' }, side, sv('g', { 'clip-path': whole }, body)));
-      bx.append(node);
-      const name = part.key && names.find(k => k.startsWith(part.key));
-      brain.push({ ...part, node, fill: node.querySelector('.bfill'), anchor: node.querySelector('i'), name });
+  // --- The brain as a network: points and links in the shape of a brain, drawn in 3D on a canvas. Scrolling takes it
+  //     apart into the brain model's four region groups, then plays the scan: each group is tinted and fires by its
+  //     predicted activity. The points and signals are an illustration; only tint and firing rate come from the scan. ---
+  const xv = $('top'), pin = $('pin'), cv = $('net'), ctx = cv.getContext('2d');
+  const T = D.series?.seconds, names = D.series ? Object.keys(D.series).filter(k => k !== 'seconds') : [];
+  const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
+  // The region groups, in label order top to bottom. Each shows the series whose name starts with its key.
+  const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
+  const S = { q: 0, live: 0, run: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0 };  // the scene, set from the scroll by scene()
+  xv.classList.toggle('still', !D.series);
+  if (D.series) $('cue').textContent = 'Scroll to take it apart · drag to turn';
+
+  // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
+  const rand = (a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(11);
+  const SHAPES = [  // centre, radii, points, the side of the middle it keeps to
+    { c: [0, .06, .37], r: [1, .6, .4], n: 380, side: 1, hemi: true }, { c: [0, .06, -.37], r: [1, .6, .4], n: 380, side: -1, hemi: true },
+    { c: [.2, -.34, .52], r: [.52, .2, .22], n: 70, side: 1 }, { c: [.2, -.34, -.52], r: [.52, .2, .22], n: 70, side: -1 },  // temporal lobes
+    { c: [-.62, -.5, 0], r: [.32, .2, .48], n: 110, side: 0, part: 'cerebellum' }, { c: [-.3, -.74, 0], r: [.09, .3, .09], n: 28, side: 0, part: 'stem' },
+  ];
+  const inside = (o, p) => p.reduce((sum, v, j) => sum + ((v - o.c[j]) / o.r[j]) ** 2, 0) < .9;
+  const pts = [], groups = [];  // a point is [x, y, z, region or -1, group]; a group moves as one piece
+  for (const s of SHAPES) for (let made = 0, tries = 0; made < s.n && tries < s.n * 30; tries++) {
+    const d = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1], len = Math.hypot(...d);
+    if (len > 1 || len < .2) continue;
+    const deep = s.hemi && rand() < .16, k = (deep ? .3 + rand() * .55 : 1 - rand() * .05) / len;
+    const p = d.map((v, j) => s.c[j] + v * k * s.r[j]);
+    if (s.hemi && p[1] < s.c[1] - .3) p[1] = s.c[1] - .3 + (p[1] - s.c[1] + .3) * .4;  // flat underside
+    if (s.side && p[2] * s.side < .04) continue;                                       // the gap between the hemispheres
+    if (!deep && SHAPES.some(o => o !== s && inside(o, p))) continue;
+    const up = p[1] - s.c[1];  // approximate placement: back is visual, front splits into upper and lower, the top band is fronto-parietal
+    const region = !s.hemi ? -1 : p[0] < -.58 ? 2 : p[0] > .42 ? (up > -.02 ? 1 : 3) : up > .2 ? 0 : -1;
+    const name = region >= 0 ? region + ':' + s.side : s.part || 'rest' + s.side;
+    let g = groups.findIndex(x => x.name === name);
+    if (g < 0) g = groups.push({ name, region, sum: [0, 0, 0], n: 0 }) - 1;
+    groups[g].n++; p.forEach((v, j) => groups[g].sum[j] += v);
+    pts.push([...p, region, g]); made++;
+  }
+  groups.forEach(g => {  // each piece leaves along the line from the middle of the brain through its own middle
+    g.c = g.sum.map(v => v / g.n);
+    const len = Math.hypot(...g.c) || 1;
+    g.off = g.name.startsWith('rest') ? [0, 0, Math.sign(g.c[2]) * .08] : g.c.map(v => v / len * (g.region >= 0 ? .34 : .2));
+  });
+  const N = pts.length, px = new Float32Array(N), py = new Float32Array(N), pk = new Float32Array(N), bin = new Uint8Array(N), glow = new Float32Array(N);
+  const from = pts.map(p => [0, 1, 2].map(j => p[j] * (1.6 + rand()) + rand() - .5)), wait = pts.map(() => rand() * .9), size = pts.map(() => .9 + rand());
+  // Links: every point to its three nearest.
+  const edges = [], near = pts.map(() => []), linked = new Set();
+  pts.forEach((a, i) => {
+    const best = [[9, -1], [9, -1], [9, -1]];
+    pts.forEach((b, j) => {
+      const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+      if (j !== i && d < best[2][0]) { best[2] = [d, j]; best.sort((u, v) => u[0] - v[0]); }
     });
-    // One label per predicted series, with its line over the scroll and the value at the current second.
-    const height = name => { const part = PARTS.find(q => q.key && name.startsWith(q.key)); return part ? part.at[1] + part.move[1] : 1e9; };
-    names.sort((a, b) => height(a) - height(b));
-    names.forEach((name, n) => {
+    best.forEach(([d, j]) => {
+      const key = Math.min(i, j) * N + Math.max(i, j);
+      if (d > .09 || linked.has(key)) return;
+      linked.add(key); near[i].push(j); near[j].push(i);
+      edges.push([i, j, a[4] === pts[j][4] ? a[3] + 1 : 5]);  // class: 0 no region, 1-4 a region, 5 crosses two pieces
+    });
+  });
+
+  // Signals hop from point to point. A region above its average fires more and faster; one below it, less.
+  const level = r => r < 0 ? .3 : S.live < .5 || !REG[r].name ? .5 : clamp(.5 + .5 * REG[r].v / peak);
+  const pulses = Array.from({ length: 90 }, () => ({ a: 0, b: 0, t: 1, life: 0, speed: 2 }));
+  function hop(pl) {
+    const whole = S.q < .5;  // once apart, a signal stays inside its piece
+    let next = pl.life-- > 0 ? near[pl.b].filter(j => j !== pl.a && (whole || pts[j][4] === pts[pl.b][4])) : [];
+    if (next.length) pl.a = pl.b;
+    else for (let tries = 0; tries < 12 && !next.length; tries++) {
+      const i = Math.floor(Math.random() * N);
+      if (Math.random() < .1 + .9 * level(pts[i][3])) { pl.a = i; pl.life = 4 + Math.random() * 8; next = near[i].filter(j => whole || pts[j][4] === pts[i][4]); }
+    }
+    if (!next.length) return pl.t = 1;
+    pl.b = next[Math.floor(Math.random() * next.length)]; pl.t = 0; pl.speed = 1.4 + 2.2 * level(pts[pl.a][3]);
+  }
+
+  // One label per predicted series: its line over the scroll and its value at the current second.
+  const sv = (tag, attrs, ...kids) => { const n = svgEl(tag, attrs); n.append(...kids); return n; };
+  const tags = [];
+  if (D.series) {
+    const X = v => T.length > 1 ? (v - T[0]) / (T.at(-1) - T[0]) * 100 : 50;
+    [...REG.filter(r => r.name).map(r => r.name), ...names.filter(n => !REG.some(r => r.name === n))].forEach((name, row) => {
       const [region, parts] = name.replace(')', '').split(' (');
-      const X = v => T.length > 1 ? (v - T[0]) / (T.at(-1) - T[0]) * 100 : 50;
-      const now = sv('line', { class: 'now', y1: 0, y2: 28 });
+      const now = sv('line', { class: 'now', y1: 0, y2: 28 }), value = el('output', {});
       const chart = sv('svg', { viewBox: '0 0 100 28', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Predicted activity of ${name} over the scroll` },
         sv('line', { x1: 0, x2: 100, y1: 14, y2: 14 }), sv('polyline', { points: D.series[name].map((v, j) => `${X(T[j])},${14 - v / peak * 12}`).join(' ') }), now);
-      const value = el('output', {});
-      const tag = el('div', { className: 'xv-tag bx-tag' }, el('i', {}, String(n + 1).padStart(2, '0')), el('b', {}, region), parts || '', chart, value);
-      const lead = svgEl('g', {});
-      lead.append(svgEl('line', {}), svgEl('circle', { r: 3 }));
-      bpin.append(tag); $('bxlines').append(lead);
-      const part = brain.find(b => b.name === name);
-      if (part) Object.assign(part, { tag, lead, now, value, X, row: n });
-      else Object.assign(brain[brain.push({ name, loose: true }) - 1], { tag, lead, now, value, X, row: n });  // a series with no drawn part
+      const node = el('div', { className: 'xv-tag bx-tag' }, el('i', {}, String(row + 1).padStart(2, '0')), el('b', {}, region), el('span', {}, parts || ''), chart, value);
+      pin.append(node);
+      tags.push({ name, node, now, value, X, reg: REG.find(r => r.name === name), x: 0, y: 0 });
     });
     $('braincap').textContent = 'Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 is its average). ' +
       'A model prediction, not a brain measurement or an emotion.' + (D.stimulus ? ` Input was thin: ${D.stimulus}.` : '') +
-      ' The drawing is a schematic: regions are placed approximately, and ACC and vmPFC sit on the inner surface.';
+      ' The network is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.';
+  }
 
-    const mix = (to, u) => `rgb(${[58, 58, 62].map((c, j) => Math.round(c + (to[j] - c) * u)).join(' ')})`;
-    brainTime = function (p) {
-      const W = bpin.clientWidth, H = bpin.clientHeight, wideScreen = W > 880;
-      const size = Math.max(240, Math.min(wideScreen ? W - 620 : W - 48, H * .46 * 640 / 480)), u = size / 640;
-      const tilt = smooth(clamp(p / .3)), q = smooth(clamp(p / .42)), run = clamp((p - .5) / .5);
-      bx.style.cssText = `width: ${size}px; height: ${size * .75}px; left: ${wideScreen ? (W - 300 - size) / 2 + 60 : (W - size) / 2}px; top: ${(H - size * .75) / 2 - H * .05}px;` +
-        `transform: rotateY(${-26 * tilt - 14 * run}deg) rotateX(${8 * tilt}deg)`;
-      ghost.style.transform = `translateZ(${-220 * u * q}px)`;
-      ghost.style.opacity = q * .9;
-      const at = run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1), mixT = at - i0;
-      const live = smooth(clamp((p - .42) / .1));  // colour comes in once the brain is apart
-      const frame = bpin.getBoundingClientRect(), shown = brain.filter(b => b.tag);
-      brain.forEach(b => {
-        if (b.node) b.node.style.transform = `translate3d(${-b.move[0] * u * q}px, ${b.move[1] * u * q}px, ${b.move[2] * u * q}px)`;
-        if (!b.name) return;
-        const vals = D.series[b.name], v = vals[i0] + (vals[i1] - vals[i0]) * mixT;
-        if (b.fill) b.fill.style.fill = mix(v >= 0 ? [255, 138, 61] : [79, 127, 217], Math.min(1, Math.abs(v) / peak) * live);
-        b.value.textContent = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
-        b.now.setAttribute('x1', b.X(T[i0] + (T[i1] - T[i0]) * mixT)); b.now.setAttribute('x2', b.now.getAttribute('x1'));
+  // The scroll sets the scene: the headline leaves, the brain moves to the middle and comes apart, then the scan plays.
+  function scene(p) {
+    const W = pin.clientWidth, H = pin.clientHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
+    if (D.series) { S.q = smooth(clamp((p - .1) / .3)); S.live = smooth(clamp((p - .26) / .12)); S.run = clamp((p - .48) / .52); }
+    S.cx = W * (wide ? .68 - .24 * mid : .5); S.cy = H * (wide ? .47 : .42 - .06 * mid);
+    S.s = Math.min(W * (wide ? .24 : .4), H * (wide ? .36 : .22)) * (1 - .2 * S.q);
+    S.dim = wide ? 1 : .28 + .72 * out;  // on a narrow screen the headline sits over the network
+    $('hero').style.cssText = `opacity: ${1 - out}; transform: translateY(${-32 * out}px); visibility: ${out < 1 ? 'visible' : 'hidden'}`;
+    if (D.series) {
+      $('bhead').classList.toggle('in', p > .1); $('bfoot').classList.toggle('in', p > .1);
+      const at = S.run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1), f = at - i0, sec = T[i0] + (T[i1] - T[i0]) * f;
+      tags.forEach((tag, row) => {
+        const vals = D.series[tag.name], v = vals[i0] + (vals[i1] - vals[i0]) * f;
+        if (tag.reg) tag.reg.v = v;
+        tag.value.textContent = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
+        tag.now.setAttribute('x1', tag.X(sec)); tag.now.setAttribute('x2', tag.X(sec));
+        tag.y = wide ? H * .16 + row * Math.min(128, H * .68 / tags.length) : H * .52 + (row >> 1) * 72;
+        tag.node.style.transform = `translate(${wide ? 0 : 24 + (row & 1) * (W - 24) / 2}px, ${tag.y}px)`;
+        tag.node.classList.toggle('on', S.live > .3);
+        tag.x = W - parseFloat(getComputedStyle(tag.node).right) - tag.node.offsetWidth - 12;
       });
-      shown.forEach(b => {
-        const y = H * .16 + b.row * Math.min(128, H * .68 / shown.length), on = q > .5;
-        b.tag.style.transform = `translateY(${y}px)`;
-        b.tag.classList.toggle('on', on);
-        b.lead.classList.toggle('on', on && !b.loose);
-        if (b.loose) return;
-        const r = b.anchor.getBoundingClientRect(), ax = r.left - frame.left, ay = r.top - frame.top;
-        const [line, dot] = b.lead.children, x2 = W - parseFloat(getComputedStyle(b.tag).right) - b.tag.offsetWidth - 12;
-        line.setAttribute('x1', ax); line.setAttribute('y1', ay); line.setAttribute('x2', x2); line.setAttribute('y2', y + 36);
-        dot.setAttribute('cx', ax); dot.setAttribute('cy', ay);
-      });
-      $('clock').classList.toggle('on', live > .5);
-      $('clocksec').replaceChildren((T[i0] + (T[i1] - T[i0]) * mixT).toFixed(1), el('small', {}, ' s into the scroll'));
+      $('clock').classList.toggle('on', S.live > .5);
+      $('clocksec').replaceChildren(sec.toFixed(1), el('small', {}, ' s into the scroll'));
       const where = D.onscreen?.[Math.round(at)];
       $('clockon').textContent = where ? `On screen: ${where}` : '';
-    };
+    }
+    if (calm) draw(performance.now());
   }
+
+  // Drawing. The view: a slow sway, the cursor's pull, and whatever the visitor has dragged it to.
+  const view = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, mx: 0, my: 0, toMx: 0, toMy: 0 };
+  const DEPTH = [.3, .5, .75, 1], GREY = [176, 176, 184], HOT = [255, 138, 61], COLD = [96, 150, 255];
+  const rgb = c => `rgb(${c.map(Math.round).join(' ')})`, blend = (a, b, u) => a.map((v, j) => v + (b[j] - v) * u);
+  let cy_, sy_, cp_, sp_, ox, oy, oz, ok, born = null, last = 0;
+  function place(x, y, z) {  // turn, tilt, then perspective; the result is left in ox, oy, oz (depth) and ok (scale)
+    const x1 = x * cy_ + z * sy_, z1 = z * cy_ - x * sy_;
+    oz = y * sp_ + z1 * cp_; ok = 4.2 / Math.max(1, 4.2 - oz);
+    ox = S.cx + x1 * S.s * ok; oy = S.cy - (y * cp_ - z1 * sp_) * S.s * ok;
+  }
+  function draw(ms) {
+    const t = ms / 1000, dt = Math.min(.05, t - last); last = t;
+    if (born === null) born = t;
+    const age = calm ? 9 : t - born, W = pin.clientWidth, H = pin.clientHeight;
+    for (const k of ['yaw', 'pitch']) view[k] += (view['to' + k[0].toUpperCase() + k.slice(1)] - view[k]) * (calm ? 1 : .1);
+    view.mx += (view.toMx - view.mx) * .05; view.my += (view.toMy - view.my) * .05;
+    const yaw = -.55 - .3 * S.run + (calm ? 0 : Math.sin(t * .3) * .14) + view.yaw + view.mx * .3, pitch = .16 + view.pitch + view.my * .2;
+    cy_ = Math.cos(yaw); sy_ = Math.sin(yaw); cp_ = Math.cos(pitch); sp_ = Math.sin(pitch);
+    ctx.clearRect(0, 0, W, H);
+
+    for (let i = 0; i < N; i++) {
+      const p = pts[i], off = groups[p[4]].off, e = 1 - (1 - clamp((age - wait[i]) / 1.6)) ** 4;  // points fly in on load
+      let x = p[0] + off[0] * S.q, y = p[1] + off[1] * S.q, z = p[2] + off[2] * S.q;
+      if (e < 1) { x = from[i][0] + (x - from[i][0]) * e; y = from[i][1] + (y - from[i][1]) * e; z = from[i][2] + (z - from[i][2]) * e; }
+      place(x, y, z);
+      px[i] = ox; py[i] = oy; pk[i] = ok; bin[i] = oz < -.45 ? 0 : oz < 0 ? 1 : oz < .45 ? 2 : 3;
+      glow[i] *= .02 ** dt;
+    }
+    // Tint: grey at its average, warm above, cool below. Colour arrives once the brain is apart.
+    const tint = [GREY, ...REG.map(r => r.name ? blend(GREY, r.v >= 0 ? HOT : COLD, Math.min(1, Math.abs(r.v) / peak) ** .7 * S.live) : GREY), GREY].map(rgb);
+    const WHITE = [226, 226, 232], spark = r => S.live < .5 ? HOT : r < 0 || !REG[r].name ? WHITE :
+      blend(WHITE, REG[r].v >= 0 ? HOT : COLD, Math.min(1, Math.abs(REG[r].v) / peak) ** .7);
+    const wire = clamp((age - 1.1) / 1.2) * S.dim;
+    ctx.lineWidth = .7;
+    for (let c = 0; c < 6; c++) for (let b = 0; b < 4; b++) {
+      const fade = c === 5 ? 1 - .75 * S.q : 1;  // links between two pieces stretch thin as they part
+      if (fade < .02) continue;
+      ctx.strokeStyle = tint[c]; ctx.globalAlpha = .22 * DEPTH[b] * wire * fade;
+      ctx.beginPath();
+      for (const [i, j, cls] of edges) if (cls === c && bin[i] + bin[j] >> 1 === b) { ctx.moveTo(px[i], py[i]); ctx.lineTo(px[j], py[j]); }
+      ctx.stroke();
+    }
+    const dotSize = Math.max(1, S.s / 280);
+    for (let c = 0; c < 5; c++) for (let b = 0; b < 4; b++) {
+      ctx.fillStyle = tint[c]; ctx.globalAlpha = (.25 + .75 * DEPTH[b]) * S.dim;
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) if (pts[i][3] + 1 === c && bin[i] === b) { const r = size[i] * pk[i] * dotSize; ctx.moveTo(px[i] + r, py[i]); ctx.arc(px[i], py[i], r, 0, 6.3); }
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighter';  // light adds up where signals meet
+    for (let i = 0; i < N; i++) if (glow[i] > .04) {
+      ctx.fillStyle = rgb(spark(pts[i][3])); ctx.globalAlpha = .3 * glow[i] * S.dim;
+      ctx.beginPath(); ctx.arc(px[i], py[i], (2.5 + 5 * glow[i]) * pk[i] * dotSize, 0, 6.3); ctx.fill();
+    }
+    if (!calm && age > 1.6) for (const pl of pulses) {
+      if (pl.t >= 1) { glow[pl.b] = 1; hop(pl); continue; }
+      pl.t += dt * pl.speed;
+      const u = Math.min(1, pl.t), v = Math.max(0, u - .4), a = pl.a, b = pl.b, x = px[a] + (px[b] - px[a]) * u, y = py[a] + (py[b] - py[a]) * u;
+      ctx.strokeStyle = ctx.fillStyle = rgb(spark(pts[a][3]));
+      ctx.globalAlpha = .55 * S.dim; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px[a] + (px[b] - px[a]) * v, py[a] + (py[b] - py[a]) * v); ctx.lineTo(x, y); ctx.stroke();
+      ctx.globalAlpha = .2 * S.dim; ctx.beginPath(); ctx.arc(x, y, 5 * pk[a] * dotSize, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = S.dim; ctx.beginPath(); ctx.arc(x, y, 1.5 * pk[a] * dotSize, 0, 6.3); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // A line from each label to its region group, on the side nearer the viewer.
+    S.tags += ((S.live > .3 ? 1 : 0) - S.tags) * (calm ? 1 : .12);
+    if (S.tags > .01) for (const tag of tags) {
+      const r = tag.reg, index = REG.indexOf(r);
+      let best = null;
+      for (const g of groups) if (g.region === index) { place(g.c[0] + g.off[0] * S.q, g.c[1] + g.off[1] * S.q, g.c[2] + g.off[2] * S.q); if (!best || oz > best[2]) best = [ox, oy, oz]; }
+      if (!best) continue;
+      r.at = r.at && !calm ? [r.at[0] + (best[0] - r.at[0]) * .2, r.at[1] + (best[1] - r.at[1]) * .2] : best;
+      ctx.globalAlpha = S.tags; ctx.lineWidth = 1; ctx.strokeStyle = '#85858b'; ctx.fillStyle = '#ff8a3d';
+      if (W > 880) { ctx.beginPath(); ctx.moveTo(r.at[0], r.at[1]); ctx.lineTo(tag.x, tag.y + 36); ctx.stroke(); }
+      else { ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillText(tag.node.firstChild.textContent, r.at[0] + 8, r.at[1] + 4); }
+      ctx.beginPath(); ctx.arc(r.at[0], r.at[1], 3, 0, 6.3); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function fit() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = pin.clientWidth * dpr; cv.height = pin.clientHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  let onScreen = false, grab = null;
+  if (!calm) new IntersectionObserver(([e]) => {  // only animate while the scene is in view
+    const was = onScreen; onScreen = e.isIntersecting;
+    if (onScreen && !was) requestAnimationFrame(function loop(ms) { if (onScreen) { draw(ms); requestAnimationFrame(loop); } });
+  }).observe(pin);
+  pin.addEventListener('pointerdown', e => {
+    if (e.target.closest('a')) return;
+    grab = [e.clientX, e.clientY, view.toYaw, view.toPitch]; pin.classList.add('drag');
+    if (e.pointerType === 'mouse') e.preventDefault();  // no text selection while turning
+  });
+  addEventListener('pointermove', e => {
+    view.toMx = e.clientX / innerWidth - .5; view.toMy = e.clientY / innerHeight - .5;
+    if (!grab) return;
+    view.toYaw = grab[2] + (e.clientX - grab[0]) * .008; view.toPitch = Math.max(-.9, Math.min(.9, grab[3] + (e.clientY - grab[1]) * .006));
+    if (calm) draw(performance.now());
+  });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { grab = null; pin.classList.remove('drag'); });
 
   // --- Scroll: progress bar, the exploded views, and paragraphs whose words light up as they pass ---
   document.querySelectorAll('.lightup').forEach(p => p.replaceChildren(...p.textContent.trim().split(/\s+/).flatMap(w => [el('span', {}, w), ' '])));
@@ -471,7 +575,7 @@
       queued = false;
       const vh = innerHeight;
       $('bar').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
-      if (!bxv.hidden) brainTime(calm ? 1 : clamp(-bxv.getBoundingClientRect().top / (bxv.offsetHeight - vh) / .92));
+      scene(clamp(-xv.getBoundingClientRect().top / Math.max(1, xv.offsetHeight - vh) / .94));
       document.querySelectorAll('.lightup').forEach(p => {
         const r = p.getBoundingClientRect(), words = p.children, lit = clamp((vh * .9 - r.top) / (vh * .45 + r.height)) * words.length;
         for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit);
@@ -479,8 +583,8 @@
     });
   }
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
-  onScroll();
+  addEventListener('resize', () => { fit(); onScroll(); });
+  fit(); onScroll();
 
   // --- Reveals: headings split into words; each block animates once when it scrolls into view ---
   document.querySelectorAll('h1, h2').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
