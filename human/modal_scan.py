@@ -167,24 +167,20 @@ def tribe_predict(screenshot: bytes, scroll_log: list[list[float]]) -> dict:
 # ---------------------------------------------------------------------------
 
 
-async def _capture(url: str, out_dir: Path):
-    """Layer 1, as human/app.py does it, through human.capture.browser (1280x800)."""
-    from human.capture.browser import browser_context
-    from human.capture.crops import capture_screenshot, generate_section_crops
-    from human.capture.elements import extract_interactive_elements
-    from human.capture.scroll import smooth_scroll
-    from human.capture.sections import extract_sections
+def _extract_store_id(url: str) -> str | None:
+    """Extract the Whop store route from a whop.com URL."""
+    import re
+    m = re.match(r"https?://(?:www\.)?whop\.com/([^/?#]+)", url)
+    if m and m.group(1) not in ("checkout", "hub", "apps", "settings"):
+        return m.group(1)
+    return None
 
-    async with browser_context(headless=True) as (_browser, page):
-        await page.goto(url, wait_until="networkidle", timeout=60_000)
-        sections = await extract_sections(page)
-        elements = await extract_interactive_elements(page, sections)
-        scroll_log, _video, _sticky_header_px = await smooth_scroll(page, out_dir)
-        await page.evaluate("window.scrollTo(0, 0)")
-        await page.wait_for_timeout(300)
-        ss_path = await capture_screenshot(page, out_dir)
-    crops = generate_section_crops(ss_path, sections, out_dir / "crops")
-    return ss_path, sections, elements, crops, scroll_log
+
+async def _capture(url: str, out_dir: Path):
+    """Layer 1 via the canonical pipeline (with Whop API enrichment)."""
+    from human.capture.pipeline import capture_page
+    store_id = _extract_store_id(url)
+    return await capture_page(url, out_dir, store_id=store_id)
 
 
 def _layer3(sections, elements, scroll_log, ss_path, real_tribe: bool, log,
@@ -348,16 +344,21 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
         from human.analysis.behavior_profile import compile_behavior
         from human.analysis.saliency import analyze_all_sections
         from human.analysis.scroll import analyze_scroll_behavior
-        from human.capture.models import CaptureResult
         from human.inference.foveacast_runner import FoveacastRunner
         from human.output.scan_result import _NumpyEncoder, build_scan_result, write_scan_result
         from human.visualization.heatmap import overlay_heatmap
         from human.visualization.page_overlay import save_fullpage_overlay
         from PIL import Image
 
-        ss_path, sections, elements, crops, scroll_log = asyncio.run(_capture(url, out))
+        capture_result = asyncio.run(_capture(url, out))
+        ss_path = capture_result.screenshot_path
+        sections = capture_result.sections
+        elements = capture_result.elements
+        crops = capture_result.crops
+        scroll_log = capture_result.scroll_log
+        whop_msg = f", whop_store={'yes' if capture_result.whop_store else 'no'}"
         log(f"Layer 1: {len(sections)} sections, {len(elements)} elements, "
-            f"{len(crops)} crops, {len(scroll_log)} scroll entries")
+            f"{len(crops)} crops, {len(scroll_log)} scroll entries{whop_msg}")
 
         runner = FoveacastRunner()
         saliency_results = analyze_all_sections(crops, runner, elements)
@@ -378,10 +379,6 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
         )
         log(f"Layer 5: human_score={compilation.human_score:.1f}")
 
-        capture_result = CaptureResult(
-            url=url, screenshot_path=ss_path, video_path=None,
-            scroll_log=scroll_log, sections=sections, elements=elements, crops=crops,
-        )
         result = build_scan_result(
             capture=capture_result, saliency_results=saliency_results, tribe_data=tribe_data,
             scroll_behaviors=scroll_behaviors, compilation=compilation,

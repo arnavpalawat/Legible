@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -53,8 +54,6 @@ def _get_foveacast():
     return FoveacastRunner()
 
 
-
-
 @st.cache_resource
 def _get_atlas():
     """Load brain atlas + composite masks. Returns (atlas, masks) or (None, None)."""
@@ -68,11 +67,17 @@ def _get_atlas():
         return None, None
 
 
+# ---------------------------------------------------------------------------
+# Layer 1 — capture via canonical pipeline (with Whop enrichment)
+# ---------------------------------------------------------------------------
 
 
 def _extract_store_id(url: str) -> str | None:
-    """Extract the Whop store route from a whop.com URL."""
-    import re
+    """Extract the Whop store route from a whop.com URL.
+
+    E.g. "https://whop.com/tjr/" → "tjr".
+    Returns None for non-Whop URLs.
+    """
     m = re.match(r"https?://(?:www\.)?whop\.com/([^/?#]+)", url)
     if m and m.group(1) not in ("checkout", "hub", "apps", "settings"):
         return m.group(1)
@@ -80,10 +85,15 @@ def _extract_store_id(url: str) -> str | None:
 
 
 def _run_capture(url: str, out_dir: Path):
-    """Run the full Layer 1 pipeline via capture_page(), with Whop enrichment."""
+    """Run the canonical Layer 1 pipeline with Whop enrichment."""
     from human.capture.pipeline import capture_page
     store_id = _extract_store_id(url)
     return asyncio.run(capture_page(url, out_dir, store_id=store_id))
+
+
+# ---------------------------------------------------------------------------
+# Layer 3 — TRIBE pipeline
+# ---------------------------------------------------------------------------
 
 
 def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path,
@@ -254,7 +264,7 @@ with st.sidebar:
     tribe_status = "Modal GPU (H100)" if modal_ok else "No Modal — synthetic brain data"
     st.markdown(
         "**Pipeline**\n\n"
-        "1. Page capture (Playwright)\n"
+        "1. Page capture + Whop enrichment\n"
         "2. Foveacast gaze prediction (1s/3s/7s)\n"
         "3. TRIBE v2 brain composites\n"
         "4. Scroll behavior analysis\n"
@@ -274,20 +284,24 @@ if analyze and url:
     report_dir.mkdir(parents=True, exist_ok=True)
 
     # =====================================================================
-    # LAYER 1 — Capture
+    # LAYER 1 — Capture (canonical pipeline with Whop enrichment)
     # =====================================================================
     with st.status("Layer 1: Capturing page...", expanded=True) as status:
-        st.write(f"Navigating to `{url}`")
+        store_id = _extract_store_id(url)
+        if store_id:
+            st.write(f"Navigating to `{url}` (Whop store: `{store_id}`)")
+        else:
+            st.write(f"Navigating to `{url}`")
         capture_result = _run_capture(url, work_dir)
-        ss_path = capture_result.screenshot_path
         sections = capture_result.sections
         elements = capture_result.elements
         crops = capture_result.crops
         scroll_log = capture_result.scroll_log
-        whop_matched = sum(1 for e in elements if e.source == "whop_funnel")
-        whop_info = f", {whop_matched} Whop-matched" if whop_matched else ""
+        ss_path = capture_result.screenshot_path
+        whop_enriched = capture_result.whop_store is not None
+        enrichment_msg = f", Whop-enriched" if whop_enriched else ""
         status.update(
-            label=f"Layer 1 complete — {len(sections)} sections, {len(elements)} elements{whop_info}",
+            label=f"Layer 1 complete — {len(sections)} sections, {len(elements)} elements{enrichment_msg}",
             state="complete",
         )
 
@@ -313,8 +327,7 @@ if analyze and url:
                                          saliency_results=saliency_results)
         report = tribe_data["report"]
         if tribe_data["real_tribe"]:
-            source = "remote H200" if tribe_data.get("preds") is None else "local GPU"
-            label = f"Layer 3 complete (real TRIBE v2 — {source})"
+            label = "Layer 3 complete (real TRIBE v2 — Modal GPU)"
         else:
             label = "Layer 3 complete (synthetic brain data — no GPU)"
         status.update(label=label, state="complete")
@@ -426,7 +439,6 @@ if analyze and url:
     # --- Top-line scores ---
     st.divider()
 
-    # --- Top-line scores ---
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         color = "🟢" if compilation.human_score >= 65 else "🟡" if compilation.human_score >= 40 else "🔴"
@@ -700,8 +712,7 @@ if analyze and url:
                     "Text": e.text[:60] or "(empty)",
                     "Section": e.section_idx if e.section_idx is not None else "—",
                     "Source": e.source,
-                    "Whop Price": e.whop_price or "—",
-                    "Whop Product": e.whop_product_id or "—",
+                    "Whop": "✓" if e.whop_product_id else "—",
                 }
                 for e in elements[:20]
             ]
@@ -722,7 +733,7 @@ else:
 
         This runs the full **6-layer Human Benchmarking pipeline** on any webpage:
 
-        - **Layer 1** captures the page, finds sections and interactive elements
+        - **Layer 1** captures the page, finds sections and interactive elements, enriches with Whop API data
         - **Layer 2** predicts where human eyes land using Foveacast (1s / 3s / 7s)
         - **Layer 3** predicts brain response (TRIBE v2) and interprets consumer behavior
         - **Layer 4** analyzes scroll behavior (dwell, speed, pauses, revisits)
