@@ -30,31 +30,10 @@ from human.config import (
     UnifiedSectionProfile,
 )
 from human.inference.foveacast_runner import FoveacastRunner
+from human.output.json_utils import NumpyEncoder as _NumpyEncoder
 from human.output.scan_result import build_scan_result, write_scan_result
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# JSON serialization helpers
-# ---------------------------------------------------------------------------
-
-
-class _NumpyEncoder(json.JSONEncoder):
-    """JSON encoder that handles numpy types."""
-
-    def default(self, obj):
-        if isinstance(obj, (np.bool_,)):
-            return bool(obj)
-        if isinstance(obj, (np.integer,)):
-            return int(obj)
-        if isinstance(obj, (np.floating,)):
-            return float(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        if isinstance(obj, Path):
-            return str(obj)
-        return super().default(obj)
 
 
 def _section_profile_to_dict(p: UnifiedSectionProfile) -> dict:
@@ -105,10 +84,9 @@ def export_json(compilation: PageBehaviorCompilation, output_dir: Path) -> dict[
     p.write_text(json.dumps(page_report, indent=2, cls=_NumpyEncoder))
     files["page_report"] = p
 
-    # Section profiles (standalone).
-    profiles = [_section_profile_to_dict(p) for p in compilation.section_profiles]
+    # Section profiles (standalone) — reuse from page_report.
     p = output_dir / "section_profiles.json"
-    p.write_text(json.dumps(profiles, indent=2, cls=_NumpyEncoder))
+    p.write_text(json.dumps(page_report["section_profiles"], indent=2, cls=_NumpyEncoder))
     files["section_profiles"] = p
 
     # CTA visibility report.

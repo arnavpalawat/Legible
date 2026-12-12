@@ -30,23 +30,7 @@ from human.config import (
 logger = logging.getLogger(__name__)
 
 
-class _NumpyEncoder(json.JSONEncoder):
-    """JSON encoder that handles numpy and pathlib types."""
-
-    def default(self, obj: Any) -> Any:
-        if isinstance(obj, (np.bool_,)):
-            return bool(obj)
-        if isinstance(obj, (np.integer,)):
-            return int(obj)
-        if isinstance(obj, (np.floating,)):
-            return float(obj)
-        if isinstance(obj, np.bool_):
-            return bool(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        if isinstance(obj, Path):
-            return str(obj)
-        return super().default(obj)
+from human.output.json_utils import NumpyEncoder as _NumpyEncoder
 
 
 def build_scan_result(
