@@ -32,9 +32,9 @@ fi
 echo "Installing dependencies..."
 pip install -q fastapi uvicorn httpx torch transformers decord torchaudio
 
-# Install the project in editable mode.
+# Add project root to PYTHONPATH (no pyproject.toml in this repo).
 cd "$PROJECT_DIR"
-pip install -q -e .
+export PYTHONPATH="${PROJECT_DIR}:${PYTHONPATH:-}"
 
 # Pre-download the TRIBE model (so startup doesn't block).
 echo "Pre-downloading TRIBE v2 model (this may take a while on first run)..."
