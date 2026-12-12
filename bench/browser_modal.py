@@ -81,11 +81,25 @@ def start_static_servers(site_files: dict[str, bytes], root: str = "/tmp/site") 
         p.write_bytes(data)
         ports.add(name.split("/", 1)[0])
     return [
-        subprocess.Popen([sys.executable, "-m", "http.server", port, "--bind", "127.0.0.1",
-                          "--directory", str(base / port)],
+        subprocess.Popen([sys.executable, "-c", _STATIC_SERVER, port, str(base / port)],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for port in sorted(ports)
     ]
+
+
+# A plain static server that, like the live site, accepts the page's analytics beacon (the mirrored HTML
+# carries Cloudflare's RUM script, which POSTs to /cdn-cgi/rum). Python's http.server answers POST with 501,
+# which put "Console: 2 errors" into every page read of the copies but not of the live page.
+_STATIC_SERVER = r"""
+import functools, http.server, sys
+class H(http.server.SimpleHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(204); self.end_headers()
+    def log_message(self, *a): pass
+port, root = int(sys.argv[1]), sys.argv[2]
+http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(H, directory=root)).serve_forever()
+"""
 
 
 @app.function(cpu=2.0, memory=4096, timeout=4 * 3600)
