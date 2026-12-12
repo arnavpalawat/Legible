@@ -37,27 +37,55 @@ export class WhopError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
+// Whop rate-limits by IP, and a hosted MCP serves many agents from one IP, so identical reads are
+// shared for a minute. Store data changes rarely; a minute-old price is fine for an agent browsing.
+const CACHE_MS = 60_000;
+const MAX_PAGES = 10; // up to 1,000 products per store
+
 export function createWhop(fetchImpl: Fetch = fetch, apiKey = process.env.WHOP_API_KEY) {
-  async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-    const url = `${BASE}${path}?${new URLSearchParams(query)}`;
+  const cache = new Map<string, { until: number; value: Promise<unknown> }>();
+
+  async function fetchJson<T>(path: string, url: string): Promise<T> {
     const headers: Record<string, string> = { "Api-Version-Date": VERSION };
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     const res = await fetchImpl(url, { headers });
     if (!res.ok) {
       const body = await res.text();
-      throw new WhopError(res.status, `Whop ${path} returned ${res.status}: ${body.slice(0, 200)}`);
+      const hint = res.status === 429 ? " Whop is rate limiting; try again in a few seconds." : "";
+      throw new WhopError(res.status, `Whop ${path} returned ${res.status}.${hint} ${body.slice(0, 200)}`);
     }
     return res.json() as Promise<T>;
   }
+  function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
+    const url = `${BASE}${path}?${new URLSearchParams(query)}`;
+    const hit = cache.get(url);
+    if (hit && hit.until > Date.now()) return hit.value as Promise<T>;
+    const value = fetchJson<T>(path, url);
+    cache.set(url, { until: Date.now() + CACHE_MS, value });
+    value.catch(() => cache.delete(url)); // never cache a failure
+    return value;
+  }
+  type Page<T> = { data: T[]; page_info?: { has_next_page: boolean; end_cursor: string | null } };
   const list = <T>(path: string, query: Record<string, string>) =>
-    get<{ data: T[] }>(path, { first: "100", ...query }).then((r) => r.data);
+    get<Page<T>>(path, { first: "100", ...query }).then((r) => r.data);
+  async function listAll<T>(path: string, query: Record<string, string>) {
+    const out: T[] = [];
+    let after: string | null = null;
+    for (let i = 0; i < MAX_PAGES; i++) {
+      const page: Page<T> = await get<Page<T>>(path, { first: "100", ...query, ...(after ? { after } : {}) });
+      out.push(...page.data);
+      if (!page.page_info?.has_next_page || !page.page_info.end_cursor) break;
+      after = page.page_info.end_cursor;
+    }
+    return out;
+  }
 
   return {
     // shortcut: /companies/{route} is the legacy path, absent from the v1 spec but public; switch to
     // /accounts/{route} (needs a key) if it disappears.
     company: (route: string) => get<Company>(`/companies/${encodeURIComponent(route)}`),
-    // shortcut: first 100 products/variants/reviews only, no pagination; fine for creator stores.
-    products: (accountId: string) => list<Product>("/products", { account_id: accountId }),
+    products: (accountId: string) => listAll<Product>("/products", { account_id: accountId }),
+    // shortcut: first 100 plans and 20 reviews per product; no product we sampled came close.
     variants: (productId: string) => list<Variant>("/variants", { product_ids: productId }),
     variant: (id: string) => get<Variant>(`/variants/${encodeURIComponent(id)}`),
     reviews: (productId: string) =>

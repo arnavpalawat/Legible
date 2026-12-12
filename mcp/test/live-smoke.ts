@@ -15,8 +15,9 @@ const call = async (name: string, args = {}) => {
   return JSON.parse(r.content[0].text);
 };
 
-const products = await call("search_products");
-console.log(`${products.length} products:`, products.map((p: any) => p.title).join(" | "));
+const all = (await call("search_products")).products;
+console.log(`${all.length} products:`, all.map((p: any) => p.title).join(" | "));
+const products = all.filter((p: any) => p.buyable_online);
 const plans = await call("list_plans", { product_id: products[0].product_id });
 console.log(`plans for "${products[0].title}":`, plans.map((p: any) => p.price).join(", "));
 const link = await call("create_checkout_link", { plan_id: plans[0].plan_id });
