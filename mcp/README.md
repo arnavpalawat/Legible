@@ -1,5 +1,7 @@
 # mcp/: Legible's MCP servers (deliverable 3)
 
+**Live:** `https://legibleperi.netlify.app/mcp/<whop-store-slug>` (e.g. `/mcp/tpnetrading`, install guide at `/mcp/tpnetrading/agents.md`). Public, no sign-in. Netlify project `legibleperi`; redeploy with `npx netlify-cli deploy --prod --filter @legible/mcp` from the repo root.
+
 Node ≥ 23.6 runs the TypeScript directly; there is no build step. `npm install`, then `npm test`.
 
 ## Whop store MCP
