@@ -3,22 +3,185 @@
  "store": {
   "slug": "codementor-elite",
   "name": "CodeMentor Elite",
-  "url": "https://codementor-elite.whop.site/",
+  "url": "https://codementor-elite.whop.site",
   "host": "codementor-elite.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/codementor-elite.whop.site"
  },
  "images": {
   "screenshot": "screenshot.jpg",
   "width": 1280,
-  "height": 2412
+  "height": 2412,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
  },
- "sections": [],
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 53
+   }
+  },
+  {
+   "idx": 1,
+   "name": "Section 1",
+   "bbox": {
+    "x": 64,
+    "y": 53,
+    "w": 1152,
+    "h": 642.5
+   }
+  },
+  {
+   "idx": 2,
+   "name": "top",
+   "bbox": {
+    "x": 0,
+    "y": 53,
+    "w": 1280,
+    "h": 2274
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Coding mentorship that keeps you shipping.",
+   "bbox": {
+    "x": 88,
+    "y": 165,
+    "w": 528,
+    "h": 418.5
+   }
+  },
+  {
+   "idx": 4,
+   "name": "pricing",
+   "bbox": {
+    "x": 0,
+    "y": 695.5,
+    "w": 1280,
+    "h": 743
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Pricing",
+   "bbox": {
+    "x": 192,
+    "y": 696.5,
+    "w": 896,
+    "h": 742
+   }
+  },
+  {
+   "idx": 6,
+   "name": "Pro",
+   "bbox": {
+    "x": 216,
+    "y": 888.5,
+    "w": 412,
+    "h": 438
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Pro Plus",
+   "bbox": {
+    "x": 652,
+    "y": 888.5,
+    "w": 412,
+    "h": 438
+   }
+  },
+  {
+   "idx": 8,
+   "name": "how",
+   "bbox": {
+    "x": 0,
+    "y": 1438.5,
+    "w": 1280,
+    "h": 541
+   }
+  },
+  {
+   "idx": 9,
+   "name": "How it works",
+   "bbox": {
+    "x": 64,
+    "y": 1439.5,
+    "w": 1152,
+    "h": 540
+   }
+  },
+  {
+   "idx": 10,
+   "name": "Choose a plan",
+   "bbox": {
+    "x": 615.328125,
+    "y": 1576.5,
+    "w": 265,
+    "h": 56
+   }
+  },
+  {
+   "idx": 11,
+   "name": "Share your goals",
+   "bbox": {
+    "x": 615.328125,
+    "y": 1681.5,
+    "w": 354,
+    "h": 56
+   }
+  },
+  {
+   "idx": 12,
+   "name": "Meet and ship",
+   "bbox": {
+    "x": 615.328125,
+    "y": 1786.5,
+    "w": 420,
+    "h": 56
+   }
+  },
+  {
+   "idx": 13,
+   "name": "about",
+   "bbox": {
+    "x": 0,
+    "y": 1979.5,
+    "w": 1280,
+    "h": 347.5
+   }
+  },
+  {
+   "idx": 14,
+   "name": "About",
+   "bbox": {
+    "x": 256,
+    "y": 1980.5,
+    "w": 768,
+    "h": 346.5
+   }
+  },
+  {
+   "idx": 15,
+   "name": "Section 15",
+   "bbox": {
+    "x": 0,
+    "y": 2327,
+    "w": 1280,
+    "h": 85
+   }
+  }
+ ],
  "human": {
-  "has_scan": false,
-  "stale_scan": true,
-  "scanned_at": null,
+  "has_scan": true,
+  "stale_scan": false,
+  "scanned_at": "2026-12-12T09:56:30.659012+00:00",
   "tribe": null,
-  "n_findings": 0
+  "n_findings": 1
  },
  "agent": {
   "summary": {
@@ -405,7 +568,32 @@
    }
   ]
  },
- "fixes": [],
+ "fixes": [
+  {
+   "id": "s0:other",
+   "title": "Small tap targets",
+   "fix": "",
+   "detail": "5 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small tap targets (5 undersized elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": ""
+  }
+ ],
  "shared_count": 0,
  "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
