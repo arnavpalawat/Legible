@@ -57,6 +57,8 @@ class Section:
     name: str
     bbox: BoundingBox
     index: int  # vertical order, 0-based
+    confidence: float = 1.0  # 0-1, how confident the detection is
+    source: str = "dom_semantic"  # "dom_semantic", "dom_heading", "dom_class", "visual_bg", "visual_whitespace"
 
 
 @dataclass
