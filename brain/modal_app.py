@@ -9,7 +9,10 @@ everything it wrote back to --out: result.json, effect_map.png, the
 screenshot (result.json's ``screenshot`` is relative to it) and log.txt
 (stdout + stderr of the run, written even if the run fails). Model weights are cached in a Modal
 volume so only the first run downloads them. Billed per second; the container
-exits when the run ends.
+exits when the run ends. Outputs are also written to the volume under
+brain-results/<stamp>-<name>-<n>; run with ``modal run --detach`` so a dropped
+local connection does not stop the app, then fetch them with
+``modal volume get brain-hf-cache brain-results/<...> <dir>``.
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ app = modal.App("agent-brain", image=image)
 @app.function(gpu=GPU, volumes={"/cache": cache}, timeout=60 * 60)
 def run_brain(
     snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int,
-    batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto", diagnose: int = 0, check_prefix: bool = False,
+    batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto", diagnose: int = 0, check_prefix: bool = False, run_name: str = "",
 ) -> dict[str, bytes]:
     import json
     import os
@@ -76,8 +79,14 @@ def run_brain(
     (work / "out" / "log.txt").write_text(
         f"$ {' '.join(cmd)}\nexit {proc.returncode}  wall {time.time() - t0:.0f}s\n\n--- stdout + stderr ---\n{''.join(lines)}"
     )
+    files = {p.name: p.read_bytes() for p in (work / "out").iterdir() if p.is_file()}
+    if run_name:  # also keep the outputs on the volume, so a dropped local client loses nothing
+        keep = Path("/cache/brain-results") / run_name
+        keep.mkdir(parents=True, exist_ok=True)
+        for name, data in files.items():
+            (keep / name).write_bytes(data)
     cache.commit()
-    return {p.name: p.read_bytes() for p in (work / "out").iterdir() if p.is_file()}
+    return files
 
 
 @app.local_entrypoint()
@@ -93,8 +102,16 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
     if not shot.is_absolute():
         shot = snap_path.parent / shot
     tasks = [t.strip() for t in task.split(" | ") if t.strip()]
+    import time
+
     fn = run_brain.with_options(gpu=gpu)
-    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope, diagnose, check_prefix) for t in tasks]
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    names = [f"{stamp}-{Path(out).parent.name or 'run'}-{n}" for n in range(len(tasks))]
+    for nm in names:
+        print(f"outputs also saved to volume brain-hf-cache at brain-results/{nm} "
+              f"(fetch: modal volume get brain-hf-cache brain-results/{nm} <dir>)")
+    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope, diagnose, check_prefix, nm)
+            for t, nm in zip(tasks, names)]
     for n, (t, files) in enumerate(zip(tasks, fn.starmap(args))):
         out_dir = Path(out) / (f"task{n}" if len(tasks) > 1 else "")
         out_dir.mkdir(parents=True, exist_ok=True)
