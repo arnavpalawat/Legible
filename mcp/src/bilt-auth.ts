@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 const REALM = "https://www.bilt.com/realms/BILT/protocol/openid-connect";
 const CLIENT_ID = "hackathon-connector";
 const REDIRECT = "http://127.0.0.1:45454/callback";
-export const TOKEN_FILE = fileURLToPath(new URL("../../.env.bilt-tokens", import.meta.url));
+// BILT_TOKEN_FILE lets a git worktree use the main checkout's sign-in.
+export const TOKEN_FILE = process.env.BILT_TOKEN_FILE ?? fileURLToPath(new URL("../../.env.bilt-tokens", import.meta.url));
 
 interface Tokens { access_token: string; refresh_token: string }
 
@@ -29,7 +30,7 @@ export async function freshAccessToken(): Promise<string> {
   return (await tokenRequest({ grant_type: "refresh_token", refresh_token })).access_token;
 }
 
-async function login() {
+export async function login() {
   const verifier = randomBytes(32).toString("base64url");
   const state = randomBytes(16).toString("base64url");
   const url = `${REALM}/auth?${new URLSearchParams({

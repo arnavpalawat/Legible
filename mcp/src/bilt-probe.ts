@@ -6,7 +6,11 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const [cmd, ...rest] = process.argv.slice(2);
 const client = new Client({ name: "legible-bilt-probe", version: "0.1.0" });
-await client.connect(new StdioClientTransport({ command: "node", args: ["src/bilt-replay-cli.ts", "record", "../bilt-cassette.json"] }));
+// BILT_CASSETTE overrides the recording path (e.g. the main checkout's, from a git worktree).
+await client.connect(new StdioClientTransport({
+  command: "node", args: ["src/bilt-replay-cli.ts", "record", process.env.BILT_CASSETTE ?? "../bilt-cassette.json"],
+  env: process.env as Record<string, string>,
+}));
 if (cmd === "tools") {
   const { tools } = await client.listTools();
   for (const t of tools) {
