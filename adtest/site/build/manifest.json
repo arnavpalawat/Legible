@@ -1,0 +1,63 @@
+{
+  "build_id": "e7f511b3ca67259f",
+  "files": {
+    "_m/img/clip-set.png": "dac892b8d031817acdc8d73bdc2aecf5858141731d5c97616e5d218c4d7a93a7",
+    "_m/img/desk-kit.png": "04b4f18e68e60d2c49a6dc18abebd2604062ab20b36bf1336c7d54c55a5b91bc",
+    "_m/img/hero.png": "7d4fb6ab80f82cd096d90af0aa137802af23de5bc593914c22d3c1739a817a32",
+    "_m/img/studio-kit.png": "1b9e984c913275028331b1ef31d10b6a22b0fed682d4d897f3147b3853bca84e",
+    "_t/privacy.html": "0ffade4808f0f6e5bd2e3438775cc988eacd0a294b7db0aafa642aa11cafacca",
+    "_t/site_config.json": "895b6a60dd41ccd77c3f604eaccccef037933c86a52de685327191ec17f5bc37",
+    "_t/tracker.js": "f3a0f5ec3c39714f137d8ba2b331575aede681092aaf620f93056afe906d8f3b",
+    "a/_a/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
+    "a/_a/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
+    "a/_a/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
+    "a/_a/assets/index-CfcTfuqM.js": "cf7613c2a708a96f7f3a1212e0688e698c9aa896dd8547fafffe613cc0db6185",
+    "a/_a/assets/routes-C86ND5sh.js": "99e7f50c3d7024dc23a1c69e68472afa54d85e71275b60ac35a933d5b74d6aaa",
+    "a/_a/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
+    "a/checkout/index.html": "c4733b0a7b27b4d114f33ee0043b1a097d6c885f4b7382dcd9da9d4b2aacb4a2",
+    "a/index.html": "99ddf347b17bace0a465fc1a03b60e6f07cde3b711a536c976907a16024f61df",
+    "b/_b/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
+    "b/_b/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
+    "b/_b/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
+    "b/_b/assets/index-CfcTfuqM.js": "267795637e78c0b686c95579813e50edb87a2571d45d0c1f8c7919924d69c7ff",
+    "b/_b/assets/routes-C86ND5sh.js": "3451addedb74c06e94cf49fdc7a7a781015e77b0717dd84407f7aaf42b40893a",
+    "b/_b/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
+    "b/checkout/index.html": "cd130f42a175835d8903db03bb748e9c7da2da19850bc9bb123f71a1e460f8af",
+    "b/index.html": "e238fa724441523075b071f51478d4957158a4b56fd683199039344b96ab5d84"
+  },
+  "routes": [
+    "/",
+    "/checkout"
+  ],
+  "source_url": "https://desktangle-supply.whop.site/",
+  "third_party_tags_stripped": 4,
+  "variants": {
+    "a": {
+      "edits": [],
+      "name": "current",
+      "why": ""
+    },
+    "b": {
+      "edits": [
+        {
+          "files": {
+            "index.html": 1
+          },
+          "find": "<a class=\"low\" href=\"#packs\">Shop kits</a>",
+          "replace": "<a class=\"btn\" style=\"align-self:flex-start;background:#ffd23f;color:#111\" href=\"#packs\">Shop clip kits \u00b7 from $14</a>",
+          "replaced": 1
+        },
+        {
+          "files": {
+            "assets/routes-C86ND5sh.js": 1
+          },
+          "find": "(0,s.jsx)(`a`,{className:`low`,href:`#packs`,children:`Shop kits`})",
+          "replace": "(0,s.jsx)(`a`,{className:`btn`,style:{alignSelf:`flex-start`,background:`#ffd23f`,color:`#111`},href:`#packs`,children:`Shop clip kits \u00b7 from $14`})",
+          "replaced": 1
+        }
+      ],
+      "name": "shop-kits-from-14-in-hero",
+      "why": "Live scan (adtest/scans/live): gaze never reaches the hero's call to action at 1s, 3s or 7s (section 0, gaze_hits_cta false in all windows; the 'Shop kits' link is 12px grey text), and the packs' 'Add to cart' is only predicted to be noticed at 7s (finding foveacast.delayed_cta_discovery, critical). Prices first appear at y=1278 on an 800px-tall screen. B turns the hero's 'Shop kits' link into a high-contrast button that states the real starting price, so the way to the packs and the price are above the fold."
+    }
+  }
+}

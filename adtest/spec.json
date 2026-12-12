@@ -1,0 +1,44 @@
+{
+  "url": "https://desktangle-supply.whop.site/",
+  "routes": ["/checkout"],
+  "variants": {
+    "a": {
+      "name": "current",
+      "edits": []
+    },
+    "b": {
+      "name": "shop-kits-from-14-in-hero",
+      "why": "Live scan (adtest/scans/live): gaze never reaches the hero's call to action at 1s, 3s or 7s (section 0, gaze_hits_cta false in all windows; the 'Shop kits' link is 12px grey text), and the packs' 'Add to cart' is only predicted to be noticed at 7s (finding foveacast.delayed_cta_discovery, critical). Prices first appear at y=1278 on an 800px-tall screen. B turns the hero's 'Shop kits' link into a high-contrast button that states the real starting price, so the way to the packs and the price are above the fold.",
+      "edits": [
+        {
+          "find": "<a class=\"low\" href=\"#packs\">Shop kits</a>",
+          "replace": "<a class=\"btn\" style=\"align-self:flex-start;background:#ffd23f;color:#111\" href=\"#packs\">Shop clip kits · from $14</a>",
+          "count": 1
+        },
+        {
+          "find": "(0,s.jsx)(`a`,{className:`low`,href:`#packs`,children:`Shop kits`})",
+          "replace": "(0,s.jsx)(`a`,{className:`btn`,style:{alignSelf:`flex-start`,background:`#ffd23f`,color:`#111`},href:`#packs`,children:`Shop clip kits · from $14`})",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "tracker": {
+    "units": [
+      {"name": "hero", "sel": "section.hero", "scan_name": null},
+      {"name": "before_after", "sel": "section.hero + section.sec", "scan_name": null},
+      {"name": "packs", "sel": "#packs", "scan_name": "packs"},
+      {"name": "compare", "sel": "#compare", "scan_name": "compare"},
+      {"name": "guide", "sel": "#guide", "scan_name": "guide"},
+      {"name": "footer", "sel": "footer.foot", "scan_name": null}
+    ],
+    "cta": {"sel": ".card button.btn", "text": "Add to cart", "labels": ["Clip Set", "Desk Kit", "Studio Kit"]},
+    "checkout": {"sel": "a.co-btn"},
+    "aux": [
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
+      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]"},
+      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]"},
+      {"name": "cart_button", "sel": "button.cartbtn"}
+    ]
+  }
+}
