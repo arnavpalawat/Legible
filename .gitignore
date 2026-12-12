@@ -1,4 +1,5 @@
 node_modules/
+assistant/web/dist/
 .next/
 .netlify/
 .env

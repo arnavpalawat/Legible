@@ -2,8 +2,11 @@
   "name": "@legible/bilt-assistant",
   "private": true,
   "type": "module",
-  "description": "Agentic shopping assistant for Bilt members, on the Bilt Member MCP + Checkout",
+  "description": "Threshold: a home concierge for Bilt members, on the Bilt Member MCP + Checkout (Bilt track concept)",
   "scripts": {
+    "demo": "vite build --config web/vite.config.ts --logLevel warn && node src/server.ts",
+    "build:web": "vite build --config web/vite.config.ts",
+    "typecheck:web": "tsc -p web",
     "chat": "node src/cli.ts",
     "test": "node --test test/*.test.ts"
   },

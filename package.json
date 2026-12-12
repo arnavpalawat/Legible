@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": ["mcp", "assistant"],
   "scripts": {
+    "demo": "npm run demo -w assistant --",
     "test": "npm test --workspaces",
     "typecheck": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --allowImportingTsExtensions --skipLibCheck --types node assistant/src/*.ts mcp/src/*.ts mcp/netlify/functions/*.ts"
   }
