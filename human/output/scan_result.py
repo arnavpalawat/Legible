@@ -136,7 +136,7 @@ def _build_capture(capture: CaptureResult) -> dict:
     ]
 
     d1_analyses = []
-    for d1 in (capture.d1_analyses or []):
+    for d1 in (capture.d1_section_analyses or []):
         d1_analyses.append(asdict(d1))
 
     return {
