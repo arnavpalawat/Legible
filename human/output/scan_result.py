@@ -21,6 +21,7 @@ from human.analysis.saliency import SectionSaliency
 from human.capture.models import CaptureResult
 from human.config import (
     CompositeTimeseries,
+    DataQualityInfo,
     PageBehaviorCompilation,
     ScrollBehavior,
     WeakMoment,
@@ -58,6 +59,7 @@ def build_scan_result(
     gpu_available: bool = False,
     tribe_real: bool = False,
     store: Any = None,
+    quality_info: DataQualityInfo | None = None,
 ) -> dict:
     """Build the unified scan result dict.
 
@@ -82,7 +84,7 @@ def build_scan_result(
         Optional WhopStore instance to include in results.
     """
     return {
-        "meta": _build_meta(capture.url, gpu_available, tribe_real),
+        "meta": _build_meta(capture.url, gpu_available, tribe_real, quality_info),
         "store": _build_store(store),
         "capture": _build_capture(capture),
         "gaze": _build_gaze(saliency_results),
@@ -135,13 +137,22 @@ def _build_store(store: Any) -> dict | None:
     }
 
 
-def _build_meta(url: str, gpu_available: bool, tribe_real: bool) -> dict:
-    return {
+def _build_meta(
+    url: str,
+    gpu_available: bool,
+    tribe_real: bool,
+    quality_info: DataQualityInfo | None = None,
+) -> dict:
+    meta = {
         "url": url,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "gpu_available": gpu_available,
         "tribe_real": tribe_real,
     }
+    if quality_info is not None:
+        from human.analysis.data_quality import build_quality_meta
+        meta.update(build_quality_meta(quality_info))
+    return meta
 
 
 def _build_capture(capture: CaptureResult) -> dict:
