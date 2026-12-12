@@ -76,9 +76,12 @@ def compose_fullpage_heatmap(
         if crop is None or sec is None:
             continue
 
-        # Re-run prediction to get the raw heatmap array.
-        img = Image.open(crop.crop_path)
-        hmap = runner.predict(img, window)  # (240, 320)
+        # Use cached heatmap if available; fall back to re-running inference.
+        if sal.heatmaps and window in sal.heatmaps:
+            hmap = sal.heatmaps[window]
+        else:
+            img = Image.open(crop.crop_path)
+            hmap = runner.predict(img, window)  # (240, 320)
 
         # Map heatmap back to full-page coordinates.
         bbox = sec.bbox

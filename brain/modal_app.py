@@ -2,7 +2,7 @@
 
     modal run brain/modal_app.py --snapshot brain/fixtures/plans_snapshot.json \
         --task "Buy the cheapest way to get a year of access" --out out/brain_32b \
-        [--ablate-task "Buy a plan"] [--k 5] [--scope auto|all|local]
+        [--ablate-task "Buy a plan"] [--k 5] [--scope auto|all|local] [--edits edits.json] [--contrast ref]
 
 Uploads brain/ and human/, runs `python -m brain.run` on the GPU, and copies
 everything it wrote back to --out: result.json, effect_map.png, the
@@ -42,6 +42,7 @@ app = modal.App("agent-brain", image=image)
 def run_brain(
     snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int,
     batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto", diagnose: int = 0, check_prefix: bool = False, run_name: str = "",
+    edits_json: str = "", contrast: str = "",
 ) -> dict[str, bytes]:
     import json
     import os
@@ -65,6 +66,11 @@ def run_brain(
         cmd += ["--diagnose", str(diagnose)]
     if check_prefix:
         cmd += ["--check-prefix"]
+    if edits_json:
+        (work / "edits.json").write_text(edits_json)
+        cmd += ["--edits", str(work / "edits.json")]
+    if contrast:
+        cmd += ["--contrast", contrast]
     import time
 
     t0 = time.time()
@@ -92,7 +98,7 @@ def run_brain(
 @app.local_entrypoint()
 def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pairs: int = 4,
          gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto",
-         diagnose: int = 0, check_prefix: bool = False):
+         diagnose: int = 0, check_prefix: bool = False, edits: str = "", contrast: str = ""):
     """--task takes several tasks separated by " | "; each runs in its own container, in parallel."""
     import json
 
@@ -110,7 +116,9 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
     for nm in names:
         print(f"outputs also saved to volume brain-hf-cache at brain-results/{nm} "
               f"(fetch: modal volume get brain-hf-cache brain-results/{nm} <dir>)")
-    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope, diagnose, check_prefix, nm)
+    edits_json = Path(edits).read_text() if edits else ""
+    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope, diagnose,
+             check_prefix, nm, edits_json, contrast)
             for t, nm in zip(tasks, names)]
     for n, (t, files) in enumerate(zip(tasks, fn.starmap(args))):
         out_dir = Path(out) / (f"task{n}" if len(tasks) > 1 else "")

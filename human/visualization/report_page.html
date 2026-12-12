@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legible · scan report</title>
+<style>
+  :root { color-scheme: dark;
+          --bg: #141415; --card: #19191b; --raised: #232325; --line: rgb(237 237 237 / .08);
+          --text: #ededed; --text2: #a1a1a6; --muted: #85858b; --accent: #ff8a3d; --bad: #e5484d;
+          --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+          --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+          --ease: cubic-bezier(.22, 1, .36, 1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/20px var(--sans);
+         -webkit-font-smoothing: antialiased; }
+  main { max-width: 1336px; padding: 32px 32px 64px; }
+  h1, h2, p, dl, dd { margin: 0; }
+  h1 { font-size: 28px; line-height: 32px; font-weight: 500; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 500; }
+  a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--muted); }
+  a:hover { text-decoration-color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  .top { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 24px; }
+  .crumb { font: 12px/16px var(--mono); color: var(--muted); margin-bottom: 8px; }
+  .meta { font-size: 13px; color: var(--text2); white-space: nowrap; }
+
+  /* --- The replay: the store's first screen, in focus only where the eye has likely been --- */
+  .hero { display: grid; grid-template-columns: minmax(0, 960px) 280px; gap: 16px 32px; }
+  .stage { position: relative; aspect-ratio: 1280 / 800; border-radius: 12px; background: #000;
+           box-shadow: 0 0 0 1px var(--line); }
+  .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+  .clip img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .base { filter: grayscale(1) brightness(.22) blur(2px); }  /* the unseen page */
+  .seen { position: absolute; inset: 0; opacity: 0; background: var(--page) 0 0 / 100% 100%;
+          -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+  .full { transition: opacity 600ms var(--ease); }  /* the lit page, on top until the lights go down */
+  .stage.dim .full { opacity: 0; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .stage svg * { vector-effect: non-scaling-stroke; }
+  #trail { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; opacity: .6; }
+  .fix { fill: rgb(255 138 61 / .12); stroke: var(--accent); stroke-width: 1; opacity: 0;
+         transition: opacity 160ms var(--ease); }
+  #gaze { opacity: 0; transition: opacity 160ms var(--ease); }
+  #gaze circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+  .cta { position: absolute; border: 1px solid var(--accent); border-radius: 8px; }
+  .cta span { position: absolute; left: -1px; top: calc(100% + 4px); padding: 2px 6px; border-radius: 4px;
+              background: var(--bg); font: 12px/16px var(--mono); white-space: nowrap; }
+  .go .stage { animation: eye 1.2s var(--ease) backwards; }
+  @keyframes eye {
+    0% { clip-path: ellipse(70% 0% at 50% 50%); }
+    30%, 45% { clip-path: ellipse(70% 5% at 50% 50%); }
+    100% { clip-path: ellipse(120% 120% at 50% 50%); }
+  }
+
+  .track { display: flex; align-items: start; gap: 16px; }
+  button { font: inherit; height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap;
+           box-shadow: inset 0 1px 0 rgb(255 255 255 / .06);
+           transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease); }
+  button:hover { background: #2b2b2e; }
+  button:active { transform: scale(.98); }
+  button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .scrub { flex: 1; min-width: 0; }
+  .scrub input { display: block; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer;
+                 -webkit-appearance: none; appearance: none; }
+  .scrub input::-webkit-slider-runnable-track {
+    height: 2px; background: linear-gradient(to right, var(--text2) var(--p, 0%), var(--raised) var(--p, 0%)); }
+  .scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px;
+                                       border-radius: 50%; background: var(--accent); }
+  .scrub input::-moz-range-track { height: 2px; background: var(--raised); }
+  .scrub input::-moz-range-progress { height: 2px; background: var(--text2); }
+  .scrub input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--accent); }
+  .ticks { position: relative; height: 32px; margin: 0 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .ticks span { position: absolute; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+  .ticks span:last-of-type { transform: translateX(-100%); text-align: right; }
+  .ticks b { display: block; font: 12px/16px var(--mono); color: var(--text2); }
+  .ticks i { position: absolute; top: -24px; width: 1px; height: 6px; background: var(--accent); }  /* a fixation */
+
+  .reading { grid-row: span 2; display: flex; flex-direction: column; gap: 24px; }
+  .reading dl { display: grid; gap: 20px; }
+  .reading dt { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+  .reading dd { font: 500 28px/32px var(--mono); font-variant-numeric: tabular-nums; }
+  .reading dd small { font: 400 14px/20px var(--sans); color: var(--muted); letter-spacing: 0; }
+  .reading .clock dd { font-size: 56px; line-height: 56px; letter-spacing: -.03em; }
+  .reading dd.words { font: 14px/20px var(--sans); }
+  .scores { border-top: 1px solid var(--line); padding-top: 20px; }
+  .scores h2 { margin-bottom: 8px; }
+  .scores p { display: flex; justify-content: space-between; align-items: center; height: 32px;
+              border-bottom: 1px solid var(--line); color: var(--text2); }
+  .scores p span { color: var(--text); }
+  .scores p small { font-size: 12px; color: var(--muted); }
+  .small { font-size: 12px; line-height: 16px; color: var(--muted); }
+  .scores .small { margin-top: 12px; }
+
+  section { margin-top: 48px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px;
+         background: var(--card); border: 1px solid var(--line); }
+  .seg span { padding: 0 8px 0 10px; font-size: 12px; color: var(--muted); }
+  .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: none; box-shadow: none;
+                color: var(--text2); font: 12px/16px var(--mono); }
+  .seg button:hover { background: none; color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text);
+                                     box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); }
+  table { width: 100%; border-collapse: collapse; }
+  th { padding: 0 16px 8px 0; border-bottom: 1px solid var(--line); text-align: left;
+       font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }
+  td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); }
+  th:last-child, td:last-child { padding-right: 0; }
+  th.n, td.n { text-align: right; }
+  td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td.dim { color: var(--text2); }
+  .thumb { display: block; width: 200px; height: 64px; border-radius: 6px; background: var(--card) center / contain no-repeat;
+           box-shadow: 0 0 0 1px var(--line); }
+  .weak { margin-left: 12px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .weak::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px;
+                  border-radius: 50%; background: var(--bad); }
+
+  .notice { margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px;
+            background: var(--card); font-size: 13px; color: var(--text2); }
+  .brain { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
+  .line { display: grid; grid-template-columns: 144px minmax(0, 1fr); align-items: center; height: 56px;
+          border-bottom: 1px solid var(--line); }
+  .line p small { display: block; font: 12px/16px var(--mono); color: var(--muted); }
+  .line svg { display: block; width: 100%; height: 40px; overflow: visible; }
+  .line svg * { vector-effect: non-scaling-stroke; }
+  .line polyline { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+  .line line { stroke: var(--line); }
+  .line rect { fill: rgb(229 72 77 / .16); }  /* a weak moment */
+  .axis { display: flex; justify-content: space-between; margin-left: 144px; padding-top: 8px;
+          font: 12px/16px var(--mono); color: var(--muted); }
+  .side { display: grid; gap: 32px; }
+  .side h2 { font-size: 14px; line-height: 20px; margin-bottom: 8px; }
+  .side td, .side th { padding-top: 6px; padding-bottom: 6px; }
+  .side li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0;
+             border-bottom: 1px solid var(--line); }
+  .side ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+
+  details { margin-top: 48px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--text2); }
+  details table { margin-top: 12px; }
+  footer { display: grid; gap: 8px; max-width: 720px; margin-top: 48px; padding-top: 24px;
+           border-top: 1px solid var(--line); }
+
+  @media (max-width: 960px) {
+    .hero, .brain { grid-template-columns: minmax(0, 1fr); }
+    .reading { grid-row: auto; }
+    .top { display: block; }
+    .meta { margin-top: 8px; white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) { .full, .fix, #gaze, button { transition: none; } }
+</style>
+
+<body>
+<main>
+  <header class="top">
+    <div>
+      <p class="crumb" id="crumb"></p>
+      <h1>The first seven seconds</h1>
+    </div>
+    <p class="meta"><span id="when"></span> · <a id="json" download="legible_scan_result.json">Download scan data</a></p>
+  </header>
+
+  <div class="hero">
+    <div class="stage" id="stage">
+      <div class="clip">
+        <img class="base" id="base" alt="">
+        <div class="seen"></div><div class="seen"></div><div class="seen"></div>
+        <img class="full" id="full"
+             alt="First screen of the store page. In the replay, parts a viewer is unlikely to have looked at yet are dark.">
+      </div>
+      <svg viewBox="0 0 1280 800" aria-hidden="true">
+        <polyline id="trail"/>
+        <g id="gaze"><circle r="10"/></g>
+      </svg>
+      <div class="cta" id="cta" hidden><span></span></div>
+    </div>
+
+    <aside class="reading">
+      <dl>
+        <div class="clock"><dt>Since the page opened</dt><dd><output id="sec" for="t">0.0</output><small> s</small></dd></div>
+        <div><dt>First screen looked at</dt><dd><output id="pct" for="t">0</output><small> %</small></dd></div>
+        <div><dt>Main button</dt><dd class="words" id="button"></dd></div>
+      </dl>
+      <div class="scores">
+        <h2>Scores for this page</h2>
+        <div id="scores"></div>
+        <div class="small" id="scorenote"></div>
+      </div>
+    </aside>
+
+    <div class="track">
+      <button id="replay">Replay</button>
+      <div class="scrub">
+        <input id="t" type="range" min="0" max="7" step="0.01" value="0" aria-label="Seconds since the page opened">
+        <div class="ticks" id="ticks" aria-hidden="true">
+          <span style="left: 14.3%"><b>1 s</b>First glance</span>
+          <span style="left: 42.9%"><b>3 s</b>Quick scan</span>
+          <span style="left: 100%"><b>7 s</b>Full view</span>
+        </div>
+      </div>
+      <button id="lights" aria-pressed="false">Show full page</button>
+    </div>
+  </div>
+
+  <section>
+    <div class="head">
+      <h2>Sections</h2>
+      <div class="seg" id="seg" role="group" aria-label="Gaze window"><span>Gaze after</span></div>
+    </div>
+    <table>
+      <thead><tr>
+        <th style="width: 216px">Predicted gaze</th><th>Section</th>
+        <th class="n">Overall</th><th class="n">Gaze</th><th class="n">Brain</th><th class="n">Scroll</th>
+        <th class="n">Button in gaze</th><th class="n">Dwell</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="small" id="scrollnote" style="margin-top: 12px" hidden>No scrolling was recorded on this page, so dwell is empty</p>
+  </section>
+
+  <section>
+    <div class="head"><h2>Brain response over the scroll</h2></div>
+    <p class="notice" id="synthetic" hidden>Placeholder data. TRIBE v2 needs a GPU and none was found, so the brain
+      figures on this page are random stand-ins. They, and every score that includes them, are not measurements.</p>
+    <div class="brain">
+      <div>
+        <div id="lines"></div>
+        <div class="axis" id="axis"></div>
+      </div>
+      <div class="side">
+        <div>
+          <h2>Mean by section</h2>
+          <table>
+            <thead><tr><th>Section</th><th class="n">Att</th><th class="n">Eng</th><th class="n">Rew</th><th class="n">Dec</th></tr></thead>
+            <tbody id="means"></tbody>
+          </table>
+        </div>
+        <div>
+          <h2>Weak moments</h2>
+          <ul id="weak"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <details>
+    <summary id="elsum"></summary>
+    <table>
+      <thead><tr><th>Tag</th><th>Text</th><th class="n">Section</th><th>Found by</th></tr></thead>
+      <tbody id="els"></tbody>
+    </table>
+  </details>
+
+  <footer class="small">
+    <p>Gaze is predicted by Foveacast, not recorded from people, and it predicts looking, not clicking. Each section is
+      predicted on its own, so brightness is not comparable between sections. The path in the replay is illustrative:
+      it visits the strongest new spots of each time window.</p>
+    <p>Brain composites come from TRIBE v2 and are z-scores over this scan. Reward is a cortical valuation signal,
+      not purchase intent. Scores are relative to this page, and the weights behind them are tunable, not validated.</p>
+    <p>Foveacast is trained on the UEyes dataset (CC BY 4.0). TRIBE v2 is licensed CC BY-NC.</p>
+  </footer>
+</main>
+
+<script>
+  const D = __DATA__;  // filled in by report_page.py: the scan result plus the replay's images
+  const S = D.scan, WINDOWS = ['1s', '3s', '7s'];
+  const $ = id => document.getElementById(id);
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const svgEl = (tag, attrs) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const num = (v, d = 1) => v == null ? '–' : (+v).toFixed(d);
+  const signed = v => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
+  const by = (list, idx) => (list || []).find(x => x.section_idx === idx);
+  const nameOf = idx => S.capture.sections.find(s => s.idx === idx)?.name ?? '–';
+
+  // --- Header ---
+  $('crumb').textContent = S.meta.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  $('when').textContent = 'Scanned ' + new Date(S.meta.timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  $('json').href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+
+  // --- Replay ---
+  const t = $('t'), stage = $('stage'), lights = $('lights'), gaze = $('gaze'), trail = $('trail');
+  const layers = [...document.querySelectorAll('.seen')];
+  const FADE = [[0, 1], [1, 3], [3, 7]];  // each layer fades in over its window and stays
+  const FIX = D.fix;    // scan path: [seconds, x, y] in page pixels
+  const SEEN = D.seen;  // [seconds, % of the screen seen]
+  let raf;
+
+  $('base').src = $('full').src = D.page;
+  layers.forEach((layer, i) => {
+    layer.style.setProperty('--page', `url(${D.page})`);
+    layer.style.setProperty('--m', `url(${D.masks[WINDOWS[i]]})`);
+  });
+  const marks = FIX.map(([at, x, y], i) => {
+    const dwell = (FIX[i + 1]?.[0] ?? 7) - at;
+    const c = svgEl('circle', { class: 'fix', cx: x, cy: y, r: 10 + dwell * 14 });  // longer look, bigger circle
+    trail.after(c);
+    $('ticks').append(el('i', { style: `left: ${at / 7 * 100}%` }));
+    return c;
+  });
+
+  if (D.cta) {
+    const reached = WINDOWS.find(w => by(S.gaze.sections, D.cta.section)?.windows[w]?.gaze_hits_cta);
+    $('cta').hidden = false;
+    $('cta').style.cssText = D.cta.style;
+    $('cta').firstChild.textContent = D.cta.label;
+    $('button').textContent = `“${D.cta.label}”: predicted gaze ` +
+      (reached ? `reaches it within ${parseInt(reached)} s` : 'does not reach it in 7 s');
+  } else {
+    $('button').textContent = 'None identified on the first screen';
+  }
+
+  function lerp(table, v) {
+    const i = Math.max(1, table.findIndex(row => row[0] >= v));
+    const [a, b] = [table[i - 1], table[i]];
+    return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
+  }
+  // The eye rests on a point, then jumps to the next one in the last quarter of the interval.
+  function gazeAt(v) {
+    const i = FIX.findLastIndex(f => f[0] <= v);
+    if (i < 0) return null;
+    const a = FIX[i], b = FIX[i + 1];
+    if (!b) return [a[1], a[2]];
+    const p = Math.max(0, ((v - a[0]) / (b[0] - a[0]) - .75) / .25), e = p * p * (3 - 2 * p);
+    return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+  }
+  function render() {
+    const v = +t.value, g = gazeAt(v);
+    $('sec').textContent = v.toFixed(1);
+    $('pct').textContent = Math.round(lerp(SEEN, v));
+    t.style.setProperty('--p', v / 7 * 100 + '%');
+    layers.forEach((layer, i) => {
+      const [a, b] = FADE[i];
+      layer.style.opacity = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    });
+    marks.forEach((m, i) => m.style.opacity = FIX[i][0] <= v ? 1 : 0);
+    gaze.style.opacity = g ? 1 : 0;
+    if (g) gaze.setAttribute('transform', `translate(${g[0]} ${g[1]})`);
+    trail.setAttribute('points', FIX.filter(f => f[0] <= v).map(f => f[1] + ',' + f[2]).concat(g ? g.join(',') : []).join(' '));
+  }
+  function play() {
+    cancelAnimationFrame(raf);
+    stage.classList.add('dim');
+    lights.setAttribute('aria-pressed', false);
+    const start = performance.now();
+    (function step(now) {
+      const p = Math.min(1, (now - start) / 7000);
+      t.value = p * 7;
+      render();
+      if (p < 1) raf = requestAnimationFrame(step);
+    })(start);
+  }
+  t.oninput = () => { cancelAnimationFrame(raf); render(); };
+  $('replay').onclick = play;
+  lights.onclick = () => lights.setAttribute('aria-pressed', !stage.classList.toggle('dim'));
+
+  // The eye opens on the full page, the lights go down, then the gaze plays.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    stage.classList.add('dim');
+    t.value = 7;
+    render();
+  } else {
+    render();
+    document.body.className = 'go';
+    setTimeout(play, 1800);
+  }
+
+  // --- Scores ---
+  const sc = S.scores;
+  [['Human', sc.human_score], ['Appeal', sc.appeal_score], ['Flow', sc.flow_score]].forEach(([label, v]) =>
+    $('scores').append(el('p', {}, label, el('span', { className: 'mono' }, num(v), el('small', {}, ' / 100')))));
+  $('scores').append(el('p', {}, 'Weak sections', el('span', { className: 'mono' }, `${sc.n_weak_sections} of ${sc.n_sections}`)));
+  $('scorenote').textContent = 'Relative to this page, not to other stores' +
+    (S.meta.tribe_real ? '' : '. Brain data is a placeholder on this machine, so Human and Flow are not measurements');
+
+  // --- Sections ---
+  let win = '3s';
+  const hasButton = idx => S.capture.elements.some(e => e.section_idx === idx && e.conversion_score > 0);
+  function sections() {
+    $('rows').replaceChildren(...S.capture.sections.map(s => {
+      const p = by(sc.per_section, s.idx) || {}, g = by(S.gaze.sections, s.idx), scroll = by(S.scroll.sections, s.idx);
+      const thumb = D.thumbs[s.idx]?.[win];
+      return el('tr', {},
+        el('td', {}, el('span', { className: 'thumb', role: 'img', ariaLabel: `${s.name}, in colour where gaze is predicted after ${parseInt(win)} s`,
+                                  style: thumb ? `background-image: url(${thumb})` : '' })),
+        el('td', {}, s.name, p.is_weak ? el('span', { className: 'weak' }, 'weak') : ''),
+        el('td', { className: 'n' }, num(p.overall_score)),
+        el('td', { className: 'n dim' }, num(p.gaze_score)),
+        el('td', { className: 'n dim' }, num(p.brain_score)),
+        el('td', { className: 'n dim' }, num(p.scroll_score)),
+        el('td', { className: 'n dim' }, !hasButton(s.idx) ? '–' : g?.windows[win]?.gaze_hits_cta ? 'yes' : 'no'),
+        el('td', { className: 'n dim' }, scroll ? num(scroll.dwell_sec) + ' s' : '–'));
+    }));
+  }
+  WINDOWS.forEach(w => {
+    const b = el('button', { onclick: () => { win = w; $('seg').querySelectorAll('button').forEach(c => c.ariaPressed = c === b); sections(); } }, parseInt(w) + ' s');
+    b.ariaPressed = w === win;
+    $('seg').append(b);
+  });
+  sections();
+  $('scrollnote').hidden = S.scroll.sections.length > 0;
+
+  // --- Brain: one row per composite on a shared scale, weak moments shaded ---
+  $('synthetic').hidden = S.meta.tribe_real;
+  const ts = S.brain.timeseries, T = ts.timestamps || [];
+  const LINES = [['attention', 'Attention', 'DAN'], ['engagement', 'Engagement', 'V1 to V4'],
+                 ['reward', 'Reward', 'vmPFC'], ['decision', 'Decision', 'DLPFC']];
+  const peak = Math.max(1, ...LINES.flatMap(([k]) => (ts[k] || []).map(Math.abs)));
+  const X = v => T.length > 1 ? (v - T[0]) / (T.at(-1) - T[0]) * 100 : 50;
+  LINES.forEach(([key, label, region]) => {
+    const chart = svgEl('svg', { viewBox: '0 0 100 40', preserveAspectRatio: 'none', role: 'img',
+                                 'aria-label': `${label} composite over time, z-score` });
+    S.brain.weak_moments.forEach(w => chart.append(svgEl('rect', { x: X(w.start_s), y: 0, width: Math.max(.5, X(w.end_s) - X(w.start_s)), height: 40 })));
+    chart.append(svgEl('line', { x1: 0, x2: 100, y1: 20, y2: 20 }),
+                 svgEl('polyline', { points: (ts[key] || []).map((v, i) => `${X(T[i])},${20 - v / peak * 18}`).join(' ') }));
+    $('lines').append(el('div', { className: 'line' }, el('p', {}, label, el('small', {}, region)), chart));
+  });
+  if (T.length) $('axis').append(el('span', {}, num(T[0], 0) + ' s'), el('span', {}, `z-score, ±${num(peak)} per row`), el('span', {}, num(T.at(-1), 0) + ' s'));
+  else $('lines').append(el('p', { className: 'small' }, 'No brain timeline in this scan'));
+
+  $('means').replaceChildren(...Object.entries(S.brain.section_means).map(([idx, m]) => el('tr', {},
+    el('td', {}, nameOf(+idx)), ...LINES.map(([k]) => el('td', { className: 'n dim' }, signed(m[k]))))));
+  if (!$('means').children.length) $('means').append(el('tr', {}, el('td', { colSpan: 5, className: 'dim' }, 'No section means in this scan')));
+  $('weak').replaceChildren(...S.brain.weak_moments.map(w => el('li', {},
+    el('span', {}, w.pattern.replaceAll('_', ' '), el('span', { className: 'small', style: 'margin-left: 8px' }, w.section_idx == null ? '' : nameOf(w.section_idx))),
+    el('span', { className: 'mono', style: 'color: var(--text2)' }, `${num(w.start_s)} to ${num(w.end_s)} s`))));
+  if (!S.brain.weak_moments.length) $('weak').append(el('li', { style: 'color: var(--text2)' }, 'None detected'));
+
+  // --- Raw elements ---
+  const els = S.capture.elements;
+  $('elsum').textContent = `Interactive elements found (${els.length})`;
+  $('els').replaceChildren(...els.map(e => el('tr', {},
+    el('td', { className: 'mono dim' }, e.tag), el('td', {}, e.text.trim().replace(/\s+/g, ' ').slice(0, 60) || '(no text)'),
+    el('td', { className: 'n dim' }, e.section_idx ?? '–'), el('td', { className: 'dim' }, e.source))));
+
+  // shortcut: sizes its own iframe through the same-origin Streamlit page; if that access goes away
+  // the frame keeps the fixed height app.py gave it and scrolls. Make it a real component then.
+  try {
+    const frame = window.frameElement;
+    new ResizeObserver(() => frame.style.height = document.body.offsetHeight + 'px').observe(document.body);
+  } catch {}
+</script>
+</body>
+</html>

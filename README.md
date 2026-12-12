@@ -10,7 +10,7 @@ Stores now have two kinds of visitors — humans and AI agents. Legible measures
 
 | # | Deliverable | What it does | Status |
 |---|---|---|---|
-| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Liquid D1 classifies element importance. TRIBE v2 predicts brain composites. 45 detection rules across 5 modules. Consumer behavior analysis. | **Layers 1-3 working (Layer 3 GPU or synthetic fallback)** |
+| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Liquid D1 classifies element importance. TRIBE v2 predicts brain composites. 45 detection rules across 5 modules. Unified scan result JSON. | **Layers 1-6 working (Layer 3 GPU or synthetic fallback)** |
 | 2 | **Agentic benchmarking** | Hundreds of agents on String browsers shop the store across personas, models, and channels. Crowd analysis + Qwen "agent brain" explains the why via removal tests. | Designed, not implemented |
 | 3 | **Agent MCP** | One-click MCP server for any Whop store. On Bilt: an agentic shopping assistant on the Bilt Member MCP + Checkout. | **Core implementation complete** |
 
@@ -53,6 +53,7 @@ Produces 6 raw artifacts from a URL. No models, no GPU — just a browser + DOM 
 | `sections.py` | Semantic DOM section extraction — `<section>`, headings, common class names → `Section[]` with bounding boxes |
 | `elements.py` | Interactive element extraction — buttons, links, CTAs with bounding boxes |
 | `whop_enrich.py` | Enriches elements from Whop API — matches hrefs to known funnel URLs (plans, checkout). Matched = `importance_prob=1.0` |
+| `competitor.py` | Competitor intelligence — fetches rival Whop stores, compares pricing/trials/reviews/members/plans, emits findings |
 | `d1_classify.py` | Liquid D1 vision classification — scores untagged elements for purchase importance without heuristics |
 | `scroll.py` | Smooth scroll recording — WebM video + `{timestamp_ms, scroll_y}` log at 100ms |
 | `crops.py` | Full-page screenshot + per-section 240×320 crops for Foveacast input |
@@ -71,6 +72,7 @@ Foveacast (MSI-Net fine-tuned on UEyes, MIT license) predicts where human eyes g
 | `analysis/recommendations.py` | `diagnose_page_v2` — integrates all 5 detection modules (45 rules) into scored recommendations |
 | `analysis/detections/` | Detection modules: `foveacast_rules.py` (12), `d1_rules.py` (10), `cross_model.py` (3), `tribe_rules.py` (16), `tribe_cross_model.py` (4) |
 | `visualization/heatmap.py` | Warm-palette overlay (black → red → yellow → white) blended onto screenshots |
+| `output/scan_result.py` | Unified JSON scan result — all layer measurements in one file, no interpretation |
 
 **Extended metrics (new):** Each window result now includes entropy (attention scatter), focus ratio (% of area holding 80% of attention), hotspot count, top/bottom and left/right balance, edge/center attention. Cross-window: attention retention (7s/1s), engagement trend, visual complexity, clarity score.
 
@@ -92,13 +94,13 @@ TRIBE v2 predicts cortical response from the scroll video. Parcellated into 4 co
 
 Pure computation from scroll log + section bounding boxes. Signals: fast scroll-through, slow reading, pauses, back-scrolling, quick exit. No separate module yet — feeds into Layer 5 compilation.
 
-### Layer 5 — Behavior Compilation [designed, not built]
+### Layer 5 — Behavior Compilation [working]
 
-Merges gaze + brain + scroll into unified per-section behavior profiles. Scores: `gaze_score` (0.5×CTA visibility + 0.3×focus + 0.2×time-to-notice), `brain_score` (weighted composites), `scroll_score` (base 50 + modifiers), `overall = 0.35×gaze + 0.40×brain + 0.25×scroll`. LLM diagnosis per section.
+Merges gaze + brain + scroll into unified per-section behavior profiles. Scores: `gaze_score` (0.5×CTA visibility + 0.3×focus + 0.2×time-to-notice), `brain_score` (weighted composites), `scroll_score` (base 50 + modifiers), `overall = 0.35×gaze + 0.40×brain + 0.25×scroll`.
 
-### Layer 6 — Outputs [designed, not built]
+### Layer 6 — Outputs [working]
 
-Artifacts → Postgres + Blobs → Dashboard. Full spec: [docs/workflows/data-compilation.md](docs/workflows/data-compilation.md).
+Produces a single `scan_result.json` with all layer measurements (capture, gaze, brain, scroll, scores) — pure data, no interpretation. Plus full-page heatmap overlays and per-section crops. Full spec: [docs/workflows/data-compilation.md](docs/workflows/data-compilation.md).
 
 ---
 
@@ -206,10 +208,26 @@ Claude-powered shopping assistant on the Bilt Member MCP + Checkout.
 
 ---
 
+## WhopBench Stores
+
+Four pre-registered Whop stores used for agent benchmarking. Ground truth was recorded before any agent run.
+
+| Store | Slug | Site |
+|---|---|---|
+| CodeMentor Elite | `codementor-elite` | [codementor-elite.whop.site](https://codementor-elite.whop.site/) |
+| GlowUp Fitness | `glowup-fitness` | [glowup-fitness.whop.site](https://glowup-fitness.whop.site/) |
+| CryptoVault Signals | `cryptovault-signals` | [cryptovault-signals.whop.site](https://cryptovault-signals.whop.site/) |
+| DesignForge Pro | `designforge-pro` | [designforge-pro.whop.site](https://designforge-pro.whop.site/) |
+
+Tasks and expected answers: `bench/tasks/whop_checkout.json`.
+
+---
+
 ## Key Technical Decisions
 
 | Decision | Choice | Why |
 |---|---|---|
+| Browser | String stealth browser (CDP) | Anti-detection for Whop pages; falls back to local Chromium without `STRING_API_KEY` |
 | Saliency model | Foveacast (MSI-Net on UEyes) | No GPU, 3 temporal windows, MIT license, trained on real eye-tracking |
 | Element importance | Whop funnel data + Liquid D1 3B | No heuristics — funnel data for known targets, D1 vision for everything else |
 | Brain model | TRIBE v2 (CC BY-NC) | 20K+ cortex vertices, won Algonauts 2025. Honest framing: cortical response, not engagement |
@@ -252,7 +270,7 @@ playwright install chromium
 streamlit run human/app.py
 ```
 
-Opens at `localhost:8501`. Enter any URL, click Analyze. Layers 1+2 (capture + gaze) work fully on CPU. Layer 3 uses synthetic brain data without GPU. D1 uses defaults without `LIQUID_API_KEY`. You get gaze heatmaps, appeal scores, consumer behavior analysis, and 45 UX detections.
+Opens at `localhost:8501`. Enter any URL, click Analyze. All 6 layers run. Layer 3 uses synthetic brain data without GPU. D1 uses defaults without `LIQUID_API_KEY`. Output: gaze heatmaps, appeal/flow/human scores, brain composites per section, weak moments, and a unified `scan_result.json` with all raw measurements.
 
 ### Whop MCP Server
 
@@ -271,6 +289,19 @@ cd assistant && npm run chat             # Interactive terminal chat
 ```
 
 Or use replay mode (no Bilt account): `npm run chat -- --replay ../cassette.json`
+
+### Competitor Comparison
+
+Compare a store against competitors to surface pricing gaps, missing trials, and social proof deficits:
+
+```bash
+python -m suggest.build --page https://codementor-elite.whop.site/ \
+  --human scan_result.json \
+  --competitor-id glowup-fitness --competitor-id cryptovault-signals \
+  --out suggestions.json
+```
+
+Requires `WHOP_API_KEY`. Competitor findings merge into the same suggestion layer as gaze/brain/agent findings.
 
 ### Tests
 

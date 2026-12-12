@@ -59,7 +59,7 @@ from brain.removal import (
     removal_map,
     task_ablation,
 )
-from brain.schema import BrainResult, Item, Snapshot, SnapshotSection
+from brain.schema import BrainResult, Hero, Item, Snapshot, SnapshotSection
 from brain.scorer import DEFAULT_MODEL, Scorer
 
 
@@ -135,6 +135,60 @@ def _shuffle_records(gate, hero_edit, control_edit) -> list[dict]:
     return out
 
 
+def resolve_edit(snapshot: Snapshot, spec: dict) -> tuple[str, dict, str]:
+    """A proposed page edit -> (target ref, text_override, edited text).
+
+    ``spec["edits"]`` is a list of ``{"find", "replace"}`` text replacements, the
+    same format ``bench.static_site`` applies to the real page, so the open model
+    and the Claude rerun see the same edit. Each must match at least one item."""
+    override: dict[str, str] = {}
+    target = ""
+    for e in spec["edits"]:
+        hits = [it for it in snapshot.items if e["find"] in it.text]
+        if not hits:
+            raise ValueError(f"edit {e['find'][:60]!r} matches no snapshot item")
+        for it in hits:
+            override[it.ref] = override.get(it.ref, it.text).replace(e["find"], e["replace"])
+            target = target or it.ref
+    return target, override, spec.get("edited_text", "")
+
+
+def evaluate_proposed(scorer: Scorer, snapshot: Snapshot, task: str, gate, rmap, edits: dict,
+                      min_valid_mass: float = LOW_VALID_MASS):
+    """Score a proposed fix and its matched control (``{"hero": spec, "control": spec}``)
+    over the gate's shuffles, exactly as the automatic hero search scores its edits."""
+    from brain.gate import required
+    from brain.removal import evaluate_edits
+
+    rows = []
+    for role in ("hero", "control"):
+        spec = edits.get(role)
+        if not spec:
+            continue
+        ref, ov, txt = resolve_edit(snapshot, spec)
+        (r,) = evaluate_edits(scorer, snapshot, task, gate, rmap.choice, rmap.runner_up,
+                              [(ref, spec["description"], ov)], min_valid_mass, [txt])
+        r.role = role
+        rows.append(r)
+    need = required(len(gate.permutations))
+    h = next((r for r in rows if r.role == "hero"), None)
+    c = next((r for r in rows if r.role == "control"), None)
+    if h is None:
+        return None, rows
+    ranks = rmap.by_ref()
+    hero = Hero(
+        edit=h.edit, target_ref=h.ref, flipped=h.flips >= need,
+        new_choice=h.new_choice if h.flips >= need else None, delta_margin=h.delta_margin,
+        rank=ranks[h.ref].rank if h.ref in ranks else 0,
+        control_ref=c.ref if c else None, control_flipped=(c.flips >= need) if c else None,
+    )
+    if c is not None:
+        c.control = {"proposed": True, "ref": c.ref, "description": c.edit, "edited_text": c.edited_text,
+                     "target_chars": len(h.edited_text), "chars": len(c.edited_text),
+                     "delta_margin": c.delta_margin, "flips": c.flips, "eligible": c.eligible}
+    return hero, rows
+
+
 def explain(
     scorer: Scorer,
     snapshot: Snapshot,
@@ -146,6 +200,8 @@ def explain(
     min_valid_mass: float = LOW_VALID_MASS,
     threshold_nats: float = NOISE_NATS,
     ablate_task: str | None = None,
+    edits: dict | None = None,
+    contrast: str | None = None,
     log=print,
     scope: str = "auto",
     scope_max_all: int = SCOPE_MAX_ALL,
@@ -196,14 +252,16 @@ def explain(
     timing = {"gate": time.perf_counter() - t0}
     extras["timing"] = timing
     if explained:
-        sc = select_scope(snapshot, task, base.choice, base.runner_up, scope, scope_max_all)
+        sc = select_scope(snapshot, task, base.choice, base.runner_up, scope, scope_max_all, contrast=contrast)
         extras["scope"] = sc.to_dict()
         log(f"scope {sc.mode}: testing {len(sc.tested)} of {len(sc.tested) + len(sc.untested)} items"
             + (f" (task words {sc.task_words}, skipped as common {sc.common_words})" if sc.local else ""))
         t1 = time.perf_counter()
         rmap = removal_map(scorer, snapshot, task, gate, n_pairs=n_pairs, threshold_nats=threshold_nats,
-                           min_valid_mass=min_valid_mass, scope=sc)
+                           min_valid_mass=min_valid_mass, scope=sc, contrast=contrast)
         timing["removal_map_and_pairs"] = time.perf_counter() - t1
+        if contrast:
+            extras["contrast"] = contrast  # every Δ (map, hero, control) is the lead of choice over this ref
         n_sig = len(rmap.context_signal())
         log(f"removal map: {len(rmap.effects)} items, {n_sig} context items above noise, "
             f"focus {rmap.effect_focus:.2f}, hotspots {rmap.effect_hotspots} ({time.perf_counter() - t0:.1f}s)")
@@ -222,6 +280,14 @@ def explain(
         t1 = time.perf_counter()
         hero, tried = find_hero(scorer, snapshot, task, gate, rmap, top_n=hero_top_n,
                                 min_valid_mass=min_valid_mass)
+        if edits:
+            auto = hero
+            hero, proposed = evaluate_proposed(scorer, snapshot, task, gate, rmap, edits, min_valid_mass)
+            for e in tried:  # the search's own best edit stays on record, under its own role names
+                e.role = {"hero": "auto_hero", "control": "auto_control"}.get(e.role, e.role)
+            tried = proposed + tried
+            extras["auto_hero"] = asdict(auto) if auto else None
+            extras["proposed_edits"] = edits
         timing["hero"] = time.perf_counter() - t1
         result.hero = hero
         extras["hero_edits"] = [e.summary() for e in tried]
@@ -418,6 +484,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cap-nats", type=float, default=CAP_NATS, help="signed map colour saturates here")
     ap.add_argument("--ablate-task", default=None,
                     help="also run the hero edit with this shorter task (does the task clause matter?)")
+    ap.add_argument("--edits", default=None,
+                    help='JSON file {"hero": {...}, "control": {...}}: a proposed fix and its matched control, '
+                         'each {"description", "edited_text", "edits": [{"find", "replace"}]}; scored as the hero')
+    ap.add_argument("--contrast", default=None,
+                    help="measure the removal map and edits as the lead of the choice over this ref (e.g. the "
+                         "right answer) instead of over the runner-up")
     ap.add_argument("--unsigned-maps", action="store_true",
                     help="also write the max-normalized unsigned maps (not the default)")
     ap.add_argument("--scope", default="auto", choices=["auto", "all", "local"],
@@ -453,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     result, extras = explain(
         scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass,
         threshold_nats=a.noise_nats, ablate_task=a.ablate_task, scope=a.scope, scope_max_all=a.scope_max_all,
+        edits=json.loads(Path(a.edits).read_text()) if a.edits else None, contrast=a.contrast,
     )
     write_outputs(result, extras, snapshot, Path(a.out), cap_nats=a.cap_nats, unsigned_maps=a.unsigned_maps)
     n = sum(b for b, _ in scorer.forward_times)

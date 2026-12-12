@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legible</title>
+<style>
+  :root { color-scheme: dark; --warm: #ff8a3d; --ink: #f2efea; --mute: #8d8a85; --line: #2a2927; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0d0e; color: var(--ink); overflow: hidden;
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  p { margin: 0; color: var(--mute); }
+  .intro span { color: var(--warm); }
+  button { font: inherit; color: var(--ink); background: #1a1918; border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: #45423e; }
+  :focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+
+  /* The name comes into focus over a dot field that heats up under the cursor. */
+  .intro { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center;
+           text-align: center; background: #0d0d0e; }
+  .intro[hidden], .intro p[hidden] { display: none; }
+  .intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .intro b, .intro i, .intro p { position: relative; }
+  /* The wordmark drifts a little against the cursor. */
+  .intro b { font-size: clamp(56px, 9vw, 116px); font-weight: 600; letter-spacing: -.03em;
+             translate: calc(var(--px, 0) * -28px) calc(var(--py, 0) * -18px);
+             animation: focus 1.5s cubic-bezier(.2, .7, .2, 1) both; }
+  .intro i { font-style: normal; font-size: 18px; color: #b5b1ab; animation: rise .7s .9s both; }
+  .intro p { display: flex; gap: 12px; margin-top: 30px; animation: rise .7s 1.4s both; }
+  .intro button { padding: 10px 22px; border-radius: 999px; background: #0d0d0ed9; }
+  #enter { border-color: var(--warm); color: var(--warm); }
+  #enter:hover { background: var(--warm); color: #0d0d0e; }
+  .go .intro { pointer-events: none; animation: out .6s forwards; }
+  @keyframes focus { from { filter: blur(26px); opacity: 0; letter-spacing: .35em; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes out { to { opacity: 0; filter: blur(14px); visibility: hidden; } }
+</style>
+
+<body>
+<div class="intro" id="intro">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <b>Legible<span>.</span></b>
+  <i>See your store the way a visitor does.</i>
+  <p><button id="enter">Scan the sample store</button> <button id="other">Choose another store</button></p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  // --- Landing: a dot field that heats up under the cursor, like a live gaze map ---
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const intro = $('intro'), cv = $('field'), ctx = cv.getContext('2d');
+  const GAP = 30, ptr = { x: 0, y: 0 };
+  let W, H, cols, rows, heat, target = ptr, lastMove = -1e9, lastFrame = 0, fieldRaf;
+
+  function resize() {
+    const d = devicePixelRatio || 1;
+    [W, H] = [innerWidth, innerHeight];
+    [cv.width, cv.height] = [W * d, H * d];
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    [cols, rows] = [Math.ceil(W / GAP) + 1, Math.ceil(H / GAP) + 1];
+    heat = new Float32Array(cols * rows);
+    if (!lastFrame) [ptr.x, ptr.y] = [W / 2, H / 2];
+  }
+  function field(now) {
+    const dt = Math.min(3, (now - lastFrame) / 16.7 || 1), s = now / 1000;
+    lastFrame = now;
+    // With no cursor movement for 2 s (or on touch screens) the gaze wanders by itself.
+    const idle = now - lastMove > 2000;
+    const tx = idle ? W / 2 + Math.cos(s * .7) * W * .3 : target.x;
+    const ty = idle ? H / 2 + Math.sin(s * 1.1) * H * .26 : target.y;
+    ptr.x += (tx - ptr.x) * .12 * dt;
+    ptr.y += (ty - ptr.y) * .12 * dt;
+    intro.style.setProperty('--px', (ptr.x / W - .5).toFixed(3));
+    intro.style.setProperty('--py', (ptr.y / H - .5).toFixed(3));
+
+    ctx.clearRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 380);
+    glow.addColorStop(0, 'rgb(255 138 61 / .16)');
+    glow.addColorStop(1, 'rgb(255 138 61 / 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    const cool = Math.pow(.965, dt);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, x = c * GAP, y = r * GAP, dx = x - ptr.x, dy = y - ptr.y;
+      const d = Math.hypot(dx, dy) + 1, near = Math.exp(-d * d / 16000);
+      const h = heat[i] = Math.min(1, heat[i] * cool + near * .09 * dt);  // heats under the gaze, then cools
+      const u = Math.min(1, h / .6), v = Math.max(0, (h - .6) / .4);     // grey -> orange -> pale yellow
+      ctx.fillStyle = `rgb(${52 + 203 * u | 0} ${50 + 88 * u + 88 * v | 0} ${48 + 13 * u + 107 * v | 0})`;
+      ctx.beginPath();
+      ctx.arc(x + dx / d * near * 12, y + dy / d * near * 12, 1.1 + h * 3.2, 0, 6.2832);  // dots bulge away
+      ctx.fill();
+    }
+    if (!calm) fieldRaf = requestAnimationFrame(field);
+  }
+
+  // shortcut: reaches into the Streamlit page (same-origin iframe) to cover the window and press Scan;
+  // make it a real Streamlit component if the iframe sandbox or the button markup changes.
+  let frame = null, host = null;
+  try { frame = window.frameElement; host = parent.document; } catch {}
+  if (frame && host) frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:1000000';
+  else document.querySelector('.intro p').hidden = true;  // no way to reach the app: stay a banner
+  const leave = scan => {
+    document.body.className = 'go';
+    setTimeout(() => {
+      cancelAnimationFrame(fieldRaf);
+      frame.parentElement.style.display = 'none';  // Streamlit's wrapper, which would keep the height
+      if (scan) [...host.querySelectorAll('button')].find(b => b.innerText.trim() === 'Scan')?.click();
+    }, calm ? 0 : 600);
+  };
+  $('enter').onclick = () => leave(true);
+  $('other').onclick = () => leave(false);
+  addEventListener('pointermove', e => { target = { x: e.clientX, y: e.clientY }; lastMove = performance.now(); });
+  addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(field);
+</script>
+</body>
+</html>

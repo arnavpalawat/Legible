@@ -3,13 +3,17 @@
 Inputs per page, all optional except the agent scan:
     scan_result.json         human scan (human/output/scan_result.py)
     agent_scan_result.json   agent scan (bench/scan_result.py)
-    suggestions.json         SuggestionReport.to_dict() (suggest/); suggestions.sample.json is used, marked as
-                             sample, only when there is no real report with suggestions
+    suggestions.json         SuggestionReport.to_dict() (suggest/)
     screenshot.png           the 1280px-wide page capture both scans' boxes are drawn on
 
-Wording follows project-context §7: human numbers are predictions about an average viewer (Foveacast predicts
-gaze, TRIBE gives brain composites; neither is eye-tracking), agent numbers are observed behavior, and
+Wording follows project-context §7: human outputs are predictions about an average viewer (Foveacast predicts
+gaze, TRIBE predicts cortical activity; neither is eye-tracking), agent numbers are observed behavior, and
 agent-brain internals are the open model's (Qwen) only.
+
+What the report never shows: the human 0-100 score and per-section "weak" flags (on the four real scans of Dec 12
+every store scored 21.9-22.7 and every section was weak, with the brain term defaulting to 50), anything derived
+from TRIBE when the scan's meta.tribe_real is not true, and detections in human.findings.LOW_SIGNAL. There is no
+sample data: an empty report says so.
 """
 
 from __future__ import annotations
@@ -22,6 +26,10 @@ from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
 
+from human.findings import REGION_SHORT, is_reportable, is_tribe_source, tribe_wording
+from suggest.merge import ISSUE_TEXT
+from suggest.schema import TO_TEST_MAX_PRIORITY, TO_TEST_PREFIX, is_tribe_prediction, to_test
+
 MCP_BASE = "https://legibleperi.netlify.app/mcp/"
 CAPTURE_WIDTH = 1280
 
@@ -33,6 +41,8 @@ BLUE = (37, 99, 235)
 PURPLE = (147, 51, 234)
 
 SIDE_LABEL = {"human": "Humans", "agent": "AI shoppers"}
+GAZE_CAPTION = "Predicted gaze (Foveacast), not eye-tracking"
+NO_SHARED = "No finding shared by humans and agents on this page yet."
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
 
@@ -56,7 +66,6 @@ class PageInputs:
     human: dict | None
     agent: dict | None
     suggestions: dict | None
-    suggestions_are_sample: bool
     screenshot: Path | None
     heatmaps: list[tuple[str, Path]] = field(default_factory=list)
 
@@ -93,19 +102,14 @@ def find_heatmaps(folder: Path | None, human: dict | None) -> list[tuple[str, Pa
 
 
 def load_page(folder: str | Path | None = None, *, human: str | None = None, agent: str | None = None,
-              suggestions: str | None = None, screenshot: str | None = None,
-              sample: bool | None = None) -> PageInputs:
-    """Load one page's inputs from a folder and/or explicit file paths (explicit paths win).
-    sample: None = use suggestions.sample.json only if there are no real suggestions; True = use it anyway."""
+              suggestions: str | None = None, screenshot: str | None = None) -> PageInputs:
+    """Load one page's inputs from a folder and/or explicit file paths (explicit paths win). The suggestions
+    report is cleaned on load (clean_report): TRIBE findings only when the human scan says TRIBE was real."""
     d = Path(folder) if folder else None
     pick = lambda explicit, name: Path(explicit) if explicit else (d / name if d else None)  # noqa: E731
     h = _read_json(pick(human, "scan_result.json"))
     a = _read_json(pick(agent, "agent_scan_result.json"))
-    s = _read_json(pick(suggestions, "suggestions.json"))
-    is_sample = False
-    want_sample = sample if sample is not None else not (s and s.get("suggestions"))
-    if want_sample and d and (smp := _read_json(d / "suggestions.sample.json")):
-        s, is_sample = smp, True
+    s = clean_report(_read_json(pick(suggestions, "suggestions.json")), tribe_real=tribe_real(h))
     shot = Path(screenshot) if screenshot else None
     if not (shot and shot.exists()):
         shot = next((p for p in (
@@ -113,17 +117,111 @@ def load_page(folder: str | Path | None = None, *, human: str | None = None, age
             _resolve(d, ((a or {}).get("capture") or {}).get("screenshot_path")),
             _resolve(d, ((h or {}).get("capture") or {}).get("screenshot_path")),
         ) if p and p.exists()), None)
-    return PageInputs(folder=d, human=h, agent=a, suggestions=s, suggestions_are_sample=is_sample,
-                      screenshot=shot, heatmaps=find_heatmaps(d, h))
+    return PageInputs(folder=d, human=h, agent=a, suggestions=s, screenshot=shot, heatmaps=find_heatmaps(d, h))
+
+
+# ---------------------------------------------------------------------------
+# What may be shown
+# ---------------------------------------------------------------------------
+
+
+def tribe_real(human: dict | None) -> bool:
+    """True only when the human scan says TRIBE ran on real data. Missing scan or flag = not real."""
+    return ((human or {}).get("meta") or {}).get("tribe_real") is True
+
+
+def tribe_series(human: dict | None) -> dict[str, list[float]] | None:
+    """TRIBE composite timeseries keyed by the regions each composite is made of, plus "seconds". None unless the
+    scan says TRIBE was real. Only the z-scored predicted activity, no interpretive labels."""
+    if not tribe_real(human):
+        return None
+    ts = ((human or {}).get("brain") or {}).get("timeseries") or {}
+    secs = ts.get("timestamps") or []
+    if not secs:
+        return None
+    out = {REGION_SHORT[k]: list(ts[k]) for k in REGION_SHORT if len(ts.get(k) or []) == len(secs)}
+    return {"seconds": list(secs), **out} if out else None
+
+
+def tribe_stimulus(human: dict | None) -> str:
+    return str(((human or {}).get("meta") or {}).get("tribe_stimulus") or "")
+
+
+def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
+    """Drop findings the report must not show (TRIBE-derived when TRIBE wasn't real, LOW_SIGNAL detections), and
+    every suggestion that can't be checked against the findings in this report (no finding_ids, or ids missing
+    from it) or has none left. TRIBE findings that stay are reworded as predicted regional activity (files built
+    before human/findings.py did that themselves); a suggestion titled after a dropped finding takes the title of
+    its strongest remaining one.
+
+    TRIBE-based fixes are hypotheses to test, not recommendations (suggest.schema.TRIBE_SOURCES): a TRIBE finding's
+    own fix and a suggestion resting only on TRIBE findings read "To test: ...", at severity info, priority capped,
+    flagged to_test (sorted_suggestions puts them last). In a suggestion that also has gaze, page-structure or agent
+    findings, the fix, sides and severity come from those. Applied here too so files built before suggest/ did it
+    show the same."""
+    if not report:
+        return report
+    findings = report.get("findings") or []
+    known = {f.get("finding_id") for f in findings}
+    keep: list[dict] = []
+    retitle: dict[str, str] = {}
+    dropped_titles: set[str] = set()
+    for f in findings:
+        if not is_reportable(f, tribe_real=tribe_real):
+            dropped_titles.add(f.get("title", ""))
+            continue
+        if is_tribe_source(f.get("source")):
+            ev = f.get("evidence") or {}
+            title, detail, metric = tribe_wording(ev.get("detection_id", ""), ev.get("metric", ""),
+                                                  (f.get("anchor") or {}).get("section_name", ""))
+            retitle[f.get("title", "")] = title
+            f = {**f, "title": title, "detail": detail, "summary": f"{title} ({metric})" if metric else title,
+                 "evidence": {**ev, "metric": metric}}
+        if is_tribe_prediction(f) and f.get("fix"):
+            f = {**f, "fix": to_test(f["fix"])}
+        keep.append(f)
+    by_id = {f.get("finding_id"): f for f in keep}
+    sugg = []
+    for s in report.get("suggestions") or []:
+        ids = s.get("finding_ids") or []
+        if not ids or not all(i in known for i in ids):
+            continue  # can't check what it rests on: don't show it
+        kept = [i for i in ids if i in by_id]
+        if not kept:
+            continue
+        title = s.get("title", "")
+        title = retitle.get(title, by_id[kept[0]].get("title", title) if title in dropped_titles else title)
+        fs = [by_id[i] for i in kept]
+        basis = [f for f in fs if not is_tribe_prediction(f)]
+        sides = {f.get("side") for f in basis or fs}
+        out = {**s, "finding_ids": kept, "affects": [x for x in ("human", "agent") if x in sides], "title": title,
+               "to_test": not basis}
+        fix = s.get("fix") or ""
+        if not basis:
+            out.update(fix=to_test(fix), severity="info",
+                       priority=min(s.get("priority") or 0, TO_TEST_MAX_PRIORITY))
+        elif len(basis) < len(fs):
+            # the fix and severity must not come from the TRIBE findings alone
+            basis_fixes = [f.get("fix") for f in basis if f.get("fix")]
+            bare = lambda x: x.removeprefix(TO_TEST_PREFIX)  # noqa: E731
+            tribe_fixes = {bare(f["fix"]) for f in fs if f not in basis and f.get("fix")}
+            if bare(fix) in tribe_fixes and fix not in basis_fixes:
+                out["fix"] = basis_fixes[0] if basis_fixes else ISSUE_TEXT.get(s.get("issue", ""), ("", ""))[1]
+            sevs = [f.get("severity") for f in basis if f.get("severity") in SEVERITY_ORDER]
+            if sevs:
+                out["severity"] = min(sevs, key=SEVERITY_ORDER.__getitem__)  # the most severe non-TRIBE one
+        sugg.append(out)
+    return {**report, "findings": keep, "suggestions": sugg}
+
+
+def shared_suggestions(suggestions: list[dict]) -> list[dict]:
+    """Suggestions backed by findings from both humans and AI shoppers."""
+    return [s for s in suggestions if affects_label(s.get("affects", [])) == "Both"]
 
 
 # ---------------------------------------------------------------------------
 # Header numbers
 # ---------------------------------------------------------------------------
-
-
-def human_score(human: dict | None) -> float | None:
-    return ((human or {}).get("scores") or {}).get("human_score")
 
 
 def agent_summary(agent: dict | None) -> dict:
@@ -137,8 +235,15 @@ def agent_summary(agent: dict | None) -> dict:
 
 
 def sorted_suggestions(report: dict | None) -> list[dict]:
+    """Highest priority first; TRIBE-only ("To test") suggestions always after every other one."""
     return sorted((report or {}).get("suggestions") or [],
-                  key=lambda s: (-(s.get("priority") or 0), SEVERITY_ORDER.get(s.get("severity"), 3)))
+                  key=lambda s: (bool(s.get("to_test")), -(s.get("priority") or 0),
+                                 SEVERITY_ORDER.get(s.get("severity"), 3)))
+
+
+# Legible's own plan on Whop (Krish's Momentum Labs store); see docs/project-context.md "Legible on Whop".
+LEGIBLE_CHECKOUT = "https://whop.com/checkout/plan_HMWGCXGFB4syP"
+LEGIBLE_PRICE = "$19 / month"
 
 
 def mcp_url(page_url: str) -> str:
@@ -189,12 +294,10 @@ def draw_boxes(image: Image.Image, boxes: list[dict], *, page_width: float = CAP
 
 
 def human_section_boxes(human: dict | None) -> list[dict]:
-    """Human scan sections; weak sections (per the human scan's own scores) in red, others in blue."""
-    weak = {p["section_idx"] for p in ((human or {}).get("scores") or {}).get("per_section", [])
-            if p.get("is_weak")}
-    return [{"bbox": s.get("bbox"), "color": RED if s.get("idx") in weak else BLUE,
-             "label": f"{s.get('idx')}: {str(s.get('name', ''))[:30]}", "width": 3}
-            for s in ((human or {}).get("capture") or {}).get("sections", [])]
+    """Human scan sections, all one color: page structure only, no score or "weak" judgement."""
+    return [{"bbox": s.get("bbox"), "color": BLUE, "label": f"{s.get('idx')}: {str(s.get('name', ''))[:30]}",
+             "width": 3}
+            for s in ((human or {}).get("capture") or {}).get("sections") or []]
 
 
 def click_color(click: dict) -> tuple[int, int, int]:
@@ -282,14 +385,13 @@ AFFECTS_COLOR = {"Both": "violet", "Humans": "blue", "AI shoppers": "green"}
 SEVERITY_COLOR = {"critical": "red", "warning": "orange", "info": "gray"}
 
 
-def badges(sugg: dict, sample: bool = False) -> str:
-    """Streamlit markdown badges: who it affects, severity, priority (and SAMPLE)."""
+def badges(sugg: dict) -> str:
+    """Streamlit markdown badges: who it affects, severity, priority."""
     aff = affects_label(sugg.get("affects", []))
     sev = sugg.get("severity", "")
     out = [f":{AFFECTS_COLOR.get(aff, 'gray')}-badge[{aff}]" if aff else "",
            f":{SEVERITY_COLOR.get(sev, 'gray')}-badge[{sev}]" if sev else "",
-           f":gray-badge[priority {sugg.get('priority', 0)}]",
-           ":orange-badge[SAMPLE]" if sample else ""]
+           f":gray-badge[priority {sugg.get('priority', 0)}]"]
     return " ".join(x for x in out if x)
 
 

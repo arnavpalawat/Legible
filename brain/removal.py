@@ -146,7 +146,10 @@ def select_scope(
     mode: str = "auto",
     max_all: int = SCOPE_MAX_ALL,
     common_items: int = COMMON_WORD_ITEMS,
+    contrast: str | None = None,
 ) -> Scope:
+    """``contrast`` (with ``--contrast``): the ref the map's Δ is measured against;
+    in ``local`` mode its neighbourhood is tested too, like the runner-up's."""
     items = rendered_items(snapshot)
     refs = [it.ref for it in items]
     if mode not in ("auto", "all", "local"):
@@ -179,7 +182,10 @@ def select_scope(
         if why not in reasons[ref]:
             reasons[ref].append(why)
 
-    for ref, who in ((choice, "choice"), (runner_up, "runner-up")):
+    anchors = [(choice, "choice"), (runner_up, "runner-up")]
+    if contrast and contrast not in (choice, runner_up):
+        anchors.append((contrast, "contrast ref"))
+    for ref, who in anchors:
         it = by_ref.get(ref)
         if it is None:
             continue
@@ -211,9 +217,10 @@ def select_scope(
 
     tested = [r for r in refs if r in reasons]
     untested = [r for r in refs if r not in reasons]
+    extra = " (and the contrast ref's)" if len(anchors) > 2 else ""
     rule = (
         f"local (page has {len(items)} rendered items > {max_all}): the choice's and the runner-up's "
-        f"innermost sections, every item under their parent sections (none from a parent whose subtree "
+        f"innermost sections{extra}, every item under their parent sections (none from a parent whose subtree "
         f"exceeds {max_all} items: a page-wide wrapper), and any item sharing a content word with the task "
         f"(words in more than {common_items} items skipped as too common)"
     )
@@ -361,9 +368,12 @@ def removal_map(
     threshold_nats: float = NOISE_NATS,
     min_valid_mass: float = LOW_VALID_MASS,
     scope: Scope | None = None,
+    contrast: str | None = None,
 ) -> RemovalMap:
+    """``contrast``: measure every Δ as the lead of the choice over this ref instead
+    of over the runner-up (e.g. the right answer, to ask what kept the model off it)."""
     baselines = list(baselines)
-    choice, runner_up = gate.base.choice, gate.base.runner_up
+    choice, runner_up = gate.base.choice, contrast or gate.base.runner_up
     perms = gate.permutations
     base_margins = [margin_between(s, choice, runner_up) for s in gate.shuffled]
     base_ok = [s.valid_mass >= min_valid_mass for s in gate.shuffled]
@@ -979,7 +989,14 @@ def build_recommendations(
         c = edit_by_role(tried or [], "control")
         K = len(rmap.base_margins)
         ctrl = ""
-        if hero.control_ref and c is not None and c.control:
+        if c is not None and c.control and c.control.get("proposed"):
+            # A proposed matched control (brain.run --edits): its own edit, not "the same edit elsewhere".
+            ctrl = (
+                f" Control: {c.edit} ({len(c.edited_text)} characters vs {len(h.edited_text) if h else '?'}) "
+                f"moved the lead by {c.delta_margin:+.2f} nats and flipped the choice in {c.flips} of "
+                f"{c.eligible} eligible shuffles."
+            )
+        elif hero.control_ref and c is not None and c.control:
             m = c.control
             matched = "length-matched " if m["length_matched"] else ""
             ctrl = (

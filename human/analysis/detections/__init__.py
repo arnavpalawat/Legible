@@ -14,7 +14,7 @@ from typing import Callable, Literal
 # Sources that can produce a detection.
 DetectionSource = Literal[
     "foveacast", "d1_rule", "d1_semantic", "cross_model",
-    "tribe", "tribe_cross",
+    "tribe", "tribe_cross", "scroll",
 ]
 
 

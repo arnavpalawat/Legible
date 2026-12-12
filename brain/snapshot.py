@@ -17,10 +17,8 @@ The parent link of each section is derived from the section boxes
 (``brain.prompt.section_parents``) and also written to the JSON as
 ``parent`` for readers; loading ignores it.
 
-String (paid stealth browser) is opt-in here: it is used only when
-``use_string=True`` or ``BRAIN_USE_STRING=1``. Otherwise ``STRING_API_KEY`` is
-hidden while the browser starts, so ``browser_context`` falls back to local
-Chromium.
+String stealth browser is used automatically when ``STRING_API_KEY`` is set.
+Otherwise ``browser_context`` falls back to local Chromium.
 
 CLI::
 
@@ -33,11 +31,9 @@ import argparse
 import asyncio
 import json
 import logging
-import os
-from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from PIL import Image
 
@@ -52,7 +48,6 @@ from human.capture.sections import extract_sections
 logger = logging.getLogger(__name__)
 
 TEXT_MAX_CHARS = 200
-STRING_OPT_IN_ENV = "BRAIN_USE_STRING"
 
 # Must match human.capture.elements._INTERACTIVE_SELECTOR, so text inside an
 # element we already captured is not captured twice.
@@ -118,34 +113,6 @@ _TEXT_BLOCKS_JS = r"""
   return out;
 }
 """
-
-
-# ---------------------------------------------------------------------------
-# Browser selection (String is opt-in)
-# ---------------------------------------------------------------------------
-
-
-def string_enabled(use_string: bool | None = None) -> bool:
-    """True only when String was explicitly requested."""
-    if use_string is not None:
-        return use_string
-    return os.environ.get(STRING_OPT_IN_ENV, "").strip().lower() in {"1", "true", "yes"}
-
-
-@contextmanager
-def _string_env(use_string: bool) -> Iterator[None]:
-    """Hide ``STRING_API_KEY`` unless String is enabled; restore it on exit."""
-    if use_string:
-        if not os.environ.get("STRING_API_KEY"):
-            logger.warning("String requested but STRING_API_KEY is unset; using local Chromium.")
-        yield
-        return
-    saved = os.environ.pop("STRING_API_KEY", None)
-    try:
-        yield
-    finally:
-        if saved is not None:
-            os.environ["STRING_API_KEY"] = saved
 
 
 # ---------------------------------------------------------------------------
@@ -275,27 +242,24 @@ async def capture_snapshot(
     url: str,
     out_dir: str,
     snapshot_id: str,
-    use_string: bool | None = None,
 ) -> Snapshot:
     """Capture *url* into a frozen :class:`Snapshot`.
 
     Saves the full-page screenshot as ``<out_dir>/<snapshot_id>.png``. Uses
-    local Chromium unless String is explicitly enabled (see module docstring).
-    Does not write the JSON; call :func:`save_snapshot` for that.
+    String stealth browser when ``STRING_API_KEY`` is set, otherwise local
+    Chromium. Does not write the JSON; call :func:`save_snapshot` for that.
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    use = string_enabled(use_string)
 
-    with _string_env(use):
-        async with browser_context() as (_browser, page):
-            await page.goto(url, wait_until="networkidle", timeout=60_000)
-            # Element boxes are viewport-relative; at scroll 0 they are page coords.
-            await page.evaluate("window.scrollTo(0, 0)")
-            sections = await extract_sections(page)
-            elements = await extract_interactive_elements(page, sections)
-            text_blocks = await extract_text_blocks(page, sections)
-            tmp_shot = await capture_screenshot(page, out / f".{snapshot_id}.tmp")
+    async with browser_context() as (_browser, page):
+        await page.goto(url, wait_until="networkidle", timeout=60_000)
+        # Element boxes are viewport-relative; at scroll 0 they are page coords.
+        await page.evaluate("window.scrollTo(0, 0)")
+        sections = await extract_sections(page)
+        elements = await extract_interactive_elements(page, sections)
+        text_blocks = await extract_text_blocks(page, sections)
+        tmp_shot = await capture_screenshot(page, out / f".{snapshot_id}.tmp")
 
     shot = out / f"{snapshot_id}.png"
     tmp_shot.replace(shot)
@@ -387,11 +351,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("out_dir")
     ap.add_argument("snapshot_id")
     ap.add_argument("--url-label", help="store this instead of the URL (e.g. to avoid local paths)")
-    ap.add_argument("--string", action="store_true", help="use the String browser (costs money)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
     snap = asyncio.run(
-        capture_snapshot(args.url, args.out_dir, args.snapshot_id, use_string=args.string or None)
+        capture_snapshot(args.url, args.out_dir, args.snapshot_id)
     )
     if args.url_label:
         snap.url = args.url_label

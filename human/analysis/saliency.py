@@ -17,6 +17,8 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from human.capture.models import BoundingBox, InteractiveElement, SectionCrop
+from scipy import ndimage as _ndimage
+
 from human.inference.foveacast_runner import (
     FOVEACAST_H,
     FOVEACAST_W,
@@ -63,6 +65,12 @@ class SectionSaliency:
     engagement_trend: str = ""  # "growing", "stable", "declining"
     visual_complexity: float = 0.0  # avg entropy across windows
     clarity_score: float = 0.0  # 0-1, how clear the visual hierarchy is
+
+    # --- Cached raw heatmaps (avoid redundant ONNX re-inference) ---
+    heatmaps: dict[str, object] | None = None  # {window: ndarray (H, W) float32}
+
+    # --- Validation (populated when ground truth is available) ---
+    validation: "MetricSet | None" = None
 
 
 def _cta_mask(
@@ -164,9 +172,8 @@ def _compute_extended_metrics(hmap: NDArray[np.float32]) -> dict:
     # Hotspot count: distinct peaks above 50% of max
     peak_val = float(hmap.max())
     if peak_val > 0.01:
-        from scipy import ndimage
         binary = hmap > (peak_val * 0.5)
-        labeled, hotspot_count = ndimage.label(binary)
+        labeled, hotspot_count = _ndimage.label(binary)
     else:
         hotspot_count = 0
 
@@ -208,10 +215,27 @@ def analyze_section(
     crop: SectionCrop,
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    ground_truth_dir: Path | None = None,
+    *,
+    calibrate: bool = False,
 ) -> SectionSaliency:
-    """Run Foveacast on one section crop and return saliency results."""
+    """Run Foveacast on one section crop and return saliency results.
+
+    Parameters
+    ----------
+    crop:
+        The section crop to analyze.
+    runner:
+        FoveacastRunner instance.
+    elements:
+        Interactive elements for CTA detection.
+    ground_truth_dir:
+        Optional directory of ground-truth CSVs. When provided and a
+        matching file exists, validation metrics are computed and
+        attached to the result.
+    """
     img = Image.open(crop.crop_path)
-    heatmaps = runner.predict_all(img)
+    heatmaps = runner.predict_all(img, calibrate=calibrate)
 
     cta = _find_primary_cta(crop.section_idx, elements)
     cta_m = _cta_mask(cta.bbox, crop) if cta else None
@@ -248,6 +272,7 @@ def analyze_section(
     result = SectionSaliency(
         section_idx=crop.section_idx,
         windows=windows,
+        heatmaps=heatmaps,
     )
     result.appeal_score = _compute_appeal(windows)
 
@@ -275,6 +300,33 @@ def analyze_section(
     avg_focus = sum(focus_ratios) / len(focus_ratios) if focus_ratios else 1.0
     result.clarity_score = round(max(0.0, 1.0 - avg_focus), 4)
 
+    # --- Validation against ground truth (optional) ---
+    if ground_truth_dir is not None:
+        gt_path = ground_truth_dir / f"{crop.crop_path.stem}.csv"
+        if gt_path.exists():
+            try:
+                from human.validation.ground_truth import build_bubbleview_density
+                from human.validation.metrics import compute_all_metrics
+                from human.validation.comparator import _density_to_fixation_points
+
+                gt = build_bubbleview_density(gt_path, img.size, min_clicks=1)
+                if gt is not None:
+                    # Use the 3s window heatmap as the representative prediction.
+                    pred = heatmaps.get("3s")
+                    if pred is not None:
+                        fix_pts = _density_to_fixation_points(gt.density)
+                        result.validation = compute_all_metrics(
+                            saliency_map=pred,
+                            fixation_points=fix_pts,
+                            gt_density_map=gt.density,
+                        )
+            except Exception:
+                logger.warning(
+                    "Failed to compute validation metrics for section %d.",
+                    crop.section_idx,
+                    exc_info=True,
+                )
+
     logger.info(
         "Section %d: appeal=%.3f, clarity=%.3f, trend=%s, CTA gaze=%s",
         crop.section_idx,
@@ -290,8 +342,26 @@ def analyze_all_sections(
     crops: list[SectionCrop],
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    ground_truth_dir: Path | None = None,
+    *,
+    calibrate: bool = False,
+    max_workers: int = 4,
 ) -> list[SectionSaliency]:
-    """Run saliency analysis on every section crop."""
-    results = [analyze_section(crop, runner, elements) for crop in crops]
+    """Run saliency analysis on every section crop.
+
+    Uses thread-based parallelism (ONNX Runtime releases the GIL during
+    inference, so threads provide real concurrency for the CPU-bound path).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _analyze(crop: SectionCrop) -> SectionSaliency:
+        return analyze_section(crop, runner, elements, ground_truth_dir=ground_truth_dir, calibrate=calibrate)
+
+    if len(crops) <= 1:
+        results = [_analyze(c) for c in crops]
+    else:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(crops))) as pool:
+            results = list(pool.map(_analyze, crops))
+
     logger.info("Saliency analysis complete for %d sections.", len(results))
     return results

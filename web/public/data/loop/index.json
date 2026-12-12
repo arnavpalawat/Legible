@@ -1,0 +1,14 @@
+{
+ "replays": [
+  {
+   "name": "dry-run-demo-studio",
+   "title": "Demo Studio, dry run",
+   "label": "Dry run with simulated data",
+   "simulated": true,
+   "url": "https://demo-studio.whop.site/",
+   "started": "2026-12-12T22:10:28.191+00:00",
+   "complete": true,
+   "events": 618
+  }
+ ]
+}

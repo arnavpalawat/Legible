@@ -3,7 +3,7 @@ from dataclasses import asdict
 
 import pytest
 
-from suggest.merge import build_report, merge, page_key, same_spot
+from suggest.merge import ISSUE_TEXT, build_report, merge, page_key, same_spot
 from suggest.schema import Anchor, Finding, SuggestionReport
 
 URL = "https://glowup-fitness.whop.site/"
@@ -121,3 +121,48 @@ def test_report_filters_page_and_round_trips_json():
     back = Finding.from_dict(d["findings"][0])
     assert asdict(back) == asdict(on) | {"anchor": asdict(back.anchor)}
     assert isinstance(rep, SuggestionReport)
+
+
+# --- TRIBE predictions are hypotheses: "To test", severity info, ranked below everything else -------------------
+
+
+def tribe(fid, issue="trust_missing", bbox=(0, 0, 1280, 500), sev="warning", fix="", source="tribe"):
+    x = f(fid, "human", issue, bbox=bbox, sev=sev, fix=fix, evidence={"detection_id": f"{source}.x"})
+    x.source = source
+    return x
+
+
+def test_tribe_only_suggestion_is_to_test_info_and_ranked_last():
+    t = tribe("h:tribe", sev="critical")
+    gaze = f("h:fov", "human", "cta_unclear", bbox=(0, 3000, 1280, 400), sev="info")  # weakest possible other one
+    heur = f("h:d1", "human", "plans_hard_to_compare", bbox=(0, 5000, 1280, 400), sev="warning", claim="heuristic")
+    agent = f("a:x", "agent", "price_unclear", text="Buy", sev="warning", claim="behavior")
+    out = merge([t, gaze, heur, agent])
+    s = out[-1]
+    assert s.finding_ids == ["h:tribe"]
+    assert s.to_test and s.severity == "info"
+    assert s.fix == "To test: Put reviews, guarantees or refund terms next to the buy button."
+    assert all(s.priority < o.priority for o in out[:-1])
+    assert not any(o.to_test or o.fix.startswith("To test") for o in out[:-1])
+
+
+def test_tribe_cross_and_detection_id_also_count_and_own_fix_is_prefixed_once():
+    s = merge([tribe("h:tc", source="tribe_cross", fix="To test: Add a guarantee.")])[0]
+    assert s.to_test and s.fix == "To test: Add a guarantee."
+    odd = f("h:odd", "human", "trust_missing", bbox=(0, 0, 10, 10), evidence={"detection_id": "tribe.reward_decay"})
+    assert merge([odd])[0].to_test
+
+
+def test_mixed_group_takes_fix_severity_and_sides_from_the_non_tribe_findings():
+    t = tribe("h:tribe", issue="cta_unclear", sev="critical", fix="tribe fix")
+    agent = f("a:x", "agent", "cta_unclear", bbox=(100, 100, 200, 40), sev="warning", claim="behavior")
+    [s] = merge([t, agent])
+    assert not s.to_test and s.fix == ISSUE_TEXT["cta_unclear"][1]
+    assert s.severity == "warning" and s.affects == ["agent"]
+    assert set(s.finding_ids) == {"h:tribe", "a:x"} and "human" in s.why  # TRIBE evidence still shown
+
+
+def test_agent_brain_source_is_not_tribe():
+    x = f("a:brain", "agent", "cta_unclear", text="Buy", claim="intervention", fix="do it")
+    x.source = "brain"
+    assert not merge([x])[0].to_test

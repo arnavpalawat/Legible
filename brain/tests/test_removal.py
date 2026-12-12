@@ -651,3 +651,48 @@ def test_scope_all_matches_unscoped_map(fake_run):
     r2 = removal_map(sc, s, TASK, gate, n_pairs=4, scope=scope)
     assert [(e.ref, e.delta_margin) for e in r2.effects] == [(e.ref, e.delta_margin) for e in rmap.effects]
     assert r2.of_n() == str(len(rmap.effects))
+
+
+def test_scope_local_includes_contrast_neighbourhood():
+    from brain.removal import select_scope
+
+    s = _nested_snapshot()
+    plain = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3)
+    assert "el:3" not in plain.tested and "text:5:0" not in plain.tested
+    sc = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3, contrast="el:3")
+    # the contrast ref (footer "Privacy") and its section are tested too, with a reason
+    assert {"el:3", "text:5:0"} <= set(sc.tested)
+    assert "contrast ref" in sc.reasons["el:3"]
+    assert set(plain.tested) <= set(sc.tested)
+    assert "contrast ref" in sc.rule
+    # a contrast equal to the runner-up adds nothing
+    same = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3, contrast="el:1")
+    assert same.tested == plain.tested and same.rule == plain.rule
+
+
+def test_explain_scope_contrast_and_edits_together(tmp_path):
+    """--scope, --contrast and --edits in one run: the scoped map is measured
+    against the contrast ref, and the proposed edit is scored as the hero."""
+    from brain.run import explain, write_outputs
+
+    s = make_snapshot()
+    sc = FakeScorer()
+    edits = {
+        "hero": {"description": "drop the student note", "edited_text": "",
+                 "edits": [{"find": "Students save 50% with code STUDENT", "replace": "Questions? Ask us"}]},
+        "control": {"description": "reword the heading", "edited_text": "",
+                    "edits": [{"find": "Choose your plan", "replace": "Pick a plan now"}]},
+    }
+    result, extras = explain(sc, s, TASK, k=5, scope="local", contrast="el:4", edits=edits,
+                             log=lambda *_: None)
+    assert extras["contrast"] == "el:4"
+    assert extras["scope"]["mode"] == "local"
+    assert "el:4" in {t["ref"] for t in extras["scope"]["tested"]}
+    assert {e.ref for e in result.elements} == {t["ref"] for t in extras["scope"]["tested"]}
+    assert extras["proposed_edits"] == edits and "auto_hero" in extras
+    assert result.hero is not None and result.hero.edit == "drop the student note"
+    roles = [e["role"] for e in extras["hero_edits"]]
+    assert roles[:2] == ["hero", "control"] and all(r not in ("hero", "control") for r in roles[2:])
+    assert "timing" in extras and "hero" in extras["timing"]
+    write_outputs(result, extras, s, tmp_path / "out", log=lambda *_: None)
+    assert (tmp_path / "out" / "result.json").exists()

@@ -100,8 +100,10 @@ export function biltCheckout(opts: {
     },
     async status(sessionId) {
       const d = await api<{ sessionId: string; status: string; checkoutPaymentId?: string }>(`/checkout-sessions/${encodeURIComponent(sessionId)}`);
-      // CAPTURED is a legacy read of COMPLETED. Webhooks stay the source of truth for money movement.
-      return { sessionId: d.sessionId, status: d.status, paid: d.status === "COMPLETED" || d.status === "CAPTURED", checkoutPaymentId: d.checkoutPaymentId ?? null };
+      if (d.sessionId !== sessionId) throw new BiltCheckoutError(200, "SESSION_MISMATCH", "Bilt returned a different checkout session");
+      // Paid means exactly what Bilt's session read says: status COMPLETED. Anything else, including an unknown
+      // status, is not paid. Webhooks stay the source of truth for money movement.
+      return { sessionId: d.sessionId, status: d.status, paid: d.status === "COMPLETED", checkoutPaymentId: d.checkoutPaymentId ?? null };
     },
   };
 }

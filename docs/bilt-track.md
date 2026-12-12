@@ -91,12 +91,25 @@ Source: [Checkout SDK quick start](https://developers.bilt.com/docs/#checkout-sd
 | 4. Result | `GET …/checkout-sessions/{sessionId}`: `status: COMPLETED`, `checkoutPaymentId` set. Webhooks (`checkout.session.*`, Standard Webhooks signing) are the source of truth; a 200 or 202 doesn't mean money moved |
 
 **Notes:**
-- **Line items:** per the docs, "if Bilt has set you up to send your own line items, `title` is required and any `integratorCustomerId` works"; otherwise you get 404 `CUSTOMER_NOT_FOUND`. The hackathon client is pinned to one merchant, so the line items we send are effectively our catalog. **Unverified:** confirm with one test session.
+- **Line items:** per the docs, "if Bilt has set you up to send your own line items, `title` is required and any `integratorCustomerId` works"; otherwise you get 404 `CUSTOMER_NOT_FOUND`. The hackathon client is pinned to one merchant, so the line items we send are effectively our catalog. **Verified Dec 12:** 14 staging sessions opened `OPEN` with our own line items (one Whop plan each) and a random `integratorCustomerId`.
 - **Reusing a session:** re-posting with the same `Idempotency-Key` while the session is open returns a new `launchCode` for the same session. Changing `orderId` starts a new session.
 - **Also in the API:** headless payment, refunds, payment-method reads, session reads and a separate **Cart SDK** section. These aren't explored yet.
 - **Design implication:** the payment page is **hosted by Bilt**. Our "recommended checkout" can change the cart, the line items (titles, grouping, quantities) and the steps before and after payment (our pages and redirects), but not Bilt's payment UI. Both benchmarks score the whole path: our cart page → Bilt's hosted page → our success page.
 
 ---
+
+## Status (Dec 12): pay with Bilt in the store MCP
+
+What we built, instead of a standalone concierge:
+- **Pay with Bilt in the store MCP.** Any store that opts in gets `checkout_with_bilt` and `bilt_checkout_status` on its MCP (`mcp/src/bilt-store-checkout.ts`, see `mcp/README.md`).
+  - The checkout is a Bilt Checkout staging session for the plan's first payment, priced from Whop.
+  - The person pays on Bilt's hosted page. "Paid" only when Bilt says `COMPLETED`.
+- **Member context comes from Bilt's own Member MCP,** connected next to the store's. The store MCP never sees the member.
+- **Benchmark:** `bench/tasks/whop_bilt_v1.json`, with the Member MCP replayed (never live). claude-sonnet-5-5 got 12/12 runs right, each in the 3-call minimum, for $0.48 (`bench/results/bilt-sonnet-5-5.md`).
+- **Gaps** for the bonus answer: `docs/bilt-gaps.md`.
+- **Deploy:** Netlify needs `BILT_CHECKOUT_CLIENT_SECRET` and `BILT_CHECKOUT_STORES`, then a redeploy. Until then the live MCP doesn't have the tools.
+
+The section below is the original plan. The concierge it describes was dropped.
 
 ## How our product fits
 
@@ -132,5 +145,5 @@ Our product is a **benchmark for how well people and AI agents can shop**. A pur
 
 ## Open questions
 - Who on the team has a Bilt account with a linked lease, the card or dining history? Tool results depend on it.
-- Can we send our own line items on the hackathon client? Test one staging session to confirm.
+- ~~Can we send our own line items on the hackathon client?~~ Yes (Dec 12, see Status).
 - Does `[ACCESS_NOT_ENABLED]` apply to our accounts? Test sign-in early.

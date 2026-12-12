@@ -11,13 +11,17 @@ from __future__ import annotations
 
 import logging
 import math
+from collections import Counter, defaultdict
 from dataclasses import asdict
 
 import numpy as np
 
+from human.analysis import score_fusion, section_classifier
 from human.analysis.saliency import SectionSaliency, WindowResult
-from human.capture.models import Section
+from human.capture.models import InteractiveElement, Section
 from human.config import (
+    DataQuality,
+    DataQualityInfo,
     PageBehaviorCompilation,
     PageBehaviorReport,
     ScrollBehavior,
@@ -28,9 +32,6 @@ from human.config import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Weak-section threshold.
-_WEAK_THRESHOLD = 40.0
 
 
 # ---------------------------------------------------------------------------
@@ -46,8 +47,22 @@ def compile_behavior(
     scroll_behaviors: list[ScrollBehavior],
     weak_moments: list[WeakMoment],
     section_means: dict[int, dict[str, float]] | None,
+    elements: list[InteractiveElement] | None = None,
+    quality_info: DataQualityInfo | None = None,
 ) -> PageBehaviorCompilation:
-    """Compile Phase 2-4 outputs into a unified page behavior report."""
+    """Compile Phase 2-4 outputs into a unified page behavior report.
+
+    Uses confidence-weighted adaptive fusion with sigmoid normalization
+    and GMM-based weak-section classification.
+
+    When *quality_info* is provided, brain-dependent weak moments are
+    suppressed for SYNTHETIC_RANDOM brain data.
+    """
+    elements = elements or []
+    suppress_brain = (
+        quality_info is not None
+        and quality_info.brain == DataQuality.SYNTHETIC_RANDOM
+    )
 
     # Index inputs by section_idx for O(1) lookup.
     sal_by_idx: dict[int, SectionSaliency] = {s.section_idx: s for s in saliency_results}
@@ -56,13 +71,36 @@ def compile_behavior(
     if behavior_report:
         brain_by_idx = {p.section_idx: p for p in behavior_report.sections}
     section_means = section_means or {}
+    tribe_available = behavior_report is not None
+
+    # Suppress weak moments when brain is synthetic random.
+    if suppress_brain:
+        weak_moments = []
+
+    # Pre-group weak moments by section_idx for O(1) lookup.
+    _wm_by_section: dict[int | None, list] = defaultdict(list)
+    for wm in weak_moments:
+        _wm_by_section[wm.section_idx].append(wm)
 
     # Median dwell for scroll scoring.
     dwells = [sb.dwell_sec for sb in scroll_behaviors]
     median_dwell = float(np.median(dwells)) if dwells else 0.0
 
-    # Build per-section profiles.
+    # Classify section types.
+    total_sections = len(sections)
+    for sec in sections:
+        sec.section_type = section_classifier.classify_section_type(
+            sec, elements, total_sections=total_sections,
+        )
+
+    # Build per-section profiles (first pass: compute scores, defer is_weak).
     profiles: list[UnifiedSectionProfile] = []
+    all_overall_scores: list[float] = []
+    all_gaze_scores: list[float] = []
+    all_brain_scores: list[float] = []
+    all_scroll_scores: list[float] = []
+    any_partial = False
+
     for sec in sections:
         idx = sec.index
         sal = sal_by_idx.get(idx)
@@ -72,25 +110,56 @@ def compile_behavior(
 
         # Build sub-dicts.
         gaze_dict = _build_gaze_dict(sal)
-        brain_dict = _build_brain_dict(brain_profile, weak_moments, idx, composites)
+        brain_dict = _build_brain_dict(brain_profile, _wm_by_section.get(idx, []), idx, composites)
         scroll_dict = _build_scroll_dict(scroll)
 
-        # Compute scores.
-        gaze_score = _compute_gaze_score(sal)
-        brain_score = _compute_brain_score(composites)
-        scroll_score = _compute_scroll_score(scroll, median_dwell)
-        overall = _compute_overall(gaze_score, brain_score, scroll_score)
+        # Compute raw scores.
+        raw_gaze = _compute_gaze_score(sal)
+        raw_brain = _compute_brain_score(composites)
+        raw_scroll = _compute_scroll_score(scroll, median_dwell)
 
-        scores = SectionScores(
-            gaze_score=round(gaze_score, 1),
-            brain_score=round(brain_score, 1),
-            scroll_score=round(scroll_score, 1),
-            overall_score=round(overall, 1),
-            is_weak=overall < _WEAK_THRESHOLD,
+        # Sigmoid normalization.
+        norm_gaze = score_fusion.normalize_score(raw_gaze, "gaze")
+        norm_brain = score_fusion.normalize_score(raw_brain, "brain")
+        norm_scroll = score_fusion.normalize_score(raw_scroll, "scroll")
+
+        # Per-layer confidence.
+        gaze_conf = score_fusion.estimate_gaze_confidence(sal)
+        brain_conf = score_fusion.estimate_brain_confidence(composites, tribe_available)
+        scroll_conf = score_fusion.estimate_scroll_confidence(scroll)
+
+        confidences = {"gaze": gaze_conf, "brain": brain_conf, "scroll": scroll_conf}
+        weights, is_partial = score_fusion.compute_adaptive_weights(confidences)
+        if is_partial:
+            any_partial = True
+
+        # Weighted fusion.
+        overall = (
+            weights["gaze"] * norm_gaze
+            + weights["brain"] * norm_brain
+            + weights["scroll"] * norm_scroll
         )
 
-        diagnosis = _generate_diagnosis(gaze_dict, brain_dict, scroll_dict, scores)
-        fix_hints = _generate_fix_hints(gaze_dict, brain_dict, scroll_dict, scores)
+        all_gaze_scores.append(norm_gaze)
+        all_brain_scores.append(norm_brain)
+        all_scroll_scores.append(norm_scroll)
+        all_overall_scores.append(overall)
+
+        scores = SectionScores(
+            gaze_score=round(norm_gaze, 1),
+            brain_score=round(norm_brain, 1),
+            scroll_score=round(norm_scroll, 1),
+            overall_score=round(overall, 1),
+            is_weak=False,  # deferred to GMM batch classification
+            gaze_confidence=round(gaze_conf, 3),
+            brain_confidence=round(brain_conf, 3),
+            scroll_confidence=round(scroll_conf, 3),
+            section_type=sec.section_type,
+            fusion_weights=weights,
+        )
+
+        diagnosis = _generate_diagnosis(gaze_dict, brain_dict, scroll_dict, scores, suppress_brain)
+        fix_hints = _generate_fix_hints(gaze_dict, brain_dict, scroll_dict, scores, suppress_brain)
 
         profiles.append(UnifiedSectionProfile(
             section_idx=idx,
@@ -104,14 +173,42 @@ def compile_behavior(
             fix_hints=fix_hints,
         ))
 
+    # Batch weak-section classification via GMM.
+    weak_flags = score_fusion.classify_weak_sections(all_overall_scores)
+    for profile, is_weak in zip(profiles, weak_flags):
+        profile.scores.is_weak = is_weak
+
     # Page-level aggregation.
     appeal = _compute_appeal_score(profiles)
-    flow = _compute_flow_score(profiles)
+
+    # Multi-component flow score.
+    section_types = [sec.section_type for sec in sections]
+    section_dwells = [
+        scroll_by_idx[sec.index].dwell_sec if sec.index in scroll_by_idx else 0.0
+        for sec in sections
+    ]
+    flow_result = score_fusion.compute_flow_score(
+        all_overall_scores, section_types, section_dwells,
+    )
+    flow = flow_result["flow_score"]
+    flow_components = {
+        "smoothness": flow_result["smoothness"],
+        "momentum": flow_result["momentum"],
+        "recovery": flow_result["recovery"],
+        "cta_proximity": flow_result["cta_proximity"],
+        "section_quality_avg": flow_result["section_quality_avg"],
+    }
+
     human_score = round(0.4 * appeal + 0.6 * flow, 1)
     n_weak = sum(1 for p in profiles if p.scores.is_weak)
 
     best = max(profiles, key=lambda p: p.scores.overall_score) if profiles else None
     worst = min(profiles, key=lambda p: p.scores.overall_score) if profiles else None
+
+    # Rank consistency check.
+    rank_check = score_fusion.rank_consistency_check(
+        all_gaze_scores, all_brain_scores, all_scroll_scores, all_overall_scores,
+    )
 
     summary = _generate_behavior_summary(
         profiles, appeal, flow, human_score, n_weak,
@@ -130,6 +227,9 @@ def compile_behavior(
         best_section=best.section_name if best else "N/A",
         behavior_summary=summary,
         section_profiles=profiles,
+        flow_components=flow_components,
+        score_partial=any_partial,
+        fusion_metadata={"rank_consistency": rank_check},
     )
 
 
@@ -185,27 +285,50 @@ def _compute_brain_score(composites: dict[str, float]) -> float:
 
 
 def _compute_scroll_score(scroll: ScrollBehavior | None, median_dwell: float) -> float:
-    """Scroll score (0-100) from scroll behavior."""
+    """Scroll score (0-100) from scroll behavior using tiered pause weights,
+    excess dwell, z-score speed, and meaningful revisit events."""
     if scroll is None:
         return 50.0
 
     score = 50.0
-    if scroll.paused:
-        score += 20.0
-    if median_dwell > 0 and scroll.dwell_sec > median_dwell:
-        score += 15.0
-    if "fast_scroll_through" in scroll.signals:
-        score -= 20.0
+
+    # Tiered pause weighting.
+    reading_pauses = [p for p in scroll.pause_events if p.tier == "reading"]
+    micro_clusters = _count_micro_clusters(scroll.pause_events)
+    score += min(len(reading_pauses) * 15, 30)  # cap at +30
+    score += min(micro_clusters * 5, 10)  # cap at +10
+
+    # Excess dwell bonus.
+    if scroll.excess_dwell_sec > 0.5:
+        score += 10.0
+    elif scroll.excess_dwell_sec < -0.5:
+        score -= 10.0
+
+    # Z-score speed.
+    if not scroll.low_confidence_speed:
+        if scroll.z_speed > 1.0:
+            score -= 15.0  # much faster than page average
+        elif scroll.z_speed < -1.0:
+            score += 10.0  # much slower = more attention
+
+    # Meaningful revisits.
+    meaningful_revisits = [r for r in scroll.revisit_events if r.is_meaningful]
+    score += min(len(meaningful_revisits) * 10, 20)
+
+    # Quick exit (unchanged).
     if "quick_exit" in scroll.signals:
         score -= 10.0
-    if "revisited" in scroll.signals:
-        score += 10.0
 
     return max(0.0, min(100.0, score))
 
 
-def _compute_overall(gaze: float, brain: float, scroll: float) -> float:
-    return 0.35 * gaze + 0.40 * brain + 0.25 * scroll
+def _count_micro_clusters(pause_events: list) -> int:
+    """Count clusters of 3+ micro-pauses in the same section."""
+    micro_by_section: Counter = Counter()
+    for p in pause_events:
+        if p.tier == "micro" and p.section_idx is not None:
+            micro_by_section[p.section_idx] += 1
+    return sum(1 for count in micro_by_section.values() if count >= 3)
 
 
 def _compute_appeal_score(profiles: list[UnifiedSectionProfile]) -> float:
@@ -214,20 +337,6 @@ def _compute_appeal_score(profiles: list[UnifiedSectionProfile]) -> float:
         return 50.0
     top = profiles[:2]
     return sum(p.scores.gaze_score for p in top) / len(top)
-
-
-def _compute_flow_score(profiles: list[UnifiedSectionProfile]) -> float:
-    """Flow = mean overall score, penalized by high variance."""
-    if not profiles:
-        return 50.0
-    scores = [p.scores.overall_score for p in profiles]
-    mean = sum(scores) / len(scores)
-    if len(scores) > 1:
-        variance = sum((s - mean) ** 2 for s in scores) / len(scores)
-        # Penalize variance: subtract sqrt(variance)/2 (max ~15 point penalty).
-        penalty = min(15.0, math.sqrt(variance) / 2.0)
-        mean = max(0.0, mean - penalty)
-    return mean
 
 
 # ---------------------------------------------------------------------------
@@ -279,8 +388,7 @@ def _build_brain_dict(
         d["emotion_confidence"] = round(profile.emotion_confidence, 3)
         d["buying_impact"] = profile.buying_impact
 
-    # Section-specific weak moments.
-    sec_wm = [wm for wm in weak_moments if wm.section_idx == section_idx]
+    # Section-specific weak moments (pre-filtered by caller).
     d["weak_moments"] = [
         {
             "start_sec": wm.start_s,
@@ -288,7 +396,7 @@ def _build_brain_dict(
             "pattern": wm.pattern,
             "diagnosis": wm.diagnosis,
         }
-        for wm in sec_wm
+        for wm in weak_moments
     ]
     return d
 
@@ -308,6 +416,35 @@ def _build_scroll_dict(scroll: ScrollBehavior | None) -> dict:
         "entry_time_sec": scroll.entry_time_sec,
         "exit_time_sec": scroll.exit_time_sec,
         "signals": scroll.signals,
+        # New fields from scroll accuracy plan.
+        "excess_dwell_sec": scroll.excess_dwell_sec,
+        "height_normalized_dwell": scroll.height_normalized_dwell,
+        "z_speed": scroll.z_speed,
+        "low_confidence_speed": scroll.low_confidence_speed,
+        "layout_shift_detected": scroll.layout_shift_detected,
+        "pause_events": [
+            {
+                "start_ms": p.start_ms,
+                "end_ms": p.end_ms,
+                "duration_ms": p.duration_ms,
+                "mean_speed": p.mean_speed,
+                "tier": p.tier,
+                "section_idx": p.section_idx,
+            }
+            for p in scroll.pause_events
+        ],
+        "revisit_events": [
+            {
+                "section_idx": r.section_idx,
+                "visit_number": r.visit_number,
+                "gap_ms": r.gap_ms,
+                "gap_px": r.gap_px,
+                "dwell_on_revisit_ms": r.dwell_on_revisit_ms,
+                "backtrack_type": r.backtrack_type,
+                "is_meaningful": r.is_meaningful,
+            }
+            for r in scroll.revisit_events
+        ],
     }
 
 
@@ -318,6 +455,7 @@ def _build_scroll_dict(scroll: ScrollBehavior | None) -> dict:
 
 def _generate_diagnosis(
     gaze: dict, brain: dict, scroll: dict, scores: SectionScores,
+    suppress_brain: bool = False,
 ) -> str:
     """Rule-based 1-2 sentence diagnosis from merged signals."""
     parts: list[str] = []
@@ -331,14 +469,15 @@ def _generate_diagnosis(
     elif ttc == "1s":
         parts.append("CTA captures attention immediately")
 
-    # Brain signal.
-    signal = brain.get("primary_signal", "")
-    if signal in ("friction", "cognitive_overload"):
-        parts.append(f"brain signals {signal.replace('_', ' ')}")
-    elif signal in ("boredom", "skepticism"):
-        parts.append(f"brain shows {signal}")
-    elif signal in ("desire", "trust", "urgency"):
-        parts.append(f"brain responds with {signal}")
+    # Brain signal (skip when brain data is synthetic random).
+    if not suppress_brain:
+        signal = brain.get("primary_signal", "")
+        if signal in ("friction", "cognitive_overload"):
+            parts.append(f"brain signals {signal.replace('_', ' ')}")
+        elif signal in ("boredom", "skepticism"):
+            parts.append(f"brain shows {signal}")
+        elif signal in ("desire", "trust", "urgency"):
+            parts.append(f"brain responds with {signal}")
 
     # Scroll signal.
     scroll_sigs = scroll.get("signals", [])
@@ -354,11 +493,15 @@ def _generate_diagnosis(
             return "This section underperforms across all signals."
         return "This section performs adequately across gaze, brain, and scroll signals."
 
-    return ". ".join(parts[:2]).capitalize() + "."
+    result = ". ".join(parts[:2]).capitalize() + "."
+    if suppress_brain:
+        result += " Brain data unavailable -- scores based on gaze only."
+    return result
 
 
 def _generate_fix_hints(
     gaze: dict, brain: dict, scroll: dict, scores: SectionScores,
+    suppress_brain: bool = False,
 ) -> list[str]:
     """2-4 actionable hints based on weakest scores."""
     hints: list[str] = []
@@ -370,7 +513,7 @@ def _generate_fix_hints(
         if gaze.get("clarity_score", 1) < 0.4:
             hints.append("Simplify visual layout to reduce attention scatter")
 
-    if scores.brain_score < 40:
+    if not suppress_brain and scores.brain_score < 40:
         signal = brain.get("primary_signal", "")
         if signal == "friction":
             hints.append("Reframe the value proposition to reduce deliberation friction")

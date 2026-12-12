@@ -80,3 +80,15 @@ def test_browser_run_task_adapter_opens_remote_once(monkeypatch, tmp_path):
     assert code == 0 and opened == [1]
     rows = [json.loads(l) for l in (tmp_path / "runs.jsonl").read_text().splitlines()]
     assert all(r["success"] and r["friction"] == 1.0 for r in rows)
+
+
+def test_mcp_base_points_the_mcp_channel_elsewhere(fake_cli, tmp_path, monkeypatch):
+    monkeypatch.delenv("WHOPBENCH_MCP_BASE", raising=False)
+    calls = fake_cli("glowup_cheapest_success.jsonl")
+    out = tmp_path / "out"
+    code = run.main(["--channels", "mcp", "--tasks", "glowup-fitness/cheapest-program", "--repeats", "1",
+                     "--pause", "0", "--out", str(out), "--mcp-base", "http://localhost:8787/mcp/"])
+    monkeypatch.delenv("WHOPBENCH_MCP_BASE", raising=False)
+    assert code == 0 and len(calls) == 1
+    assert "http://localhost:8787/mcp/glowup-fitness-319b" in json.dumps(calls[0])
+    assert json.loads((out / "report.json").read_text())["meta"]["mcp_base"] == "http://localhost:8787/mcp/"

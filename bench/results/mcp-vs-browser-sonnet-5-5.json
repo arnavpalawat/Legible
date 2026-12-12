@@ -1,6 +1,10 @@
 {
  "meta": {
-  "note": "same 22-run grids, side by side"
+  "note 1": "Same 22-run grids side by side, regenerated with bench.compare from the rows the earlier version of this file used. Both channels ran against the Netlify deployment as it was on Dec 12 (before mcp/fewer-turns).",
+  "note 2": "Friction uses the shortest turns each run was graded with at run time (browser task file v2: 3 per task, CryptoVault cheapest-plan/best-under-50 20, delta-edge 5). The earlier version of this file used v3, edited after the browser runs (14 and 3, disclosed in the task file's v3_note), which gave browser friction 1.04; at run time it is 1.00, with delta-edge runs at 0.60 and 0.80.",
+  "sources": "test_output/bench/20261212-011132/runs.jsonl (browser, 22 runs); test_output/bench/20261212-011132/runs.jsonl (mcp, 22 runs)",
+  "friction basis": "shortest turns each run was graded with at run time (recorded in its runs.jsonl row)",
+  "shortest turns used": "browser: codementor-elite/cheapest-plan 3, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 20, cryptovault-signals/cheapest-plan 20, cryptovault-signals/delta-edge 5, designforge-pro/annual-solo 3, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 3, glowup-fitness/progressive-program 3; mcp: codementor-elite/cheapest-plan 5, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 8, cryptovault-signals/cheapest-plan 8, cryptovault-signals/delta-edge 3, designforge-pro/annual-solo 4, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 4, glowup-fitness/progressive-program 3"
  },
  "overall": [
   {
@@ -10,7 +14,7 @@
    "successes": 22,
    "success_rate": 1.0,
    "median_turns": 4.5,
-   "median_friction": 1.04,
+   "median_friction": 1.0,
    "mean_tokens": 78862,
    "median_seconds": 14.25,
    "cost_usd": 1.0189,
@@ -67,7 +71,7 @@
    "successes": 6,
    "success_rate": 1.0,
    "median_turns": 14.0,
-   "median_friction": 1.04,
+   "median_friction": 0.72,
    "mean_tokens": 120434,
    "median_seconds": 23.35,
    "cost_usd": 0.322,
@@ -309,7 +313,7 @@
    "channel": "browser",
    "model": "claude-sonnet-5-5",
    "expected": "plan_zB5szlXncqNSq $49/mo",
-   "shortest_turns": 14,
+   "shortest_turns": 20,
    "turns": [
     14,
     17
@@ -323,7 +327,7 @@
    "successes": 2,
    "success_rate": 1.0,
    "median_turns": 15.5,
-   "median_friction": 1.11,
+   "median_friction": 0.77,
    "mean_tokens": 178238,
    "median_seconds": 32.21,
    "cost_usd": 0.1484,
@@ -362,7 +366,7 @@
    "channel": "browser",
    "model": "claude-sonnet-5-5",
    "expected": "plan_9D2sS0Q3Xr6m0 $9.99/mo",
-   "shortest_turns": 14,
+   "shortest_turns": 20,
    "turns": [
     15,
     14
@@ -376,7 +380,7 @@
    "successes": 2,
    "success_rate": 1.0,
    "median_turns": 14.5,
-   "median_friction": 1.04,
+   "median_friction": 0.72,
    "mean_tokens": 138310,
    "median_seconds": 23.35,
    "cost_usd": 0.1349,
@@ -415,7 +419,7 @@
    "channel": "browser",
    "model": "claude-sonnet-5-5",
    "expected": "plan_B6be2vGXdfwzz $99/mo",
-   "shortest_turns": 3,
+   "shortest_turns": 5,
    "turns": [
     3,
     4
@@ -429,7 +433,7 @@
    "successes": 2,
    "success_rate": 1.0,
    "median_turns": 3.5,
-   "median_friction": 1.17,
+   "median_friction": 0.7,
    "mean_tokens": 44754,
    "median_seconds": 10.52,
    "cost_usd": 0.0387,

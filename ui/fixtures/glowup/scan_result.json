@@ -1,0 +1,1333 @@
+{
+  "meta": {
+    "url": "https://glowup-fitness.whop.site/",
+    "timestamp": "2026-12-12T07:49:08.590742+00:00",
+    "gpu_available": true,
+    "tribe_real": true,
+    "tribe_stimulus": "video only: full-page screenshot panned along the scroll log, silent audio, no text"
+  },
+  "capture": {
+    "sections": [
+      {
+        "idx": 0,
+        "name": "Section 0",
+        "tag": null,
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 81
+        }
+      },
+      {
+        "idx": 1,
+        "name": "top",
+        "tag": null,
+        "bbox": {
+          "x": 64,
+          "y": 81,
+          "w": 1152,
+          "h": 790.640625
+        }
+      },
+      {
+        "idx": 2,
+        "name": "Section 2",
+        "tag": null,
+        "bbox": {
+          "x": 0,
+          "y": 81,
+          "w": 1280,
+          "h": 1874.828125
+        }
+      },
+      {
+        "idx": 3,
+        "name": "Train with a plan built for your week.",
+        "tag": null,
+        "bbox": {
+          "x": 104,
+          "y": 234.90625,
+          "w": 516.28125,
+          "h": 434.8125
+        }
+      },
+      {
+        "idx": 4,
+        "name": "about",
+        "tag": null,
+        "bbox": {
+          "x": 0,
+          "y": 871.640625,
+          "w": 1280,
+          "h": 360
+        }
+      },
+      {
+        "idx": 5,
+        "name": "ABOUT",
+        "tag": null,
+        "bbox": {
+          "x": 64,
+          "y": 872.640625,
+          "w": 1152,
+          "h": 359
+        }
+      },
+      {
+        "idx": 6,
+        "name": "programs",
+        "tag": null,
+        "bbox": {
+          "x": 0,
+          "y": 1231.640625,
+          "w": 1280,
+          "h": 724.1875
+        }
+      },
+      {
+        "idx": 7,
+        "name": "Section 7",
+        "tag": null,
+        "bbox": {
+          "x": 104,
+          "y": 1451.828125,
+          "w": 524,
+          "h": 392
+        }
+      },
+      {
+        "idx": 8,
+        "name": "Section 8",
+        "tag": null,
+        "bbox": {
+          "x": 652,
+          "y": 1451.828125,
+          "w": 524,
+          "h": 392
+        }
+      },
+      {
+        "idx": 9,
+        "name": "Section 9",
+        "tag": null,
+        "bbox": {
+          "x": 0,
+          "y": 1955.828125,
+          "w": 1280,
+          "h": 85
+        }
+      }
+    ],
+    "elements": [
+      {
+        "tag": "a",
+        "text": "GlowUp Fitness",
+        "href": "#top",
+        "bbox": {
+          "x": 104,
+          "y": 26,
+          "w": 138,
+          "h": 28
+        },
+        "section_idx": 0,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      },
+      {
+        "tag": "a",
+        "text": "Buy Now",
+        "href": "#programs",
+        "bbox": {
+          "x": 1079,
+          "y": 20,
+          "w": 97,
+          "h": 40
+        },
+        "section_idx": 0,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      },
+      {
+        "tag": "a",
+        "text": "Buy Now",
+        "href": "#programs",
+        "bbox": {
+          "x": 104,
+          "y": 613.71875,
+          "w": 130,
+          "h": 56
+        },
+        "section_idx": 1,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      },
+      {
+        "tag": "a",
+        "text": "Buy Now",
+        "href": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1",
+        "bbox": {
+          "x": 145,
+          "y": 1746.828125,
+          "w": 442,
+          "h": 56
+        },
+        "section_idx": 2,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      },
+      {
+        "tag": "a",
+        "text": "Buy Now",
+        "href": "https://whop.com/glowup-fitness-319b/premium-transformation",
+        "bbox": {
+          "x": 692,
+          "y": 1747.828125,
+          "w": 444,
+          "h": 56
+        },
+        "section_idx": 2,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      },
+      {
+        "tag": "a",
+        "text": "Terms",
+        "href": "/terms",
+        "bbox": {
+          "x": 1144,
+          "y": 1990.828125,
+          "w": 32,
+          "h": 16
+        },
+        "section_idx": 9,
+        "source": "detected",
+        "importance_prob": 0.0,
+        "conversion_score": 0
+      }
+    ],
+    "scroll_log": [
+      {
+        "timestamp_ms": 2,
+        "scroll_y": 0
+      },
+      {
+        "timestamp_ms": 202,
+        "scroll_y": 20
+      },
+      {
+        "timestamp_ms": 403,
+        "scroll_y": 40
+      },
+      {
+        "timestamp_ms": 623,
+        "scroll_y": 60
+      },
+      {
+        "timestamp_ms": 837,
+        "scroll_y": 80
+      },
+      {
+        "timestamp_ms": 1059,
+        "scroll_y": 100
+      },
+      {
+        "timestamp_ms": 1286,
+        "scroll_y": 120
+      },
+      {
+        "timestamp_ms": 1485,
+        "scroll_y": 140
+      },
+      {
+        "timestamp_ms": 1702,
+        "scroll_y": 160
+      },
+      {
+        "timestamp_ms": 1903,
+        "scroll_y": 180
+      },
+      {
+        "timestamp_ms": 2103,
+        "scroll_y": 200
+      },
+      {
+        "timestamp_ms": 2303,
+        "scroll_y": 220
+      },
+      {
+        "timestamp_ms": 2503,
+        "scroll_y": 240
+      },
+      {
+        "timestamp_ms": 2705,
+        "scroll_y": 260
+      },
+      {
+        "timestamp_ms": 2928,
+        "scroll_y": 280
+      },
+      {
+        "timestamp_ms": 3158,
+        "scroll_y": 300
+      },
+      {
+        "timestamp_ms": 3377,
+        "scroll_y": 320
+      },
+      {
+        "timestamp_ms": 3590,
+        "scroll_y": 340
+      },
+      {
+        "timestamp_ms": 3786,
+        "scroll_y": 360
+      },
+      {
+        "timestamp_ms": 4002,
+        "scroll_y": 380
+      },
+      {
+        "timestamp_ms": 4219,
+        "scroll_y": 400
+      },
+      {
+        "timestamp_ms": 4436,
+        "scroll_y": 420
+      },
+      {
+        "timestamp_ms": 4637,
+        "scroll_y": 440
+      },
+      {
+        "timestamp_ms": 4835,
+        "scroll_y": 460
+      },
+      {
+        "timestamp_ms": 5035,
+        "scroll_y": 480
+      },
+      {
+        "timestamp_ms": 5252,
+        "scroll_y": 500
+      },
+      {
+        "timestamp_ms": 5469,
+        "scroll_y": 520
+      },
+      {
+        "timestamp_ms": 5685,
+        "scroll_y": 540
+      },
+      {
+        "timestamp_ms": 5887,
+        "scroll_y": 560
+      },
+      {
+        "timestamp_ms": 6085,
+        "scroll_y": 580
+      },
+      {
+        "timestamp_ms": 6303,
+        "scroll_y": 600
+      },
+      {
+        "timestamp_ms": 6518,
+        "scroll_y": 621
+      },
+      {
+        "timestamp_ms": 6736,
+        "scroll_y": 641
+      },
+      {
+        "timestamp_ms": 6952,
+        "scroll_y": 661
+      },
+      {
+        "timestamp_ms": 7152,
+        "scroll_y": 681
+      },
+      {
+        "timestamp_ms": 7352,
+        "scroll_y": 701
+      },
+      {
+        "timestamp_ms": 7552,
+        "scroll_y": 721
+      },
+      {
+        "timestamp_ms": 7752,
+        "scroll_y": 741
+      },
+      {
+        "timestamp_ms": 7969,
+        "scroll_y": 761
+      },
+      {
+        "timestamp_ms": 8168,
+        "scroll_y": 781
+      },
+      {
+        "timestamp_ms": 8370,
+        "scroll_y": 801
+      },
+      {
+        "timestamp_ms": 8569,
+        "scroll_y": 821
+      },
+      {
+        "timestamp_ms": 8785,
+        "scroll_y": 841
+      },
+      {
+        "timestamp_ms": 9001,
+        "scroll_y": 861
+      },
+      {
+        "timestamp_ms": 9203,
+        "scroll_y": 881
+      },
+      {
+        "timestamp_ms": 9402,
+        "scroll_y": 901
+      },
+      {
+        "timestamp_ms": 9618,
+        "scroll_y": 921
+      },
+      {
+        "timestamp_ms": 9835,
+        "scroll_y": 941
+      },
+      {
+        "timestamp_ms": 10035,
+        "scroll_y": 961
+      },
+      {
+        "timestamp_ms": 10235,
+        "scroll_y": 981
+      },
+      {
+        "timestamp_ms": 10436,
+        "scroll_y": 1001
+      },
+      {
+        "timestamp_ms": 10652,
+        "scroll_y": 1021
+      },
+      {
+        "timestamp_ms": 10868,
+        "scroll_y": 1041
+      },
+      {
+        "timestamp_ms": 11085,
+        "scroll_y": 1061
+      },
+      {
+        "timestamp_ms": 11285,
+        "scroll_y": 1081
+      },
+      {
+        "timestamp_ms": 11485,
+        "scroll_y": 1101
+      },
+      {
+        "timestamp_ms": 11685,
+        "scroll_y": 1121
+      },
+      {
+        "timestamp_ms": 11885,
+        "scroll_y": 1141
+      },
+      {
+        "timestamp_ms": 12085,
+        "scroll_y": 1161
+      },
+      {
+        "timestamp_ms": 12302,
+        "scroll_y": 1181
+      },
+      {
+        "timestamp_ms": 12519,
+        "scroll_y": 1201
+      },
+      {
+        "timestamp_ms": 12718,
+        "scroll_y": 1221
+      },
+      {
+        "timestamp_ms": 12935,
+        "scroll_y": 1241
+      }
+    ],
+    "screenshot_path": "screenshot.png",
+    "video_path": null,
+    "d1_analyses": []
+  },
+  "gaze": {
+    "sections": [
+      {
+        "section_idx": 0,
+        "appeal_score": 0.6956,
+        "clarity_score": 0.9088,
+        "attention_retention": 1.578,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.8226,
+        "windows": {
+          "1s": {
+            "mean": 0.025817,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8404,
+            "focus_ratio": 0.1289,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.7623,
+            "left_right_balance": 0.161,
+            "edge_attention": 0.003959,
+            "center_attention": 0.020278
+          },
+          "3s": {
+            "mean": 0.034641,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.81,
+            "focus_ratio": 0.0692,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.6744,
+            "left_right_balance": 0.3471,
+            "edge_attention": 0.008235,
+            "center_attention": 0.004968
+          },
+          "7s": {
+            "mean": 0.040744,
+            "peak": 1.000112,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8175,
+            "focus_ratio": 0.0754,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.6799,
+            "left_right_balance": 0.4704,
+            "edge_attention": 0.013824,
+            "center_attention": 0.002197
+          }
+        }
+      },
+      {
+        "section_idx": 1,
+        "appeal_score": 0.6627,
+        "clarity_score": 0.8352,
+        "attention_retention": 2.041,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.8809,
+        "windows": {
+          "1s": {
+            "mean": 0.056644,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8598,
+            "focus_ratio": 0.1303,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.9214,
+            "left_right_balance": 0.1029,
+            "edge_attention": 0.011074,
+            "center_attention": 0.059051
+          },
+          "3s": {
+            "mean": 0.078527,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8739,
+            "focus_ratio": 0.1389,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.8823,
+            "left_right_balance": 0.1226,
+            "edge_attention": 0.02183,
+            "center_attention": 0.070789
+          },
+          "7s": {
+            "mean": 0.115636,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.909,
+            "focus_ratio": 0.2251,
+            "hotspot_count": 4,
+            "top_half_ratio": 0.804,
+            "left_right_balance": 0.3182,
+            "edge_attention": 0.038543,
+            "center_attention": 0.113851
+          }
+        }
+      },
+      {
+        "section_idx": 2,
+        "appeal_score": 0.6766,
+        "clarity_score": 0.7443,
+        "attention_retention": 1.468,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.9161,
+        "windows": {
+          "1s": {
+            "mean": 0.085248,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9192,
+            "focus_ratio": 0.2762,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.74,
+            "left_right_balance": 0.2416,
+            "edge_attention": 0.038817,
+            "center_attention": 0.167639
+          },
+          "3s": {
+            "mean": 0.070823,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9016,
+            "focus_ratio": 0.2142,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.8076,
+            "left_right_balance": 0.2799,
+            "edge_attention": 0.046685,
+            "center_attention": 0.107574
+          },
+          "7s": {
+            "mean": 0.125112,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9274,
+            "focus_ratio": 0.2766,
+            "hotspot_count": 4,
+            "top_half_ratio": 0.6448,
+            "left_right_balance": 0.4672,
+            "edge_attention": 0.062121,
+            "center_attention": 0.216771
+          }
+        }
+      },
+      {
+        "section_idx": 3,
+        "appeal_score": 0.6987,
+        "clarity_score": 0.7191,
+        "attention_retention": 1.519,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.9258,
+        "windows": {
+          "1s": {
+            "mean": 0.112941,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9065,
+            "focus_ratio": 0.21,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.9058,
+            "left_right_balance": 0.1952,
+            "edge_attention": 0.047231,
+            "center_attention": 0.150562
+          },
+          "3s": {
+            "mean": 0.137151,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9269,
+            "focus_ratio": 0.274,
+            "hotspot_count": 5,
+            "top_half_ratio": 0.8539,
+            "left_right_balance": 0.2661,
+            "edge_attention": 0.066586,
+            "center_attention": 0.196923
+          },
+          "7s": {
+            "mean": 0.171578,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9441,
+            "focus_ratio": 0.3586,
+            "hotspot_count": 6,
+            "top_half_ratio": 0.7159,
+            "left_right_balance": 0.3223,
+            "edge_attention": 0.079769,
+            "center_attention": 0.277365
+          }
+        }
+      },
+      {
+        "section_idx": 4,
+        "appeal_score": 0.7196,
+        "clarity_score": 0.8791,
+        "attention_retention": 1.283,
+        "engagement_trend": "stable",
+        "visual_complexity": 0.8566,
+        "windows": {
+          "1s": {
+            "mean": 0.092562,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8483,
+            "focus_ratio": 0.1023,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.8492,
+            "left_right_balance": 0.4135,
+            "edge_attention": 0.000233,
+            "center_attention": 0.346804
+          },
+          "3s": {
+            "mean": 0.104904,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8568,
+            "focus_ratio": 0.1226,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.8111,
+            "left_right_balance": 0.5564,
+            "edge_attention": 4.5e-05,
+            "center_attention": 0.394806
+          },
+          "7s": {
+            "mean": 0.11874,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8648,
+            "focus_ratio": 0.1377,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.7118,
+            "left_right_balance": 0.5706,
+            "edge_attention": 9.1e-05,
+            "center_attention": 0.451286
+          }
+        }
+      },
+      {
+        "section_idx": 5,
+        "appeal_score": 0.7237,
+        "clarity_score": 0.865,
+        "attention_retention": 1.234,
+        "engagement_trend": "stable",
+        "visual_complexity": 0.8659,
+        "windows": {
+          "1s": {
+            "mean": 0.100793,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8562,
+            "focus_ratio": 0.1128,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.8509,
+            "left_right_balance": 0.3958,
+            "edge_attention": 0.000252,
+            "center_attention": 0.3723
+          },
+          "3s": {
+            "mean": 0.119135,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8672,
+            "focus_ratio": 0.1386,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.7937,
+            "left_right_balance": 0.5415,
+            "edge_attention": 3.8e-05,
+            "center_attention": 0.436361
+          },
+          "7s": {
+            "mean": 0.124351,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8742,
+            "focus_ratio": 0.1535,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.6928,
+            "left_right_balance": 0.5536,
+            "edge_attention": 9.7e-05,
+            "center_attention": 0.457906
+          }
+        }
+      },
+      {
+        "section_idx": 6,
+        "appeal_score": 0.6849,
+        "clarity_score": 0.8319,
+        "attention_retention": 1.635,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.8868,
+        "windows": {
+          "1s": {
+            "mean": 0.077211,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8739,
+            "focus_ratio": 0.1451,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.9074,
+            "left_right_balance": 0.4306,
+            "edge_attention": 0.025352,
+            "center_attention": 0.116971
+          },
+          "3s": {
+            "mean": 0.087763,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8799,
+            "focus_ratio": 0.1515,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.8716,
+            "left_right_balance": 0.5601,
+            "edge_attention": 0.03676,
+            "center_attention": 0.117943
+          },
+          "7s": {
+            "mean": 0.126252,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9065,
+            "focus_ratio": 0.2077,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.6444,
+            "left_right_balance": 0.6599,
+            "edge_attention": 0.030508,
+            "center_attention": 0.244972
+          }
+        }
+      },
+      {
+        "section_idx": 7,
+        "appeal_score": 0.6746,
+        "clarity_score": 0.8197,
+        "attention_retention": 1.878,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.8873,
+        "windows": {
+          "1s": {
+            "mean": 0.054491,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8712,
+            "focus_ratio": 0.1567,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.828,
+            "left_right_balance": 0.0941,
+            "edge_attention": 0.029728,
+            "center_attention": 0.054721
+          },
+          "3s": {
+            "mean": 0.07648,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8882,
+            "focus_ratio": 0.1791,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.7883,
+            "left_right_balance": 0.1815,
+            "edge_attention": 0.031698,
+            "center_attention": 0.096629
+          },
+          "7s": {
+            "mean": 0.102332,
+            "peak": 1.000112,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.9026,
+            "focus_ratio": 0.2052,
+            "hotspot_count": 3,
+            "top_half_ratio": 0.6898,
+            "left_right_balance": 0.2546,
+            "edge_attention": 0.034717,
+            "center_attention": 0.14141
+          }
+        }
+      },
+      {
+        "section_idx": 8,
+        "appeal_score": 0.6612,
+        "clarity_score": 0.7994,
+        "attention_retention": 2.181,
+        "engagement_trend": "growing",
+        "visual_complexity": 0.8981,
+        "windows": {
+          "1s": {
+            "mean": 0.063223,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8806,
+            "focus_ratio": 0.1632,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.9158,
+            "left_right_balance": 0.082,
+            "edge_attention": 0.044467,
+            "center_attention": 0.061342
+          },
+          "3s": {
+            "mean": 0.11395,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8998,
+            "focus_ratio": 0.1984,
+            "hotspot_count": 2,
+            "top_half_ratio": 0.8185,
+            "left_right_balance": 0.123,
+            "edge_attention": 0.0523,
+            "center_attention": 0.15663
+          },
+          "7s": {
+            "mean": 0.137879,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.914,
+            "focus_ratio": 0.2401,
+            "hotspot_count": 3,
+            "top_half_ratio": 0.6647,
+            "left_right_balance": 0.2257,
+            "edge_attention": 0.04103,
+            "center_attention": 0.25173
+          }
+        }
+      },
+      {
+        "section_idx": 9,
+        "appeal_score": 0.5019,
+        "clarity_score": 0.8947,
+        "attention_retention": 0.183,
+        "engagement_trend": "declining",
+        "visual_complexity": 0.791,
+        "windows": {
+          "1s": {
+            "mean": 0.079139,
+            "peak": 1.000358,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.8899,
+            "focus_ratio": 0.2318,
+            "hotspot_count": 23,
+            "top_half_ratio": 0.6272,
+            "left_right_balance": 0.1875,
+            "edge_attention": 0.016838,
+            "center_attention": 0.192094
+          },
+          "3s": {
+            "mean": 0.015848,
+            "peak": 1.00016,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.7431,
+            "focus_ratio": 0.039,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.5843,
+            "left_right_balance": 0.0323,
+            "edge_attention": 0.005606,
+            "center_attention": 0.010454
+          },
+          "7s": {
+            "mean": 0.014443,
+            "peak": 1.000111,
+            "cta_mean": 0.0,
+            "gaze_hits_cta": false,
+            "entropy": 0.7399,
+            "focus_ratio": 0.0452,
+            "hotspot_count": 1,
+            "top_half_ratio": 0.5926,
+            "left_right_balance": 0.0777,
+            "edge_attention": 0.00691,
+            "center_attention": 0.007504
+          }
+        }
+      }
+    ]
+  },
+  "brain": {
+    "timeseries": {
+      "attention": [
+        0.6241461038589478,
+        0.3357405960559845,
+        -0.09060639142990112,
+        -0.4510451853275299,
+        -0.6078689098358154,
+        -0.5499425530433655,
+        -0.3688882887363434,
+        -0.18028685450553894,
+        -0.04098483547568321,
+        0.07911530137062073,
+        0.23899807035923004,
+        0.43438443541526794,
+        0.5772392749786377
+      ],
+      "engagement": [
+        1.2958043813705444,
+        1.1419563293457031,
+        0.8790050745010376,
+        0.5789017677307129,
+        0.3111814856529236,
+        0.11429888010025024,
+        -0.01869705505669117,
+        -0.13522304594516754,
+        -0.2981807291507721,
+        -0.5452914237976074,
+        -0.8545721173286438,
+        -1.1460328102111816,
+        -1.3231500387191772
+      ],
+      "reward": [
+        1.4165658950805664,
+        1.2352157831192017,
+        0.9267372488975525,
+        0.5803292989730835,
+        0.2794193625450134,
+        0.0605049729347229,
+        -0.0959201231598854,
+        -0.23853176832199097,
+        -0.40959954261779785,
+        -0.6234537959098816,
+        -0.8604440093040466,
+        -1.072060465812683,
+        -1.1987649202346802
+      ],
+      "decision": [
+        0.7103119492530823,
+        0.44102391600608826,
+        0.0327722392976284,
+        -0.3202652335166931,
+        -0.47379833459854126,
+        -0.4219784140586853,
+        -0.27886444330215454,
+        -0.16279387474060059,
+        -0.09786757081747055,
+        -0.02894500270485878,
+        0.08455874770879745,
+        0.21505767107009888,
+        0.30079102516174316
+      ],
+      "timestamps": [
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0,
+        16.0,
+        17.0
+      ]
+    },
+    "section_means": {
+      "1": {
+        "attention": -0.0379,
+        "engagement": 0.8414,
+        "reward": 0.8877,
+        "decision": 0.078
+      },
+      "2": {
+        "attention": 0.0237,
+        "engagement": -0.5259,
+        "reward": -0.5548,
+        "decision": -0.0488
+      }
+    },
+    "section_assignments": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "weak_moments": [
+      {
+        "pattern": "engagement_low_attention_normal",
+        "start_s": 16.0,
+        "end_s": 17.0,
+        "section_idx": 2,
+        "composites": {
+          "attention": 0.5058,
+          "engagement": -1.2346,
+          "reward": -1.1354,
+          "decision": 0.2579
+        }
+      }
+    ]
+  },
+  "scroll": {
+    "sections": [
+      {
+        "section_idx": 0,
+        "dwell_sec": 1.06,
+        "mean_speed_px_per_sec": 94.8,
+        "min_speed_px_per_sec": 90.1,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.0,
+        "exit_time_sec": 0.84,
+        "signals": []
+      },
+      {
+        "section_idx": 1,
+        "dwell_sec": 9.2,
+        "mean_speed_px_per_sec": 95.9,
+        "min_speed_px_per_sec": 87.0,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.0,
+        "exit_time_sec": 9.0,
+        "signals": []
+      },
+      {
+        "section_idx": 2,
+        "dwell_sec": 12.93,
+        "mean_speed_px_per_sec": 96.1,
+        "min_speed_px_per_sec": 87.0,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.0,
+        "exit_time_sec": 12.94,
+        "signals": []
+      },
+      {
+        "section_idx": 3,
+        "dwell_sec": 7.15,
+        "mean_speed_px_per_sec": 95.4,
+        "min_speed_px_per_sec": 87.0,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.0,
+        "exit_time_sec": 6.95,
+        "signals": []
+      },
+      {
+        "section_idx": 4,
+        "dwell_sec": 12.31,
+        "mean_speed_px_per_sec": 96.1,
+        "min_speed_px_per_sec": 87.0,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.84,
+        "exit_time_sec": 12.72,
+        "signals": []
+      },
+      {
+        "section_idx": 5,
+        "dwell_sec": 12.31,
+        "mean_speed_px_per_sec": 96.1,
+        "min_speed_px_per_sec": 87.0,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 0.84,
+        "exit_time_sec": 12.72,
+        "signals": []
+      },
+      {
+        "section_idx": 6,
+        "dwell_sec": 8.5,
+        "mean_speed_px_per_sec": 96.7,
+        "min_speed_px_per_sec": 91.7,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 4.64,
+        "exit_time_sec": 12.94,
+        "signals": []
+      },
+      {
+        "section_idx": 7,
+        "dwell_sec": 6.2,
+        "mean_speed_px_per_sec": 96.9,
+        "min_speed_px_per_sec": 92.2,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 6.95,
+        "exit_time_sec": 12.94,
+        "signals": []
+      },
+      {
+        "section_idx": 8,
+        "dwell_sec": 6.2,
+        "mean_speed_px_per_sec": 96.9,
+        "min_speed_px_per_sec": 92.2,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 6.95,
+        "exit_time_sec": 12.94,
+        "signals": []
+      },
+      {
+        "section_idx": 9,
+        "dwell_sec": 1.05,
+        "mean_speed_px_per_sec": 95.4,
+        "min_speed_px_per_sec": 92.2,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0.0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 12.09,
+        "exit_time_sec": 12.94,
+        "signals": []
+      }
+    ]
+  },
+  "scores": {
+    "appeal_score": 4.8,
+    "flow_score": 34.6,
+    "human_score": 22.7,
+    "n_sections": 10,
+    "n_weak_sections": 9,
+    "worst_section": "Train with a plan built for your week.",
+    "best_section": "top",
+    "per_section": [
+      {
+        "section_idx": 0,
+        "section_name": "Section 0",
+        "gaze_score": 5.7,
+        "brain_score": 50.0,
+        "scroll_score": 50.0,
+        "overall_score": 34.5,
+        "is_weak": true
+      },
+      {
+        "section_idx": 1,
+        "section_name": "top",
+        "gaze_score": 3.8,
+        "brain_score": 61.9,
+        "scroll_score": 65.0,
+        "overall_score": 42.3,
+        "is_weak": false
+      },
+      {
+        "section_idx": 2,
+        "section_name": "Section 2",
+        "gaze_score": 3.0,
+        "brain_score": 42.6,
+        "scroll_score": 65.0,
+        "overall_score": 34.3,
+        "is_weak": true
+      },
+      {
+        "section_idx": 3,
+        "section_name": "Train with a plan built for your week.",
+        "gaze_score": 2.2,
+        "brain_score": 50.0,
+        "scroll_score": 50.0,
+        "overall_score": 33.3,
+        "is_weak": true
+      },
+      {
+        "section_idx": 4,
+        "section_name": "about",
+        "gaze_score": 4.3,
+        "brain_score": 50.0,
+        "scroll_score": 65.0,
+        "overall_score": 37.8,
+        "is_weak": true
+      },
+      {
+        "section_idx": 5,
+        "section_name": "ABOUT",
+        "gaze_score": 4.0,
+        "brain_score": 50.0,
+        "scroll_score": 65.0,
+        "overall_score": 37.6,
+        "is_weak": true
+      },
+      {
+        "section_idx": 6,
+        "section_name": "programs",
+        "gaze_score": 3.6,
+        "brain_score": 50.0,
+        "scroll_score": 65.0,
+        "overall_score": 37.5,
+        "is_weak": true
+      },
+      {
+        "section_idx": 7,
+        "section_name": "Section 7",
+        "gaze_score": 3.4,
+        "brain_score": 50.0,
+        "scroll_score": 50.0,
+        "overall_score": 33.7,
+        "is_weak": true
+      },
+      {
+        "section_idx": 8,
+        "section_name": "Section 8",
+        "gaze_score": 3.0,
+        "brain_score": 50.0,
+        "scroll_score": 50.0,
+        "overall_score": 33.6,
+        "is_weak": true
+      },
+      {
+        "section_idx": 9,
+        "section_name": "Section 9",
+        "gaze_score": 7.7,
+        "brain_score": 50.0,
+        "scroll_score": 50.0,
+        "overall_score": 35.2,
+        "is_weak": true
+      }
+    ]
+  }
+}

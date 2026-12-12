@@ -8,9 +8,10 @@ Two functions in one small CPU image:
   harness connects to ``<tunnel>/mcp`` over streamable HTTP. The container
   stops when the local side sets ``stop`` in a shared ephemeral Dict, or at
   ``max_seconds``.
-- ``capture_pages``: brain ``Snapshot`` captures (``brain.snapshot``, local
-  Chromium inside the container, never String) for the pages where the
-  shopper chose what to click. Returns the JSON + PNG bytes to copy back.
+- ``capture_pages``: brain ``Snapshot`` captures (``brain.snapshot``) for the
+  pages where the shopper chose what to click. Uses String stealth browser
+  when ``STRING_API_KEY`` is set, otherwise local Chromium. Returns the
+  JSON + PNG bytes to copy back.
 
 Used by ``bench.browser``; nothing here runs at import time except building
 the image definition.
@@ -66,11 +67,48 @@ def server_cmd(port: int = PORT) -> list[str]:
     ]
 
 
+def start_static_servers(site_files: dict[str, bytes], root: str = "/tmp/site") -> list:
+    """Write ``site_files`` ('<port>/<path>' -> bytes, from ``bench.static_site.load_site``)
+    and serve each port directory at the root of http://127.0.0.1:<port>/, reachable
+    only from inside this container (the shopper's browser runs here too)."""
+    import subprocess
+    import sys
+
+    base = Path(root)
+    ports = set()
+    for name, data in site_files.items():
+        p = base / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        ports.add(name.split("/", 1)[0])
+    return [
+        subprocess.Popen([sys.executable, "-c", _STATIC_SERVER, port, str(base / port)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for port in sorted(ports)
+    ]
+
+
+# A plain static server that, like the live site, accepts the page's analytics beacon (the mirrored HTML
+# carries Cloudflare's RUM script, which POSTs to /cdn-cgi/rum). Python's http.server answers POST with 501,
+# which put "Console: 2 errors" into every page read of the copies but not of the live page.
+_STATIC_SERVER = r"""
+import functools, http.server, sys
+class H(http.server.SimpleHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.close_connection = True; self.send_response(204); self.end_headers()
+    def log_message(self, *a): pass
+port, root = int(sys.argv[1]), sys.argv[2]
+http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(H, directory=root)).serve_forever()
+"""
+
+
 @app.function(cpu=2.0, memory=4096, timeout=4 * 3600)
-def serve(control: modal.Dict, max_seconds: int = 3 * 3600) -> str:
+def serve(control: modal.Dict, max_seconds: int = 3 * 3600, site_files: dict[str, bytes] | None = None) -> str:
     import socket
     import subprocess
 
+    statics = start_static_servers(site_files) if site_files else []
     proc = subprocess.Popen(server_cmd(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     t0 = time.time()
     while time.time() - t0 < 120:
@@ -89,6 +127,8 @@ def serve(control: modal.Dict, max_seconds: int = 3 * 3600) -> str:
             if control.get("stop", False) or proc.poll() is not None:
                 break
             time.sleep(2)
+    for s in statics:
+        s.terminate()
     proc.terminate()
     try:
         proc.wait(timeout=10)
@@ -106,8 +146,6 @@ def capture_pages(jobs: list[tuple[str, str]]) -> dict[str, bytes]:
     import sys
 
     sys.path.insert(0, "/root/repo")
-    os.environ.pop("STRING_API_KEY", None)
-    os.environ.pop("BRAIN_USE_STRING", None)
     from brain.snapshot import capture_snapshot, save_snapshot
 
     out = Path("/tmp/snaps")
@@ -117,7 +155,7 @@ def capture_pages(jobs: list[tuple[str, str]]) -> dict[str, bytes]:
     async def go() -> None:
         for url, sid in jobs:
             try:
-                snap = await capture_snapshot(url, str(out), sid, use_string=False)
+                snap = await capture_snapshot(url, str(out), sid)
                 save_snapshot(snap, out / f"{sid}.json")
                 files[f"{sid}.json"] = (out / f"{sid}.json").read_bytes()
                 files[f"{sid}.png"] = (out / f"{sid}.png").read_bytes()
@@ -150,12 +188,15 @@ def remote_capture(jobs: list[tuple[str, str]], out_dir: Path) -> dict[str, str 
 
 
 @contextmanager
-def remote_browser(max_seconds: int = 3 * 3600, wait_seconds: int = 600) -> Iterator[tuple[str, object]]:
+def remote_browser(max_seconds: int = 3 * 3600, wait_seconds: int = 600,
+                   site_files: dict[str, bytes] | None = None) -> Iterator[tuple[str, object]]:
     """Start the app, the MCP server and its tunnel; yield (mcp_url, capture).
-    Everything shuts down on exit."""
+    ``site_files`` (optional, from ``bench.static_site.load_site``) are served
+    inside the same container at http://127.0.0.1:<port>/ for the shopper's
+    browser. Everything shuts down on exit."""
     with modal.enable_output(), app.run():
         with modal.Dict.ephemeral() as control:
-            call = serve.spawn(control, max_seconds)
+            call = serve.spawn(control, max_seconds, site_files)
             t0 = time.time()
             while "url" not in control:
                 if "error" in control:

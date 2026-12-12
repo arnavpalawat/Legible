@@ -9,13 +9,17 @@ new file (whop_checkout_v2.json) instead so old results stay comparable.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from bench.schema import Task
 
 TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 DEFAULT_FILE = TASKS_DIR / "whop_checkout.json"
-MCP_BASE = "https://legibleperi.netlify.app/mcp/"
+DEFAULT_MCP_BASE = "https://legibleperi.netlify.app/mcp/"
+# WHOPBENCH_MCP_BASE points the MCP channel at another deployment, e.g. a local
+# `npm run dev -w mcp` server (http://localhost:8787/mcp/) to measure a fix before it ships.
+MCP_BASE = DEFAULT_MCP_BASE
 
 
 def load_file(path: Path = DEFAULT_FILE) -> dict:
@@ -43,4 +47,5 @@ def load_tasks(
 
 def mcp_url(task: Task) -> str:
     """The store MCP endpoint for a task (whop company route, see Task.mcp_slug)."""
-    return MCP_BASE + (task.mcp_slug or task.store)
+    base = os.environ.get("WHOPBENCH_MCP_BASE") or MCP_BASE
+    return base.rstrip("/") + "/" + (task.mcp_slug or task.store)

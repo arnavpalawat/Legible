@@ -1,8 +1,9 @@
-"""Unified scan result — pure data, no interpretation.
+"""Unified scan result — measurements plus fix hints.
 
 Collects every measurement from every pipeline layer into a single
-JSON-serializable dict.  No diagnoses, no fix hints, no recommendations,
-no narratives.  Just numbers, coordinates, and classifications.
+JSON-serializable dict.  No diagnoses or narratives — just numbers,
+coordinates, classifications, and per-section fix hints (which flow
+into the suggestion layer as the `fix` field on human findings).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from human.analysis.saliency import SectionSaliency
 from human.capture.models import CaptureResult
 from human.config import (
     CompositeTimeseries,
+    DataQualityInfo,
     PageBehaviorCompilation,
     ScrollBehavior,
     WeakMoment,
@@ -28,19 +30,7 @@ from human.config import (
 logger = logging.getLogger(__name__)
 
 
-class _NumpyEncoder(json.JSONEncoder):
-    """JSON encoder that handles numpy and pathlib types."""
-
-    def default(self, obj: Any) -> Any:
-        if isinstance(obj, (np.integer,)):
-            return int(obj)
-        if isinstance(obj, (np.floating,)):
-            return float(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        if isinstance(obj, Path):
-            return str(obj)
-        return super().default(obj)
+from human.output.json_utils import NumpyEncoder as _NumpyEncoder
 
 
 def build_scan_result(
@@ -52,6 +42,9 @@ def build_scan_result(
     *,
     gpu_available: bool = False,
     tribe_real: bool = False,
+    store: Any = None,
+    quality_info: DataQualityInfo | None = None,
+    landscape: dict | None = None,
 ) -> dict:
     """Build the unified scan result dict.
 
@@ -67,20 +60,26 @@ def build_scan_result(
     scroll_behaviors:
         Layer 4 output (per-section scroll metrics).
     compilation:
-        Layer 5 output (scores only — diagnoses/hints are excluded here).
+        Layer 5 output (scores and fix hints; diagnoses are excluded).
     gpu_available:
         Whether CUDA was available.
     tribe_real:
         Whether TRIBE ran on real GPU or synthetic fallback.
+    store:
+        Optional WhopStore instance to include in results.
     """
-    return {
-        "meta": _build_meta(capture.url, gpu_available, tribe_real),
+    result = {
+        "meta": _build_meta(capture.url, gpu_available, tribe_real, quality_info),
+        "store": _build_store(store),
         "capture": _build_capture(capture),
         "gaze": _build_gaze(saliency_results),
         "brain": _build_brain(tribe_data),
         "scroll": _build_scroll(scroll_behaviors),
         "scores": _build_scores(compilation),
     }
+    if landscape is not None:
+        result["competitive_landscape"] = landscape
+    return result
 
 
 def write_scan_result(result: dict, output_path: Path) -> Path:
@@ -98,13 +97,50 @@ def write_scan_result(result: dict, output_path: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def _build_meta(url: str, gpu_available: bool, tribe_real: bool) -> dict:
+def _build_store(store: Any) -> dict | None:
+    """Serialize a WhopStore to a plain dict, or None."""
+    if store is None:
+        return None
     return {
+        "company_id": store.company_id,
+        "name": store.name,
+        "route": store.route,
+        "description": store.description,
+        "target_audience": store.target_audience,
+        "products": [{
+            "product_id": p.product_id,
+            "title": p.title,
+            "member_count": p.member_count,
+            "avg_rating": p.avg_rating,
+            "review_count": p.review_count,
+            "plans": [{
+                "plan_id": pl.plan_id,
+                "price": pl.price,
+                "billing_type": pl.billing_type,
+                "trial_days": pl.trial_days,
+                "purchase_url": pl.purchase_url,
+            } for pl in p.plans],
+        } for p in store.products],
+        "sample_reviews": store.reviews[:10],
+    }
+
+
+def _build_meta(
+    url: str,
+    gpu_available: bool,
+    tribe_real: bool,
+    quality_info: DataQualityInfo | None = None,
+) -> dict:
+    meta = {
         "url": url,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "gpu_available": gpu_available,
         "tribe_real": tribe_real,
     }
+    if quality_info is not None:
+        from human.analysis.data_quality import build_quality_meta
+        meta.update(build_quality_meta(quality_info))
+    return meta
 
 
 def _build_capture(capture: CaptureResult) -> dict:
@@ -113,13 +149,13 @@ def _build_capture(capture: CaptureResult) -> dict:
         sections.append({
             "idx": s.index,
             "name": s.name,
-            "tag": s.tag,
+            "tag": getattr(s, "tag", "section"),
             "bbox": {"x": s.bbox.x, "y": s.bbox.y, "w": s.bbox.width, "h": s.bbox.height},
         })
 
     elements = []
     for el in capture.elements:
-        elements.append({
+        el_dict = {
             "tag": el.tag,
             "text": el.text,
             "href": el.href,
@@ -128,7 +164,19 @@ def _build_capture(capture: CaptureResult) -> dict:
             "source": el.source,
             "importance_prob": round(el.importance_prob, 4),
             "conversion_score": el.conversion_score,
-        })
+        }
+        # Whop metadata (only include when populated)
+        if el.whop_product_id:
+            el_dict["whop_product_id"] = el.whop_product_id
+        if el.whop_plan_id:
+            el_dict["whop_plan_id"] = el.whop_plan_id
+        if el.whop_price:
+            el_dict["whop_price"] = el.whop_price
+        if el.whop_trial_days is not None:
+            el_dict["whop_trial_days"] = el.whop_trial_days
+        if el.whop_member_count is not None:
+            el_dict["whop_member_count"] = el.whop_member_count
+        elements.append(el_dict)
 
     scroll_log = [
         {"timestamp_ms": e.timestamp_ms, "scroll_y": e.scroll_y}
@@ -136,7 +184,7 @@ def _build_capture(capture: CaptureResult) -> dict:
     ]
 
     d1_analyses = []
-    for d1 in (capture.d1_section_analyses or []):
+    for d1 in (getattr(capture, "d1_section_analyses", None) or getattr(capture, "d1_analyses", None) or []):
         d1_analyses.append(asdict(d1))
 
     return {
@@ -254,7 +302,7 @@ def _build_scroll(scroll_behaviors: list[ScrollBehavior]) -> dict:
 def _build_scores(compilation: PageBehaviorCompilation) -> dict:
     per_section = []
     for p in compilation.section_profiles:
-        per_section.append({
+        d = {
             "section_idx": p.section_idx,
             "section_name": p.section_name,
             "gaze_score": p.scores.gaze_score,
@@ -262,7 +310,10 @@ def _build_scores(compilation: PageBehaviorCompilation) -> dict:
             "scroll_score": p.scores.scroll_score,
             "overall_score": p.scores.overall_score,
             "is_weak": p.scores.is_weak,
-        })
+        }
+        if p.fix_hints:
+            d["fix_hints"] = p.fix_hints
+        per_section.append(d)
 
     return {
         "appeal_score": compilation.appeal_score,
