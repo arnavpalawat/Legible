@@ -31,10 +31,6 @@
   /* A step: one sentence on the left, the network on the right. */
   .step { min-height: 100vh; margin-right: 50%; padding-bottom: clamp(48px, 8vh, 96px); display: grid; align-content: center; gap: 24px; }
   .step h2 { font-size: clamp(26px, 3vw, 44px); line-height: 1.12; letter-spacing: -.02em; max-width: 20ch; }
-  .fixlist { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: fix; display: grid; gap: 28px; max-width: 46ch; }
-  .fixlist li { counter-increment: fix; display: grid; grid-template-columns: 32px 1fr; }
-  .fixlist li::before { content: counter(fix, decimal-leading-zero); font: 12px/24px var(--mono); color: var(--accent); }
-  .fixlist p { margin-top: 4px; color: var(--text2); }
 
   /* Reading progress, and the gaze dot that trails the cursor. */
   .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent);
@@ -60,7 +56,6 @@
   .hero { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; }
   .mark { margin-top: auto; max-width: none; font-size: clamp(88px, 17vw, 260px); line-height: .8; letter-spacing: -.055em; }
   .mark span { color: var(--accent); }
-  .lede { max-width: 56ch; margin-top: 32px; font-size: clamp(17px, 1.5vw, 22px); line-height: 1.45; }
   .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px; }
   .cue i { position: relative; width: 1px; height: 40px; background: var(--line); overflow: hidden; }
   .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
@@ -80,11 +75,14 @@
   .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
   .ready h2 { max-width: 14ch; }
   .endpoint { width: 100%; max-width: 760px; }
-  .ready .lede { color: var(--text2); }
-  #live { min-height: 20px; margin-bottom: 32px; }
+  #live { min-height: 20px; }
+  #live.ok::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: #4ade80; vertical-align: 2px; }
+  .acts { display: flex; gap: 24px; justify-content: center; min-height: 24px; margin: 8px 0 32px; font-size: 14px; line-height: 24px; }
+  .acts[hidden] + .btn { margin-top: 64px; }  /* keeps the button where it sits once the links appear */
+  .acts button, .acts a { padding: 0; border: 0; background: none; color: var(--text2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .acts button:hover, .acts a:hover { color: var(--text); }
   [hidden] { display: none !important; }  /* sections set their own display, which would otherwise win over hidden */
-  .nodata #fixes, .nodata #ready, .scanresult #fixes { display: none; }
-  .scanmode #top, .scanmode #story, .scanmode #fixes, .scanmode #ready, .scanmode footer { display: none; }
+  .nodata #ready, .scanmode #top, .scanmode #story, .scanmode #ready, .scanmode footer { display: none; }
   footer a, #scan a { color: var(--text2); } footer p + p { margin-top: 8px; }
   /* The store's address: the part after /mcp/ is a text field, so a visitor can put their own store in. */
   .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin: 48px 0 16px; padding: 12px 12px 12px 24px; border: 1px solid var(--line); border-radius: 12px;
@@ -139,20 +137,14 @@
 
 <div id="story"></div>
 
-<section class="step reveal" id="fixes">
-  <p class="label fade">What to change</p>
-  <h2>The fixes, in order</h2>
-  <ol class="fixlist" id="fixlist"></ol>
-</section>
-
 <section class="ready reveal" id="ready">
   <h2>Make your store agent-ready</h2>
-  <p class="lede fade">Give AI shoppers your store's own MCP server. They come back with a checkout link. Agents never pay.</p>
   <form class="endpoint fade" id="try">
     <label for="store" id="pre"></label><input id="store" name="store" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="live">
     <button id="scanbtn" hidden>Scan this store</button>
   </form>
   <p class="small fade" id="live" aria-live="polite"></p>
+  <p class="acts" id="acts" hidden><button type="button" id="copy">Copy address</button><a id="guide" target="_blank" rel="noopener">How to connect an AI agent</a></p>
   <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
 </section>
 
@@ -188,7 +180,7 @@
     if (sum?.runs) brain.story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
                                       note: runs.length ? 'Each moving light is one of those runs, making one hop per turn. The ones that stop short failed.' : '',
                                       text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
-    return { ...brain, slug: R.store.slug, name, runs, fixes: R.fixes || [], stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+    return { ...brain, slug: R.store.slug, name, runs, stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
   }
   // What a visitor may type in the box: yourstore.whop.site, whop.com/yourstore, or the bare whop.com route.
   function storeOf(raw) {
@@ -215,14 +207,14 @@
       if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
         const brain = brainStory(res.host, res.tribe);
         if (!brain.series) brain.story = [{ kind: `${res.host} · no result`, text: 'The brain model did not run for this scan, so there is nothing to show.' }];
-        D = { ...D, ...brain, slug: null, name: res.host, fixes: [], runs: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
+        D = { ...D, ...brain, slug: null, name: res.host, runs: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
         document.body.classList.add('scanresult');
       } else document.body.classList.add('scanmode');
     }
   } catch (err) {
     console.error(err);
     document.body.classList.add('nodata');
-    D = { series: null, stimulus: '', fixes: [], stores: [], runs: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
+    D = { series: null, stimulus: '', stores: [], runs: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
   }
   const $ = id => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
@@ -236,14 +228,12 @@
     $('story').append(node);
     return { node, ...step };
   });
-  D.fixes.slice(0, 3).forEach((f, i) => $('fixlist').append(el('li', { className: 'fade', style: `--d: ${i + 2}` }, el('div', {}, el('h3', {}, f.title), f.fix ? el('p', {}, f.fix) : ''))));
-  if (!D.fixes.length) $('fixlist').append(el('li', {}, el('h3', {}, 'No fixes found for this page')));
   $('foot').append(
     el('p', {}, (D.series ? 'Brain-region activity is predicted by TRIBE v2 (CC BY-NC) for an average viewer; it is not a measurement of real visitors or an emotion.' +
                             (D.stimulus ? ` Its input was thin: ${D.stimulus}.` : '')
                           : 'No brain-model result is shown for this store: the model did not run on real data for its scan, so the brain stays uncoloured.') +
       ' The brain is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.' +
-      (job ? ' This scan covers the people side only: AI shoppers were not run on this store and no fixes are listed.'
+      (job ? ' This scan covers the people side only: AI shoppers were not run on this store.'
            : ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.')),
     D.stores.length > 1 ? el('p', {}, 'Stores: ', ...D.stores.flatMap((st, i) => [i ? ' · ' : '', st.slug === D.slug ? st.name : el('a', { href: '?store=' + encodeURIComponent(st.slug) }, st.name)])) : '');
 
@@ -252,22 +242,39 @@
   // The box holds this store's MCP address with the store part editable. Changing it asks that store's endpoint on the
   // backend (it only answers where the page is served by the backend, same origin). With a scan service deployed, the
   // button starts a real scan of the typed store and this page reopens as that scan.
-  const say = text => { $('live').textContent = text; };
+  const say = (text, ok = false) => { $('live').textContent = text; $('live').classList.toggle('ok', ok); if (!ok) $('acts').hidden = true; };
   const mcpBase = D.mcp_url ? D.mcp_url.replace(/[^/]*$/, '') : '';
-  const askBackend = key => fetch(new URL(mcpBase).pathname + key, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_products', arguments: {} } }) })
-    .then(r => r.json()).then(j => { const got = JSON.parse(j.result.content[0].text); say(`Answering now: ${got.store}, ${got.total_matches} products listed`); })
-    .catch(() => say(''));
+  let asked = 0;
+  // Any public Whop store has an endpoint on the backend the moment it is named, so "your store" works as soon as it is typed.
+  async function askBackend(raw) {
+    const st = storeOf(raw), mine = ++asked;
+    if (!st) return say(raw.trim() ? 'Type a Whop store: yourstore.whop.site or whop.com/yourstore' : '');
+    say('Checking ' + st.key);
+    const j = await fetch(new URL(mcpBase).pathname + st.key, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_products', arguments: {} } }) }).then(r => r.json()).catch(() => null);
+    if (mine !== asked) return;  // the visitor has typed something else since
+    let got = null;
+    try { if (!j.result.isError) got = JSON.parse(j.result.content[0].text); } catch { /* not an answer */ }
+    if (!got) return say(j ? 'No public Whop store was found at that address.' : '');
+    const names = (got.products || []).slice(0, 3).map(x => x.title).filter(Boolean).join(', ');
+    say(`Live now: ${got.store} · ${got.total_matches} product${got.total_matches === 1 ? '' : 's'}${names ? ` (${names}${got.total_matches > 3 ? ', …' : ''})` : ''}`, true);
+    if ($('store').value !== st.key) $('store').value = st.key;  // a pasted link becomes the store's own part, so the address shown is the real one
+    $('guide').href = new URL(mcpBase).pathname + st.key + '/agents.md';
+    $('copy').textContent = 'Copy address'; $('copy').dataset.url = mcpBase + st.key;
+    $('acts').hidden = false;
+  }
   if (D.mcp_url) {
     $('pre').textContent = mcpBase;
     $('store').value = D.mcp_url.slice(mcpBase.length);
     $('scanbtn').hidden = !TRY?.api;
-    $('store').addEventListener('change', () => { const st = storeOf($('store').value); st ? askBackend(st.key) : say('Type a Whop store: yourstore.whop.site or whop.com/yourstore'); });
+    let typing = 0;
+    $('store').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => askBackend($('store').value), 600); });
+    $('copy').addEventListener('click', () => navigator.clipboard?.writeText($('copy').dataset.url).then(() => { $('copy').textContent = 'Copied'; }, () => {}));
     $('try').addEventListener('submit', async e => {
       e.preventDefault();
       const st = storeOf($('store').value);
       if (!st) return say('Type a Whop store: yourstore.whop.site or whop.com/yourstore');
-      if (!TRY?.api) return askBackend(st.key);
+      if (!TRY?.api) return void (clearTimeout(typing), askBackend($('store').value));
       const known = D.stores.find(x => x.host === st.key && x.brain);  // its stored report already has the brain model's result: open that, no new scan
       if (known) return void (location.search = '?store=' + encodeURIComponent(known.slug));
       say('Starting the scan');
@@ -467,7 +474,7 @@
                          ...(lit.length ? { hold: 1, when: step.when, ...Object.fromEntries(REG.map((_, i) => ['e' + i, i === lit[0][0] ? 1 : .3])) }
                                         : { e0: 0, e1: 0, e2: 0, e3: 0 }) }];  // a brain step holds the scan at its moment; the sheets are not a brain
   });
-  POSES.push([$('fixes'), { x: .72, k: .85, morph: 0, dim: .7, turn: .3 }], [$('ready'), { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }]);
+  POSES.push([$('ready'), { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }]);
   const warmth = v => Math.sign(v) * Math.min(1, Math.abs(v) / peak) ** .7;
   // The scroll sets the scene: the name leaves, the brain moves to the middle and comes apart, the scan plays,
   // and then each step takes the network to its own pose.
