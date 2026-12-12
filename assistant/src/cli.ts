@@ -2,7 +2,7 @@
 //   node src/cli.ts --replay <cassette.json>   Bilt data from a recording (write tools mocked)
 //   node src/cli.ts                            live Bilt Member MCP (run `node ../mcp/src/bilt-auth.ts login` first)
 // Needs Claude credentials: `ant auth login`, or ANTHROPIC_API_KEY.
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { readFileSync, existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import Anthropic from "@anthropic-ai/sdk";
@@ -17,7 +17,13 @@ import { biltCheckout, mockCheckout, type Item } from "./checkout.ts";
 const envFile = new URL("../../.env.local", import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const rl = createInterface({ input: process.stdin, output: process.stdout });
+// Lines are queued, so input typed (or piped) before a prompt appears is kept for that prompt.
+const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+const ask = async (prompt: string): Promise<string | null> => {
+  process.stdout.write(prompt);
+  const next = await lines.next();
+  return next.done ? null : next.value; // null: input closed (Ctrl+D or end of pipe)
+};
 const replayIdx = process.argv.indexOf("--replay");
 
 const bilt = new Client({ name: "legible-bilt-assistant", version: "0.1.0" });
@@ -50,7 +56,7 @@ const assistant = await createAssistant({
   onText: (d) => process.stdout.write(d),
   confirm: async (a) => {
     console.log(`\n\n  ⚠ ${a.summary}\n  ${JSON.stringify(a.input)}`);
-    return (await rl.question("  Confirm? (y/N) ")).trim().toLowerCase() === "y";
+    return (await ask("  Confirm? (y/N) "))?.trim().toLowerCase() === "y"; // closed input counts as no
   },
   onCheckout: (s) => {
     if (s.mock) return console.log(`\n  → Mock checkout ${s.sessionId} (no Bilt page opened).`);
@@ -62,7 +68,7 @@ const assistant = await createAssistant({
 
 console.log(`Ready (${assistant.tools.length} tools). Ask me anything; Ctrl+C to quit.\n`);
 for (;;) {
-  const line = await rl.question("\nyou › ").catch(() => null); // null: input closed (Ctrl+D or end of pipe)
+  const line = await ask("\nyou › ");
   if (line === null) break;
   const input = line.trim();
   if (!input) continue;
