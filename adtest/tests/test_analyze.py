@@ -275,6 +275,7 @@ def test_deviations_label_every_verdict(tmp_path):
     assert res["P1_first_step"]["verdict"].startswith("NOT AS PRE-REGISTERED: ")
     assert all(r["verdict"].startswith("NOT AS") for r in res["S2d_other_windows"].values())
     assert res["claims"][0].startswith("NOT AS PRE-REGISTERED")
+    assert all(c.startswith("NOT AS PRE-REGISTERED") for c in res["claims"])
 
 
 def test_edited_site_file_is_a_deviation_even_with_the_manifest_intact(tmp_path):

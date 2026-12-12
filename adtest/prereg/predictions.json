@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-12T22:24:22Z",
+  "created_at": "2026-12-12T22:28:04Z",
   "honest_limits": [
     "Foveacast saliency is computed per section crop and normalised within the crop, so a section's mean is a prediction of how much of it draws the eye, not of its share of the page.",
     "Time on screen depends on scroll position: sections at the top are seen by everyone. That's why the models must beat the position-only baseline (S2b) to count for much.",
@@ -26,16 +26,16 @@
   },
   "inputs": {
     "code_sha256": {
-      "analyze.py": "134665fb8025e87c5135451bdc3d9e3290c91a4e420c90a3bad720453c46cbc4",
-      "collector.py": "d13713640f6d8e1587f1f0f51f91a0845915f9b995a8bf574d6e6c0fc7a2b8b2",
+      "analyze.py": "e58b524bbe594b626791c9c6848ab5b3187d78ad78ef8f2566b95613020155a5",
+      "collector.py": "9c883196ee52bc88246737a8c6014c9f772634fe3f68fc107d54f9d3257b3f49",
       "common.py": "856a48c4a6effad491ec13efbed2e3b3d04f37ec690ebe0de1bd9bd52e523b63",
       "predict.py": "67e0c866313c0d91d0586e7f7aa367189427500f6c8b50236f14989351e32adb",
       "report.py": "e6b4423f76bc8ab67d426de575a1c872f5c08f7e4732ed4e2280e23d93db54c6",
-      "site/tracker.js": "586218fbe44b319c2f5348d2c691b92eba70c9cd18d5f0ea6df9ab7c2afc02c1",
+      "site/tracker.js": "3794c62cb532bf64758fb2fa3048f1bdba2ea15829404dd90bbd02516f69f527",
       "stats.py": "a521bbd1fcf7742451d2dd103b0c490bb13a967e212a15beef2eedbeb2f6ce27"
     },
     "preregistration_md_path": "adtest/PREREGISTRATION.md",
-    "preregistration_md_sha256": "af1abb5ec2293c9aaaf163cfeb200b178976190b769c46305b505b5cd76a3e4a",
+    "preregistration_md_sha256": "e577f6f24a00d0d2dfa98cb3f30c00fb106af56e9812c3feaa422e02aa715f25",
     "scan_a": {
       "data_quality": {
         "brain": "real_model",
@@ -62,8 +62,8 @@
       "tribe_real": true,
       "url": "http://127.0.0.1:8765/?v=b"
     },
-    "site_build_id": "e36313cedc4e38fe",
-    "site_manifest_sha256": "e36313cedc4e38fef103a9b301e7745c71bd0290bc2c8d0446abdb9368cb5bc5",
+    "site_build_id": "cc3e4e8de3928230",
+    "site_manifest_sha256": "cc3e4e8de3928230b057d3389ecd4ee3006413a9940f2d6fb8d36fbb94f2eaa8",
     "spec_path": "adtest/spec.json",
     "spec_sha256": "a9bbc9b63cfbfa795c66cdc31d85f2dca4116e168c838e138b97717668d1c053"
   },

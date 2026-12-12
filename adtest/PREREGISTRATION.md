@@ -76,8 +76,12 @@ what the packs contain. The check's full result is stored in the build manifest
 ## 3. Predictions *(page-specific; numbers from `prereg/predictions.json`)*
 
 From the scans of the pages as served (`scans/a`, `scans/b`: `/?v=a` and `/?v=b` through the
-real collector, with the notice, Foveacast and real TRIBE on Modal, 1280x800, site build
-`e36313cedc4e38fe`):
+real collector, with the notice, Foveacast and real TRIBE on Modal, 1280x800). The scans are of
+site build `e36313cedc4e38fe`. The registered build (`predictions.json`) differs from it in
+only two ways, and neither changes a pixel:
+
+- `tracker.js`: a visit that starts off the landing page records nothing;
+- the store's server-render timestamps in the mirrored HTML.
 
 Predicted gaze per section (mean Foveacast saliency of the section's own crop), and whether
 gaze reaches the section's primary call to action:
@@ -176,8 +180,8 @@ pages.
 ## 5. Measures
 
 Logged per page view by `site/tracker.js` (the code is the definition), and only while the URL
-is the landing page. "Checkout" changes the URL in place; after that, nothing more is timed
-or traced.
+is the landing page. A visit that starts on another route records nothing. "Checkout"
+changes the URL in place; after that, nothing more is timed or traced.
 
 - **First step:** time and kind of the first click (or keyboard choice) on any target in §1,
   plus which kinds were used at all. The tracker sees that a choice happened; it never reads
@@ -193,8 +197,9 @@ or traced.
 - **Pointer and scroll trace:**
   - pointer position about 30 times a second while it moves, stopping after 1 s idle;
   - scroll position at most 10 times a second;
-  - each click with its section and the element's own label (for example
-    "Clip Set > button:Add to cart"), never a form value;
+  - each click with its section and the element's own label, never a form value. Inside a
+    pack card, the label is prefixed with the pack's name (for example
+    "Clip Set > button:Add to cart");
   - enter and leave times over each pack and call to action;
   - tab hidden and visible.
 - **Session recording:** rrweb 2.4.0, self-hosted, with every form field masked. Used for the
@@ -299,7 +304,9 @@ fixed in a new commit and reported as deviations, not folded in silently.
   - The session recording masks every form field.
 - **Opt-outs:** browsers sending GPC or Do Not Track get no cookie, and nothing is recorded.
 - **Caps:** a hard cap on stored records per day (replay batches included), caps on total
-  storage and on replay bytes per session and in all, and an off switch.
+  storage and on replay bytes per session and in all. The replay caps hold across server
+restarts.
+- **Off switch:** collection stops within about a second of `switch --off`.
 - **Retention:** records are deleted within 90 days of the study ending.
 - **Targeting:** the ad targets the US only.
 - Nobody can buy anything or be charged.

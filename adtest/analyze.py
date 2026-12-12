@@ -564,7 +564,8 @@ def claims(res: dict) -> list[str]:
     out.append("Nobody could buy (orders are unavailable), so none of this measures sales.")
     out.append("Never: 'mind reading', 'proven to convert', or 'we know what visitors think'.")
     if res.get("deviations"):
-        out.insert(0, "NOT AS PRE-REGISTERED: " + "; ".join(res["deviations"]))
+        out = ["NOT AS PRE-REGISTERED: " + c for c in out]
+        out.insert(0, "NOT AS PRE-REGISTERED (changed: " + "; ".join(res["deviations"]) + ")")
     if res["interim"]:
         out.insert(0, "INTERIM look: not the pre-registered analysis; no verdict stands until the final run.")
     return out

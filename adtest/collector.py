@@ -180,6 +180,11 @@ class MemoryStore:
     def replay_bytes(self) -> int:
         return getattr(self, "rr_bytes", 0)
 
+    def pv_replay(self, pv: str) -> tuple[int, int]:
+        """(highest stored seq or -1, stored bytes) for one page view."""
+        mine = [(k[1], len(v)) for k, v in getattr(self, "rr_blobs", {}).items() if k[0] == pv]
+        return max((s for s, _ in mine), default=-1), sum(n for _, n in mine)
+
 
 def _is_hex(s: object, n: int) -> bool:
     return isinstance(s, str) and len(s) == n and set(s) <= _HEX
@@ -583,6 +588,11 @@ class Collector:
             hdrs.append(("set-cookie", set_cookie))
         return Response(200, html.encode(), hdrs)
 
+    def _fits(self, rec: dict) -> bool:
+        """Whether rec still fits under the total storage cap (checked before writing it)."""
+        n = len(json.dumps(rec, sort_keys=True, separators=(",", ":"))) + 1
+        return self.store.bytes + n <= self.max_bytes
+
     def _day_ok(self, now: float) -> bool:
         """The per-UTC-day cap, counted from the store when the day (or the process) starts."""
         day = time.strftime("%Y-%m-%d", time.gmtime(now))
@@ -639,14 +649,14 @@ class Collector:
         with self.lock:
             if ev["pv"] in self.meta_seen or len(self.meta_seen) >= self.max_page_views:
                 return drop
-            if self.store.bytes >= self.max_bytes or not self._day_ok(now):
-                return drop
-            self.meta_seen.add(ev["pv"])
-            self.day_count = (self.day_count[0], self.day_count[1] + 1)
             rec = {k: v for k, v in ev.items() if k != "sig"}
             rec.update(classify_ua(headers.get("user-agent", "")))  # the user agent itself is not kept
             rec["returning"] = self.pv_returning.get(ev["pv"])
             rec["received"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+            if not self._fits(rec) or not self._day_ok(now):
+                return drop
+            self.meta_seen.add(ev["pv"])
+            self.day_count = (self.day_count[0], self.day_count[1] + 1)
             self.store.append(rec)
         return drop
 
@@ -674,19 +684,26 @@ class Collector:
         gz = data if h["enc"] == "gzip" else _gzip(data)
         with self.lock:
             prev = self.last_rr.get(h["pv"])
+            if prev is None:
+                # after a restart, the cap and the sequence continue from what is on disk
+                seq0, bytes0 = self.store.pv_replay(h["pv"])
+                if seq0 >= 0:
+                    prev = (seq0, now, bytes0)
             if prev is None and len(self.last_rr) >= self.max_page_views:
                 return drop
             if prev is not None and (h["seq"] <= prev[0] or prev[2] + len(gz) > MAX_RR_PER_PV):
                 return drop
-            if self.store.replay_bytes() + len(gz) > MAX_RR_BYTES or not self._day_ok(now):
+            rec = {"v": 1, "kind": "rr", "vid": h["vid"], "pv": h["pv"], "variant": h["variant"],
+                   "forced": h["forced"], "iat": h["iat"], "build": h["build"], "seq": h["seq"],
+                   "t_ms": h["t_ms"], "bytes": len(gz),
+                   "received": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))}
+            if (self.store.replay_bytes() + len(gz) > MAX_RR_BYTES or not self._fits(rec)
+                    or not self._day_ok(now)):
                 return drop
             self.last_rr[h["pv"]] = (h["seq"], now, (prev[2] if prev else 0) + len(gz))
             self.day_count = (self.day_count[0], self.day_count[1] + 1)
             self.store.put_replay(h["pv"], h["seq"], gz)
-            self.store.append({"v": 1, "kind": "rr", "vid": h["vid"], "pv": h["pv"], "variant": h["variant"],
-                               "forced": h["forced"], "iat": h["iat"], "build": h["build"], "seq": h["seq"],
-                               "t_ms": h["t_ms"], "bytes": len(gz),
-                               "received": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))})
+            self.store.append(rec)
         return drop
 
     def event(self, headers: dict[str, str], body: bytes, client_ip: str, trace: bool = False) -> Response:
@@ -718,14 +735,14 @@ class Collector:
                 return drop
             if prev is not None and (ev["seq"] <= prev[0] or now - prev[1] < gap):
                 return drop
-            if self.store.bytes >= self.max_bytes or not self._day_ok(now):
-                return drop
-            seqs[ev["pv"]] = (ev["seq"], now)
-            self.day_count = (self.day_count[0], self.day_count[1] + 1)
             rec = {k: v for k, v in ev.items() if k != "sig"}
             rec["received"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
             # None if unknown (after a restart); the analysis counts unknown as busy
             rec["ip_loads_10min"] = self.pv_ip_loads.get(ev["pv"])
+            if not self._fits(rec) or not self._day_ok(now):
+                return drop
+            seqs[ev["pv"]] = (ev["seq"], now)
+            self.day_count = (self.day_count[0], self.day_count[1] + 1)
             self.store.append(rec)
         return drop
 
@@ -853,6 +870,12 @@ if modal is not None:
         def replay_bytes(self) -> int:
             return self.rr_bytes
 
+        def pv_replay(self, pv: str) -> tuple[int, int]:
+            """(highest stored seq or -1, stored bytes) for one page view, from the Volume."""
+            files = list((self.rr_dir / pv).glob("*.json.gz"))
+            return (max((int(p.name.split(".")[0]) for p in files), default=-1),
+                    sum(p.stat().st_size for p in files))
+
         def _open(self) -> None:
             day = time.strftime("%Y%m%d", time.gmtime())
             if day != self.day:
@@ -901,7 +924,7 @@ if modal is not None:
 
         def collecting(self) -> bool:
             t, v = self._flag
-            if time.time() - t > 5:  # re-read the switch at most every 5 s
+            if time.time() - t > 1:  # re-read the switch at most every second
                 v = bool(state.get("collect", False))  # OFF unless switched on
                 self._flag = (time.time(), v)
             return v

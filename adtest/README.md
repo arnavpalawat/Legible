@@ -124,7 +124,8 @@ Three tabs:
   or IP address is stored."
 - **Pseudonymous; no directly identifying data.** What is recorded:
   - a random visitor id and page-view id;
-  - pointer, scroll, clicks (element labels, never form values) and hovers;
+  - pointer, scroll, clicks and hovers. Clicks carry the element's own label, prefixed with
+    the pack name inside a pack card; never a form value.
   - a session recording with every form field masked;
   - UTM parameters and the referrer's host;
   - device, OS and browser family, screen size rounded to 32 px, and load timing;
@@ -138,7 +139,8 @@ Three tabs:
 - **Opt-out respected:** Global Privacy Control and Do Not Track mean no cookie and nothing
   recorded.
 - **Caps and off switch:** a hard cap on records per UTC day, caps on replay bytes per
-  session and in all, and a total storage cap. `switch --off` stops collection at once.
+  session and in all (they hold across restarts), and a total storage cap. `switch --off`
+  stops collection within about a second.
 - **Consent:** we show a notice, not a consent banner. That's why the ad should target the
   US only; EU/UK visitors would need opt-in consent. (Not legal advice.)
 - **Nothing aimed at agents** and no hidden text: B's change is visible, factual text.

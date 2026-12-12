@@ -36,7 +36,10 @@
   var optedOut = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" ||
     window.doNotTrack === "1";
   var automated = navigator.webdriver === true;
-  var active = !!C.collect && !optedOut && !automated;
+  // Only the landing page is studied: a visit that starts on another route (e.g. /checkout)
+  // records nothing.
+  var onLandingAtLoad = location.pathname === (C.landing || "/");
+  var active = !!C.collect && !optedOut && !automated && onLandingAtLoad;
 
   // ---------------------------------------------------------------- notice
   function notice() {

@@ -502,3 +502,33 @@ def test_daily_record_cap(env):
     c = config_of(get(col))
     clock.t += 6
     assert post(col, event_for(c, col)).status == 204 and len(store.records()) == 3
+
+
+def test_replay_cap_and_sequence_survive_a_restart(env):
+    col, store, clock, flag = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    assert post(col, None, raw=replay_body(cfg, seq=5), path="/_t/r").status == 204
+    # a new container: same store and key, empty memory
+    col2 = Collector(BUILD_DIR, store, key=b"k" * 32, is_collecting=lambda: flag["on"], clock=clock)
+    assert store.pv_replay(cfg["pv"]) == (5, len(store.rr_blobs[(cfg["pv"], 5)]))
+    post(col2, None, raw=replay_body(cfg, seq=5), path="/_t/r")  # would overwrite: dropped
+    post(col2, None, raw=replay_body(cfg, seq=3), path="/_t/r")
+    assert sorted(store.rr_blobs) == [(cfg["pv"], 5)]
+    store.rr_blobs[(cfg["pv"], 5)] = b"\x1f\x8b" + b"x" * MAX_RR_PER_PV  # this page view is at its cap
+    post(col2, None, raw=replay_body(cfg, seq=6), path="/_t/r")
+    assert sorted(store.rr_blobs) == [(cfg["pv"], 5)]
+
+
+def test_byte_cap_counts_the_record_being_written(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    store.bytes = col.max_bytes - 10  # room for 10 bytes, less than any record
+    post(col, event_for(cfg, col))
+    assert store.records() == [] and store.bytes == col.max_bytes - 10
+
+
+def test_visit_starting_off_the_landing_page_is_not_tracked():
+    js = (BUILD_DIR / "_t" / "tracker.js").read_text()
+    assert 'location.pathname === (C.landing || "/")' in js and "onLandingAtLoad" in js
