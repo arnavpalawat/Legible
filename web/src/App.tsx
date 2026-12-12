@@ -1,22 +1,7 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useIndex, useReport } from "./data";
-import {
-  AppProvider,
-  initialSlug,
-  TABS,
-  useApp,
-  type AppState,
-} from "./state";
+import { AppProvider, initialSlug, TABS, useApp, type AppState } from "./state";
 import type { Index } from "./types";
-import LegibleMark from "./components/LegibleMark";
 import { cx, Empty, Icon, Skeleton } from "./components/ui";
 import Overview from "./screens/Overview";
 import PageView from "./screens/PageView";
@@ -24,127 +9,84 @@ import Fixes from "./screens/Fixes";
 import Runs from "./screens/Runs";
 import AgentReady from "./screens/AgentReady";
 
-const SCREENS = {
-  overview: Overview,
-  page: PageView,
-  fixes: Fixes,
-  runs: Runs,
-  ready: AgentReady,
-};
+const SCREENS = { overview: Overview, page: PageView, fixes: Fixes, runs: Runs, ready: AgentReady };
+
+/** Two visitors: one warm dot, one cool dot. */
+export function Wordmark() {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <span aria-hidden="true" className="relative inline-flex h-3 w-5">
+        <span className="absolute left-0 size-3 rounded-full bg-human" />
+        <span className="absolute right-0 size-3 rounded-full bg-agent mix-blend-normal" />
+      </span>
+      <span className="text-[19px] font-[650] tracking-[-0.04em] text-fg">legible</span>
+    </span>
+  );
+}
 
 function StoreSwitcher() {
   const { index, slug, setSlug } = useApp();
   const { stores } = index;
-  const selected = Math.max(0, stores.findIndex((store) => store.slug === slug));
+  const selected = Math.max(0, stores.findIndex((s) => s.slug === slug));
   const store = stores[selected];
   const [active, setActive] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
   const id = useId();
   const open = active !== null;
 
-  useEffect(() => {
-    setActive(null);
-  }, [slug]);
-
+  useEffect(() => setActive(null), [slug]);
   useEffect(() => {
     if (!open) return;
-
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) {
-        setActive(null);
-      }
-    }
-
+    const outside = (e: PointerEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setActive(null);
+    };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  useLayoutEffect(() => {
-    if (active === null) return;
-
-    const menu = list.current;
-    const option = menu?.children[active];
-
-    if (!menu || !(option instanceof HTMLElement)) return;
-
-    const top = option.offsetTop;
-    const bottom = top + option.offsetHeight;
-
-    if (top < menu.scrollTop) menu.scrollTop = top;
-    else if (bottom > menu.scrollTop + menu.clientHeight) {
-      menu.scrollTop = bottom - menu.clientHeight;
-    }
-  }, [active]);
-
-  function choose(position: number) {
-    const next = stores[position];
+  function choose(i: number) {
+    const next = stores[i];
     if (!next) return;
-
     setActive(null);
     button.current?.focus({ preventScroll: true });
-
     if (next.slug !== slug) setSlug(next.slug);
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    switch (event.key) {
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+    switch (e.key) {
       case "ArrowDown":
       case "ArrowUp": {
-        event.preventDefault();
-        const direction = event.key === "ArrowDown" ? 1 : -1;
-        setActive((current) =>
-          current === null
-            ? selected
-            : (current + direction + stores.length) % stores.length,
-        );
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setActive((c) => (c === null ? selected : (c + d + stores.length) % stores.length));
         break;
       }
       case "Home":
       case "End":
-        event.preventDefault();
-        setActive(event.key === "Home" ? 0 : stores.length - 1);
+        e.preventDefault();
+        setActive(e.key === "Home" ? 0 : stores.length - 1);
         break;
       case "Enter":
       case " ":
-        event.preventDefault();
+        e.preventDefault();
         if (active === null) setActive(selected);
         else choose(active);
         break;
       case "Escape":
         if (open) {
-          event.preventDefault();
-          event.stopPropagation();
+          e.preventDefault();
           setActive(null);
         }
         break;
       case "Tab":
         setActive(null);
         break;
-      default:
-        if (
-          event.key.length === 1 &&
-          !event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey
-        ) {
-          const character = event.key.toLocaleLowerCase();
-          const start = active ?? selected;
-          for (let offset = 1; offset <= stores.length; offset += 1) {
-            const position = (start + offset) % stores.length;
-            if (stores[position].name.toLocaleLowerCase().startsWith(character)) {
-              event.preventDefault();
-              setActive(position);
-              break;
-            }
-          }
-        }
     }
   }
 
   return (
-    <div ref={root} className="min-w-0 lg:relative lg:max-w-72">
+    <div ref={root} className="relative min-w-0">
       <button
         ref={button}
         type="button"
@@ -154,69 +96,43 @@ function StoreSwitcher() {
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-activedescendant={active === null ? undefined : `${id}-${active}`}
-        title={store.host}
         onKeyDown={onKeyDown}
         onBlur={() => setActive(null)}
-        onClick={(event) => {
-          event.currentTarget.focus({ preventScroll: true });
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true });
           setActive(open ? null : selected);
         }}
         className={cx(
-          "inline-flex h-9 max-w-full items-center gap-2 rounded-control px-2",
-          "text-control font-[600] text-ink transition-colors duration-120",
-          "hover:bg-hover lg:h-10 lg:gap-4 lg:px-3 lg:text-body",
-          open && "bg-hover",
+          "inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3 font-mono text-mono text-fg-2 transition-colors hover:bg-hover hover:text-fg",
+          open && "bg-hover text-fg",
         )}
       >
-        <span className="truncate">{store.name}</span>
-        <Icon.chevron
-          className={cx(
-            "text-ink-2 transition-transform duration-160 ease-snap",
-            open && "rotate-180",
-          )}
-        />
+        <span className="truncate">{store.host}</span>
+        <Icon.chevron className={cx("shrink-0 transition-transform", open && "rotate-180")} />
       </button>
-
       {open && (
         <ul
-          ref={list}
           role="listbox"
           id={id}
           aria-label="Stores"
-          onMouseDown={(event) => event.preventDefault()}
-          className={cx(
-            "absolute inset-x-6 top-10 z-50 max-h-[min(24rem,calc(100dvh-6rem))]",
-            "overflow-y-auto overscroll-contain rounded-surface border border-line",
-            "bg-surface p-1.5 shadow-xl shadow-black/10",
-            "lg:inset-x-auto lg:top-[calc(100%+8px)] lg:left-0 lg:w-80",
-          )}
+          onMouseDown={(e) => e.preventDefault()}
+          className="fade-in absolute top-[calc(100%+8px)] left-0 z-50 w-80 rounded-[10px] bg-raise p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.45)] ring-1 ring-line-2"
         >
-          {stores.map((item, position) => (
+          {stores.map((s, i) => (
             <li
-              key={item.slug}
-              id={`${id}-${position}`}
+              key={s.slug}
+              id={`${id}-${i}`}
               role="option"
-              aria-selected={position === selected}
-              onPointerMove={(event) => {
-                if (event.pointerType !== "touch" && active !== position) {
-                  setActive(position);
-                }
-              }}
-              onClick={() => choose(position)}
-              className={cx(
-                "flex items-center justify-between gap-4 rounded-control px-3 py-2.5",
-                active === position && "bg-accent-tint",
-              )}
+              aria-selected={i === selected}
+              onPointerMove={() => active !== i && setActive(i)}
+              onClick={() => choose(i)}
+              className={cx("flex items-center justify-between gap-4 rounded-[7px] px-3 py-2.5", active === i && "bg-hover")}
             >
-              <div className="min-w-0">
-                <div className="text-control font-[600] text-ink">
-                  {item.name}
-                </div>
-                <div className="mt-0.5 text-annot text-ink-2 [overflow-wrap:anywhere]">
-                  {item.host}
-                </div>
-              </div>
-              {position === selected && <Icon.check className="text-accent" />}
+              <span className="min-w-0">
+                <span className="block text-ui font-[550] text-fg">{s.name}</span>
+                <span className="block truncate font-mono text-[12px] text-fg-3">{s.host}</span>
+              </span>
+              {i === selected && <Icon.check className="shrink-0 text-fg" />}
             </li>
           ))}
         </ul>
@@ -226,231 +142,154 @@ function StoreSwitcher() {
 }
 
 function Navigation({ app }: { app?: AppState }) {
-  const nav = useRef<HTMLElement>(null);
-  const [line, setLine] = useState<{ left: number; width: number } | null>(null);
-  const tab = app?.tab;
-
-  useLayoutEffect(() => {
-    const container = nav.current;
-    const current = container?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!container || !current) return;
-
-    function measure() {
-      if (!container || !current) return;
-
-      const left = current.offsetLeft;
-      const width = current.offsetWidth;
-      setLine((previous) =>
-        previous?.left === left && previous.width === width
-          ? previous
-          : { left, width },
-      );
-
-      if (left < container.scrollLeft) {
-        container.scrollLeft = left;
-      } else if (left + width > container.scrollLeft + container.clientWidth) {
-        container.scrollLeft = left + width - container.clientWidth;
-      }
-    }
-
-    measure();
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    container.querySelectorAll("a").forEach((link) => observer.observe(link));
-    return () => observer.disconnect();
-  }, [tab]);
-
-  const itemClass =
-    "inline-flex h-full shrink-0 items-center whitespace-nowrap text-control font-[600]";
-
   return (
-    <nav
-      ref={nav}
-      aria-label="Store report"
-      className={cx(
-        "nav-scroll relative col-span-full row-start-2 flex h-full min-w-0",
-        "items-center gap-5 overflow-x-auto overscroll-x-contain",
-        "lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:gap-6 xl:gap-8",
-      )}
-    >
-      {TABS.map(({ id, label }) =>
-        app ? (
+    <nav aria-label="Store report" className="no-scrollbar -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto">
+      {TABS.map(({ id, label }) => {
+        const current = app?.tab === id;
+        return app ? (
           <a
             key={id}
             href={`#/${app.slug}/${id}`}
-            aria-current={app.tab === id ? "page" : undefined}
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              ) return;
-              event.preventDefault();
+            aria-current={current ? "page" : undefined}
+            onClick={(e) => {
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
               app.go(id);
             }}
             className={cx(
-              itemClass,
-              "transition-colors duration-120 focus-visible:outline-offset-[-3px]",
-              app.tab === id ? "text-accent" : "text-ink-2 hover:text-ink",
+              "inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-ui font-[500] whitespace-nowrap no-underline transition-colors",
+              current ? "bg-fg text-bg" : "text-fg-2 hover:text-fg",
             )}
           >
             {label}
           </a>
         ) : (
-          <span key={id} aria-disabled="true" className={cx(itemClass, "text-ink-3")}>
+          <span key={id} className="inline-flex h-9 shrink-0 items-center px-3.5 text-ui text-fg-3">
             {label}
           </span>
-        ),
-      )}
-      {app && line && (
-        <span
-          aria-hidden="true"
-          className={cx(
-            "pointer-events-none absolute bottom-0 left-0 h-[3px] rounded-t-full",
-            "bg-accent transition-[transform,width] duration-160 ease-snap",
-          )}
-          style={{ width: line.width, transform: `translateX(${line.left}px)` }}
-        />
-      )}
+        );
+      })}
     </nav>
   );
 }
 
 function ThemeToggle({ app }: { app?: AppState }) {
-  const [initialDark, setInitialDark] = useState(() =>
-    document.documentElement.classList.contains("dark"),
-  );
-  const dark = app ? app.theme === "dark" : initialDark;
+  const [dark0, setDark0] = useState(() => document.documentElement.classList.contains("dark"));
+  const dark = app ? app.theme === "dark" : dark0;
   const label = dark ? "Switch to light theme" : "Switch to dark theme";
-
-  function toggle() {
-    if (app) {
-      app.toggleTheme();
-      return;
-    }
-
-    // The index may still be loading, before AppProvider can mount.
-    const next = !initialDark;
-    document.documentElement.classList.toggle("dark", next);
-    setInitialDark(next);
-    try {
-      localStorage.setItem("legible-theme", next ? "dark" : "light");
-    } catch {
-      // Theme switching remains available when storage is unavailable.
-    }
-  }
-
   return (
     <button
       type="button"
-      onClick={toggle}
       aria-label={label}
       title={label}
-      className={cx(
-        "col-start-3 row-start-1 grid size-9 place-items-center rounded-control",
-        "text-ink-2 transition-colors duration-120 hover:bg-hover hover:text-ink",
-        "lg:col-start-4 lg:size-10",
-      )}
+      onClick={() => {
+        if (app) return app.toggleTheme();
+        const next = !dark0;
+        document.documentElement.classList.toggle("dark", next);
+        setDark0(next);
+        try {
+          localStorage.setItem("legible-theme", next ? "dark" : "light");
+        } catch {
+          /* storage unavailable */
+        }
+      }}
+      className="grid size-9 shrink-0 place-items-center rounded-full text-fg-2 transition-colors hover:bg-hover hover:text-fg"
     >
-      {dark ? <Icon.sun className="size-5" /> : <Icon.moon className="size-5" />}
+      {dark ? <Icon.sun /> : <Icon.moon />}
     </button>
   );
 }
 
 function Frame({ app, children }: { app?: AppState; children: ReactNode }) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <button
         type="button"
-        onClick={() => document.getElementById("main-content")?.focus()}
-        className="sr-only focus:fixed focus:top-3 focus:left-6 focus:z-[60] focus:not-sr-only focus:rounded-control focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent"
+        onClick={() => document.getElementById("main")?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-[60] focus:rounded-full focus:bg-fg focus:px-4 focus:py-2 focus:text-bg"
       >
         Skip to content
       </button>
-
-      <header className="sticky top-0 z-40 h-[72px] bg-canvas shadow-[inset_0_-1px_0_var(--line)]">
-        <div className="shell relative grid h-full grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[40px_32px] items-center gap-x-2 lg:grid-cols-[auto_minmax(0,1fr)_auto_auto] lg:grid-rows-[72px] lg:gap-x-5 xl:gap-x-8">
-          <div className="flex shrink-0 items-center gap-2 border-r border-line pr-3 lg:pr-6">
-            <LegibleMark size={30} className="size-6 shrink-0 lg:size-[30px]" />
-            <span className="text-pane font-[700] tracking-[-0.6px] text-ink lg:text-section">
-              Legible
-            </span>
+      <header
+        className={cx(
+          "sticky top-0 z-40 bg-bg/85 backdrop-blur-xl transition-shadow",
+          scrolled && "shadow-[0_1px_0_var(--line)]",
+        )}
+      >
+        <div className="shell flex h-16 items-center gap-3 lg:gap-5">
+          <a
+            href={app ? `#/${app.slug}/overview` : "#"}
+            onClick={(e) => {
+              if (!app) return;
+              e.preventDefault();
+              app.go("overview");
+            }}
+            className="shrink-0 no-underline"
+            aria-label="Legible, overview"
+          >
+            <Wordmark />
+          </a>
+          <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line-2" />
+          {app ? <StoreSwitcher /> : <Skeleton className="h-4 w-40" />}
+          <div className="ml-auto hidden md:block">
+            <Navigation app={app} />
           </div>
-          {app ? <StoreSwitcher /> : <Skeleton className="h-5 w-36 max-w-full" />}
-          <Navigation app={app} />
           <ThemeToggle app={app} />
+        </div>
+        <div className="shell pb-2 md:hidden">
+          <Navigation app={app} />
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 py-8 outline-none">
-        <div className="shell">{children}</div>
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        {children}
       </main>
 
-      <footer className="shell">
-        <div className="flex flex-col gap-3 border-t border-line py-5 text-annot font-[450] text-ink-2 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-          <p className="max-w-[94ch]">
-            Legible predicts how an average viewer sees a page and measures what
-            AI shoppers do in benchmark runs. Predictions are not measurements of
-            your visitors.
+      <footer className="shell mt-32 pb-10">
+        <div className="flex flex-col gap-3 border-t border-line pt-6 text-cap text-fg-3 md:flex-row md:justify-between md:gap-10">
+          <p className="max-w-[80ch]">
+            Legible predicts how an average viewer sees a page and measures what AI shoppers do in benchmark runs.
+            Predictions are not measurements of your visitors. AI shoppers never pay: the store MCP returns
+            checkout links.
           </p>
-          <p className="shrink-0 whitespace-nowrap text-ink-3">
-            Built for EEG/HACK 2026
-          </p>
+          <p className="shrink-0 font-mono text-mono">EEG/HACK 2026</p>
         </div>
       </footer>
     </div>
   );
 }
 
-function Loading({ message }: { message: string }) {
+function Loading() {
   return (
-    <div role="status" aria-live="polite">
-      <p className="text-annot font-[500] text-ink-2">{message}</p>
-      <div aria-hidden="true" className="mt-4 space-y-3">
-        <Skeleton className="h-9 w-[min(28rem,80%)]" />
-        <Skeleton className="h-5 w-[min(40rem,95%)]" />
-        <div className="mt-8 grid gap-4 lg:grid-cols-12 xl:gap-6">
-          <div className="rounded-surface bg-surface p-6 lg:col-span-8">
-            <div className="grid grid-cols-2 gap-6 divide-x divide-line">
-              {[false, true].map((right) => (
-                <div key={String(right)} className={right ? "pl-6" : "pr-6"}>
-                  <Skeleton className="h-6 w-2/3" />
-                  <Skeleton className="mt-5 h-52 w-full" />
-                  <Skeleton className="mt-5 h-4 w-3/4" />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-5 rounded-surface bg-surface p-6 lg:col-span-4">
-            <Skeleton className="h-6 w-1/2" />
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-4/5" />
-          </div>
-        </div>
-      </div>
+    <div role="status" aria-live="polite" className="shell pt-16">
+      <span className="sr-only">Loading the store report</span>
+      <Skeleton className="h-16 w-[min(36rem,80%)]" />
+      <Skeleton className="mt-4 h-5 w-[min(28rem,70%)]" />
+      <Skeleton className="mt-12 h-[420px] w-full" />
     </div>
   );
 }
 
 function LoadError({ message }: { message: string }) {
   return (
-    <div role="alert">
-      <Empty
-        title={message}
-        action={
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="min-h-10 rounded-control bg-accent px-4 py-2 text-control font-[600] text-on-accent hover:opacity-90"
-          >
-            Try again
-          </button>
-        }
-      />
+    <div role="alert" className="shell pt-16">
+      <Empty title={message}>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-2 inline-flex h-10 items-center rounded-full bg-fg px-5 text-ui font-[550] text-bg"
+        >
+          Reload
+        </button>
+      </Empty>
     </div>
   );
 }
@@ -458,14 +297,12 @@ function LoadError({ message }: { message: string }) {
 function Workspace() {
   const app = useApp();
   const { slug, report, reportError, tab, setFixId, setFocus, setRunIds } = app;
-  const previousSlug = useRef(slug);
+  const prev = useRef(slug);
   const Screen = SCREENS[tab];
 
   useLayoutEffect(() => {
-    if (previousSlug.current === slug) return;
-    previousSlug.current = slug;
-
-    // Hash navigation can change stores without going through setSlug().
+    if (prev.current === slug) return;
+    prev.current = slug;
     setFixId(null);
     setFocus(null);
     setRunIds(null);
@@ -475,9 +312,9 @@ function Workspace() {
   return (
     <Frame app={app}>
       {reportError !== null ? (
-        <LoadError message="We couldn’t load this store’s report." />
+        <LoadError message="This store’s report didn’t load." />
       ) : report?.store.slug !== slug ? (
-        <Loading message="Loading this store’s report…" />
+        <Loading />
       ) : (
         <Screen key={slug} />
       )}
@@ -488,23 +325,12 @@ function Workspace() {
 function IndexedApp({ index }: { index: Index }) {
   const [slug, setSlugRaw] = useState(() => initialSlug(index));
   const { data, error } = useReport(slug);
-  const [requestedSlug, setRequestedSlug] = useState(slug);
-
-  // useReport resets in an effect. Suppress the preceding request's error
-  // during the render between changing the slug and starting that effect.
-  useEffect(() => setRequestedSlug(slug), [slug]);
-
+  const [requested, setRequested] = useState(slug);
+  useEffect(() => setRequested(slug), [slug]);
   const report = data?.store.slug === slug ? data : null;
-  const reportError = requestedSlug === slug ? error : null;
-
+  const reportError = requested === slug ? error : null;
   return (
-    <AppProvider
-      index={index}
-      report={report}
-      reportError={reportError}
-      slug={slug}
-      setSlugRaw={setSlugRaw}
-    >
+    <AppProvider index={index} report={report} reportError={reportError} slug={slug} setSlugRaw={setSlugRaw}>
       <Workspace />
     </AppProvider>
   );
@@ -512,30 +338,25 @@ function IndexedApp({ index }: { index: Index }) {
 
 export default function App() {
   const { data: index, error } = useIndex();
-
-  if (error !== null) {
+  if (error !== null)
     return (
       <Frame>
-        <LoadError message="We couldn’t load the store list." />
+        <LoadError message="The store list didn’t load." />
       </Frame>
     );
-  }
-
-  if (!index) {
+  if (!index)
     return (
       <Frame>
-        <Loading message="Loading stores…" />
+        <Loading />
       </Frame>
     );
-  }
-
-  if (index.stores.length === 0) {
+  if (!index.stores.length)
     return (
       <Frame>
-        <Empty title="No store reports are available." />
+        <div className="shell pt-16">
+          <Empty title="No store reports yet." />
+        </div>
       </Frame>
     );
-  }
-
   return <IndexedApp index={index} />;
 }
