@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cx } from "../ui";
 import { armResults, DotLegend, EditDiff, RunDots, SectionLabel, StatusGlyph, type GlyphStatus } from "./bits";
 import {
-  fmtP, fmtPct, OUTCOME_LABEL, reasonWords, STATE_LABEL, STOP_LABEL, type Attempt, type Check, type Ctx, type View,
+  addedRanges, fmtP, fmtPct, OUTCOME_LABEL, reasonWords, STATE_LABEL, STOP_LABEL, type Attempt, type Check, type Ctx, type View,
 } from "./model";
 
 const GATE_ORDER = ["fixpass", "shape", "g1", "size", "g4", "markup", "agent_words", "visible", "facts", "style"];
@@ -15,6 +15,14 @@ export const GATE_SHORT: Record<string, string> = {
   style: "style only", guardrails: "guardrails", overlap: "overlap", critic: "critic veto", human: "human check",
 };
 
+/** "designforge-pro/feature_period-commercial-use-license-12mo" -> "feature_pe…license-12mo". */
+export function shortTask(id: string, max = 24): string {
+  const t = id.includes("/") ? id.slice(id.indexOf("/") + 1) : id;
+  return t.length <= max ? t : `${t.slice(0, 10)}…${t.slice(-(max - 11))}`;
+}
+
+const fixpassOf = (v: View) => v.start?.source === "fixpass";
+
 export function runsWhere(v: View, page: "live page" | "copies of the page"): string {
   return `AI-shopper benchmark runs on the ${page}${v.simulated ? " (simulated)" : ""}`;
 }
@@ -23,7 +31,7 @@ function PanelHead({ title, children, right }: { title: ReactNode; children?: Re
   return (
     <header className="flex items-end justify-between gap-x-8">
       <div className="min-w-0">
-        <h2 className="text-[clamp(26px,2.3vw,38px)] leading-[1.05] font-[600] tracking-[-0.035em] text-fg">{title}</h2>
+        <h2 className="text-[30px] leading-[1.05] font-[600] tracking-[-0.035em] text-fg">{title}</h2>
         {children && <p className="mt-2 max-w-[78ch] text-ui text-fg-2">{children}</p>}
       </div>
       {right}
@@ -61,7 +69,7 @@ export function ScreenPanel({ v }: { v: View }) {
         accepts a fix.
       </PanelHead>
       <div className="min-h-0 overflow-auto">
-        <div className="grid grid-cols-[minmax(6rem,10rem)_auto_minmax(5.5rem,7rem)_minmax(6rem,1fr)_5.5rem] items-center gap-x-5 gap-y-5">
+        <div className={cx("grid grid-cols-[minmax(6rem,12.5rem)_auto_minmax(5rem,6.5rem)_minmax(6rem,1fr)_5.5rem] items-center gap-x-5", ids.length > 4 ? "gap-y-2.5" : "gap-y-5")}>
           <span className="text-cap text-fg-3">task</span>
           <span className="text-cap text-fg-3">runs</span>
           <span className="text-cap text-fg-3">failure rate</span>
@@ -75,15 +83,15 @@ export function ScreenPanel({ v }: { v: View }) {
             return (
               <Row key={tid}>
                 <span className="min-w-0">
-                  <span className="block truncate font-mono text-mono text-fg">{tid}</span>
+                  <span className="block truncate font-mono text-mono text-fg" title={tid}>{shortTask(tid, 18)}</span>
                   {fam && <span className="block text-cap text-fg-3">{fam}</span>}
                 </span>
-                <RunDots results={runs} planned={planned} size={11} gap={3} cols={Math.min(planned || 20, 20)}
+                <RunDots results={runs} planned={planned} size={ids.length > 4 ? 10 : 11} gap={3} cols={Math.min(planned || 20, 20)}
                   label={`${tid}: ${fails} of ${runs.length} runs failed so far`} />
                 <span className="tnum">
                   {s ? (
                     <>
-                      <span className="block text-h3 font-[600] text-fg">{fmtPct(s.failure_rate)}</span>
+                      <span className={cx("block font-[600] text-fg", ids.length > 4 ? "text-[20px] leading-6" : "text-h3")}>{fmtPct(s.failure_rate)}</span>
                       <span className="block font-mono text-[12px] text-fg-3">{s.failures}/{s.runs} failed</span>
                     </>
                   ) : (
@@ -111,9 +119,9 @@ export function ScreenPanel({ v }: { v: View }) {
           })}
         </div>
         {v.screen.done && (
-          <p className="line-in mt-7 text-ui text-fg-2">
+          <p className={cx("line-in text-ui text-fg-2", ids.length > 4 ? "mt-4" : "mt-7")}>
             {v.screen.kept.length
-              ? <>Kept <span className="text-fg">{v.screen.kept.length}</span> of {ids.length} tasks. Each gets one fix per round, and at most one confirm.</>
+              ? <>Kept <span className="text-fg">{v.screen.kept.length}</span> of {ids.length} tasks. {fixpassOf(v) ? "Each got one fix and one confirm." : "Each gets one fix per round, and at most one confirm."}</>
               : "Nothing failed often enough to keep. The loop stops here."}
           </p>
         )}
@@ -132,32 +140,42 @@ export function FixPanel({ a }: { a: Attempt }) {
   const bbox = where?.bbox ?? fx?.bbox ?? null;
   return (
     <section aria-label="Fix" className="flex min-h-0 flex-col gap-6">
-      <PanelHead title={<>Fix for <span className="font-mono text-[0.8em] tracking-[-0.02em]">{a.task_id}</span></>}>
+      <PanelHead title={<>Fix for <span className="font-mono text-[0.8em] tracking-[-0.02em]" title={a.task_id}>{shortTask(a.task_id, 30)}</span></>}>
         Round {a.round}. The fix writer sees how the runs failed, never the task prompt. It may only add or
         reword visible text, so the same edit helps a person reading the page.
       </PanelHead>
       {!fx ? (
         <p className="font-mono text-mono text-fg-3">writing a fix…<span className="caret" /></p>
       ) : (
-        <div className={cx("grid min-h-0 gap-8 overflow-auto", where?.asset && bbox && "xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
-          <div className="min-w-0 space-y-7">
+        <div className={cx("grid min-h-0 gap-6 overflow-auto", where?.asset && bbox && "xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
+          <div className={cx("min-w-0", fx.patch.length > 1 ? "space-y-4" : "space-y-7")}>
             <div>
               <SectionLabel>How the runs failed (the failure class)</SectionLabel>
-              <p className="mt-2 text-h3 font-[550] text-fg">“{fx.failure_class ?? "not given"}”</p>
+              <p className={cx("mt-2 font-[550] text-fg", (fx.failure_class ?? "").length > 90 ? "text-[19px] leading-[26px]" : "text-h3")}>“{fx.failure_class ?? "not given"}”</p>
             </div>
             <div>
-              <SectionLabel>The edit, where it sits in the page text</SectionLabel>
-              <div className="mt-3 space-y-4 rounded-[10px] bg-raise p-5 ring-1 ring-line">
+              <SectionLabel>{fx.context?.some((c) => c.located) ? "The edit, where it sits in the page text" : "The edit (find, then replace)"}</SectionLabel>
+              <div className={cx("mt-2 rounded-[10px] bg-raise ring-1 ring-line", fx.patch.length > 2 ? "space-y-2 px-5 py-3" : "space-y-4 p-5")}>
                 {(fx.context?.length ? fx.context : fx.patch.map((e) => ({ prefix: "", find: e.find, replace: e.replace, suffix: "", located: false })))
-                  .map((c, i) => <EditDiff key={i} ctx={c} />)}
+                  .map((c, i) => <EditDiff key={i} ctx={c} compact={fx.patch.length > 2} />)}
               </div>
             </div>
             <div>
-              <SectionLabel>Same-size control, tested alongside as a placebo</SectionLabel>
-              <div className="mt-3 space-y-2 px-5">
-                {(fx.control_context?.length ? fx.control_context : fx.control.map((e) => ({ prefix: "", find: e.find, replace: e.replace, suffix: "", located: false })))
-                  .map((c, i) => <EditDiff key={i} ctx={c} compact />)}
-              </div>
+              <SectionLabel>Same-size control, tested alongside as a placebo{fx.patch.length > 1 ? ": what it adds at the same spots" : ""}</SectionLabel>
+              {fx.patch.length > 1 ? (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {fx.control.map((e, i) => (
+                    <li key={i} className="rounded-[6px] px-2 py-0.5 font-mono text-[12.5px] text-fg-2 ring-1 ring-line-2">
+                      + {addedRanges(e.find, e.replace).map(([s, t]) => e.replace.slice(s, t)).join(" ").trim()}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-3 space-y-2 px-5">
+                  {(fx.control_context?.length ? fx.control_context : fx.control.map((e) => ({ prefix: "", find: e.find, replace: e.replace, suffix: "", located: false })))
+                    .map((c, i) => <EditDiff key={i} ctx={c} compact />)}
+                </div>
+              )}
             </div>
           </div>
           {where?.asset && bbox && <PageBox asset={where.asset} bbox={bbox} width={where.page_width ?? 1280} />}
@@ -188,6 +206,7 @@ function PageBox({ asset, bbox, width }: { asset: string; bbox: number[]; width:
 /* ---------- 3. Checks ---------- */
 
 function gateStatus(a: Attempt, gate: string): GlyphStatus {
+  if (a.checks.some((x) => x.gate === "loop_only")) return a.end ? "not_run" : "pending";
   const c = a.checks.find((x) => x.gate === gate);
   if (c) return c.status;
   return a.end ? "skipped" : "pending";
@@ -197,15 +216,16 @@ function GateRow({ c, gate, a, wide }: { c?: Check; gate: string; a: Attempt; wi
   const status = c ? c.status : gateStatus(a, gate);
   const label = c?.label ?? GATE_LABELS[gate] ?? gate;
   return (
-    <li className={cx("grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3", c && "line-in", wide ? "py-1.5" : "py-[3px]")}>
+    <li className={cx("grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3", c && "line-in", wide ? "py-1.5" : "py-[2px]")}>
       <StatusGlyph status={status} />
       <div className="min-w-0">
         <p className="flex items-baseline justify-between gap-x-3">
-          <span className={cx("truncate text-ui", status === "pending" || status === "skipped" ? "text-fg-3" : "text-fg")}>{label}</span>
+          <span className={cx("truncate text-ui", status === "pending" || status === "skipped" || status === "not_run" ? "text-fg-3" : "text-fg")}>{label}</span>
           {status === "skipped" && <span className="shrink-0 text-cap text-fg-3">not reached</span>}
+          {status === "not_run" && <span className="shrink-0 text-cap text-fg-3">not run</span>}
         </p>
-        {c && c.status !== "pass" && c.detail && gate !== "critic" && (
-          <p className="mt-0.5 line-clamp-2 text-cap text-fg-2">{tidy(c.detail)}</p>
+        {c && c.status !== "pass" && c.status !== "not_run" && c.detail && gate !== "critic" && (
+          <p className="truncate text-cap text-fg-2" title={c.detail}>{tidy(c.detail)}</p>
         )}
       </div>
     </li>
@@ -220,7 +240,7 @@ export function tidy(detail: string): string {
 }
 
 const GATE_LABELS: Record<string, string> = {
-  fixpass: "Fix pass's own checks", shape: "Well-formed edit", g1: "G1 content preserved",
+  fixpass: "Fix pass's own checks", loop_only: "G1, G4, G5 (loop-only gates)", shape: "Well-formed edit", g1: "G1 content preserved",
   size: "Size cap: 12 words, 100 characters", g4: "G4 protected zones (prices, legal, checkout)",
   markup: "No markup or odd characters", agent_words: "No words addressed to AI shoppers", visible: "Visible to people",
   facts: "No new facts", style: "G5 not style-only", overlap: "No overlap with an accepted fix", critic: "Critic (G6)",
@@ -246,21 +266,22 @@ function FixLine({ a }: { a: Attempt }) {
 export function ChecksPanel({ a }: { a: Attempt }) {
   const code = a.checks.filter((c) => !LATE_GATES.includes(c.gate));
   const codeKeys = new Set(code.map((c) => c.gate));
-  const pendingCode = GATE_ORDER.filter((g) => !codeKeys.has(g) && !(g === "fixpass" && codeKeys.has("writer")));
+  const fromFixpass = a.checks.some((c) => c.gate === "loop_only") || a.checks.some((c) => (c as Check & { source?: string }).source);
+  const pendingCode = fromFixpass ? [] : GATE_ORDER.filter((g) => !codeKeys.has(g) && !(g === "fixpass" && codeKeys.has("writer")));
   const late = (g: string) => a.checks.find((c) => c.gate === g);
   const critic = late("critic");
   const human = late("human");
   const rejected = a.end && a.end.outcome !== "accepted" && !a.decision;
   return (
     <section aria-label="Checks" className="flex min-h-0 flex-col gap-4">
-      <PanelHead title={<>Checks for <span className="font-mono text-[0.8em] tracking-[-0.02em]">{a.task_id}</span></>}>
-        Every gate must pass before any confirm run is spent.
+      <PanelHead title={<>Checks for <span className="font-mono text-[0.8em] tracking-[-0.02em]" title={a.task_id}>{shortTask(a.task_id, 30)}</span></>}>
+        {fromFixpass ? "The fix pass's code checks, on the fix and on the control, before any confirm run." : "Every gate must pass before any confirm run is spent."}
       </PanelHead>
       <FixLine a={a} />
       <div className="grid min-h-0 gap-x-10 gap-y-4 overflow-auto lg:grid-cols-2">
         <div className="min-w-0">
           <SectionLabel>Code guardrails, on the fix and on the control</SectionLabel>
-          <ol className="mt-2">
+          <ol className="mt-1.5">
             {code.map((c, i) => <GateRow key={`${c.gate}-${i}`} c={c} gate={c.gate} a={a} />)}
             {pendingCode.map((g) => <GateRow key={g} gate={g} a={a} />)}
           </ol>
@@ -271,7 +292,7 @@ export function ChecksPanel({ a }: { a: Attempt }) {
             <GateRow c={late("overlap")} gate="overlap" a={a} wide />
             <GateRow c={critic} gate="critic" a={a} wide />
           </ol>
-          {critic && (
+          {critic && critic.status !== "not_run" && (
             <p className="line-in -mt-1 pl-9 text-ui text-fg-2">
               <span className="text-fg">“{critic.detail}”</span>
               {critic.model && <span className="font-mono text-[12px] text-fg-3"> {critic.model}{critic.quality != null ? `, quality ${critic.quality}/10` : ""}</span>}
@@ -286,6 +307,15 @@ export function ChecksPanel({ a }: { a: Attempt }) {
               <p className="mt-0.5 text-cap">
                 No real-model scan confirmed that predicted attention on the key information and the buy button did
                 not drop.{human.status === "waived" ? " This fix can be accepted without it, and is marked so." : ""}
+              </p>
+            </div>
+          )}
+          {human?.status === "not_run" && (
+            <div role="note" className="line-in ml-9 rounded-[10px] bg-human-soft px-4 py-3 text-ui text-human">
+              <p className="font-[650]">Human guardrail not run</p>
+              <p className="mt-0.5 text-cap">
+                The fix pass has no human-attention step. This fix was judged on AI-shopper runs only; no scan checked
+                that predicted attention on the key information and the buy button did not drop.
               </p>
             </div>
           )}
@@ -385,7 +415,7 @@ export function ConfirmPanel({ a, v }: { a: Attempt; v: View }) {
   return (
     <section aria-label="Confirm" className="flex min-h-0 flex-col gap-4">
       <PanelHead
-        title={<>Confirm for <span className="font-mono text-[0.8em] tracking-[-0.02em]">{a.task_id}</span></>}
+        title={<>Confirm for <span className="font-mono text-[0.8em] tracking-[-0.02em]" title={a.task_id}>{shortTask(a.task_id, 30)}</span></>}
         right={d ? (
           <div className="flex max-w-[17rem] shrink-0 flex-col items-end gap-1.5 text-right">
             <Verdict accepted={!!d.accepted} />
@@ -398,10 +428,13 @@ export function ConfirmPanel({ a, v }: { a: Attempt; v: View }) {
         {n} {runsWhere(v, "copies of the page")} per arm: the original, the fix, and a same-size control edit, interleaved.
       </PanelHead>
       {pre ? (
-        <p className="line-in flex flex-wrap gap-x-6 gap-y-1 font-mono text-mono text-fg-2">
-          <span><span className="text-fg">pre-registered</span> at {utcTime(pre.created_at)}</span>
-          <span>hash <span className="text-fg">{String(pre.sha256 ?? "").slice(0, 12)}</span></span>
-          <span>before any confirm run</span>
+        <p className="line-in flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12.5px] text-fg-2">
+          <span><span className="text-fg">pre-registered</span> {utcTime(pre.created_at)}</span>
+          {pre.commit && <span>commit <span className="text-fg">{String(pre.commit).slice(0, 7)}</span></span>}
+          <span>hash <span className="text-fg">{String(pre.sha256 ?? "").slice(0, pre.commit ? 8 : 12)}</span></span>
+          {pre.before_first_run === false
+            ? <span className="font-[650] text-human">NOT before the first confirm run</span>
+            : <span>before any confirm run</span>}
         </p>
       ) : (
         <p className="font-mono text-mono text-fg-3">writing the pre-registration…</p>
@@ -414,17 +447,23 @@ export function ConfirmPanel({ a, v }: { a: Attempt; v: View }) {
       <div className="grid min-h-0 gap-x-10 gap-y-4 overflow-auto border-t border-line pt-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="min-w-0 space-y-3">
           <div>
-            <SectionLabel>Regression on the other tasks, {nReg} runs per arm</SectionLabel>
-            <div className="mt-1 space-y-1">
-              {others.length ? others.map((t) => (
-                <div key={t}>
-                  <p className="truncate font-mono text-[12px] text-fg-3">{t}</p>
-                  <div className="grid grid-cols-2 gap-x-4">
-                    <Lane name="original" arm={a.regression[t]?.original} planned={nReg} cols={nReg} />
-                    <Lane name="fix" arm={a.regression[t]?.fix} planned={nReg} cols={nReg} />
+            <SectionLabel>Other tasks, {nReg} per arm, original above fix</SectionLabel>
+            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1">
+              {others.length ? others.map((t) => {
+                const o = armResults(a.regression[t]?.original);
+                const f = armResults(a.regression[t]?.fix);
+                const k = (r: boolean[]) => r.filter((x) => !x).length;
+                return (
+                  <div key={t} className="contents">
+                    <p className="truncate font-mono text-[12px] leading-4 text-fg-3" title={t}>{shortTask(t, 24)}</p>
+                    <span className="grid gap-[2px]">
+                      <RunDots results={o} planned={nReg} size={6} gap={2} cols={nReg} label={`${t}, original: ${k(o)} of ${o.length} failed`} />
+                      <RunDots results={f} planned={nReg} size={6} gap={2} cols={nReg} label={`${t}, fix: ${k(f)} of ${f.length} failed`} />
+                    </span>
+                    <span className="tnum text-right font-mono text-[11.5px] leading-4 text-fg-2" title={`original ${k(o)}/${o.length} failed, fix ${k(f)}/${f.length} failed`}>{k(o)} → {k(f)}</span>
                   </div>
-                </div>
-              )) : <p className="text-cap text-fg-3">no other tasks</p>}
+                );
+              }) : <p className="text-cap text-fg-3">no other tasks</p>}
             </div>
           </div>
           <div>
@@ -448,7 +487,7 @@ export function ConfirmPanel({ a, v }: { a: Attempt; v: View }) {
               value={d ? (regs.length ? `lowest p ${fmtP(worst)}` : "none to test") : undefined} />
             <DecisionRow status={st("second_model_agrees")} label="Second model agrees"
               value={d && m2 ? `fix ${m2.fix?.[0]}/${m2.fix?.[1]}, orig. ${m2.original?.[0]}/${m2.original?.[1]}` : undefined} />
-            <DecisionRow status={st("parity_ok")} label="Copy matches live"
+            <DecisionRow status={st("parity_ok")} label={d?.reported?.includes("parity_ok") ? "Copy matches live (reported)" : "Copy matches live"}
               value={d && live ? `${c.original?.[0]}/${c.original?.[1]} vs live ${live[0]}/${live[1]}` : undefined} />
           </ol>
         </div>
@@ -512,10 +551,16 @@ export function DonePanel({ v }: { v: View }) {
   const waived: string[] = stop.human_check_waived ?? [];
   return (
     <section aria-label="Result" className="flex min-h-0 flex-col gap-6">
-      <PanelHead title={`Stopped: ${STOP_LABEL[stop.stop_reason] ?? stop.stop_reason ?? "–"}`}>
-        No target score. The loop stops when every failing task has a confirmed fix, nothing is left open, or the
-        rounds or budget run out.{stop.stop_detail ? ` ${stop.stop_detail}` : ""}
-      </PanelHead>
+      {fixpassOf(v) ? (
+        <PanelHead title="End of the recorded runs">
+          The fix pass wrote one fix per kept task and ran one pre-registered confirm on each. Ship was not run.
+        </PanelHead>
+      ) : (
+        <PanelHead title={`Stopped: ${STOP_LABEL[stop.stop_reason] ?? stop.stop_reason ?? "–"}`}>
+          No target score. The loop stops when every failing task has a confirmed fix, nothing is left open, or the
+          rounds or budget run out.{stop.stop_detail ? ` ${stop.stop_detail}` : ""}
+        </PanelHead>
+      )}
       {waived.length > 0 && (
         <p role="alert" className="rounded-[10px] bg-human-soft px-4 py-3 text-ui font-[600] text-human">
           Human check waived for {waived.join(", ")}.
@@ -529,7 +574,7 @@ export function DonePanel({ v }: { v: View }) {
           return (
             <li key={tid} className="min-w-0">
               <p className="flex items-baseline justify-between gap-4">
-                <span className="font-mono text-mono text-fg">{tid}</span>
+                <span className="truncate font-mono text-mono text-fg" title={tid}>{shortTask(tid, 30)}</span>
                 <span className={cx("inline-flex h-7 items-center rounded-full px-3 text-cap font-[600]", ok ? "bg-agent text-bg" : "bg-fg text-bg")}>
                   {STATE_LABEL[v.states[tid]] ?? v.states[tid]}
                 </span>

@@ -2,7 +2,7 @@
 import { cx } from "../ui";
 import { Meter, SectionLabel } from "./bits";
 import { STATE_LABEL, type Attempt, type View } from "./model";
-import { GATE_SHORT } from "./panels";
+import { GATE_SHORT, shortTask } from "./panels";
 
 function firstFailure(a: Attempt): string | null {
   const c = a.checks.find((x) => x.status === "fail" || x.status === "unchecked");
@@ -55,7 +55,7 @@ export function Trajectory({ v, current }: { v: View; current: Attempt | null })
           {kept.map((tid) => (
             <div key={tid} className="contents">
               <span className="min-w-0 self-center">
-                <span className="block truncate font-mono text-[12.5px] text-fg">{tid}</span>
+                <span className="block truncate font-mono text-[12.5px] text-fg" title={tid}>{shortTask(tid)}</span>
                 <span className={cx("block text-[12px]", v.states[tid] === "confirmed" ? "text-agent" : "text-fg-3")}>
                   {STATE_LABEL[v.states[tid]] ?? v.states[tid] ?? ""}
                   
@@ -77,7 +77,7 @@ export function Usage({ v, liveRuns }: { v: View; liveRuns: number }) {
   const b = v.budget;
   const used = b?.used ?? {};
   const limits = b?.limits ?? {};
-  const usd = b?.modal_usd_estimate ?? 0;
+  const usd = b?.modal_usd_estimate;
   const runs = Math.max(used.agent_runs ?? 0, liveRuns);
   return (
     <section aria-label="Usage">
@@ -93,13 +93,17 @@ export function Usage({ v, liveRuns }: { v: View; liveRuns: number }) {
         </div>
       </dl>
       <p className="mt-1 text-[12px] text-fg-3">claude -p usage, counted in runs and calls, not dollars{limits.agent_runs ? `; cap ${limits.agent_runs} runs` : ""}.</p>
-      <div className="mt-4">
-        <p className="flex items-baseline justify-between gap-3">
-          <span className="text-[12px] text-fg-3">Modal estimate ({used.scans ?? 0} human scans)</span>
-          <span className="tnum font-mono text-mono text-fg">${usd.toFixed(2)}<span className="text-fg-3"> of ${Number(limits.usd ?? 0).toFixed(2)}</span></span>
-        </p>
-        <Meter value={usd} max={Number(limits.usd ?? 0)} className="mt-2" />
-      </div>
+      {usd == null ? (
+        <p className="mt-4 text-[12px] text-fg-3">Modal dollars: not tracked in this record.</p>
+      ) : (
+        <div className="mt-4">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="text-[12px] text-fg-3">Modal estimate ({used.scans ?? 0} human scans)</span>
+            <span className="tnum font-mono text-mono text-fg">${usd.toFixed(2)}<span className="text-fg-3"> of ${Number(limits.usd ?? 0).toFixed(2)}</span></span>
+          </p>
+          <Meter value={usd} max={Number(limits.usd ?? 0)} className="mt-2" />
+        </div>
+      )}
     </section>
   );
 }
