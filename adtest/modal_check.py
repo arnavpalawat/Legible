@@ -15,6 +15,7 @@ pack to the cart, opens the store's checkout page, and checks what the server st
 
 from __future__ import annotations
 
+import gzip
 import json
 import secrets
 import time
@@ -86,11 +87,24 @@ def browser_check() -> dict:
             out["hero_button"] = {"text": hb.inner_text(), "y": box["y"] if box else None,
                                   "h": box["height"] if box else None}
         if flow:
-            for _ in range(14):  # read down the page like a person: ~7 s of scrolling with pauses
+            # move the pointer around the hero, rest on the hero link, then read down the page
+            page.mouse.move(200, 300)
+            page.mouse.move(700, 500, steps=25)
+            hb.hover()
+            page.wait_for_timeout(700)
+            page.mouse.click(1200, 700)  # a click on nothing interactive (a dead click)
+            for _ in range(14):  # ~7 s of scrolling with pauses
                 page.mouse.wheel(0, 220)
+                page.mouse.move(300 + 20 * _, 400, steps=4)
                 page.wait_for_timeout(500)
             page.locator("#packs").scroll_into_view_if_needed()
+            page.locator("#packs .card").first.hover()
+            page.wait_for_timeout(400)
+            page.locator("select[id='c-Clip Set']").click()
             page.select_option("select[id='c-Clip Set']", "Graphite")
+            page.locator("input[id='q-Clip Set']").fill("3")
+            page.locator(".card button.btn").first.hover()
+            page.wait_for_timeout(500)
             page.locator(".card button.btn").first.click()
             page.wait_for_timeout(600)
             out["drawer_open"] = page.locator("aside.drawer").count() == 1
@@ -106,11 +120,40 @@ def browser_check() -> dict:
         time.sleep(1.0)
         out["console"] = errors[:20]
         out["third_party_requests"] = external[:20]
-        out["records"] = [r for r in store.records() if r["pv"] == cfg["pv"]]
+        recs = [r for r in store.records() if r["pv"] == cfg["pv"]]
+        summ = [r for r in recs if "kind" not in r]
+        traces = [r for r in recs if r.get("kind") == "trace"]
+        metas = [r for r in recs if r.get("kind") == "meta"]
+        blobs = {k: v for k, v in getattr(store, "rr_blobs", {}).items() if k[0] == cfg["pv"]}
+        rr_events = []
+        for k in sorted(blobs):
+            rr_events += json.loads(gzip.decompress(blobs[k]))
+        rr_text = json.dumps(rr_events)
+        out["records"] = summ  # summaries only; the rest is summarised below
+        out["kinds"] = {k: sum(1 for r in recs if r.get("kind", "summary") == k)
+                        for k in ("summary", "trace", "meta", "rr")}
+        out["meta"] = metas[0] if metas else None
+        out["trace"] = {
+            "batches": len(traces),
+            "pointer_samples": sum(len(t["m"]) // 3 for t in traces),
+            "scroll_samples": sum(len(t["s"]) // 2 for t in traces),
+            "clicks": [c for t in traces for c in t["c"]],
+            "hovers": [[h[0], h[1], col.cfg["hover"][h[2]]["name"]] for t in traces for h in t["h"]],
+            "visibility": [v for t in traces for v in t["vis"]],
+            "units_last": traces[-1]["units"] if traces else None,
+        }
+        out["replay"] = {
+            "batches": len(blobs), "gz_bytes": sum(len(b) for b in blobs.values()),
+            "event_types": {str(t): sum(1 for e in rr_events if e.get("type") == t) for t in range(7)},
+            "full_snapshot": any(e.get("type") == 2 for e in rr_events),
+            "meta_href": next((e["data"].get("href") for e in rr_events if e.get("type") == 4), None),
+            "typed_quantity_in_replay": '"text":"3"' in rr_text,  # quantity typed above; must be masked
+            "masked_inputs_seen": "***" in rr_text or "*" * 1 in rr_text,
+        }
         return out
 
     with sync_playwright() as pw:
-        report["visits"].append(visit(pw, "/"))
+        report["visits"].append(visit(pw, "/?utm_source=check&utm_medium=modal&utm_campaign=adtest&fbclid=SECRET1"))
         report["visits"].append(visit(pw, "/?v=b"))
         report["visits"].append(visit(pw, "/?v=a", gpc=True, flow=False))
     report["all_records"] = len(store.records())
@@ -142,9 +185,21 @@ def browser(out: str = "adtest/scans/browser_check.json"):
     Path(out).write_text(json.dumps(rep, indent=2) + "\n")
     for v in rep["visits"]:
         last = v["records"][-1] if v["records"] else {}
-        print(f"{v['path']:7s} variant={v['variant']} gpc={v['gpc']} records={len(v['records'])} "
+        print(f"{v['path'][:12]:12s} variant={v['variant']} gpc={v['gpc']} kinds={v.get('kinds')} "
               f"anchors={v['anchors']} band_ms={last.get('band_ms')} cta={last.get('cta')} "
-              f"checkout={last.get('checkout')} final={last.get('final')} "
-              f"no_payment_page={v.get('checkout_says_no_payment')} hero={v['hero_button']} "
-              f"console={v['console']} 3p={len(v['third_party_requests'])}")
+              f"checkout={last.get('checkout')} final={last.get('final')} fs={last.get('fs_kind')}@"
+              f"{last.get('fs_ms')} mask={last.get('fs_mask')} fi={last.get('fi_ms')} order={last.get('order')} "
+              f"exit={last.get('exit_band')} no_payment_page={v.get('checkout_says_no_payment')} "
+              f"hero={v['hero_button']} console={v['console']} 3p={len(v['third_party_requests'])}")
+        if v.get("meta"):
+            m = v["meta"]
+            print(f"   meta: utm={m['utm']} click_id={m['click_id']} ref={m['ref_host']!r} "
+                  f"screen={m['screen_w']}x{m['screen_h']} nav={m['nav']} device={m['device']}/{m['os']}/"
+                  f"{m['browser']} returning={m['returning']}")
+        if v.get("trace"):
+            t = v["trace"]
+            print(f"   trace: batches={t['batches']} pointer={t['pointer_samples']} scroll={t['scroll_samples']} "
+                  f"clicks={[c[6] for c in t['clicks']]} hovers={[h[2] for h in t['hovers']]}")
+        if v.get("replay"):
+            print(f"   replay: {v['replay']}")
     print(f"-> {out}")
