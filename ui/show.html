@@ -28,7 +28,13 @@
   header, section, footer { position: relative; z-index: 1; }  /* everything sits over the network */
   /* The network stays on screen for the whole page. Each chapter keeps to one side and leaves it the other. */
   #net { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
-  .at-left { margin-right: 46%; } .at-right { margin-left: 46%; } .at-right.wide { margin-left: 28%; }
+  /* A step: one sentence on the left, the network on the right. */
+  .step { min-height: 100vh; margin-right: 50%; padding-bottom: clamp(48px, 8vh, 96px); display: grid; align-content: center; gap: 24px; }
+  .step h2 { font-size: clamp(26px, 3vw, 44px); line-height: 1.12; letter-spacing: -.02em; max-width: 20ch; }
+  .fixlist { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: fix; display: grid; gap: 28px; max-width: 46ch; }
+  .fixlist li { counter-increment: fix; display: grid; grid-template-columns: 32px 1fr; }
+  .fixlist li::before { content: counter(fix, decimal-leading-zero); font: 12px/24px var(--mono); color: var(--accent); }
+  .fixlist p { margin-top: 4px; color: var(--text2); }
 
   /* Reading progress, and the gaze dot that trails the cursor. */
   .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent);
@@ -44,8 +50,6 @@
   .fade { opacity: 0; transform: translateY(24px); }
   .in .fade, .in.fade { opacity: 1; transform: none; transition: opacity .9s var(--ease), transform 1.1s var(--ease);
                         transition-delay: calc(var(--d, 0) * 80ms); }
-  .lightup span { color: var(--muted); transition: color 400ms var(--ease); }
-  .lightup span.lit { color: var(--text); }
 
   /* --- Hero: a pinned scene. The brain network is the canvas; the headline sits over it and leaves as you scroll --- */
   .xv { position: relative; height: 560vh; padding: 0; }
@@ -62,60 +66,15 @@
   .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
                   animation: drip 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
   @keyframes drip { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
-  .xv-head { position: absolute; left: var(--pad); top: clamp(32px, 6vh, 64px); }
-  .xv-head h2 { font-size: clamp(24px, 2.6vw, 40px); max-width: 12ch; margin-top: 8px; }
-  .xv-head, .bx-foot, .xv-tag { opacity: 0; transition: opacity 500ms var(--ease); }
-  .xv-head.in, .bx-foot.in, .xv-tag.on { opacity: 1; }
+  .xv-tag, .bx-line { opacity: 0; transition: opacity 500ms var(--ease); }
+  .xv-tag.on, .bx-line.in { opacity: 1; }
   .xv-tag { position: absolute; right: var(--pad); top: 0; text-align: right; white-space: nowrap;
             font: 12px/16px var(--mono); color: var(--muted); }
   .xv-tag b { display: block; font: 500 clamp(17px, 1.6vw, 24px)/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
-  .xv-tag i { font-style: normal; color: var(--accent); }
+  .xv-tag i { display: none; font-style: normal; color: var(--accent); }  /* the number ties a label to its group where there is no room for a line */
 
-  /* --- Chapters --- */
-  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; font-size: 13px; color: var(--text2); }
-  .key li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--tone); }
-
-  /* --- What sits around the network once it is apart: the clock, the key, and one label per region group --- */
-  .clock { margin-top: 32px; opacity: 0; transition: opacity 400ms var(--ease); }
-  .clock.on { opacity: 1; }
-  .clock output { display: block; font: 500 clamp(40px, 5vw, 72px)/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-  .clock output small { font: 400 16px/24px var(--sans); color: var(--muted); letter-spacing: 0; }
-  .clock p { margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--text2); }
-  .bx-foot { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 44ch; display: grid; gap: 12px; }
-  .bx-tag svg { display: block; width: 168px; height: 28px; margin: 8px 0 4px auto; overflow: visible; }
-  .bx-tag svg * { vector-effect: non-scaling-stroke; fill: none; }
-  .bx-tag polyline { stroke: var(--text2); stroke-width: 1.5; stroke-linejoin: round; }
-  .bx-tag line { stroke: var(--line); }
-  .bx-tag line.now { stroke: var(--accent); stroke-width: 1.5; }
-  .bx-tag output { font: 500 15px/20px var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-
-  /* --- Runs and fixes --- */
-  .head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 40px; }
-  .scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
-  th { padding: 0 16px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
-  td { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th.n, td.n { text-align: right; }
-  td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text2); }
-  th:last-child, td:last-child { padding-right: 0; }
-  .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 12px; margin-top: 32px; }
-  details { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-  summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; list-style: none; font-size: 14px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-  details.failed summary::before { background: var(--bad); }
-  summary span { margin-left: auto; color: var(--muted); white-space: nowrap; font-size: 12px; }
-  details ol { margin: 0; padding: 4px 16px 16px 40px; font-size: 13px; line-height: 20px; color: var(--text2); }
-  details ol code { font: 12px/20px var(--mono); color: var(--text); }
-  details li { overflow-wrap: anywhere; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-  .card { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); display: grid; gap: 16px; align-content: start;
-          transition: opacity .9s var(--ease), transform 1.1s var(--ease), border-color 200ms var(--ease); }
-  .card:hover { border-color: rgb(237 237 237 / .2); }
-  .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--text2); }
-  .tags span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--tone, var(--muted)); vertical-align: 1px; }
-  .card ul { padding: 0 0 0 16px; color: var(--text2); font-size: 14px; line-height: 20px; }
-  .card h4 { margin: 0 0 4px; font: 12px/16px var(--sans); color: var(--muted); }
+  /* --- The one line under the scan --- */
+  .bx-line { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 52ch; }
 
   /* --- Agent-ready --- */
   .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
@@ -133,18 +92,16 @@
   footer { padding: 32px var(--pad); border-top: 1px solid var(--line); }
 
   @media (max-width: 880px) {
-    .at-left, .at-right, .at-right.wide { margin-inline: 0; }
+    .step { margin-right: 0; align-content: end; }
     .xv-tag { right: auto; left: 0; width: 44%; text-align: left; white-space: normal; }
     .xv-tag b { font-size: 14px; line-height: 18px; }
-    .bx-tag svg, .bx-tag span, .cue { display: none; }
-    .bx-foot { right: var(--pad); gap: 8px; }
-    .bx-foot .small { font-size: 12px; line-height: 16px; }
-    .clock { margin-top: 12px; }
+    .xv-tag i { display: block; }
+    .cue { display: none; }
+    .bx-line { right: var(--pad); font-size: 12px; line-height: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .w > span, .fade { transform: none; opacity: 1; transition: none; }
-    .lightup span { color: var(--text); }
     .cue i::after { animation: none; }
     .dot, .bar { display: none; }
   }
@@ -163,40 +120,26 @@
       <p class="cue label">Scroll <i aria-hidden="true"></i></p>
       <h1 class="mark fade">Legible<span>.</span></h1>
     </div>
-    <div class="xv-head" id="bhead">
-      <p class="label">Brain model · predicted</p><h2>What the brain model predicts</h2>
-      <div class="clock" id="clock"><output id="clocksec"></output><p id="clockon"></p></div>
-    </div>
-    <div class="bx-foot" id="bfoot">
-      <ul class="key"><li style="--tone: var(--accent)">above its own average</li><li style="--tone: #6096ff">below it</li><li style="--tone: #85858b">not in these composites</li></ul>
-      <p class="small" id="braincap"></p>
-    </div>
+    <p class="bx-line small" id="bline"></p>
   </div>
 </header>
 
-<section class="at-right wide reveal" id="runs">
-  <div class="head"><div><p class="label">01 · Benchmark</p><h2>Agent runs</h2></div></div>
-  <div class="scroll"><table><thead id="runhead"></thead><tbody id="runrows"></tbody></table></div>
-  <p class="small fade" style="margin-top: 16px; max-width: 80ch">Efficiency is the shortest known path divided by the turns taken,
-    on successful runs. MCP runs use the store's MCP server, which returns a checkout link. Agents never pay.</p>
-  <div class="runs" id="runlist"></div>
-</section>
+<div id="story"></div>
 
-<section class="at-left reveal" id="fixes">
-  <div class="head"><div><p class="label">02 · What to change</p><h2>Fixes</h2></div><p class="small fade" id="noshared"></p></div>
-  <div class="cards" id="cards"></div>
+<section class="step reveal" id="fixes">
+  <p class="label fade">What to change</p>
+  <h2>The fixes, in order</h2>
+  <ol class="fixlist" id="fixlist"></ol>
 </section>
 
 <section class="ready reveal" id="ready">
-  <p class="label">03 · Next</p>
   <h2>Make your store agent-ready</h2>
-  <p class="lede lightup">Give AI shoppers your store's own MCP server. They get your catalog, plans and policies, and come back with a checkout link for the buyer. Agents never pay.</p>
+  <p class="lede fade">Give AI shoppers your store's own MCP server. They come back with a checkout link. Agents never pay.</p>
   <code class="endpoint" id="endpoint" aria-label="Your store's MCP address"></code>
   <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
 </section>
 
-<footer class="small">Gaze is predicted by Foveacast, trained on the UEyes dataset (CC BY 4.0). Brain-region activity is predicted by TRIBE v2 (CC BY-NC).
-  Agent results are benchmark runs on this store.</footer>
+<footer class="small" id="foot"></footer>
 
 <script>
   const D = __DATA__;  // filled in by show.py from the same files ui/report.py reads
@@ -206,32 +149,18 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = x => Math.min(1, Math.max(0, x)), smooth = x => x * x * (3 - 2 * x);
 
-  // --- Runs ---
-  if (D.rows.length) {
-    const cols = Object.keys(D.rows[0]), isNum = c => D.rows.every(r => r[c] == null || typeof r[c] === 'number' || /^\d+\/\d+$/.test(r[c]));
-    $('runhead').append(el('tr', {}, ...cols.map(c => el('th', { className: isNum(c) ? 'n' : '' }, c))));
-    D.rows.forEach((r, i) => $('runrows').append(el('tr', { className: 'fade', style: `--d: ${i + 2}` },
-      ...cols.map(c => el('td', { className: isNum(c) ? 'n' : '' }, r[c] == null || r[c] === '' ? '–' : String(r[c]))))));
-  } else {
-    $('runrows').append(el('tr', {}, el('td', {}, 'No agent runs for this page')));
-  }
-  D.runs.forEach((r, i) => $('runlist').append(el('details', { className: 'fade' + (r.ok ? '' : ' failed'), style: `--d: ${i % 6 + 3}` },
-    el('summary', {}, r.id.split('/').pop().split(':').filter((_, j) => j !== 2).join(' · '), el('span', { className: 'mono' }, `${r.ok ? 'succeeded' : 'failed' + (r.failure ? ` (${r.failure})` : '')} · ${r.turns} turns`)),
-    el('ol', {}, ...r.steps.map(s => el('li', {}, el('code', {}, s.Tool), s.Clicked ? ` “${s.Clicked}”` : '', s['URL after'] ? ` → ${s['URL after'].replace(/^https?:\/\//, '')}` : '')),
-       r.checkout ? el('li', { style: 'list-style: none; margin-top: 8px' }, `Checkout link reached: ${r.checkout.replace(/^https?:\/\//, '')}`) : ''))));
-
-  // --- Fixes ---
-  const TONE = { critical: 'var(--bad)', warning: 'var(--mixed)', Both: 'var(--signal)', Humans: 'var(--text2)', 'AI shoppers': 'var(--ok)' };
-  $('noshared').textContent = D.no_shared;
-  D.fixes.forEach((f, i) => $('cards').append(el('article', { className: 'card fade', style: `--d: ${i + 2}` },
-    el('p', { className: 'tags' }, ...[f.affects, f.severity].filter(Boolean).map(t => el('span', { style: `--tone: ${TONE[t] || 'var(--muted)'}` }, t)),
-       el('span', { className: 'mono' }, `priority ${f.priority}`)),
-    el('h3', {}, f.title),
-    f.fix ? el('p', {}, f.fix) : '',
-    f.where ? el('p', { className: 'small' }, `Where: ${f.where}`) : '',
-    ...Object.entries(f.evidence).map(([side, lines]) => el('div', {}, el('h4', {}, side), el('ul', {}, ...lines.map(x => el('li', {}, x))))),
-    f.verified ? el('div', {}, el('h4', {}, 'Checked by rerun'), el('p', { className: 'small' }, f.verified)) : '')));
-  if (!D.fixes.length) $('cards').append(el('p', { className: 'small' }, 'No fixes found for this page'));
+  // --- The story: one sentence per step, and what the network shows while that step is on screen ---
+  const steps = D.story.map(step => {
+    const node = el('section', { className: 'step reveal' }, el('p', { className: 'label fade' }, step.kind), el('h2', {}, step.text));
+    $('story').append(node);
+    return { node, ...step };
+  });
+  D.fixes.slice(0, 3).forEach((f, i) => $('fixlist').append(el('li', { className: 'fade', style: `--d: ${i + 2}` }, el('div', {}, el('h3', {}, f.title), f.fix ? el('p', {}, f.fix) : ''))));
+  if (!D.fixes.length) $('fixlist').append(el('li', {}, el('h3', {}, 'No fixes found for this page')));
+  $('foot').textContent = 'Brain-region activity is predicted by TRIBE v2 (CC BY-NC) for an average viewer; it is not a measurement of real visitors or an emotion.' +
+    (D.series && D.stimulus ? ` Its input was thin: ${D.stimulus}.` : '') +
+    ' The brain is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.' +
+    ' AI shopper results are benchmark runs on this store.';
 
   // --- Agent-ready ---
   $('buy').textContent = `Get Legible for your store, ${D.price} on Whop`;
@@ -255,7 +184,7 @@
   const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
   // The region groups, in label order top to bottom. Each shows the series whose name starts with its key.
   const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
-  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0 };  // the scene, set from the scroll by scene()
+  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0, heat: [0, 0, 0, 0] };  // the scene, set from the scroll by scene()
   xv.classList.toggle('still', !D.series);
 
   // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
@@ -328,7 +257,7 @@
   }
 
   // Signals hop from point to point. A region above its average fires more and faster; one below it, less.
-  const level = r => r < 0 ? .3 : S.live < .5 || !REG[r].name ? .5 : clamp(.5 + .5 * REG[r].v / peak);
+  const level = r => r < 0 ? .3 : clamp(.5 + .5 * S.heat[r]);
   const pulses = Array.from({ length: 700 }, () => ({ a: 0, b: 0, t: 1, life: 0, speed: 2 })), sparks = new Float32Array(pulses.length * 14);
   function hop(pl) {
     let next = [];
@@ -356,42 +285,37 @@
     for (let j = 0; j < 3; j++) { const b = pts[i][j] + off[j] * S.q; spot[j] = b + (NT[i * 3 + j] - b) * m; }
   }
 
-  // One label per predicted series: its line over the scroll and its value at the current second.
-  const sv = (tag, attrs, ...kids) => { const n = svgEl(tag, attrs); n.append(...kids); return n; };
+  // One label per predicted series: the region's name, tied to its group by a line.
   const tags = [];
   if (D.series) {
-    const X = v => T.length > 1 ? (v - T[0]) / (T.at(-1) - T[0]) * 100 : 50;
-    [...REG.filter(r => r.name).map(r => r.name), ...names.filter(n => !REG.some(r => r.name === n))].forEach((name, row) => {
-      const [region, parts] = name.replace(')', '').split(' (');
-      const now = sv('line', { class: 'now', y1: 0, y2: 28 }), value = el('output', {});
-      const chart = sv('svg', { viewBox: '0 0 100 28', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Predicted activity of ${name} over the scroll` },
-        sv('line', { x1: 0, x2: 100, y1: 14, y2: 14 }), sv('polyline', { points: D.series[name].map((v, j) => `${X(T[j])},${14 - v / peak * 12}`).join(' ') }), now);
-      const node = el('div', { className: 'xv-tag bx-tag' }, el('i', {}, String(row + 1).padStart(2, '0')), el('b', {}, region), el('span', {}, parts || ''), chart, value);
+    [...REG.filter(r => r.name).map(r => r.name), ...names.filter(n => !REG.some(r => r.name === n))].forEach(name => {
+      const node = el('div', { className: 'xv-tag' }, el('i', {}, String(tags.length + 1).padStart(2, '0')), el('b', {}, name.split(' (')[0]));
       pin.append(node);
-      tags.push({ name, node, now, value, X, reg: REG.find(r => r.name === name), x: 0, y: 0 });
+      tags.push({ name, node, reg: REG.find(r => r.name === name), x: 0, y: 0 });
     });
-    $('braincap').textContent = 'Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 is its average). ' +
-      'A model prediction, not a brain measurement or an emotion.' + (D.stimulus ? ` Input was thin: ${D.stimulus}.` : '') +
-      ' The network is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.';
+    $('bline').textContent = 'Predicted brain-region activity for an average viewer as this page scrolls. Orange is above a region\'s own average, blue below. A model\'s prediction, not a measurement.';
   }
 
-  // Where the network sits while each chapter is on screen: centre (share of the width), size, shape (0 brain, 1 sheets),
-  // brightness and turn. It keeps to the side the chapter leaves free; on a narrow screen it stays dim behind the words.
-  const POSES = [
-    ['runs', { x: .05, k: .7, morph: 1, dim: .5, turn: -.35 }],
-    ['fixes', { x: .78, k: .72, morph: 0, dim: .8, turn: .3 }],
-    ['ready', { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }],
-  ];
-  // The scroll sets the scene: the headline leaves, the brain moves to the middle and comes apart, the scan plays,
-  // and then each chapter takes the network to its own pose.
+  // Where the network sits while each step is on screen: centre (share of the width), size, shape (0 brain, 1 sheets),
+  // brightness, turn, and how far each region group is lit (f0-f3, +1 warm to -1 cool).
+  const FACING = [0, -.35, 1.45, -.35];  // the turn that brings each region group round to the viewer
+  const POSES = steps.map(step => {
+    const lit = Object.entries(step.lit || {}).map(([name, sign]) => [REG.findIndex(r => r.name === name), sign]).filter(([i]) => i >= 0);
+    return [step.node, { x: .7, k: .92, morph: step.sheets ? 1 : 0, dim: 1, turn: step.sheets ? -.75 : lit.length ? FACING[lit[0][0]] : 0,
+                         ...Object.fromEntries(lit.map(([i, sign]) => ['f' + i, sign])) }];
+  });
+  POSES.push([$('fixes'), { x: .72, k: .85, morph: 0, dim: .7, turn: .3 }], [$('ready'), { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }]);
+  const warmth = v => Math.sign(v) * Math.min(1, Math.abs(v) / peak) ** .7;
+  // The scroll sets the scene: the name leaves, the brain moves to the middle and comes apart, the scan plays,
+  // and then each step takes the network to its own pose.
   function scene(p) {
     const W = innerWidth, H = innerHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
     S.run = D.series ? clamp((p - .48) / .52) : 0;
-    const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run,
+    const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run, f0: 0, f1: 0, f2: 0, f3: 0,
                    q: D.series ? smooth(clamp((p - .1) / .3)) : 0, live: D.series ? smooth(clamp((p - .26) / .12)) : 0 };
-    for (const [id, to] of POSES) {  // a chapter takes over as its top edge climbs the screen
-      const u = smooth(clamp((H * .9 - $(id).getBoundingClientRect().top) / (H * .7)));
-      const goal = { y: .5, q: 0, live: 0, ...to, ...(wide ? {} : { x: .5, k: .9, dim: Math.min(to.dim, .22) }) };
+    for (const [node, to] of POSES) {  // a step takes over as its top edge climbs the screen
+      const u = smooth(clamp((H * .9 - node.getBoundingClientRect().top) / (H * .7)));
+      const goal = { y: .5, q: 0, live: 0, f0: 0, f1: 0, f2: 0, f3: 0, ...to, ...(wide ? {} : node.id === 'ready' ? { x: .5, k: .9, dim: .22 } : { x: .5, y: .3, k: .9 }) };
       if (u) for (const key in goal) pose[key] += (goal[key] - pose[key]) * u;
     }
     Object.assign(S, { q: pose.q, live: pose.live, morph: pose.morph, dim: pose.dim, turn: pose.turn, cx: W * pose.x, cy: H * pose.y });
@@ -399,23 +323,18 @@
     $('hero').style.cssText = `opacity: ${1 - out}; transform: translateY(${-32 * out}px); visibility: ${out < 1 ? 'visible' : 'hidden'}`;
     if (D.series) {
       S.stuck = pin.getBoundingClientRect().top > -8;
-      $('bhead').classList.toggle('in', p > .1 && S.stuck); $('bfoot').classList.toggle('in', p > .1 && S.stuck);
-      const at = S.run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1), f = at - i0, sec = T[i0] + (T[i1] - T[i0]) * f;
+      $('bline').classList.toggle('in', p > .1 && S.stuck);
+      const at = S.run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1);
       tags.forEach((tag, row) => {
-        const vals = D.series[tag.name], v = vals[i0] + (vals[i1] - vals[i0]) * f;
-        if (tag.reg) tag.reg.v = v;
-        tag.value.textContent = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
-        tag.now.setAttribute('x1', tag.X(sec)); tag.now.setAttribute('x2', tag.X(sec));
-        tag.y = wide ? H * .16 + row * Math.min(128, H * .68 / tags.length) : H * .52 + (row >> 1) * 72;
+        const vals = D.series[tag.name];
+        if (tag.reg) tag.reg.v = vals[i0] + (vals[i1] - vals[i0]) * (at - i0);
+        tag.y = wide ? H * .26 + row * H * .14 : H * .6 + (row >> 1) * 48;
         tag.node.style.transform = `translate(${wide ? 0 : 24 + (row & 1) * (W - 24) / 2}px, ${tag.y}px)`;
         tag.node.classList.toggle('on', S.live > .3 && S.stuck);
         tag.x = W - parseFloat(getComputedStyle(tag.node).right) - tag.node.offsetWidth - 12;
       });
-      $('clock').classList.toggle('on', S.live > .5);
-      $('clocksec').replaceChildren(sec.toFixed(1), el('small', {}, ' s into the scroll'));
-      const where = D.onscreen?.[Math.round(at)];
-      $('clockon').textContent = where ? `On screen: ${where}` : '';
     }
+    S.heat = REG.map((r, i) => r.name ? Math.max(-1, Math.min(1, warmth(r.v) * S.live + pose['f' + i])) : 0);  // the scan's tint, or a step's
     if (calm) draw(performance.now());
   }
 
@@ -486,9 +405,8 @@
     const yaw = -.55 + S.turn + (calm ? 0 : Math.sin(t * .3) * .14) + view.yaw + view.mx * .3, pitch = .16 + view.pitch + view.my * .2;
     rot = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
     // Tint: grey at its average, warm above, cool below; a signal takes its region's tint.
-    const amount = r => Math.min(1, Math.abs(r.v) / peak) ** .7 * S.live;
-    const tint = [GREY, ...REG.map(r => r.name ? blend(GREY, r.v >= 0 ? HOT : COLD, amount(r)) : GREY)];
-    const spark = r => S.live < .5 ? HOT : r < 0 || !REG[r].name ? WHITE : blend(WHITE, REG[r].v >= 0 ? HOT : COLD, amount(REG[r]));
+    const tint = [GREY, ...S.heat.map(h => blend(GREY, h >= 0 ? HOT : COLD, Math.abs(h)))], lit = S.heat.some(h => Math.abs(h) > .02);
+    const spark = r => r >= 0 && Math.abs(S.heat[r]) > .02 ? blend(WHITE, S.heat[r] > 0 ? HOT : COLD, Math.abs(S.heat[r])) : lit ? WHITE : HOT;  // orange only means "above average" while regions are lit
 
     if (gl) {
       const dpr = cv.width / W, wire = clamp((age - 1.1) / 1.2) * S.dim;
@@ -533,7 +451,7 @@
       if (!best) continue;
       r.at = r.at && !calm ? [r.at[0] + (best[0] - r.at[0]) * .2, r.at[1] + (best[1] - r.at[1]) * .2] : best;
       pen.globalAlpha = S.tags; pen.lineWidth = 1; pen.strokeStyle = '#85858b'; pen.fillStyle = '#ff8a3d';
-      if (W > 880) { pen.beginPath(); pen.moveTo(r.at[0], r.at[1]); pen.lineTo(tag.x, tag.y + 36); pen.stroke(); }
+      if (W > 880) { pen.beginPath(); pen.moveTo(r.at[0], r.at[1]); pen.lineTo(tag.x, tag.y + 15); pen.stroke(); }
       else { pen.font = '12px ui-monospace, Menlo, monospace'; pen.fillText(tag.node.firstChild.textContent, r.at[0] + 8, r.at[1] + 4); }
       pen.beginPath(); pen.arc(r.at[0], r.at[1], 3, 0, 6.3); pen.fill();
     }
@@ -558,8 +476,7 @@
   });
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { grab = null; pin.classList.remove('drag'); });
 
-  // --- Scroll: progress bar, the exploded views, and paragraphs whose words light up as they pass ---
-  document.querySelectorAll('.lightup').forEach(p => p.replaceChildren(...p.textContent.trim().split(/\s+/).flatMap(w => [el('span', {}, w), ' '])));
+  // --- Scroll: the progress bar and the scene ---
   let queued = false;
   function onScroll() {
     if (queued) return;
@@ -569,10 +486,6 @@
       const vh = innerHeight;
       $('bar').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
       scene(D.series ? clamp(-xv.getBoundingClientRect().top / Math.max(1, xv.offsetHeight - vh) / .94) : 0);
-      document.querySelectorAll('.lightup').forEach(p => {
-        const r = p.getBoundingClientRect(), words = p.children, lit = clamp((vh * .9 - r.top) / (vh * .45 + r.height)) * words.length;
-        for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit);
-      });
     });
   }
   addEventListener('scroll', onScroll, { passive: true });
