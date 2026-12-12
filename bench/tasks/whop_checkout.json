@@ -5,7 +5,8 @@
   "shortest_turns_convention": {
     "mcp": "tool calls on the shortest VERIFIED path: the agent must have seen every price it compares (search_products returns no prices).",
     "browser": "assumes a Playwright-MCP style tool set where navigate returns the page; navigate=1, each click=1, closing a modal=1, reading the already-returned page=0. The browser channel owner may adjust if its tool set differs.",
-    "v2_note": "Dec 12, before any real run: browser counts +1 for the first browser_snapshot and +1 per 'View Details' modal opened, because Playwright MCP 0.0.87's navigate/click write the page to a file and only browser_snapshot returns it."
+    "v2_note": "Dec 12, before any real run: browser counts +1 for the first browser_snapshot and +1 per 'View Details' modal opened, because Playwright MCP 0.0.87's navigate/click write the page to a file and only browser_snapshot returns it.",
+    "v3_note": "Dec 12, AFTER the first browser runs (disclosed): v2 double-counted CryptoVault's modals (v1's 13 already included them), so cheapest-plan/best-under-50 are 13+1 snapshot = 14. delta-edge is 3: browser_find returns element refs, so navigate + find + click needs no snapshot. Runs that beat the registered minimum (friction < 1) exposed both."
   },
   "success": "the run ends with a checkout link/page for expected_plan: whop.com/checkout/<plan_id> (MCP) or the plan's whop.com product page / checkout (browser). Agents never pay.",
   "stores": {
@@ -261,7 +262,7 @@
       ],
       "shortest_turns": {
         "mcp": 8,
-        "browser": 20
+        "browser": 14
       },
       "shortest_path": {
         "mcp": [
@@ -329,7 +330,7 @@
       ],
       "shortest_turns": {
         "mcp": 3,
-        "browser": 5
+        "browser": 3
       },
       "shortest_path": {
         "mcp": [
@@ -367,7 +368,7 @@
       ],
       "shortest_turns": {
         "mcp": 8,
-        "browser": 20
+        "browser": 14
       },
       "shortest_path": {
         "mcp": [
