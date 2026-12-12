@@ -5,7 +5,7 @@ below the threshold (-1.5 sigma) for at least 3 consecutive seconds. Classifies
 each weak moment into one of 6 named patterns with canned diagnoses.
 
 Includes severity scoring (depth/duration/onset), adjacent-moment merging,
-synthetic-data flagging, and confidence labeling.
+synthetic-data flagging, confidence-aware filtering, and confidence labeling.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from human.config import (
+    DataQuality,
     WEAK_MOMENT_DECISION_SPIKE_MIN_DURATION,
     WEAK_MOMENT_HIGH_THRESHOLD,
     WEAK_MOMENT_MAX_SEVERITY_DURATION,
@@ -78,6 +79,7 @@ def detect_weak_moments(
     synthetic: bool = False,
     confidence: NDArray[np.float32] | None = None,
     min_confidence: float = 0.3,
+    data_quality: DataQuality | None = None,
 ) -> list[WeakMoment]:
     """Detect and classify weak moments in the composite timeseries.
 
@@ -89,12 +91,25 @@ def detect_weak_moments(
     synthetic : bool
         When True, thresholds are tightened by WEAK_MOMENT_SYNTHETIC_THRESHOLD_OFFSET
         and all returned moments are flagged with synthetic=True.
-    When *confidence* is provided, a contiguous run of below-threshold
-    activity only counts as a weak moment if at least *min_duration*
-    seconds of that run have ``confidence >= min_confidence``.
-    Low-confidence timesteps within a run do not break the run, but they
-    do not count toward the minimum duration.
+    confidence : NDArray, optional
+        Per-timestep confidence weights in [0, 1]. When provided, a contiguous
+        run of below-threshold activity only counts as a weak moment if at
+        least *min_duration* seconds of that run have confidence >= min_confidence.
+    min_confidence : float
+        Minimum confidence for a timestep to count toward the duration requirement.
+    data_quality : DataQuality, optional
+        Brain data quality tier. When SYNTHETIC_RANDOM, return empty list
+        immediately (suppress false-positive weak moments). When
+        SYNTHETIC_CALIBRATED, double the minimum duration requirement.
     """
+    # Early return for SYNTHETIC_RANDOM -- no reliable weak moments.
+    if data_quality == DataQuality.SYNTHETIC_RANDOM:
+        logger.info("Skipping weak moment detection: brain data is SYNTHETIC_RANDOM.")
+        return []
+
+    # Double min duration for SYNTHETIC_CALIBRATED to reduce false positives.
+    if data_quality == DataQuality.SYNTHETIC_CALIBRATED:
+        min_duration = min_duration * 2.0
     att = np.asarray(timeseries.attention, dtype=np.float32)
     eng = np.asarray(timeseries.engagement, dtype=np.float32)
     rew = np.asarray(timeseries.reward, dtype=np.float32)
@@ -128,7 +143,8 @@ def detect_weak_moments(
         confidence_mask = np.asarray(confidence, dtype=np.float32) >= min_confidence
 
     # Find contiguous runs of low activity.
-    runs = _find_runs(any_low, min_samples, confidence_mask=confidence_mask, tr=tr, min_duration=min_duration)
+    runs = _find_runs(any_low, min_samples, confidence_mask=confidence_mask,
+                      tr=tr, min_duration=min_duration)
 
     moments: list[WeakMoment] = []
     for start_idx, end_idx in runs:
@@ -294,7 +310,6 @@ def merge_adjacent(
                     threshold, tr, WEAK_MOMENT_MIN_DURATION,
                 )
 
-                # Merge section: use current's section_idx if same, else keep current's.
                 sec_idx = current.section_idx if current.section_idx == nxt.section_idx else current.section_idx
 
                 current = WeakMoment(
@@ -309,7 +324,6 @@ def merge_adjacent(
                     synthetic=current.synthetic,
                 )
             else:
-                # Edge case: cannot recompute, keep nxt as separate.
                 merged.append(current)
                 current = nxt
         else:
@@ -360,10 +374,7 @@ def _find_runs(
     """Find contiguous True runs in a boolean array of at least min_length.
 
     When *confidence_mask* is provided, a run must also have at least
-    *min_duration* seconds of high-confidence timesteps (where
-    confidence_mask is True) to qualify. Low-confidence timesteps
-    within a run do not break the run but do not count toward
-    the minimum duration.
+    *min_duration* seconds of high-confidence timesteps to qualify.
     """
     runs: list[tuple[int, int]] = []
     n = len(mask)
@@ -375,7 +386,6 @@ def _find_runs(
                 j += 1
             if (j - i) >= min_length:
                 if confidence_mask is not None:
-                    # Count high-confidence timesteps within the run.
                     high_conf_count = int(confidence_mask[i:j].sum())
                     high_conf_seconds = high_conf_count * tr
                     if high_conf_seconds >= min_duration:

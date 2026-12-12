@@ -1,4 +1,15 @@
-"""TRIBE v2 brain-encoding model — GPU inference.
+"""DEPRECATED: TRIBE v2 brain-encoding model — local GPU inference.
+
+This module is no longer used at runtime. TRIBE v2 inference now runs on Modal
+via ``human/modal_scan.py::tribe_predict``, which uses the official
+``facebookresearch/tribev2`` package directly. See ``human/inference/modal_tribe.py``
+for the thin client used by app.py and report.py.
+
+This file is retained for reference only.
+
+---
+
+Original description:
 
 Loads the facebook/tribev2 checkpoint from HuggingFace and predicts cortical
 vertex activations (fsaverage5, 20,484 vertices) from video + optional audio.

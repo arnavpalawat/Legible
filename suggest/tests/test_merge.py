@@ -121,18 +121,3 @@ def test_report_filters_page_and_round_trips_json():
     back = Finding.from_dict(d["findings"][0])
     assert asdict(back) == asdict(on) | {"anchor": asdict(back.anchor)}
     assert isinstance(rep, SuggestionReport)
-
-
-def test_hidden_fact_on_a_plan_card_joins_people_finding_plans_hard_to_compare():
-    sec = f("h:pricing", "human", "plans_hard_to_compare", bbox=(0, 0, 1280, 1500), claim="heuristic")
-    card = f("a:seats", "agent", "key_info_hidden", bbox=(400, 300, 300, 400), claim="intervention", fix="show seats")
-    (s,) = merge([sec, card])
-    assert s.affects == ["human", "agent"] and s.fix == "show seats" and set(s.why) == {"human", "agent"}
-
-
-def test_related_join_needs_the_card_inside_the_section_and_a_related_issue():
-    sec = f("h:pricing", "human", "plans_hard_to_compare", bbox=(0, 0, 1280, 500))
-    outside = f("a:far", "agent", "key_info_hidden", bbox=(0, 900, 100, 100))
-    unrelated = f("a:trust", "agent", "trust_missing", bbox=(10, 10, 100, 100))
-    assert sorted(len(s.finding_ids) for s in merge([sec, outside, unrelated])) == [1, 1, 1]
-

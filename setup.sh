@@ -52,8 +52,8 @@ pip install -q \
 # UI
 pip install -q "streamlit>=1.50"
 
-# Server (for remote TRIBE inference)
-pip install -q "fastapi" "uvicorn[standard]"
+# Modal (for TRIBE GPU inference)
+pip install -q "modal"
 
 # Testing
 pip install -q "pytest>=7.0" "pytest-asyncio>=0.23"
@@ -104,9 +104,7 @@ echo "  2. Run the demo:"
 echo "       source .venv/bin/activate"
 echo "       streamlit run human/app.py"
 echo ""
-echo "Optional — remote TRIBE on H200:"
-echo "  3. On the GPU machine:"
-echo "       bash scripts/deploy_tribe_server.sh"
-echo "       ngrok http 8000"
-echo "  4. Set TRIBE_SERVER_URL in .env.local to the ngrok URL"
+echo "Optional — real TRIBE on Modal GPU:"
+echo "  3. modal token set  (or set MODAL_TOKEN_ID + MODAL_TOKEN_SECRET in .env.local)"
+echo "  4. modal deploy human/modal_scan.py"
 echo ""
