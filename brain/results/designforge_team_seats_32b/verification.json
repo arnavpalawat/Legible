@@ -1,7 +1,7 @@
 {
  "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page",
- "before": 0.5,
+ "before": 0.422,
  "after": 0.0,
- "control": 0.367,
- "n": 30
+ "control": 0.333,
+ "n": 45
 }

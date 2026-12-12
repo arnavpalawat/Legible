@@ -940,7 +940,7 @@
    "sources": [
     "brain"
    ],
-   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page: 50% before, 0% after the fix, 37% with a same-size control edit (30 runs each)",
+   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page: 42% before, 0% after the fix, 33% with a same-size control edit (45 runs each)",
    "where_label": "The full asset library with a commercial-use license, month to month."
   },
   {

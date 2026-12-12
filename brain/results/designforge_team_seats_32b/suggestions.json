@@ -1,6 +1,6 @@
 {
   "page_url": "https://designforge-pro.whop.site/",
-  "generated_at": "2026-12-12T09:41:30+00:00",
+  "generated_at": "2026-12-12T09:50:37+00:00",
   "suggestions": [
     {
       "suggestion_id": "s0:key_info_hidden",
@@ -33,10 +33,10 @@
       ],
       "verified": {
         "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page",
-        "before": 0.5,
+        "before": 0.422,
         "after": 0.0,
-        "control": 0.367,
-        "n": 30
+        "control": 0.333,
+        "n": 45
       }
     },
     {
@@ -140,10 +140,10 @@
         },
         "verification": {
           "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page",
-          "before": 0.5,
+          "before": 0.422,
           "after": 0.0,
-          "control": 0.367,
-          "n": 30
+          "control": 0.333,
+          "n": 45
         }
       },
       "summary": "Open model (Qwen/Qwen2.5-32B-Instruct): this edit changed its pick in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a same-size control edit didn't",
