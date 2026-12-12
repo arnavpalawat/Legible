@@ -135,7 +135,7 @@ export function clickStep(click: Click, runs: Run[], storeUrl: string): number |
 
 export const fmtK = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);
 export const fmtS = (s: number) => `${s.toFixed(1)}s`;
-export const fmtUsd = (n: number) => `$${n.toFixed(n < 0.1 ? 3 : 2)}`;
+export const fmtUsd = (n: number) => `$${n.toFixed(n < 0.01 ? 3 : 2)}`;
 export const fmtSteps = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 export const fmtX = (n: number) => `${n.toFixed(1)}×`;
 

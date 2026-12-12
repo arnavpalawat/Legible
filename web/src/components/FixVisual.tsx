@@ -24,7 +24,7 @@ export function FixVisual({ fix, report, className }: { fix: Fix; report: Report
   if (fix.sources.includes("bench") && report.bench.browser && report.bench.mcp) {
     return <StepsDiagram browser={report.bench.browser.median_turns} mcp={report.bench.mcp.median_turns} className={className} />;
   }
-  const m = fix.detail.match(/^(\d+) interactive elements? have/);
+  const m = fix.detail.match(/^(\d+) interactive elements? (?:has|have)/);
   if (/tap target/i.test(fix.title)) return <TapTargetDiagram count={m ? Number(m[1]) : null} className={className} />;
   return (
     <div

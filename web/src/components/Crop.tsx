@@ -89,53 +89,66 @@ export default function Crop(props: {
   );
 }
 
-/** For fixes with no location: the rule, drawn. 44 px is the WCAG 2.5.5 (AAA) target size the check uses. */
+/** For fixes with no location: the rule, drawn at 2x. 44 px is the WCAG 2.5.5 (AAA) target the check uses. */
 export function TapTargetDiagram({ count, className }: { count: number | null; className?: string }) {
   return (
     <div
-      className={cx("relative grid place-items-center overflow-hidden rounded-[8px] bg-raise ring-1 ring-line", className)}
+      className={cx("flex items-center justify-center gap-10 overflow-hidden rounded-[8px] bg-raise px-8 ring-1 ring-line", className)}
       style={{ aspectRatio: "16 / 9" }}
       role="img"
-      aria-label="A 44 pixel target next to a smaller one"
+      aria-label={`The 44 by 44 pixel target size, next to a smaller target. ${count ?? "Some"} elements on this page are smaller.`}
     >
-      <svg viewBox="0 0 320 180" className="h-full w-full">
-        <g transform="translate(96 46)">
-          <rect x="0" y="0" width="88" height="88" rx="10" fill="none" stroke="var(--fg-3)" strokeDasharray="5 5" />
-          <rect x="26" y="30" width="36" height="28" rx="6" fill="var(--human)" />
-          <text x="44" y="108" textAnchor="middle" fill="var(--fg-3)" fontFamily="JetBrains Mono Variable, monospace" fontSize="10">44 × 44 px</text>
-        </g>
-        <g transform="translate(206 76)" fontFamily="JetBrains Mono Variable, monospace" fontSize="10" fill="var(--fg-2)">
-          <text x="0" y="0">{count ?? "some"} below</text>
-          <text x="0" y="14">this size</text>
-        </g>
-      </svg>
+      <div className="flex flex-col items-center gap-3">
+        <div className="grid size-[88px] place-items-center rounded-[10px] border border-dashed border-fg-3">
+          <div className="h-6 w-9 rounded-[6px] bg-human" />
+        </div>
+        <span className="font-mono text-mono text-fg-3">44 × 44 px, at 2×</span>
+      </div>
+      <p className="max-w-[16ch] text-ui text-fg-2">
+        <span className="tnum block text-h2 font-[600] text-fg">{count ?? "Some"}</span>
+        {count === 1 ? "element is" : "elements are"} smaller than this
+      </p>
     </div>
   );
 }
 
-/** For agent-path fixes with no location: the median steps per channel, as dots. */
-export function StepsDiagram({ browser, mcp, className }: { browser: number; mcp: number; className?: string }) {
-  const max = Math.max(browser, mcp, 1);
-  const row = (n: number, label: string, y: number) => (
-    <g transform={`translate(28 ${y})`}>
-      <text x="0" y="4" fill="var(--fg-2)" fontFamily="JetBrains Mono Variable, monospace" fontSize="10">{label}</text>
-      {Array.from({ length: Math.ceil(n) }, (_, i) => (
-        <circle key={i} cx={70 + i * (210 / max)} cy="0" r="7" fill="var(--agent)" opacity={i < Math.floor(n) ? 1 : 0.4} />
+/** A run, or a median, as a row of step dots. Half a step shows as a half-filled dot. */
+export function StepDots({ n, size = 12, gap = 6, className }: { n: number; size?: number; gap?: number; className?: string }) {
+  const whole = Math.floor(n);
+  const half = n - whole >= 0.5;
+  return (
+    <span className={cx("inline-flex items-center", className)} style={{ gap }} aria-hidden="true">
+      {Array.from({ length: whole }, (_, i) => (
+        <span key={i} className="shrink-0 rounded-full bg-agent" style={{ width: size, height: size }} />
       ))}
-      <text x={78 + Math.ceil(n) * (210 / max)} y="4" fill="var(--fg)" fontFamily="JetBrains Mono Variable, monospace" fontSize="10">{n}</text>
-    </g>
+      {half && (
+        <span className="shrink-0 overflow-hidden rounded-full ring-1 ring-agent ring-inset" style={{ width: size, height: size }}>
+          <span className="block h-full w-1/2 bg-agent" />
+        </span>
+      )}
+    </span>
   );
+}
+
+/** For agent-path fixes with no location: the store's median steps per channel. */
+export function StepsDiagram({ browser, mcp, className }: { browser: number; mcp: number; className?: string }) {
   return (
     <div
-      className={cx("relative overflow-hidden rounded-[8px] bg-raise ring-1 ring-line", className)}
+      className={cx("flex flex-col justify-center gap-6 overflow-hidden rounded-[8px] bg-raise px-10 ring-1 ring-line", className)}
       style={{ aspectRatio: "16 / 9" }}
       role="img"
-      aria-label={`Median steps to checkout: browser ${browser}, MCP ${mcp}`}
+      aria-label={`Median steps to checkout on this store: browser ${browser}, store MCP ${mcp}`}
     >
-      <svg viewBox="0 0 320 180" className="h-full w-full">
-        {row(browser, "browser", 72)}
-        {row(mcp, "mcp", 112)}
-      </svg>
+      {([["browser", browser], ["store MCP", mcp]] as const).map(([label, n]) => (
+        <div key={label} className="grid grid-cols-[7rem_1fr] items-center">
+          <span className="font-mono text-mono text-fg-3">{label}</span>
+          <span className="flex items-center gap-4">
+            <StepDots n={n} size={18} gap={8} />
+            <span className="tnum text-h3 font-[600] text-fg">{n}</span>
+          </span>
+        </div>
+      ))}
+      <span className="font-mono text-mono text-fg-3">median steps to a checkout link, this store</span>
     </div>
   );
 }

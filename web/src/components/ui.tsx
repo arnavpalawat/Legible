@@ -227,3 +227,13 @@ export function More({ summary, children, className }: { summary: string; childr
 export function Caption({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cx("font-mono text-mono text-fg-3", className)}>{children}</p>;
 }
+
+export function ScreenTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="shell pt-12 lg:pt-16">
+      <h1 className="text-[clamp(40px,5vw,64px)] leading-[0.98] font-[600] tracking-[-0.05em] text-fg">{title}</h1>
+      {children && <div className="mt-5 max-w-[60ch] text-body text-fg-2">{children}</div>}
+    </header>
+  );
+}
+
