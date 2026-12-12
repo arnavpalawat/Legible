@@ -13,8 +13,8 @@
 //
 // Opt-in per store (BILT_CHECKOUT_STORES, comma list of store names as the MCP URL gives them, or "*").
 // Credentials come from the server environment only: BILT_CHECKOUT_CLIENT_SECRET (+ optional BILT_CHECKOUT_CLIENT_ID).
-// Without the secret the tools fail closed with [NOT_CONFIGURED]. BILT_CHECKOUT_MOCK=1 (benchmark runs) makes no
-// Bilt call at all. Staging takes test cards only, so no real money moves. Prices come from Whop, never the model.
+// Without the secret the tools fail closed with [NOT_CONFIGURED]. Only the local dev server has a mock
+// (BILT_CHECKOUT_MOCK=1, benchmark runs), which makes no Bilt call at all. Staging takes test cards only, so no real money moves. Prices come from Whop, never the model.
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -27,6 +27,8 @@ export const BILT_NOT_CONFIGURED =
 export const LINK_SEGMENT = "bilt-checkout";
 const MAX_SESSIONS = 25;           // sessions opened per warm instance, so a looping agent can't flood Bilt staging
 const MAX_MINTS = 200;             // click re-mints per warm instance
+const MAX_MINTS_PER_LINK = 10;     // per link per warm instance, so one link (or a preview bot) can't use them all
+const STATUS_GRACE_S = 24 * 3600;  // status reads keep working a day past the link's expiry, then the link is dead
 const LINK_TTL_MS = 60 * 60_000;   // a link works for at most an hour, or until Bilt's session expires if sooner
 const CLIENT_ID = "partner-bilt-hackathon";
 const ENVIRONMENT = "Bilt Checkout STAGING: test cards only, no real money moves";
@@ -38,7 +40,9 @@ const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 // Code and HTTP status only: Bilt's error text never reaches the model or a page, in case it ever carries a credential.
-const biltError = (e: unknown) => (e instanceof BiltCheckoutError ? `[${e.code}] (HTTP ${e.status}) ` : "");
+// The code itself is upstream data, so only a short CONSTANT_CASE code passes; anything else is UNKNOWN.
+const safeCode = (e: BiltCheckoutError) => (/^[A-Z][A-Z0-9_]{0,39}$/.test(e.code) ? e.code : "UNKNOWN");
+const biltError = (e: unknown) => (e instanceof BiltCheckoutError ? `[${safeCode(e)}] (HTTP ${Number(e.status) | 0}) ` : "");
 
 // What a click needs to re-mint a launch code, sealed into the link. Short keys keep the link short (agents copy it).
 // The store is bound as GCM associated data, so a link only opens under the store MCP that made it.
@@ -78,6 +82,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
     : randomBytes(32);
   let opened = 0;
   let minted = 0;
+  const mintedPerLink = new Map<string, number>();
 
   const aad = (storeKey: string) => Buffer.from(`legible-bilt-link/v1/${storeKey.toLowerCase()}`, "utf8");
   const seal = (d: Sealed, storeKey: string) => {
@@ -186,6 +191,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       if (!opts.provider) return fail(BILT_NOT_CONFIGURED);
       const token = tokenOf(checkout_link);
       const d = token ? open(token, storeKey) : undefined;
+      if (d && now() / 1000 > d.e + STATUS_GRACE_S) return fail("This Bilt checkout link is too old to check. Ask the person whether they paid, or open a new checkout.");
       if (!d) return fail("That isn't a Bilt checkout link from this store. Pass the checkout_link checkout_with_bilt returned.");
       try {
         const st = await opts.provider.status(d.i);
@@ -214,8 +220,10 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
     if (now() > d.e * 1000) return text(410, "This checkout link has expired. Ask your assistant for a new one.");
     if (d.m) return text(200, "Mock checkout (benchmark run): no Bilt page, nothing to pay.");
     if (req.method === "HEAD") return text(200, "");
-    if (minted >= MAX_MINTS) return text(429, "Too many checkout opens on this server right now. Try again in a few minutes.");
+    const perLink = mintedPerLink.get(d.n) ?? 0;
+    if (minted >= MAX_MINTS || perLink >= MAX_MINTS_PER_LINK) return text(429, "Too many checkout opens right now. Ask your assistant for a new link, or try again later.");
     minted++;
+    mintedPerLink.set(d.n, perLink + 1);
     try {
       // Same Idempotency-Key + orderId + line item while the session is open = the same session, a new launch code.
       const { order, customer } = orderKeys(d.n);
@@ -226,7 +234,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         headers: { location: s.checkoutUrl, "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" },
       });
     } catch (err) {
-      const code = err instanceof BiltCheckoutError ? ` [${err.code}]` : "";
+      const code = err instanceof BiltCheckoutError ? ` [${safeCode(err)}]` : "";
       return text(502, `Bilt Checkout couldn't reopen this checkout${code}. Ask your assistant for a new link.`);
     }
   }
@@ -235,13 +243,18 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
 }
 
 // One instance per process, from the environment, so the session cap and the Bilt token are shared per warm instance.
+// Deployed code has no mock: without the secret the tools answer [NOT_CONFIGURED]. The mock is only for the local dev
+// server (dev.ts, BILT_CHECKOUT_MOCK=1), for benchmark runs.
 let fromEnv: BiltStoreCheckout | undefined;
 export function biltFromEnv(env: Record<string, string | undefined> = process.env): BiltStoreCheckout {
   if (fromEnv) return fromEnv;
   const secret = env.BILT_CHECKOUT_CLIENT_SECRET?.trim() || undefined;
-  const mock = env.BILT_CHECKOUT_MOCK === "1";
-  const provider = mock ? mockCheckout("Bilt Checkout (mock)", [])
-    : secret ? biltCheckout({ clientId: env.BILT_CHECKOUT_CLIENT_ID?.trim() || CLIENT_ID, clientSecret: secret, merchant: "Bilt Checkout staging", items: [] })
+  const provider = secret
+    ? biltCheckout({ clientId: env.BILT_CHECKOUT_CLIENT_ID?.trim() || CLIENT_ID, clientSecret: secret, merchant: "Bilt Checkout staging", items: [] })
     : undefined;
-  return (fromEnv = createBiltStoreCheckout({ stores: biltStores(env.BILT_CHECKOUT_STORES), provider, secret: mock ? undefined : secret }));
+  return (fromEnv = createBiltStoreCheckout({ stores: biltStores(env.BILT_CHECKOUT_STORES), provider, secret }));
 }
+
+// Local benchmark runs only: no Bilt call, links work within this one process.
+export const biltMock = (env: Record<string, string | undefined> = process.env) =>
+  createBiltStoreCheckout({ stores: biltStores(env.BILT_CHECKOUT_STORES), provider: mockCheckout("Bilt Checkout (mock)", []) });
