@@ -52,7 +52,9 @@ These are tested in `test/demo.test.ts`.
   - A decline, a timeout (10 minutes) or a reset all count as no.
   - The approved input is deep-frozen, so the request that's sent is the one the member saw.
 - **Launch codes stay on the server.** The UI opens `/api/checkout/launch`, which redirects to Bilt's page. The URL never reaches the browser's JavaScript, the model or the logs. A launch code is single use, so a second click mints a new one for the same session (same `Idempotency-Key` and `orderId`).
-- **"Paid" means Bilt's session read says `COMPLETED`.** Bilt's return URL only triggers a status read; its parameters are ignored.
+- **The app's "paid" state means Bilt's session read says `COMPLETED`.** That covers the checkout card, the status note and the cart panel. Bilt's return URL only triggers a status read; its parameters are ignored. The model is told the same rule, but its chat text is model output, not a receipt, and the footer says so.
+- **A launch is a click on our page.** `/api/checkout/launch` requires `Sec-Fetch-Site: same-origin`. A re-mint reuses the approved order (same `Idempotency-Key`, `orderId` and lines), so it can't open a new session. "New conversation" drops old checkouts.
+- **Replay's nearest-recording fallback never crosses ids.** A different merchant, card or booking id is `NOT_RECORDED`.
 - **The API answers only its own origin.** It requires a localhost `Host` header (against DNS rebinding) and same-origin JSON on POST (against CSRF). It refuses cross-site navigations to the launch route.
 - **Replay never touches Bilt.** Writes are mocked and appended to `<cassette>.writes.jsonl`.
 

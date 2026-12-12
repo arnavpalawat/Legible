@@ -160,15 +160,20 @@ test("full concierge turn: context, dining, a mocked booking and a checkout, eac
     assert.equal(d.api.state.bodies[0].redirectOverrides, undefined);
 
     // Launch: a redirect to Bilt's page; the second launch re-mints the one-time code for the same session and order.
-    const l1 = await fetch(`${d.base}/api/checkout/launch?sid=sess_1`, { redirect: "manual" });
+    const launch = (site?: string) => fetch(`${d.base}/api/checkout/launch?sid=sess_1`, { redirect: "manual", headers: site ? { "Sec-Fetch-Site": site } : {} });
+    const l1 = await launch("same-origin");
     assert.equal(l1.status, 302);
     assert.equal(l1.headers.get("location"), "https://staging.biltrewards.com/checkout/sess_1#launchCode=lc_secret_1");
-    const l2 = await fetch(`${d.base}/api/checkout/launch?sid=sess_1`, { redirect: "manual" });
+    const l2 = await launch("same-origin");
     assert.match(l2.headers.get("location")!, /lc_secret_2$/);
     assert.equal(d.api.state.keys[0], d.api.state.keys[1], "same Idempotency-Key");
     assert.equal(d.api.state.bodies[0].orderId, d.api.state.bodies[1].orderId, "same orderId");
-    const cross = await fetch(`${d.base}/api/checkout/launch?sid=sess_1`, { redirect: "manual", headers: { "Sec-Fetch-Site": "cross-site" } });
-    assert.equal(cross.status, 403);
+    assert.deepEqual(d.api.state.bodies[0].lineItems, d.api.state.bodies[1].lineItems, "the approved lines");
+    // Only a navigation started by our own page may launch: not cross-site, and not without Fetch Metadata.
+    assert.equal((await launch("cross-site")).status, 403);
+    assert.equal((await launch("same-site")).status, 403);
+    assert.equal((await launch()).status, 403);
+    assert.equal(d.api.state.creates, 2);
 
     // Paid only when Bilt's session read says COMPLETED.
     for (const [status, paid] of [["OPEN", false], ["CAPTURED", false], ["PROCESSING", false], ["COMPLETED", true]] as const) {
@@ -180,6 +185,11 @@ test("full concierge turn: context, dining, a mocked booking and a checkout, eac
     assert.doesNotMatch(d.streamed(), /lc_secret/, "launch codes never reach the browser's event stream");
     assert.doesNotMatch(JSON.stringify(await d.state()), /lc_secret|tok_test/);
     assert.match(d.streamed(), /"paid":true/);
+
+    // A new conversation drops old checkouts: they can't be launched or re-minted from it.
+    assert.equal((await d.post("/api/reset", {})).status, 200);
+    assert.equal((await d.state()).checkouts.length, 0);
+    assert.equal((await launch("same-origin")).status, 404);
   } finally { d.close(); }
 });
 
@@ -230,7 +240,7 @@ test("mock checkout can't be launched and never reads as paid", async () => {
     await d.post("/api/confirm", { id: c.id, approve: true });
     const s = await d.until(async () => { const s = await d.state(); return s.checkouts.length && !s.busy ? s : null; });
     const sid = s.checkouts[0].sessionId;
-    assert.equal((await fetch(`${d.base}/api/checkout/launch?sid=${sid}`, { redirect: "manual" })).status, 409);
+    assert.equal((await fetch(`${d.base}/api/checkout/launch?sid=${sid}`, { redirect: "manual", headers: { "Sec-Fetch-Site": "same-origin" } })).status, 409);
     const st = await (await fetch(`${d.base}/api/checkout/status?sid=${sid}`)).json() as any;
     assert.equal(st.paid, false);
   } finally { d.close(); }
@@ -245,6 +255,10 @@ test("replay serves the nearest recording for other arguments and says so", asyn
   const j = JSON.parse(r.content[0].text);
   assert.match(j.replay_note, /no recording for these exact arguments/);
   assert.equal(j.success, true);
+  // Another venue's recording never stands in: a different merchant id is simply not recorded.
+  const other = await bilt.callTool({ name: "get_reservation_availability", arguments: { merchant_catalog_id: "someone-else", party_size: 5, start_time: "2026-12-19T17:00:00", end_time: "2026-12-19T21:00:00" } }) as any;
+  assert.equal(other.isError, true);
+  assert.match(other.content[0].text, /NOT_RECORDED/);
   // A write is still mocked, never "nearest".
   const w = await bilt.callTool({ name: "make_reservation", arguments: { party_size: 2 } }) as any;
   assert.match(w.content[0].text, /mocked/);

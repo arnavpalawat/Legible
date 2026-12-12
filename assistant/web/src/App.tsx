@@ -87,7 +87,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-line px-6 py-2 text-[11px] text-faint">
-        Built for the Bilt hackathon track. Member data via the Bilt Member MCP ({state.evidence.biltCalls} calls this session); payments on Bilt Checkout's hosted page. The assistant never pays: you approve, then pay on Bilt.
+        Built for the Bilt hackathon track. Member data via the Bilt Member MCP ({state.evidence.biltCalls} calls this session); payments on Bilt Checkout's hosted page. The assistant never pays: you approve, then pay on Bilt. Payment status comes from Bilt's checkout session (the checkout card), not from the assistant's text.
       </footer>
     </div>
   );

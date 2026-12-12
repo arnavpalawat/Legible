@@ -13,14 +13,17 @@ export type BiltLike = Pick<Client, "listTools" | "callTool">;
 type CallArgs = Parameters<Client["callTool"]>[0];
 
 // Pick the recording of the same tool whose arguments share the most values with this call.
+// An id argument (merchant, card, class, booking...) must match exactly: one venue's recording never stands in for another's.
+const isIdArg = (k: string) => /(^|_)(id|uuid)$/.test(k);
 export function nearestRecording(cassette: Cassette, name: string, args: Record<string, unknown>) {
   let best: { key: string; score: number } | undefined;
   for (const key of Object.keys(cassette.calls)) {
     if (!key.startsWith(`${name} `)) continue;
     let rec: Record<string, unknown>;
     try { rec = JSON.parse(key.slice(name.length + 1)); } catch { continue; }
+    if (Object.entries(args).some(([k, v]) => isIdArg(k) && JSON.stringify(rec[k]) !== JSON.stringify(v))) continue;
     let score = 0;
-    for (const [k, v] of Object.entries(args)) if (JSON.stringify(rec[k]) === JSON.stringify(v)) score += k === "merchant_catalog_id" ? 10 : 1;
+    for (const [k, v] of Object.entries(args)) if (JSON.stringify(rec[k]) === JSON.stringify(v)) score++;
     if (!best || score > best.score) best = { key, score };
   }
   return best && { key: best.key, args: best.key.slice(name.length + 1), result: cassette.calls[best.key] };

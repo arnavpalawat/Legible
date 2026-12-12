@@ -306,16 +306,21 @@ export async function createDemo(opts: DemoOptions) {
         cart = { merchant: opts.checkout.merchant, lines: [], total: dollars(0), total_cents: 0 };
         dining.venues = []; dining.availability = {};
         evidence = emptyEvidence();
+        // A new conversation can't launch or re-mint an old conversation's checkout.
+        checkouts.clear();
         broadcast({ type: "hello", state: snapshot(), events });
         return json(res, 200, { ok: true });
       }
       if (req.method === "GET" && path === "/api/checkout/launch") {
+        // A state-changing GET: only a navigation our own page started (Fetch Metadata; every current browser sends it).
+        if (req.headers["sec-fetch-site"] !== "same-origin") return json(res, 403, { error: "open checkout from the Threshold page" });
         const rec = checkouts.get(url.searchParams.get("sid") ?? "");
         if (!rec) return json(res, 404, { error: "unknown checkout session" });
         if (rec.mock) return json(res, 409, { error: "mock checkout: there is no Bilt page. Set BILT_CHECKOUT_CLIENT_SECRET for staging." });
         if (rec.status !== "OPEN") return json(res, 409, { error: `session is ${rec.status}` });
         if (rec.used || Date.now() - rec.issuedAt > LAUNCH_FRESH_MS) {
-          // Same Idempotency-Key and orderId while open = same session, fresh one-time launch code.
+          // Same Idempotency-Key, orderId and approved lines while open = the same session the member approved,
+          // with a fresh one-time launch code (Bilt docs). No new session; anything else is refused below.
           const s = await opts.checkout.createSession(rec.lines, opts.memberRef ?? "local-member", rec.order);
           if (s.sessionId !== rec.sessionId) return json(res, 409, { error: "Bilt opened a different session; start checkout again" });
           rec.url = s.checkoutUrl; rec.issuedAt = Date.now(); rec.used = false;
