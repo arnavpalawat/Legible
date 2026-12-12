@@ -1,0 +1,20 @@
+{
+  "1s": {
+    "method": "temperature",
+    "temperature": 1.0,
+    "platt_a": 1.0,
+    "platt_b": 0.0
+  },
+  "3s": {
+    "method": "temperature",
+    "temperature": 1.0,
+    "platt_a": 1.0,
+    "platt_b": 0.0
+  },
+  "7s": {
+    "method": "temperature",
+    "temperature": 1.0,
+    "platt_a": 1.0,
+    "platt_b": 0.0
+  }
+}

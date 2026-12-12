@@ -73,6 +73,12 @@ class InteractiveElement:
     source: Literal["detected", "whop_funnel", "d1_classified", "d1_decision", "d1_ensemble"] = "detected"
     importance_prob: float = 0.0  # 0-1
     conversion_score: float = 0.0  # 1.0-5.0 (0.0 means unscored)
+    # Whop API metadata (populated by whop_enrich when store data is available)
+    whop_product_id: str | None = None
+    whop_plan_id: str | None = None
+    whop_price: str | None = None  # e.g. "$99/mo"
+    whop_trial_days: int | None = None
+    whop_member_count: int | None = None
 
 
 @dataclass(frozen=True)
