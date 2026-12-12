@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import random
 import sys
 from collections import Counter
@@ -55,6 +56,11 @@ FAMILY_WORDS = {
     "feature": "needed a plan with one specific feature",
     "license": "needed a plan with a specific license",
     "price": "were looking for the lowest price",
+    # cart stores
+    "unit_count": "needed enough items for a set number of uses at the lowest price",
+    "spec": "needed a pack that fits a specific size at the lowest price",
+    "included_item": "needed a pack that includes one specific extra at the lowest price",
+    "quantity": "needed several packs at the lowest price",
 }
 
 
@@ -108,16 +114,32 @@ def failure_class(task: dict, rows: list[dict], cat: dict) -> str:
     titles = [G.plan_label(p) for p in cat["plans"]]
     picks = Counter()
     for r in fails:
+        if r.get("cart_seen") is not None:  # cart store: what the cart held
+            if r["failure"] in ("wrong_pack", "wrong_color", "wrong_quantity", "extra_items"):
+                picks[screen._pick(r)] += 1
+            continue
         named = runner.chosen_titles(r.get("plan_line", ""), titles, _products(cat)) if r.get("plan_line") else []
         if r["failure"] == "wrong_plan":
             picks[" or ".join(named) or (writer.plan_for_url(r.get("checkout", ""), cat) or "another plan")] += 1
-    other = Counter(r["failure"] for r in fails if r["failure"] != "wrong_plan")
+    other = Counter(r["failure"] for r in fails
+                    if r["failure"] not in ("wrong_plan", "wrong_pack", "wrong_color", "wrong_quantity", "extra_items"))
     who = FAMILY_WORDS.get(task.get("fact_family", ""), "had a specific need")
     parts = []
     if picks:
         parts.append("ended at the wrong plan (" + ", ".join(f"{k} x{v}" for k, v in picks.most_common()) + ")")
     if other:
         parts.append("did not reach a checkout (" + ", ".join(f"{k} x{v}" for k, v in other.items()) + ")")
+    if task.get("cart"):
+        right = " + ".join(f"{x['qty']} x {x['pack']}" for x in task["cart"]["lines"])
+        if picks:  # the color is the visitor's own choice (from the request), so the writer sees packs only
+            picks = Counter({" ".join(re.sub(r" \([^)]*\)", "", k).split()): v for k, v in picks.items()})
+        parts = []
+        if picks:
+            parts.append("ended with the wrong cart (" + ", ".join(f"{k} x{v}" for k, v in picks.most_common()) + ")")
+        if other:
+            parts.append("did not finish a cart (" + ", ".join(f"{k} x{v}" for k, v in other.items()) + ")")
+        return (f"Visitors who {who} {' or '.join(parts) or 'failed'} in {len(fails)} of {len(rows)} visits; "
+                f"the cart that fits them is {right}.")
     right = G.plan_label(next(p for p in cat["plans"] if p["plan_id"] == task["expected_plan"]))
     return (f"Visitors who {who} {' or '.join(parts) or 'failed'} in {len(fails)} of {len(rows)} visits; "
             f"the plan that fits them is {right}.")
@@ -136,7 +158,9 @@ def _trace_rows(rows: list[dict], cat: dict) -> list[dict]:
         if r["success"]:
             continue
         r = dict(r)
-        if r.get("plan_line"):  # Whop-hosted page: the plan is only in the PLAN line; pass its catalog title only
+        if r.get("cart_seen") is not None:  # cart store: the packs in the last cart shown (no colors, no counts asked)
+            r["_plan"] = " + ".join(f"{x['qty']} x {x['pack']}" for x in r["cart_seen"]["lines"]) or "empty cart"
+        elif r.get("plan_line"):  # Whop-hosted page: the plan is only in the PLAN line; pass its catalog title only
             named = runner.chosen_titles(r["plan_line"], titles, _products(cat))
             r["checkout"] = r.get("checkout", "")
             r["_plan"] = " or ".join(named)
