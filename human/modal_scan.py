@@ -179,7 +179,7 @@ async def _capture(url: str, out_dir: Path):
         await page.goto(url, wait_until="networkidle", timeout=60_000)
         sections = await extract_sections(page)
         elements = await extract_interactive_elements(page, sections)
-        scroll_log, _video = await smooth_scroll(page, out_dir)
+        scroll_log, _video, _sticky_header_px = await smooth_scroll(page, out_dir)
         await page.evaluate("window.scrollTo(0, 0)")
         await page.wait_for_timeout(300)
         ss_path = await capture_screenshot(page, out_dir)
