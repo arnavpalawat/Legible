@@ -330,3 +330,18 @@ def test_fallback_grade_without_grader(monkeypatch, task):
     r2 = RunResult(task_id=task.task_id, channel="browser", model="m", repeat=0, success=False,
                    final_answer="", checkout="", turns=3)
     assert browser.grade(task, r2).failure == "gave_up"
+
+
+def test_navigate_to_a_link_seen_in_an_unfenced_find_result_is_a_decision():
+    find_result = ('    - list [ref=e2050]:\n'
+                   '            - listitem [ref=e2051]: Team access tier\n'
+                   '          - link "Get Team" [ref=e2060] [cursor=pointer]:\n'
+                   '            - /url: https://whop.com/designforge-pro-2627/team-bd\n')
+    calls = [
+        call("browser_navigate", {"url": SITE}, NAV),
+        call("browser_find", {"query": "team"}, find_result),
+        call("browser_navigate", {"url": "https://whop.com/designforge-pro-2627/team-bd"},
+             click_result("https://whop.com/designforge-pro-2627/team-bd")),
+    ]
+    steps, metas = browser.build_steps(calls)
+    assert metas[2].decision and steps[2].clicked_text == "Get Team" and metas[2].aria_ref == "e2060"
