@@ -114,6 +114,10 @@ class LabelScheme:
     labels: list[str]
     forced_prefix: str  # text appended after the assistant header
     token_ids: dict[str, int] = field(default_factory=dict)
+    # Other single tokens that name the same label after the forced prefix,
+    # e.g. "[J" when the page shows "[J]" and the model echoes that notation
+    # ("click[J]"). Their probability is added to the label's (logsumexp).
+    alt_token_ids: dict[str, list[int]] = field(default_factory=dict)
 
     def action_text(self, label: str) -> str:
         return f"{FORCED_TEXT}{label})"
@@ -127,7 +131,9 @@ def _probe_prompt(tokenizer) -> str:
     return tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
 
 
-def single_token_labels(tokenizer, forced_prefix: str, alphabet: Iterable[str]) -> dict[str, int]:
+def single_token_labels(
+    tokenizer, forced_prefix: str, alphabet: Iterable[str], open_: str = "(", close: str = ")"
+) -> dict[str, int]:
     """Labels L for which ``forced_prefix`` + rest-of-``click(L)`` is exactly
     one token after the canonical tokenization of the forced prefix.
 
@@ -136,10 +142,11 @@ def single_token_labels(tokenizer, forced_prefix: str, alphabet: Iterable[str]) 
     """
     head = _probe_prompt(tokenizer)
     base_ids = tokenizer(head + forced_prefix, add_special_tokens=False)["input_ids"]
-    rest_of_forced = FORCED_TEXT[len(forced_prefix):]
+    action_head = "click" + open_
+    rest_of_forced = action_head[len(forced_prefix):]
     out: dict[str, int] = {}
     for label in alphabet:
-        full = tokenizer(head + FORCED_TEXT + label + ")", add_special_tokens=False)["input_ids"]
+        full = tokenizer(head + action_head + label + close, add_special_tokens=False)["input_ids"]
         if full[: len(base_ids)] != base_ids:
             continue
         new = full[len(base_ids):]
@@ -147,7 +154,7 @@ def single_token_labels(tokenizer, forced_prefix: str, alphabet: Iterable[str]) 
             continue
         if tokenizer.decode([new[0]]) != rest_of_forced + label:
             continue
-        if tokenizer.decode([new[1]]) != ")":
+        if tokenizer.decode([new[1]]) != close:
             continue
         out[label] = new[0]
     return out
@@ -166,7 +173,12 @@ def pick_label_scheme(tokenizer, n_needed: int, alphabet: list[str] | None = Non
         ids = single_token_labels(tokenizer, forced, alphabet)
         ordered = [l for l in alphabet if l in ids]
         if len(ordered) >= max(n_needed, 1):
-            return LabelScheme("token", ordered, forced, {l: ids[l] for l in ordered})
+            alts: dict[str, list[int]] = {}
+            if forced == FORCED_TEXT[:-1]:
+                # The page shows labels as "[X]", so a model may answer "click[X]".
+                br = single_token_labels(tokenizer, forced, ordered, open_="[", close="]")
+                alts = {l: [br[l]] for l in ordered if l in br and br[l] != ids[l]}
+            return LabelScheme("token", ordered, forced, {l: ids[l] for l in ordered}, alts)
     upper = list(string.ascii_uppercase)
     two = [a + b for a in upper for b in upper]
     if n_needed > len(two):

@@ -184,3 +184,15 @@ def test_qwen_label_scheme():
     assert len(set(sch.token_ids.values())) == len(sch.labels)
     seq = pick_label_scheme(tok, 60)
     assert seq.mode == "sequence" and seq.labels[0] == "AA"
+
+
+def test_bracket_spelling_counts_as_same_label():
+    """Models echo the page's "[X]" notation ("click[X]"); that token must map to X too."""
+    from transformers import AutoTokenizer
+
+    from brain.prompt import pick_label_scheme
+
+    tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+    sch = pick_label_scheme(tok, 20)
+    assert sch.forced_prefix == "click"
+    assert tok.decode(sch.alt_token_ids["J"]) == "[J"

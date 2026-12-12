@@ -156,11 +156,16 @@ class Scorer:
         return res
 
     def _score_token(self, batch: list[tuple[Rendered, LabelScheme]]) -> list[Scored]:
+        import torch
+
         texts = [prompt_text(self.tokenizer, r, s.forced_prefix) for r, s in batch]
         logprobs = self._forward_last(texts)
         out = []
         for (r, s), lp in zip(batch, logprobs):
-            raw = {lab: float(lp[s.token_ids[lab]]) for lab in r.label_of.values()}
+            raw = {
+                lab: float(torch.logsumexp(lp[[s.token_ids[lab], *s.alt_token_ids.get(lab, [])]], 0))
+                for lab in r.label_of.values()
+            }
             out.append(_scored(r, raw))
         return out
 
