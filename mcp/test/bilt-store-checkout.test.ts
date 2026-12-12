@@ -232,6 +232,21 @@ test("hostile upstream codes become UNKNOWN; one link can't use every re-mint; o
   const link: string = (await c.call("checkout_with_bilt", { plan_id: "plan_1" })).data.checkout_link;
   for (let i = 0; i < 10; i++) assert.equal((await env.click(link)).status, 302);
   assert.equal((await env.click(link)).status, 429, "per-link re-mint cap");
+  // A Bilt failure on re-mint doesn't use up the link's quota.
+  let down = true;
+  const flaky = (async (url: string | URL, init: RequestInit = {}) => {
+    const u = String(url);
+    if (u.endsWith("/token")) return Response.json({ access_token: "t", expires_in: 900 });
+    if (init.method === "POST" && down && flakyPosts++ > 0) return Response.json({ error: { code: "UNAVAILABLE" } }, { status: 503 });
+    return Response.json({ data: { sessionId: "sess_1", status: "OPEN", launchCode: "lc_x", expiresAt: "2099-01-01T00:00:00Z" } });
+  }) as typeof fetch;
+  let flakyPosts = 0;
+  const f = setup({ provider: biltCheckout({ clientId: "c", clientSecret: SECRET, merchant: "m", items: [], fetchImpl: flaky }) });
+  const fl: string = (await (await f.connect("acme")).call("checkout_with_bilt", { plan_id: "plan_1" })).data.checkout_link;
+  for (let i = 0; i < 12; i++) assert.equal((await f.click(fl)).status, 502);
+  down = false;
+  assert.equal((await f.click(fl)).status, 302, "failed re-mints didn't count against the link");
+
   t += 2 * 3600_000; // past the link's expiry, within the status grace
   assert.ok(!(await c.call("bilt_checkout_status", { checkout_link: link })).isError);
   t += 24 * 3600_000;

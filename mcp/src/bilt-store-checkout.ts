@@ -234,6 +234,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         headers: { location: s.checkoutUrl, "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" },
       });
     } catch (err) {
+      // No launch code was minted, so a Bilt hiccup doesn't use up this link. The instance-wide cap still counts the
+      // attempt, so a failing Bilt isn't hammered.
+      mintedPerLink.set(d.n, (mintedPerLink.get(d.n) ?? 1) - 1);
       const code = err instanceof BiltCheckoutError ? ` [${safeCode(err)}]` : "";
       return text(502, `Bilt Checkout couldn't reopen this checkout${code}. Ask your assistant for a new link.`);
     }
