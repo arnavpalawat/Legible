@@ -49,3 +49,14 @@ In **both** modes, the six write tools (card freeze/unfreeze, reservations, fitn
 - **Writes:** the six write tools, and any tool that isn't clearly a read, are mocked in both variants and never sent anywhere.
 - **Log:** every call goes to `<cassette>.gateway.jsonl` (variant, tool, args, error flag, ms). Mocked writes are logged with `kind: "would_have"`. The log holds member data, so it is gitignored.
 - A tool that isn't in the variant's list (e.g. `quote_points_value` under A) returns `[UNKNOWN_TOOL]`.
+
+### Checkout tools (both variants)
+
+Both variants also carry two gateway tools, so A and B differ only by the treatment. `--bare` drops them.
+
+- `list_checkout_catalog()`: the items in `assistant/catalog.json` (or `--catalog file.json`).
+- `start_bilt_checkout(items: [{item_id, quantity}])`: opens a **Bilt Checkout staging** session for the cart through `assistant/src/checkout.ts`. Prices come from the catalog, not the model. It returns a local link, `http://127.0.0.1:45455/bilt-checkout/<id>`, for the member to click.
+  - **The launch code never reaches the model or the log.** The click gets a 302 to Bilt's hosted page. Each click re-mints a fresh launch code for the same session (same idempotency key and orderId).
+  - **Credentials:** `BILT_CHECKOUT_CLIENT_SECRET` (and optionally `BILT_CHECKOUT_CLIENT_ID`) in the repo-root `.env.local`. Without them the tools answer `[NOT_CONFIGURED]`.
+  - **Benchmark runs:** use `--mock-checkout`. No Bilt call is made, and the link opens a page that says "mock".
+  - At most 20 sessions per gateway process.

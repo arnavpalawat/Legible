@@ -1,20 +1,27 @@
-// Run the Bilt A/B gateway (replay only; never contacts Bilt). See bilt-gateway.ts.
+// Run the Bilt A/B gateway (replay only; never contacts the Bilt Member MCP). See bilt-gateway.ts.
 //   node src/bilt-gateway-cli.ts bilt-cassette.json                      HTTP on 127.0.0.1:45455: /bilt/a and /bilt/b
 //   node src/bilt-gateway-cli.ts bilt-cassette.json --stdio --variant B   the same, plus one variant over stdio
-// Options: --port N, --descriptions b.json (variant B rewrites, merged over the defaults).
+// Options: --port N, --descriptions b.json (variant B rewrites, merged over the defaults),
+//   --mock-checkout (benchmark runs: start_bilt_checkout makes no Bilt call), --catalog file.json,
+//   --bare (no gateway checkout tools: variant A is then exactly Bilt's recorded surface).
+// start_bilt_checkout uses Bilt Checkout staging when BILT_CHECKOUT_CLIENT_SECRET is in ../.env.local; otherwise it
+// answers [NOT_CONFIGURED]. Its links are served here at /bilt-checkout/<id>; the launch code never leaves this process.
 // Every call is appended to <cassette>.gateway.jsonl; mocked writes are logged there as kind "would_have".
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { biltCheckout, mockCheckout, type Item } from "../../assistant/src/checkout.ts";
 import { loadCassette } from "./bilt-replay.ts";
+import { createCheckoutTools } from "./bilt-checkout-links.ts";
 import { createBiltGatewayServer, gatewayHttpHandler, parseVariant, VARIANT_B_DESCRIPTIONS, type GatewayEvent, type Variant } from "./bilt-gateway.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     variant: { type: "string" }, stdio: { type: "boolean" }, port: { type: "string" }, descriptions: { type: "string" },
+    "mock-checkout": { type: "boolean" }, catalog: { type: "string" }, bare: { type: "boolean" },
   },
 });
 const path = positionals[0] ?? "bilt-cassette.json";
@@ -28,11 +35,25 @@ const descriptions = values.descriptions
   : VARIANT_B_DESCRIPTIONS;
 const logPath = `${path}.gateway.jsonl`;
 const onEvent = (e: GatewayEvent) => appendFileSync(logPath, JSON.stringify(e) + "\n");
-const serverFor = (variant: Variant) => createBiltGatewayServer({ variant, cassette, descriptions, onEvent });
+
+// The secret stays in this process: read from .env.local, handed to checkout.ts, never printed or logged.
+const envFile = new URL("../../.env.local", import.meta.url);
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+const catalog = JSON.parse(readFileSync(values.catalog ?? new URL("../../assistant/catalog.json", import.meta.url), "utf8")) as { merchant: string; items: Item[] };
+const secret = process.env.BILT_CHECKOUT_CLIENT_SECRET;
+const provider = values["mock-checkout"] ? mockCheckout(catalog.merchant, catalog.items)
+  : secret ? biltCheckout({ clientId: process.env.BILT_CHECKOUT_CLIENT_ID ?? "partner-bilt-hackathon", clientSecret: secret, ...catalog })
+  : undefined;
 
 // stdout belongs to the stdio protocol, so status goes to stderr.
 const port = Number(values.port ?? process.env.BILT_GATEWAY_PORT ?? 45455);
-const handle = gatewayHttpHandler({ serverFor });
+const checkout = createCheckoutTools({ provider, baseUrl: `http://127.0.0.1:${port}` });
+const extraTools = values.bare ? [] : checkout.tools;
+const serverFor = (variant: Variant) => createBiltGatewayServer({ variant, cassette, descriptions, extraTools, onEvent });
+const handle = gatewayHttpHandler({ serverFor, fallback: checkout.handleLink });
+console.error(`Checkout: ${values.bare ? "off (--bare)" : values["mock-checkout"] ? "MOCK (no Bilt call)"
+  : secret ? "Bilt staging (test cards only)" : "not configured (set BILT_CHECKOUT_CLIENT_SECRET in .env.local)"}`);
+
 createServer(async (req, res) => {
   try {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
