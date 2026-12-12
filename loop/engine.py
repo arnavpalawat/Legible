@@ -11,8 +11,9 @@ without it raises ``EngineUnavailable`` with what to do.
                                                      "regression", "second_model", "parity", "results_file"}
     ship(task, fix) -> {"whop_changes", "experiment_id", "live_rerun", ...}
 
-Two read-only helpers the guardrails need: ``catalog(store_url)`` (the store's Whop catalog, via
-``api.store_for_url``) and ``page_html(store_url)`` (the live page as served, via bench.static_site).
+Read-only helpers: ``catalog(store_url)`` (the store's Whop catalog, via ``api.store_for_url``),
+``page_html(store_url)`` (the live page as served, via bench.static_site) and ``prior_confirm(task)`` (an
+existing pre-registration for the task, which would make a new confirm a second test).
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ class Engine(Protocol):
     def ship(self, task: dict, fix: dict) -> dict: ...
     def catalog(self, store_url: str) -> dict: ...
     def page_html(self, store_url: str) -> str: ...
+    def prior_confirm(self, task: dict) -> str | None: ...
 
 
 _MISSING = ("bench.fixpass is not importable on this branch. The fix pass lives on "
@@ -75,3 +77,13 @@ class FixPassEngine:
         from bench import static_site  # noqa: PLC0415
 
         return static_site._get(store_url).decode("utf-8", "replace")
+
+    def prior_confirm(self, task: dict) -> str | None:
+        """The task's pre-registration/results file if a confirm already exists for it (run outside this loop
+        or by an earlier loop run). The fix pass reuses an existing file instead of pre-registering again, so
+        the loop must not start a second confirm on top of it."""
+        _api()
+        from bench.fixpass import confirm as CF  # noqa: PLC0415
+
+        p = CF.results_path(task["task_id"])
+        return str(p) if p.exists() else None

@@ -187,3 +187,14 @@ def test_cli_without_the_fix_pass_says_what_to_do(tmp_path, monkeypatch, capsys)
     monkeypatch.setitem(sys.modules, "bench.fixpass", None)  # import fails even once the branch is merged
     assert cli.main(["--url", URL, "--out", str(tmp_path)]) == 2
     assert "fixpass/diagnose-fix-confirm" in capsys.readouterr().err
+
+
+def test_a_task_with_an_existing_confirm_is_never_tested_again(tmp_path):
+    (tmp_path / "fake_prereg").mkdir()
+    (tmp_path / "fake_prereg" / "demo-seats.md").write_text("earlier pre-registration\n")
+    loop, engine, _, _ = make(tmp_path, engine=OnlySeats(tmp_path))
+    t = loop.run()
+    a = t["history"]["attempts"][0]
+    assert a["outcome"] == "not_confirmed" and "one confirm per task" in a["reasons"][0]
+    assert not any(c.endswith("demo-seats") and c.startswith(("write_fix", "confirm")) for c in engine.calls)
+    assert t["stop_reason"] == STOP_NO_OPEN

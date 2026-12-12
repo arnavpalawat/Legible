@@ -189,6 +189,11 @@ class Loop:
             fx = {"patch": started["patch"], "control": started["control"]}
             rec["fix"] = {**fx, "resumed_confirm": True}
         else:
+            prior = self.engine.prior_confirm(task)
+            if prior:  # a confirm already ran (or was pre-registered) for this task: never test it twice
+                self.history.set_state(tid, NOT_CONFIRMED)
+                return done("not_confirmed", [f"a pre-registered confirm already exists for this task ({prior}); "
+                                              "one confirm per task"])
             try:
                 fx = self._fix_and_checks(rec, task, rows, catalog, page_html, page_text)
             except _Stop as s:

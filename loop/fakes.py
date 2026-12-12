@@ -121,6 +121,10 @@ class FakeEngine:
     def catalog(self, store_url: str) -> dict:
         return CATALOG
 
+    def prior_confirm(self, task: dict) -> str | None:
+        p = self.out_dir / "fake_prereg" / f"{task['task_id']}.md"
+        return str(p) if p.exists() else None
+
     def page_html(self, store_url: str) -> str:
         return PAGE_HTML
 
