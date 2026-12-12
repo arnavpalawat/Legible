@@ -1,0 +1,120 @@
+"""Foveacast gaze-saliency inference via ONNX Runtime.
+
+Downloads INT8-quantised models on first use, caches them under
+``~/.cache/foveacast/``, and runs CPU inference (~50 ms per crop).
+
+Models come from https://github.com/khawkins98/foveacast-training/releases/tag/v0.2.0
+"""
+
+from __future__ import annotations
+
+import logging
+import urllib.request
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+from numpy.typing import NDArray
+from PIL import Image
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+FOVEACAST_H = 240  # model input height
+FOVEACAST_W = 320  # model input width
+
+TimeWindow = Literal["1s", "3s", "7s"]
+_WINDOWS: tuple[TimeWindow, ...] = ("1s", "3s", "7s")
+
+_RELEASE_URL = (
+    "https://github.com/khawkins98/foveacast-training/releases/download/v0.2.0"
+)
+_MODEL_FILENAMES: dict[TimeWindow, str] = {
+    "1s": "foveacast-v3-1s-int8.onnx",
+    "3s": "foveacast-v3-3s-int8.onnx",
+    "7s": "foveacast-v3-7s-int8.onnx",
+}
+
+_CACHE_DIR = Path.home() / ".cache" / "foveacast"
+
+
+def _ensure_model(window: TimeWindow) -> Path:
+    """Download the ONNX file for *window* if it's not cached. Return its path."""
+    _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    filename = _MODEL_FILENAMES[window]
+    local = _CACHE_DIR / filename
+    if local.exists():
+        return local
+
+    url = f"{_RELEASE_URL}/{filename}"
+    logger.info("Downloading %s → %s", url, local)
+    urllib.request.urlretrieve(url, local)  # noqa: S310
+    logger.info("Downloaded %s (%.1f MB).", filename, local.stat().st_size / 1e6)
+    return local
+
+
+# ---------------------------------------------------------------------------
+# Runner class
+# ---------------------------------------------------------------------------
+
+class FoveacastRunner:
+    """Lazy-loading wrapper around 3 ONNX sessions (1 s / 3 s / 7 s)."""
+
+    def __init__(self) -> None:
+        self._sessions: dict[TimeWindow, object] = {}
+
+    def _get_session(self, window: TimeWindow) -> object:
+        """Return (and cache) the ONNX InferenceSession for *window*."""
+        if window not in self._sessions:
+            import onnxruntime as ort  # deferred import — heavy
+
+            path = _ensure_model(window)
+            sess = ort.InferenceSession(
+                str(path),
+                providers=["CPUExecutionProvider"],
+            )
+            self._sessions[window] = sess
+            logger.info("Loaded Foveacast %s model.", window)
+        return self._sessions[window]
+
+    @staticmethod
+    def _preprocess(image: Image.Image) -> NDArray[np.float32]:
+        """Resize + convert to (1, 3, H, W) float32 in [0, 255]."""
+        img = image.convert("RGB").resize((FOVEACAST_W, FOVEACAST_H))
+        arr = np.array(img, dtype=np.float32)        # (H, W, 3)
+        arr = arr.transpose(2, 0, 1)                  # (3, H, W)
+        return arr[np.newaxis]                         # (1, 3, H, W)
+
+    def predict(
+        self,
+        image: Image.Image,
+        window: TimeWindow = "3s",
+    ) -> NDArray[np.float32]:
+        """Return a (H, W) saliency heatmap in [0, 1] for the given time window.
+
+        Parameters
+        ----------
+        image:
+            Any PIL image (will be resized to 320×240 internally).
+        window:
+            One of ``"1s"``, ``"3s"``, ``"7s"``.
+        """
+        sess = self._get_session(window)
+        x = self._preprocess(image)
+        # Model expects input named "input", outputs "output".
+        (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
+        return heatmap[0, 0]  # (1, 1, H, W) → (H, W)
+
+    def predict_all(
+        self,
+        image: Image.Image,
+    ) -> dict[TimeWindow, NDArray[np.float32]]:
+        """Run all 3 time windows and return ``{window: heatmap}``."""
+        return {w: self.predict(image, w) for w in _WINDOWS}
+
+    @property
+    def windows(self) -> tuple[TimeWindow, ...]:
+        return _WINDOWS

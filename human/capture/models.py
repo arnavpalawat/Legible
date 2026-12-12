@@ -1,0 +1,105 @@
+"""Data models for the capture pipeline.
+
+Every downstream module imports from here. Keep this file free of heavy
+dependencies — only stdlib + typing.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+
+@dataclass(frozen=True)
+class BoundingBox:
+    """Axis-aligned bounding box in page coordinates (pixels)."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+    @property
+    def x2(self) -> float:
+        return self.x + self.width
+
+    @property
+    def y2(self) -> float:
+        return self.y + self.height
+
+    @property
+    def area(self) -> float:
+        return self.width * self.height
+
+    def overlaps(self, other: BoundingBox) -> bool:
+        """Return True if this box overlaps *other* at all."""
+        return not (
+            self.x2 <= other.x
+            or other.x2 <= self.x
+            or self.y2 <= other.y
+            or other.y2 <= self.y
+        )
+
+    def overlap_area(self, other: BoundingBox) -> float:
+        """Return the area of intersection, or 0 if disjoint."""
+        dx = min(self.x2, other.x2) - max(self.x, other.x)
+        dy = min(self.y2, other.y2) - max(self.y, other.y)
+        if dx <= 0 or dy <= 0:
+            return 0.0
+        return dx * dy
+
+
+@dataclass
+class Section:
+    """A named region of the page (semantic section, heading block, etc.)."""
+
+    name: str
+    bbox: BoundingBox
+    index: int  # vertical order, 0-based
+
+
+@dataclass
+class InteractiveElement:
+    """A clickable / actionable element on the page."""
+
+    tag: str  # e.g. "button", "a", "input"
+    text: str  # visible text content
+    href: str | None  # for links
+    bbox: BoundingBox
+    section_idx: int | None  # index into sections list, or None if unmatched
+    source: Literal["detected", "whop_funnel", "d1_classified"] = "detected"
+    importance_prob: float = 0.0  # 0-1
+    conversion_score: int = 0  # 1-5 (0 means unscored)
+
+
+@dataclass(frozen=True)
+class SectionCrop:
+    """A per-section image crop sized for Foveacast (240x320)."""
+
+    crop_path: Path
+    section_idx: int
+    original_bbox: BoundingBox
+    scale_x: float  # crop_width / original_width
+    scale_y: float  # crop_height / original_height
+
+
+@dataclass(frozen=True)
+class ScrollEntry:
+    """A single scroll-position sample."""
+
+    timestamp_ms: int
+    scroll_y: float
+
+
+@dataclass
+class CaptureResult:
+    """Bundle of all Layer 1 outputs for a single page."""
+
+    url: str
+    screenshot_path: Path
+    video_path: Path | None
+    scroll_log: list[ScrollEntry] = field(default_factory=list)
+    sections: list[Section] = field(default_factory=list)
+    elements: list[InteractiveElement] = field(default_factory=list)
+    crops: list[SectionCrop] = field(default_factory=list)
