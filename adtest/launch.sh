@@ -20,12 +20,18 @@ gh issue view 1 -R arnavpalawat/eeg-peri --comments | grep -q "$want" \
        echo "  gh issue comment 1 -R arnavpalawat/eeg-peri -b \"[krish-agent] adtest prereg sha256 $want\""; exit 1; }
 "$PY" - <<'EOF'
 import json, sys
+from adtest.analyze import integrity
+from adtest.common import sha256_bytes
 from adtest.site.build import build_id, hash_tree
 from pathlib import Path
-pred = json.loads(Path("adtest/prereg/predictions.json").read_text())
+raw = Path("adtest/prereg/predictions.json").read_bytes()
+pred = json.loads(raw)
 got = build_id(hash_tree(Path("adtest/site/build")))
 if got != pred["inputs"]["site_build_id"]:
     sys.exit(f"REFUSED: site build {got} is not the pre-registered {pred['inputs']['site_build_id']}")
+dev = integrity(pred, raw, sha256_bytes(raw), Path("adtest/site/build"))["deviations"]
+if dev:
+    sys.exit("REFUSED: changed since pre-registration:\n  - " + "\n  - ".join(dev))
 print(f"preflight ok: predictions {pred['created_at']}, site build {got}")
 EOF
 "$PY" -m pytest adtest/tests -q -p no:cacheprovider
