@@ -451,9 +451,8 @@ def _plan_labels(cat: dict) -> dict[str, list[dict]]:
     """Display name -> plans: the plan title, or the product title for a product with one plan."""
     out: dict[str, list[dict]] = {}
     for pl in cat.get("plans", []):
-        siblings = [p for p in cat["plans"] if p["product_id"] == pl["product_id"]]
-        label = pl.get("plan_title") or (pl.get("product_title") if len(siblings) == 1 else "")
-        if label:
+        label = pl.get("plan_title") or pl.get("product_title") or ""
+        if label:  # untitled plans of one product share its name: a claim there must hold for one of them
             out.setdefault(label, []).append(pl)
     return out
 

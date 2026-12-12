@@ -161,6 +161,43 @@ def assert_no_prompt_words(prompt: str, shown: object, page_text: str, cat: dict
         raise writer.PromptLeakError(f"task-prompt-only words reach the fix writer: {leaked}")
 
 
+_FIELD_WHERE = {("product", "headline"): "product headline (shown at the top of the product page)",
+                ("product", "description"): "product description (shown on the product page)",
+                ("plan", "title"): "plan name", ("plan", "description"): "plan description (shown only after a "
+                                                                          "visitor opens that plan's details)",
+                ("plan", "metadata.custom_cta"): "plan button label"}
+
+
+def whop_edit_rules(task: dict):
+    """On our Whop-hosted page only the store's own fields can change (the fix is applied through the Whop API):
+    (prompt text listing those fields, a check that every edit maps onto exactly one of them). ("", None) for
+    whop.site pages, where any visible text can change."""
+    if not is_ours(task):
+        return "", None
+    from bench.fixpass import whop_ship  # noqa: PLC0415
+    prod, plans = whop_ship._live(whop_ship.Whop(), whop_ship._read("store.json", {})["product_id"])
+    lines = []
+    for kind, field in whop_ship.EDITABLE:
+        for obj in ([prod] if kind == "product" else plans):
+            v = whop_ship._field_value(obj, field)
+            if v:
+                who = "" if kind == "product" else f" of plan {obj.get('title')}"
+                lines.append(f"- {_FIELD_WHERE[(kind, field)]}{who}: {v!r}")
+    text = ("This is a product page hosted by Whop. A fix is applied by changing the store's own text fields "
+            "through Whop's API, so every edit's find text must lie inside one of the fields below. Everything "
+            "else on the page (Whop's buttons and menus, option counters, prices) is Whop's interface and cannot "
+            "be edited.\n" + "\n".join(lines))
+
+    def check(edits: list) -> list[str]:
+        try:
+            whop_ship.edits_to_fields([{k: e[k] for k in ("find", "replace") if k in e} for e in edits], prod, plans)
+        except (ValueError, KeyError, TypeError) as e:
+            return [f"cannot be applied through the Whop API: {e}"]
+        return []
+
+    return text, check
+
+
 def write(task_id: str) -> dict:
     task, rows = task_by_id(task_id), screen_rows(task_id)
     cat = catalog_for(task["store"])
@@ -173,8 +210,9 @@ def write(task_id: str) -> dict:
             t["outcome"]["ended_at_plan"] = r["_plan"]
     outline = checks.visible_text(html)
     assert_no_prompt_words(task["prompt"], {"traces": traces, "failure_class": fc}, outline, cat)
+    constraints, extra = whop_edit_rules(task)
     res = writer.write_fix(store=task["store"], failure_class=fc, page_outline=outline, traces=traces, catalog=cat,
-                           page_html=html, forbidden_text=task["prompt"])
+                           page_html=html, forbidden_text=task["prompt"], constraints=constraints, extra_check=extra)
     for arm in ("fix", "control"):  # static_site wants the count across the HTML and its JS bundles
         for e in res[arm]:
             e["count"] = sum(d.decode("utf-8", "replace").count(e["find"]) for n, d in files.items()
@@ -275,9 +313,15 @@ def _site(task: dict, fx: dict) -> tuple[dict[str, str], dict[str, bytes] | None
         from bench.fixpass import whop_ship  # noqa: PLC0415
         reg = whop_ship._read("variants.json", {})
         live = {a: reg[a] for a in ARMS if a in reg and not reg[a].get("deleted_at")}
+        key = {"task_id": task["task_id"], "fix_sha256": hashlib.sha256(
+            json.dumps([fx["fix"], fx["control"]], sort_keys=True).encode()).hexdigest()}
+        if live and whop_ship._read("variants_task.json", {}) != key:  # variants of another task's fix
+            whop_ship.delete_variant_products(list(live))
+            live = {}
         if len(live) < 3:
             base = whop_ship._read("store.json", {})["product_id"]
             whop_ship.make_variant_products(base, {"original": [], "fix": fx["fix"], "control": fx["control"]})
+            whop_ship._write("variants_task.json", key)
             reg = whop_ship._read("variants.json", {})
         return {a: reg[a]["url"] for a in ARMS}, None, None
     pm = ports(task["task_id"])

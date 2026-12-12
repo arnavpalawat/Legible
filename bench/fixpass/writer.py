@@ -216,7 +216,7 @@ def catalog_facts(catalog: dict) -> str:
 
 
 def build_prompt(*, store: str, failure_class: str, page_outline: str, traces: list[dict], catalog: dict,
-                 feedback: str = "") -> str:
+                 feedback: str = "", constraints: str = "") -> str:
     outline = page_outline if len(page_outline) <= OUTLINE_CHARS else page_outline[:OUTLINE_CHARS] + "\n[...truncated]"
     parts = [
         f"STORE: {store}",
@@ -227,6 +227,8 @@ def build_prompt(*, store: str, failure_class: str, page_outline: str, traces: l
         + json.dumps(traces, ensure_ascii=False, indent=1),
         RULES,
     ]
+    if constraints:
+        parts.append("WHAT YOU CAN EDIT ON THIS PAGE:\n" + constraints.strip())
     if feedback:
         parts.append(feedback)
     return "\n\n".join(parts)
@@ -315,7 +317,8 @@ def _edits(v) -> list:
 def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list[dict], catalog: dict,
               page_html: str, model: str = DEFAULT_MODEL, max_attempts: int = 3,
               forbidden_text: str | None = None, runner: Runner | None = None,
-              timeout: float = CLI_TIMEOUT) -> dict:
+              timeout: float = CLI_TIMEOUT, constraints: str = "",
+              extra_check: Callable[[list], list[str]] | None = None) -> dict:
     """Ask the LLM for one fix + one control, check both in code, retry with the problems; see module doc.
 
     Returns {"fix", "control", "diagnosis", "why_visible_and_useful_to_people", "attempts",
@@ -327,7 +330,7 @@ def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list
         traces = strip_traces(traces, forbidden_text or "", catalog)
     page_text = checks.visible_text(page_html)
     base = build_prompt(store=store, failure_class=failure_class, page_outline=page_outline, traces=traces,
-                        catalog=catalog)
+                        catalog=catalog, constraints=constraints)
     out = {"fix": [], "control": [], "diagnosis": "", "why_visible_and_useful_to_people": "", "attempts": 0,
            "checks": {"fix": ["no answer"], "control": ["no answer"]}, "accepted": False, "raw": []}
     feedback = ""
@@ -356,6 +359,9 @@ def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list
         fp = checks.check_patch(fix, catalog=catalog, page_html=page_html, page_text=page_text)
         cp = checks.check_patch(control, catalog=catalog, page_html=page_html, page_text=page_text,
                                 control_of=fix if isinstance(fix, list) else [])
+        if extra_check is not None:  # e.g. on a Whop-hosted page, every find must sit in an editable Whop field
+            fp += extra_check(fix) if isinstance(fix, list) and not fp else []
+            cp += extra_check(control) if isinstance(control, list) and not cp else []
         out.update(fix=fix, control=control, diagnosis=str(ans.get("diagnosis") or ""),
                    why_visible_and_useful_to_people=str(ans.get("why_visible_and_useful_to_people") or ""),
                    checks={"fix": fp, "control": cp})
