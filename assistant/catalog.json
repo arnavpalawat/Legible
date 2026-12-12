@@ -1,46 +1,28 @@
 {
-  "_note": "Our catalog: these become the line items sent to Bilt Checkout (hosted one-time payment). Placeholder products for the demo; edit freely.",
-  "merchant": "Legible Move-In Shop (demo)",
+  "_note": "Our demo catalog: these become the line items sent to Bilt Checkout (hosted one-time payment). Placeholder products and prices for the Bilt track demo; edit freely.",
+  "merchant": "Threshold Home Shop (demo)",
   "items": [
-    {
-      "id": "pan-10",
-      "name": "10-inch nonstick skillet",
-      "price_cents": 3499
-    },
-    {
-      "id": "knife-set",
-      "name": "3-piece knife set",
-      "price_cents": 5999
-    },
-    {
-      "id": "cutting-board",
-      "name": "Bamboo cutting board",
-      "price_cents": 1899
-    },
-    {
-      "id": "pot-5qt",
-      "name": "5-quart stock pot",
-      "price_cents": 4299
-    },
-    {
-      "id": "utensils",
-      "name": "Silicone utensil set (6)",
-      "price_cents": 2499
-    },
-    {
-      "id": "dish-set",
-      "name": "Dinnerware set for 4",
-      "price_cents": 6999
-    },
-    {
-      "id": "glasses",
-      "name": "Drinking glasses (8)",
-      "price_cents": 2899
-    },
-    {
-      "id": "kettle",
-      "name": "Electric kettle",
-      "price_cents": 3999
-    }
+    { "id": "wine-glasses-6", "name": "Stemless wine glasses (6)", "category": "hosting", "price_cents": 3200 },
+    { "id": "napkins-6", "name": "Linen cloth napkins (6)", "category": "hosting", "price_cents": 2400 },
+    { "id": "serving-board", "name": "Acacia serving board", "category": "hosting", "price_cents": 2900 },
+    { "id": "candles-3", "name": "Unscented pillar candles (3)", "category": "hosting", "price_cents": 1600 },
+    { "id": "coasters-6", "name": "Cork coasters (6)", "category": "hosting", "price_cents": 1200 },
+    { "id": "ice-bucket", "name": "Insulated ice bucket with tongs", "category": "hosting", "price_cents": 2800 },
+    { "id": "string-lights", "name": "Warm white string lights, 25 ft", "category": "hosting", "price_cents": 1800 },
+    { "id": "guest-towels", "name": "Guest towel set (2 bath, 2 hand)", "category": "guest room", "price_cents": 3400 },
+    { "id": "air-mattress", "name": "Queen air mattress with pump", "category": "guest room", "price_cents": 5900 },
+    { "id": "throw-blanket", "name": "Knit throw blanket", "category": "guest room", "price_cents": 3900 },
+    { "id": "pillows-2", "name": "Guest pillows (2)", "category": "guest room", "price_cents": 3400 },
+    { "id": "cleaning-kit", "name": "Quick-clean kit (spray, cloths, sponges)", "category": "home", "price_cents": 2100 },
+    { "id": "doormat", "name": "Coir entry doormat", "category": "home", "price_cents": 2700 },
+    { "id": "diffuser", "name": "Reed diffuser, cedar", "category": "home", "price_cents": 1900 },
+    { "id": "pan-10", "name": "10-inch nonstick skillet", "category": "kitchen", "price_cents": 3499 },
+    { "id": "knife-set", "name": "3-piece knife set", "category": "kitchen", "price_cents": 5999 },
+    { "id": "cutting-board", "name": "Bamboo cutting board", "category": "kitchen", "price_cents": 1899 },
+    { "id": "pot-5qt", "name": "5-quart stock pot", "category": "kitchen", "price_cents": 4299 },
+    { "id": "utensils", "name": "Silicone utensil set (6)", "category": "kitchen", "price_cents": 2499 },
+    { "id": "dish-set", "name": "Dinnerware set for 4", "category": "kitchen", "price_cents": 6999 },
+    { "id": "glasses", "name": "Drinking glasses (8)", "category": "kitchen", "price_cents": 2899 },
+    { "id": "kettle", "name": "Electric kettle", "category": "kitchen", "price_cents": 3999 }
   ]
 }
