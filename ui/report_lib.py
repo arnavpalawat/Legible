@@ -261,6 +261,8 @@ def run_steps(run: dict) -> list[dict]:
 
 def claim_phrase(claim: str, runs: int | None = None) -> str:
     """How a piece of evidence is worded in the UI, by how it was produced (project-context §7)."""
+    if claim == "heuristic":
+        return "page structure check"
     if claim == "prediction":
         return "predicted"
     if claim == "behavior":

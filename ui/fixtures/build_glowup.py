@@ -1,7 +1,7 @@
 """Rebuild the glowup fixture folder for the report UI from real bench runs.
 
     .venv/bin/python -m ui.fixtures.build_glowup --bench-dir test_output/bench/20261212-011227 \
-        --bench-dir test_output/bench/20261212-011012
+        --bench-dir test_output/bench/20261212-011012 [--human scan_result.json] [--human-findings human_findings.json]
 
 Writes ui/fixtures/glowup/{agent_scan_result.json, screenshot.png, suggestions.json}. Paths inside the JSON are
 rewritten to be relative (screenshot -> screenshot.png, run snapshots -> relative to the repo root).
@@ -15,10 +15,11 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 
-from bench.findings import bench_findings
 from bench.scan_result import build_agent_scan_result, load_runs
 from bench.tasks import load_tasks
+from suggest.build import agent_findings_for_page
 from suggest.merge import build_report, page_key
+from suggest.schema import Finding
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = "https://glowup-fitness.whop.site/"
@@ -33,6 +34,8 @@ def _rel(p: str) -> str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench-dir", action="append", required=True)
+    ap.add_argument("--human", help="human scan_result.json for this page (copied in, sections matched)")
+    ap.add_argument("--human-findings", help="human_findings.json from the human scan")
     ap.add_argument("--out", default=str(ROOT / "ui" / "fixtures" / "glowup"))
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -42,7 +45,10 @@ def main(argv: list[str] | None = None) -> None:
     runs = [r for d in a.bench_dir for r in load_runs(d)]
     runs = [r for r in runs if page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(PAGE)]
 
-    scan = build_agent_scan_result(runs, PAGE, task_urls={k: v["url"] for k, v in tasks.items()})
+    human = json.loads(Path(a.human).read_text()) if a.human else None
+    if human:
+        (out / "scan_result.json").write_text(json.dumps(human, indent=2, ensure_ascii=False))
+    scan = build_agent_scan_result(runs, PAGE, task_urls={k: v["url"] for k, v in tasks.items()}, human_scan=human)
     # The screenshot path is relative to the canonical snapshot's folder: find that snapshot and copy its image.
     shot = scan["capture"].get("screenshot_path")
     for r in runs:
@@ -60,7 +66,9 @@ def main(argv: list[str] | None = None) -> None:
             st["snapshot"] = _rel(st["snapshot"])
     (out / "agent_scan_result.json").write_text(json.dumps(scan, indent=2, ensure_ascii=False))
 
-    report = build_report(PAGE, [], bench_findings(runs, tasks))
+    raw = json.loads(Path(a.human_findings).read_text()) if a.human_findings else []
+    raw = raw.get("findings", []) if isinstance(raw, dict) else raw
+    report = build_report(PAGE, [Finding.from_dict(d) for d in raw], agent_findings_for_page(PAGE, a.bench_dir))
     rep = report.to_dict()
     for f in rep["findings"]:
         f["evidence"].pop("snapshot", None)

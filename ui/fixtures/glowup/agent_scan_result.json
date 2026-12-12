@@ -3,7 +3,7 @@
     "schema": "agent_scan_result/1.0",
     "side": "agent",
     "url": "https://glowup-fitness.whop.site/",
-    "timestamp": "2026-12-12T07:13:33.944578+00:00",
+    "timestamp": "2026-12-12T07:15:16.746366+00:00",
     "models": [
       "claude-sonnet-5-5"
     ],
