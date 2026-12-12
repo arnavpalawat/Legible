@@ -3,7 +3,7 @@
  "store": {
   "slug": "codementor-elite",
   "name": "CodeMentor Elite",
-  "url": "https://codementor-elite.whop.site",
+  "url": "https://codementor-elite.whop.site/",
   "host": "codementor-elite.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/codementor-elite.whop.site"
  },
@@ -19,16 +19,6 @@
    "idx": 0,
    "name": "Section 0",
    "bbox": {
-    "x": 0,
-    "y": 0,
-    "w": 1280,
-    "h": 53
-   }
-  },
-  {
-   "idx": 1,
-   "name": "Section 1",
-   "bbox": {
     "x": 64,
     "y": 53,
     "w": 1152,
@@ -36,7 +26,7 @@
    }
   },
   {
-   "idx": 2,
+   "idx": 1,
    "name": "top",
    "bbox": {
     "x": 0,
@@ -46,7 +36,7 @@
    }
   },
   {
-   "idx": 3,
+   "idx": 2,
    "name": "Coding mentorship that keeps you shipping.",
    "bbox": {
     "x": 88,
@@ -56,27 +46,17 @@
    }
   },
   {
-   "idx": 4,
-   "name": "pricing",
+   "idx": 3,
+   "name": "Pricing",
    "bbox": {
     "x": 0,
     "y": 695.5,
     "w": 1280,
-    "h": 743
+    "h": 743.0
    }
   },
   {
-   "idx": 5,
-   "name": "Pricing",
-   "bbox": {
-    "x": 192,
-    "y": 696.5,
-    "w": 896,
-    "h": 742
-   }
-  },
-  {
-   "idx": 6,
+   "idx": 4,
    "name": "Pro",
    "bbox": {
     "x": 216,
@@ -86,7 +66,7 @@
    }
   },
   {
-   "idx": 7,
+   "idx": 5,
    "name": "Pro Plus",
    "bbox": {
     "x": 652,
@@ -96,92 +76,54 @@
    }
   },
   {
-   "idx": 8,
-   "name": "how",
+   "idx": 6,
+   "name": "How it works",
    "bbox": {
     "x": 0,
     "y": 1438.5,
     "w": 1280,
-    "h": 541
+    "h": 541.0
    }
   },
   {
-   "idx": 9,
-   "name": "How it works",
-   "bbox": {
-    "x": 64,
-    "y": 1439.5,
-    "w": 1152,
-    "h": 540
-   }
-  },
-  {
-   "idx": 10,
+   "idx": 7,
    "name": "Choose a plan",
    "bbox": {
-    "x": 615.328125,
-    "y": 1576.5,
-    "w": 265,
-    "h": 56
+    "x": 571.328125,
+    "y": 1551.5,
+    "w": 620.65625,
+    "h": 316
    }
   },
   {
-   "idx": 11,
-   "name": "Share your goals",
-   "bbox": {
-    "x": 615.328125,
-    "y": 1681.5,
-    "w": 354,
-    "h": 56
-   }
-  },
-  {
-   "idx": 12,
-   "name": "Meet and ship",
-   "bbox": {
-    "x": 615.328125,
-    "y": 1786.5,
-    "w": 420,
-    "h": 56
-   }
-  },
-  {
-   "idx": 13,
-   "name": "about",
+   "idx": 8,
+   "name": "About",
    "bbox": {
     "x": 0,
     "y": 1979.5,
     "w": 1280,
     "h": 347.5
    }
-  },
-  {
-   "idx": 14,
-   "name": "About",
-   "bbox": {
-    "x": 256,
-    "y": 1980.5,
-    "w": 768,
-    "h": 346.5
-   }
-  },
-  {
-   "idx": 15,
-   "name": "Section 15",
-   "bbox": {
-    "x": 0,
-    "y": 2327,
-    "w": 1280,
-    "h": 85
-   }
   }
  ],
  "human": {
   "has_scan": true,
   "stale_scan": false,
-  "scanned_at": "2026-12-12T09:56:30.659012+00:00",
+  "scanned_at": "2026-12-12T19:51:54.944616+00:00",
   "tribe": null,
-  "n_findings": 1
+  "n_findings": 1,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "synthetic_calibrated",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
  },
  "agent": {
   "summary": {
@@ -570,9 +512,9 @@
  },
  "fixes": [
   {
-   "id": "s0:other",
+   "id": "s0:checkout_friction",
    "title": "Small tap targets",
-   "fix": "",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
    "detail": "5 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",

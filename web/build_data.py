@@ -52,7 +52,7 @@ from human.findings import is_reportable  # noqa: E402
 from ui import report_lib as rl  # noqa: E402
 
 REPO_MAIN = Path("/Users/krishparmar/GitHub/eeg-peri")
-DEFAULT_HUMAN_SCANS = REPO_MAIN / "test_output/human_scans_v2"  # Dec 12 rescan of the rewritten stores (real TRIBE on designforge-pro)
+DEFAULT_HUMAN_SCANS = REPO_MAIN / "test_output/human_scans_v3"  # Dec 12 ~19:50 UTC rescan with current human/ (real TRIBE on designforge-pro)
 DEFAULT_BROWSER_BENCH = REPO_MAIN / "test_output/bench/20261212-011132"
 DEFAULT_MCP_BENCH = REPO_MAIN / "test_output/bench/mcp-prod-20261212"
 DEFAULT_V2_BROWSER = ROOT / "test_output/bench/v2-browser"
@@ -402,6 +402,28 @@ def _clicks(agent: dict | None) -> list[dict]:
     return out
 
 
+
+# meta.data_quality (human/analysis/data_quality.py) as plain labels. The human score and "weak" flags stay hidden
+# (ui/report_lib.py header; issue #55): synthetic brain data drives most of the spread between stores.
+QUALITY_LABELS = {
+    "gaze": {"real_model": "Foveacast gaze model"},
+    "brain": {"real_model": "TRIBE v2, run on this page",
+              "synthetic_calibrated": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+              "synthetic_random": "not shown: TRIBE did not run on this page (the scan used synthetic data)"},
+    "scroll": {"real_model": "a scripted scroll by our capture browser, not real visitors"},
+}
+
+
+def _quality(human: dict | None) -> dict | None:
+    dq = ((human or {}).get("meta") or {}).get("data_quality")
+    if not dq:
+        return None
+    brain = dq.get("brain")
+    if brain == "real_model" and not rl.tribe_real(human):  # never call brain data real unless TRIBE says so
+        brain = "synthetic_calibrated"
+    raw = {"gaze": dq.get("gaze"), "brain": brain, "scroll": dq.get("scroll")}
+    return {"raw": raw, "labels": {k: QUALITY_LABELS[k].get(v or "", "missing") for k, v in raw.items()}}
+
 def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs_all: list[dict] | None) -> dict:
     host = f"{slug}.whop.site"
     fixture = FIXTURES.get(slug)
@@ -466,6 +488,7 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
                 "caption": TRIBE_CAPTION,
             },
             "n_findings": sum(1 for f in findings if f.get("side") == "human"),
+            "quality": _quality(human),
         },
         "agent": {
             # succeeded/runs only: agent_score is never shown, and median_turns mixes both channels

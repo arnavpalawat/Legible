@@ -3,61 +3,41 @@
  "store": {
   "slug": "cryptovault-signals",
   "name": "CryptoVault Signals",
-  "url": "https://cryptovault-signals.whop.site",
+  "url": "https://cryptovault-signals.whop.site/",
   "host": "cryptovault-signals.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/cryptovault-signals.whop.site"
  },
  "images": {
   "screenshot": "screenshot.jpg",
   "width": 1280,
-  "height": 1827,
+  "height": 1972,
   "gaze": "gaze.jpg",
   "gaze_window": "3s"
  },
  "sections": [
   {
    "idx": 0,
-   "name": "Section 0",
+   "name": "CryptoVault Signals",
    "bbox": {
     "x": 0,
-    "y": 0,
+    "y": 77,
     "w": 1280,
-    "h": 77
+    "h": 440
    }
   },
   {
    "idx": 1,
-   "name": "Section 1",
+   "name": "plans",
    "bbox": {
     "x": 0,
     "y": 77,
     "w": 1280,
-    "h": 440
+    "h": 1702
    }
   },
   {
    "idx": 2,
-   "name": "top",
-   "bbox": {
-    "x": 0,
-    "y": 77,
-    "w": 1280,
-    "h": 1556.5
-   }
-  },
-  {
-   "idx": 3,
-   "name": "CryptoVault Signals",
-   "bbox": {
-    "x": 192,
-    "y": 77,
-    "w": 896,
-    "h": 440
-   }
-  },
-  {
-   "idx": 4,
-   "name": "Section 4",
+   "name": "WHAT MEMBERS DISCUSS",
    "bbox": {
     "x": 0,
     "y": 517,
@@ -66,101 +46,41 @@
    }
   },
   {
-   "idx": 5,
-   "name": "WHAT MEMBERS DISCUSS",
+   "idx": 3,
+   "name": "Plans",
    "bbox": {
     "x": 192,
-    "y": 518,
+    "y": 907,
     "w": 896,
-    "h": 388
+    "h": 872
+   }
+  },
+  {
+   "idx": 4,
+   "name": "Delta Edge",
+   "bbox": {
+    "x": 224,
+    "y": 1171.5,
+    "w": 406,
+    "h": 527.5
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Zeta Pro",
+   "bbox": {
+    "x": 650,
+    "y": 1171.5,
+    "w": 406,
+    "h": 527.5
    }
   },
   {
    "idx": 6,
-   "name": "plans",
+   "name": "Section 6",
    "bbox": {
     "x": 0,
-    "y": 907,
-    "w": 1280,
-    "h": 726.5
-   }
-  },
-  {
-   "idx": 7,
-   "name": "Plans",
-   "bbox": {
-    "x": 32,
-    "y": 987,
-    "w": 672,
-    "h": 74.5
-   }
-  },
-  {
-   "idx": 8,
-   "name": "Alpha Tier",
-   "bbox": {
-    "x": 32,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 9,
-   "name": "Sigma Access",
-   "bbox": {
-    "x": 248,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 10,
-   "name": "Delta Edge",
-   "bbox": {
-    "x": 464,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 11,
-   "name": "Omega Suite",
-   "bbox": {
-    "x": 680,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 12,
-   "name": "Theta Core",
-   "bbox": {
-    "x": 896,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 13,
-   "name": "Zeta Pro",
-   "bbox": {
-    "x": 1112,
-    "y": 1101.5,
-    "w": 200,
-    "h": 436
-   }
-  },
-  {
-   "idx": 14,
-   "name": "Section 14",
-   "bbox": {
-    "x": 0,
-    "y": 1633.5,
+    "y": 1779,
     "w": 1280,
     "h": 193
    }
@@ -169,9 +89,21 @@
  "human": {
   "has_scan": true,
   "stale_scan": false,
-  "scanned_at": "2026-12-12T09:56:17.963214+00:00",
+  "scanned_at": "2026-12-12T19:51:36.271004+00:00",
   "tribe": null,
-  "n_findings": 1
+  "n_findings": 1,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "synthetic_calibrated",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
  },
  "agent": {
   "summary": {
@@ -1612,10 +1544,10 @@
  },
  "fixes": [
   {
-   "id": "s0:other",
+   "id": "s0:checkout_friction",
    "title": "Small tap targets",
-   "fix": "",
-   "detail": "8 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
+   "detail": "4 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1623,7 +1555,7 @@
    "bbox": null,
    "evidence": {
     "human": [
-     "Page structure check: Small tap targets (8 undersized elements)"
+     "Page structure check: Small tap targets (4 undersized elements)"
     ]
    },
    "claims": [

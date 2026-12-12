@@ -58,6 +58,11 @@ export interface Report {
     has_scan: boolean; scanned_at: string | null;
     tribe: null | { seconds: number[]; regions: TribeRegion[]; stimulus: string; caption: string };
     n_findings: number;
+    /** Where each human-side signal came from (meta.data_quality). The human score itself is never shown. */
+    quality: null | {
+      raw: { gaze: string | null; brain: string | null; scroll: string | null };
+      labels: { gaze: string; brain: string; scroll: string };
+    };
   };
   agent: { summary: { succeeded: number; runs: number }; clicks: Click[]; click_steps: number; runs: Run[]; n_findings: number };
   bench: { browser: StoreChannel | null; mcp: StoreChannel | null; tasks: BenchTask[] };
