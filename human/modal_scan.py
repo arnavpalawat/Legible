@@ -36,6 +36,25 @@ scan_image = (
         "matplotlib", "python-dotenv", "httpx", "certifi",
     )
     .run_commands("playwright install --with-deps chromium")
+    # Bake the model/atlas downloads into the image. HCP-MMP1 goes where
+    # human.analysis.atlas._find_hcp_annots looks: its own download URL 404s, and its Schaefer
+    # fallback matches none of the HCP parcel names for attention/engagement/decision (all-zero
+    # composites). Same files MNE's fetch_hcp_mmp_parcellation uses (Mills 2016, figshare 3498446).
+    .run_commands(
+        "mkdir -p /root/.cache/legible/atlases/hcp_mmp1 /root/.cache/foveacast",
+        *[f"python -c \"import urllib.request as u; u.urlretrieve('{url}', '{dst}')\""
+          for url, dst in [
+              ("https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528816/lh.HCPMMP1.annot",
+               "/root/.cache/legible/atlases/hcp_mmp1/lh.HCPMMP1.annot"),
+              ("https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528819/rh.HCPMMP1.annot",
+               "/root/.cache/legible/atlases/hcp_mmp1/rh.HCPMMP1.annot"),
+              *[(f"https://github.com/khawkins98/foveacast-training/releases/download/v0.2.0/"
+                 f"foveacast-v3-{w}-int8.onnx", f"/root/.cache/foveacast/foveacast-v3-{w}-int8.onnx")
+                for w in ("1s", "3s", "7s")],
+          ]],
+        "python -c \"from nilearn import datasets as d; d.fetch_surf_fsaverage('fsaverage'); "
+        "d.fetch_surf_fsaverage('fsaverage5')\"",
+    )
     .add_local_dir(ROOT / "human", "/root/repo/human", ignore=_IGNORE)
     .add_local_dir(ROOT / "suggest", "/root/repo/suggest", ignore=_IGNORE)
 )
@@ -162,7 +181,9 @@ def _layer3(sections, elements, scroll_log, ss_path, real_tribe: bool, log) -> d
 
     try:
         from human.analysis.atlas import build_composite_masks, load_atlas
-        masks = build_composite_masks(load_atlas())
+        atlas = load_atlas()
+        masks = build_composite_masks(atlas)
+        log(f"atlas {atlas.name}: composite vertices {({k: int(v.sum()) for k, v in masks.items()})}")
     except Exception as e:  # noqa: BLE001
         log(f"atlas unavailable: {e}")
         masks = None
