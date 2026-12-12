@@ -88,6 +88,28 @@ def test_stamp_rows_backfills_from_the_bound_fix(tmp_path, monkeypatch):
     assert row["variant"] == "fix" and row["fix_sha256"] == confirm.fix_sha(fx) and row["ts"].endswith("+00:00")
 
 
+def test_infra_runs_are_excluded_in_every_arm_and_requeued(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(confirm, "OUT", tmp_path)
+    log = tmp_path / "confirm" / "s__t" / "main" / "runs.jsonl"
+    log.parent.mkdir(parents=True)
+    rows = [{"task_id": "s/t~fix", "arm": "fix", "turns": 0, "error": ""},
+            {"task_id": "s/t~original", "arm": "original", "turns": 4, "error": "cli: RuntimeError: x"},
+            {"task_id": "s/t~control", "arm": "control", "turns": 5, "error": ""}]
+    log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert confirm.requeue_infra("s/t") == 2
+    assert [json.loads(x)["arm"] for x in log.read_text().splitlines()] == ["control"]
+    assert confirm.infra_excluded("s/t") == {"main": {"fix": 1, "original": 1}}
+
+
+def test_arm_short_of_planned_n_does_not_count(monkeypatch):
+    monkeypatch.setattr(confirm, "n_per_arm", lambda _: 2)
+    monkeypatch.setattr(confirm, "other_tasks", lambda _: [])
+    rows = {"main": [{"arm": a} for a in ("original", "original", "fix", "fix", "control")],
+            "regression": [], "model2": [{"arm": a} for a in ["original"] * 30 + ["fix"] * 30]}
+    assert confirm.planned_n_short({"task_id": "s/t"}, rows) == ["main control: 1/2"]
+
+
 def test_control_may_not_use_the_failure_familys_words():
     guard = confirm._with_family_guard({"fact_family": "seats"}, None)
     assert guard.control([{"find": "A.", "replace": "A. Built for small teams."}])
