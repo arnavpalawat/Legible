@@ -337,7 +337,8 @@ def main(urls: str, out: str = "test_output/human_scans", real_tribe_url: str = 
     url_list = [u.strip() for u in urls.split(",") if u.strip()]
     args = [(u, bool(real_tribe_url) and u.rstrip("/") == real_tribe_url.rstrip("/"))
             for u in url_list]
-    for (u, _), files in zip(args, scan.starmap(args, return_exceptions=True)):
+    results = list(scan.starmap(args, return_exceptions=True))  # drain fully before writing
+    for (u, _), files in zip(args, results):
         d = Path(out) / host_dir(u)
         d.mkdir(parents=True, exist_ok=True)
         if isinstance(files, Exception):
