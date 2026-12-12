@@ -145,6 +145,11 @@ export default function Stage(props: { report: Report; play: boolean; className?
   const [p, setP] = useState(play && !reduced ? 0 : 1);
   const [split, setSplit] = useState(50);
   const [touched, setTouched] = useState(false);
+  const [hint, setHint] = useState(true); // "drag to compare" shows for a few seconds, then gets out of the way
+  useEffect(() => {
+    const t = window.setTimeout(() => setHint(false), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
   const userScrolled = useRef(false);
   const [runKey, setRunKey] = useState(0);
   const playing = play || runKey > 0;
@@ -399,8 +404,8 @@ export default function Stage(props: { report: Report; play: boolean; className?
                   <path d="M7 6 3 10l4 4M13 6l4 4-4 4" />
                 </svg>
               </span>
-              {!touched && (
-                <span className="pointer-events-none absolute top-full mt-1 rounded-full bg-black/80 px-2.5 py-1 font-mono text-[11px] whitespace-nowrap text-white">
+              {!touched && hint && (
+                <span className="pointer-events-none absolute bottom-full mb-1.5 rounded-full bg-black/80 px-2.5 py-1 font-mono text-[11px] whitespace-nowrap text-white">
                   drag to compare
                 </span>
               )}
@@ -420,7 +425,7 @@ function StepPanel({ steps, p }: { steps: Geometry["rail"]; p: number }) {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [shown]);
   return (
-    <div className="absolute top-4 right-4 bottom-4 flex w-[248px] flex-col rounded-[12px] bg-[#060606]/88 p-4 text-white ring-1 ring-white/10 backdrop-blur-md">
+    <div className="absolute top-4 right-4 flex max-h-[min(calc(100%-2rem),420px)] w-[248px] flex-col rounded-[12px] bg-[#060606]/88 p-4 text-white ring-1 ring-white/10 backdrop-blur-md">
       <p className="flex items-center gap-2 text-cap font-[550]">
         <span className="size-2 rounded-full" style={{ background: CYAN }} />
         Browser run, {steps.length} steps
