@@ -112,7 +112,7 @@ class TestPatternClassificationUnchanged:
         assert moments[0].pattern == "all_low"
 
     def test_decision_high_pattern(self):
-        ts = _make_timeseries(T=10, att_val=-2.0, eng_val=-2.0, rew_val=-2.0, dec_val=1.0)
+        ts = _make_timeseries(T=10, att_val=-2.0, eng_val=-2.0, rew_val=-2.0, dec_val=1.5)  # above WEAK_MOMENT_HIGH_THRESHOLD (1.0, raised from 0.5 in #45)
         confidence = np.ones(10, dtype=np.float32)
         moments = detect_weak_moments(ts, confidence=confidence)
         assert len(moments) >= 1

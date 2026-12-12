@@ -97,7 +97,12 @@ def _merge_overlapping_sections(sections: list[Section], iou_threshold: float = 
             for j in range(i + 1, len(sections)):
                 overlap = sections[i].bbox.overlap_area(sections[j].bbox)
                 smaller_area = min(sections[i].bbox.area, sections[j].bbox.area)
-                if smaller_area > 0 and overlap / smaller_area > iou_threshold:
+                larger_area = max(sections[i].bbox.area, sections[j].bbox.area)
+                # A section nested inside one at least twice its size (a pricing card inside
+                # the pricing section, everything inside a page wrapper) is structure, not a
+                # duplicate: merging it would collapse the whole page into one section.
+                nested = smaller_area > 0 and overlap / smaller_area >= 0.9 and larger_area >= 2 * smaller_area
+                if smaller_area > 0 and overlap / smaller_area > iou_threshold and not nested:
                     merged_bbox = _union_bbox(sections[i].bbox, sections[j].bbox)
                     name = sections[i].name if len(sections[i].name) > len(sections[j].name) else sections[j].name
                     # Keep higher confidence and prefer more specific source
