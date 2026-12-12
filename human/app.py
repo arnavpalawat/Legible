@@ -1,15 +1,19 @@
-"""Streamlit demo for the Human Benchmarking pipeline (Layers 1–3).
+"""Streamlit demo for the Human Benchmarking pipeline (Layers 1–6).
 
 Run:  streamlit run human/app.py
 
 Layer 1 — Page capture (Playwright)
 Layer 2 — Foveacast gaze prediction (ONNX, CPU)
 Layer 3 — TRIBE v2 brain composites + consumer behavior (GPU or synthetic fallback)
+Layer 4 — Scroll behavior analysis
+Layer 5 — Behavior compilation (gaze + brain + scroll → unified profiles)
+Layer 6 — Outputs: full-page overlay, Claude fix, JSON export, report
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import shutil
 import tempfile
@@ -84,6 +88,7 @@ async def _capture(url: str, out_dir: Path):
     from human.capture.crops import capture_screenshot, generate_section_crops
     from human.capture.elements import extract_interactive_elements
     from human.capture.sections import extract_sections
+    from human.capture.scroll import smooth_scroll
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=True)
@@ -93,6 +98,10 @@ async def _capture(url: str, out_dir: Path):
         sections = await extract_sections(page)
         elements = await extract_interactive_elements(page, sections)
 
+        # Scroll recording
+        scroll_log, video_path = await smooth_scroll(page, out_dir)
+
+        # Screenshot (scroll back to top)
         await page.evaluate("window.scrollTo(0, 0)")
         await page.wait_for_timeout(300)
         ss_path = await capture_screenshot(page, out_dir)
@@ -100,7 +109,7 @@ async def _capture(url: str, out_dir: Path):
         await browser.close()
 
     crops = generate_section_crops(ss_path, sections, out_dir / "crops")
-    return ss_path, sections, elements, crops
+    return ss_path, sections, elements, crops, scroll_log
 
 
 def _run_capture(url: str, out_dir: Path):
@@ -108,11 +117,7 @@ def _run_capture(url: str, out_dir: Path):
 
 
 def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path):
-    """Run Layer 3: TRIBE inference + composites + consumer behavior.
-
-    If GPU is not available, falls back to synthetic data so the consumer
-    behavior interpretation layer still demos.
-    """
+    """Run Layer 3: TRIBE inference + composites + consumer behavior."""
     from human.config import TribePrediction, FSAVERAGE5_TOTAL_VERTICES
     from human.analysis.composites import extract_composites, compute_section_means
     from human.analysis.section_mapper import map_timesteps_to_sections
@@ -124,7 +129,6 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
     used_real_tribe = False
 
     if tribe_model is not None and masks is not None:
-        # Real TRIBE inference on GPU
         try:
             from human.inference.video_prep import normalize_video
             from human.capture.models import CaptureResult
@@ -141,12 +145,8 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
             tribe_model = None
 
     if tribe_model is None or masks is None:
-        # Synthetic fallback — still runs the full interpretation pipeline
         T = max(10, len(scroll_log) // 10) if scroll_log else 15
         rng = np.random.default_rng(hash(str(sections)[:50]) % 2**32)
-
-        # Generate structured synthetic data (not pure noise)
-        # Simulate: hero=engaging, mid=friction, end=trust
         vertices = rng.standard_normal((T, FSAVERAGE5_TOTAL_VERTICES)).astype(np.float32)
         timestamps = np.arange(T, dtype=np.float32) + 5.0
         preds = TribePrediction(vertices=vertices, timestamps=timestamps)
@@ -158,19 +158,11 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
                 m[rng.choice(FSAVERAGE5_TOTAL_VERTICES, 500, replace=False)] = True
                 masks[name] = m
 
-    # Extract composites
     timeseries = extract_composites(preds, masks)
-
-    # Map to sections
     section_assignments = map_timesteps_to_sections(preds, scroll_log, sections)
-
-    # Per-section means
     section_means = compute_section_means(timeseries, section_assignments)
-
-    # Weak moments
     weak_moments = detect_weak_moments(timeseries, section_assignments)
 
-    # Consumer behavior interpretation
     report = analyze_consumer_behavior(
         timeseries, section_means, sections, elements, weak_moments,
     )
@@ -193,7 +185,7 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
 
 with st.sidebar:
     st.title("🧠 Legible")
-    st.caption("Human Benchmark · Layers 1–3")
+    st.caption("Human Benchmark · Full Pipeline (Layers 1–6)")
     st.divider()
 
     url = st.text_input(
@@ -208,10 +200,13 @@ with st.sidebar:
     gpu_ok = _tribe_available()
     st.markdown(
         "**Pipeline**\n\n"
-        "1. Captures the page (Playwright)\n"
+        "1. Page capture (Playwright)\n"
         "2. Foveacast gaze prediction (1s/3s/7s)\n"
-        "3. TRIBE v2 brain composites → consumer behavior\n\n"
-        f"**GPU:** {'CUDA available' if gpu_ok else 'No GPU — using synthetic brain data'}"
+        "3. TRIBE v2 brain composites\n"
+        "4. Scroll behavior analysis\n"
+        "5. Behavior compilation\n"
+        "6. Report + exports\n\n"
+        f"**GPU:** {'CUDA available' if gpu_ok else 'No GPU — synthetic brain data'}"
     )
 
 # ---------------------------------------------------------------------------
@@ -220,13 +215,15 @@ with st.sidebar:
 
 if analyze and url:
     work_dir = Path(tempfile.mkdtemp(prefix="legible_"))
+    report_dir = work_dir / "report"
+    report_dir.mkdir(parents=True, exist_ok=True)
 
     # =====================================================================
     # LAYER 1 — Capture
     # =====================================================================
     with st.status("Layer 1: Capturing page...", expanded=True) as status:
         st.write(f"Navigating to `{url}`")
-        ss_path, sections, elements, crops = _run_capture(url, work_dir)
+        ss_path, sections, elements, crops, scroll_log = _run_capture(url, work_dir)
         status.update(
             label=f"Layer 1 complete — {len(sections)} sections, {len(elements)} elements",
             state="complete",
@@ -246,21 +243,46 @@ if analyze and url:
             state="complete",
         )
 
-    # Diagnosis is deferred until after Layer 3 so TRIBE data can be included
-
     # =====================================================================
     # LAYER 3 — TRIBE v2 brain composites + consumer behavior
     # =====================================================================
     with st.status("Layer 3: Brain composites + consumer behavior...", expanded=True) as status:
-        from human.capture.models import ScrollEntry
-        # Build a minimal scroll log if Layer 1 didn't produce one
-        scroll_log = []  # Layer 1 capture returns this in CaptureResult; inline capture doesn't
         tribe_data = _run_tribe_pipeline(work_dir, sections, elements, scroll_log, ss_path)
         report = tribe_data["report"]
         label = "Layer 3 complete"
         if not tribe_data["real_tribe"]:
             label += " (synthetic brain data — no GPU)"
         status.update(label=label, state="complete")
+
+    # =====================================================================
+    # LAYER 4 — Scroll behavior analysis
+    # =====================================================================
+    with st.status("Layer 4: Scroll behavior analysis...", expanded=True) as status:
+        from human.analysis.scroll import analyze_scroll_behavior
+        scroll_behaviors = analyze_scroll_behavior(scroll_log, sections)
+        status.update(
+            label=f"Layer 4 complete — {len(scroll_behaviors)} sections with scroll data",
+            state="complete",
+        )
+
+    # =====================================================================
+    # LAYER 5 — Behavior compilation
+    # =====================================================================
+    with st.status("Layer 5: Compiling unified behavior profiles...", expanded=True) as status:
+        from human.analysis.behavior_profile import compile_behavior
+        compilation = compile_behavior(
+            url=url,
+            sections=sections,
+            saliency_results=saliency_results,
+            behavior_report=report,
+            scroll_behaviors=scroll_behaviors,
+            weak_moments=tribe_data["weak_moments"],
+            section_means=tribe_data["section_means"],
+        )
+        status.update(
+            label=f"Layer 5 complete — Human Score: {compilation.human_score:.0f}/100",
+            state="complete",
+        )
 
     # =====================================================================
     # FULL DIAGNOSIS (Layers 2 + 3 combined)
@@ -281,25 +303,83 @@ if analyze and url:
         )
 
     # =====================================================================
+    # LAYER 6 — Outputs & exports
+    # =====================================================================
+    with st.status("Layer 6: Generating reports and exports...", expanded=True) as status:
+        # Claude fix enrichment
+        try:
+            from human.suggest.claude_fix import enrich_with_claude_diagnoses, generate_page_summary
+            compilation = enrich_with_claude_diagnoses(compilation)
+            compilation.behavior_summary = generate_page_summary(compilation)
+        except Exception as e:
+            logger.info("Claude enrichment skipped: %s", e)
+
+        # JSON exports
+        from human.visualization.report import export_json, export_composites_json, build_artifact_manifest
+        json_files = export_json(compilation, report_dir)
+
+        if tribe_data.get("timeseries"):
+            export_composites_json(
+                tribe_data["timeseries"],
+                tribe_data.get("section_means", {}),
+                sections,
+                report_dir,
+            )
+
+        # Full-page overlay
+        from human.visualization.page_overlay import compose_fullpage_heatmap, save_fullpage_overlay
+        for w in ("1s", "3s", "7s"):
+            save_fullpage_overlay(
+                ss_path, sections, crops, saliency_results, runner,
+                report_dir / f"fullpage_overlay_{w}.png", window=w,
+            )
+
+        # Timeline + radar
+        try:
+            from human.visualization.timeline import plot_composite_timeline, plot_section_radar
+            plot_composite_timeline(
+                tribe_data["timeseries"], tribe_data["weak_moments"],
+                sections, tribe_data["section_assignments"],
+                output_path=report_dir / "composite_timeline.png",
+            )
+            if tribe_data["section_means"]:
+                plot_section_radar(
+                    tribe_data["section_means"], sections,
+                    output_path=report_dir / "section_radar.png",
+                )
+        except Exception as e:
+            logger.warning("Visualization failed: %s", e)
+
+        # Screenshot copy
+        shutil.copy2(ss_path, report_dir / "screenshot.png")
+
+        # Manifest
+        build_artifact_manifest(report_dir)
+
+        status.update(label="Layer 6 complete — all artifacts exported", state="complete")
+
+    # =====================================================================
     # RESULTS
     # =====================================================================
 
-    # --- Top-line scores ---
     st.divider()
-    c1, c2, c3, c4 = st.columns(4)
+
+    # --- Top-line scores ---
+    c1, c2, c3, c4, c5 = st.columns(5)
     with c1:
-        color = "🟢" if diagnosis.overall_score >= 65 else "🟡" if diagnosis.overall_score >= 40 else "🔴"
-        st.metric("Gaze Score", f"{color} {diagnosis.overall_score:.0f}/100")
+        color = "🟢" if compilation.human_score >= 65 else "🟡" if compilation.human_score >= 40 else "🔴"
+        st.metric("Human Score", f"{color} {compilation.human_score:.0f}/100")
     with c2:
         st.metric("Grade", diagnosis.grade)
     with c3:
+        st.metric("Appeal", f"{compilation.appeal_score:.0f}/100")
+    with c4:
+        st.metric("Flow", f"{compilation.flow_score:.0f}/100")
+    with c5:
         buy_color = "🟢" if report.overall_buying_readiness >= 60 else "🟡" if report.overall_buying_readiness >= 35 else "🔴"
         st.metric("Buying Readiness", f"{buy_color} {report.overall_buying_readiness:.0f}/100")
-    with c4:
-        fric_color = "🟢" if report.conversion_friction_score <= 30 else "🟡" if report.conversion_friction_score <= 60 else "🔴"
-        st.metric("Friction", f"{fric_color} {report.conversion_friction_score:.0f}/100")
 
-    st.info(diagnosis.summary)
+    st.info(compilation.behavior_summary)
 
     if not tribe_data["real_tribe"]:
         st.caption(
@@ -319,15 +399,83 @@ if analyze and url:
     st.divider()
 
     # =====================================================================
-    # LAYER 3 — Consumer Behavior Report
+    # FULL-PAGE OVERLAY
+    # =====================================================================
+
+    st.header("Full-Page Gaze Overlay")
+    overlay_window = st.radio(
+        "Overlay window",
+        ["1s", "3s", "7s"],
+        horizontal=True,
+        index=1,
+        key="overlay_window",
+        help="1s = first glance, 3s = quick scan, 7s = full viewing",
+    )
+    overlay_path = report_dir / f"fullpage_overlay_{overlay_window}.png"
+    if overlay_path.exists():
+        col_orig, col_heat = st.columns(2)
+        with col_orig:
+            st.image(str(ss_path), caption="Original", use_container_width=True)
+        with col_heat:
+            st.image(str(overlay_path), caption=f"{overlay_window} gaze overlay", use_container_width=True)
+    else:
+        st.image(str(ss_path), use_container_width=True)
+
+    st.divider()
+
+    # =====================================================================
+    # UNIFIED BEHAVIOR PROFILES (Layer 5)
+    # =====================================================================
+
+    st.header("Unified Behavior Profiles")
+    st.caption("Merged gaze + brain + scroll signals per section")
+
+    for profile in compilation.section_profiles:
+        is_weak = profile.scores.is_weak
+        icon = "🔴" if is_weak else "🟢" if profile.scores.overall_score >= 65 else "🟡"
+
+        with st.expander(
+            f"{icon} **{profile.section_name}** — Overall: {profile.scores.overall_score:.0f}/100",
+            expanded=is_weak,
+        ):
+            # Score row
+            sc1, sc2, sc3, sc4 = st.columns(4)
+            with sc1:
+                st.metric("Gaze", f"{profile.scores.gaze_score:.0f}")
+            with sc2:
+                st.metric("Brain", f"{profile.scores.brain_score:.0f}")
+            with sc3:
+                st.metric("Scroll", f"{profile.scores.scroll_score:.0f}")
+            with sc4:
+                st.metric("Overall", f"{profile.scores.overall_score:.0f}")
+
+            st.markdown(f"**Diagnosis:** {profile.diagnosis}")
+
+            if profile.fix_hints:
+                st.markdown("**Fix hints:**")
+                for hint in profile.fix_hints:
+                    st.markdown(f"- {hint}")
+
+            # Scroll details
+            scroll = profile.scroll
+            if scroll:
+                dwell = scroll.get("dwell_sec", 0)
+                speed = scroll.get("mean_speed_px_per_sec", 0)
+                signals = scroll.get("signals", [])
+                st.caption(
+                    f"Dwell: {dwell:.1f}s | Speed: {speed:.0f} px/s | "
+                    f"Signals: {', '.join(signals) if signals else 'none'}"
+                )
+
+    st.divider()
+
+    # =====================================================================
+    # CONSUMER BEHAVIOR (Layer 3)
     # =====================================================================
 
     st.header("🧠 Consumer Behavior Analysis")
     st.markdown(f"**Dominant emotion:** {report.dominant_emotion.replace('_', ' ').title()}")
     st.markdown(f"**Journey:** {report.journey_narrative}")
-
-    # --- Per-section brain profiles ---
-    st.subheader("Section Brain Profiles")
 
     for sp in report.sections:
         signal_colors = {
@@ -341,7 +489,6 @@ if analyze and url:
             f"({sp.signal_strength:.0%}) · {sp.emotion.replace('_', ' ')}",
             expanded=(sp.buying_impact == "negative"),
         ):
-            # Composite bars
             col_a, col_b, col_c, col_d = st.columns(4)
             with col_a:
                 st.metric("Attention", f"{sp.composites.get('attention', 0):.2f}σ")
@@ -355,7 +502,6 @@ if analyze and url:
             st.markdown(f"**Interpretation:** {sp.interpretation}")
             st.markdown(f"**Recommendation:** {sp.recommendation}")
 
-            # Element attributions
             if sp.element_attributions:
                 st.markdown("**Element attributions:**")
                 for ea in sp.element_attributions:
@@ -366,7 +512,7 @@ if analyze and url:
                     )
                     st.caption(ea.explanation)
 
-    # --- Weak moments ---
+    # Weak moments
     if tribe_data["weak_moments"]:
         st.subheader("Brain Dead Zones")
         for wm in tribe_data["weak_moments"]:
@@ -380,54 +526,37 @@ if analyze and url:
                 f"{wm.diagnosis}"
             )
 
-    # --- Top recommendations ---
+    # Top recommendations
     if report.top_recommendations:
         st.subheader("Top Actions")
         for i, rec in enumerate(report.top_recommendations, 1):
             st.markdown(f"{i}. {rec}")
 
-    # --- Composite timeline visualization ---
-    st.subheader("Brain Composite Timeline")
-    try:
-        from human.visualization.timeline import plot_composite_timeline
-        timeline_path = work_dir / "composite_timeline.png"
-        plot_composite_timeline(
-            tribe_data["timeseries"],
-            tribe_data["weak_moments"],
-            sections,
-            tribe_data["section_assignments"],
-            output_path=timeline_path,
-        )
-        if timeline_path.exists():
-            st.image(str(timeline_path), use_container_width=True)
-            st.caption(
-                "Red = Attention (DAN), Green = Engagement (V1-V4), "
-                "Gold = Reward (vmPFC), Purple = Decision (DLPFC). "
-                "Shaded red = brain dead zones."
-            )
-    except Exception as e:
-        st.warning(f"Could not render timeline: {e}")
+    st.divider()
 
-    # --- Section radar ---
-    if tribe_data["section_means"]:
-        try:
-            from human.visualization.timeline import plot_section_radar
-            radar_path = work_dir / "section_radar.png"
-            plot_section_radar(
-                tribe_data["section_means"],
-                sections,
-                output_path=radar_path,
-            )
-            if radar_path.exists():
-                st.image(str(radar_path), use_container_width=True)
-                st.caption("Each polygon = one section. Larger = more brain activation. Lopsided = imbalanced response.")
-        except Exception as e:
-            st.warning(f"Could not render radar: {e}")
+    # =====================================================================
+    # BRAIN TIMELINE + RADAR
+    # =====================================================================
+
+    st.header("Brain Composite Timeline")
+    timeline_path = report_dir / "composite_timeline.png"
+    if timeline_path.exists():
+        st.image(str(timeline_path), use_container_width=True)
+        st.caption(
+            "Red = Attention (DAN), Green = Engagement (V1-V4), "
+            "Gold = Reward (vmPFC), Purple = Decision (DLPFC). "
+            "Shaded red = brain dead zones."
+        )
+
+    radar_path = report_dir / "section_radar.png"
+    if radar_path.exists():
+        st.image(str(radar_path), use_container_width=True)
+        st.caption("Each polygon = one section. Larger = more brain activation. Lopsided = imbalanced response.")
 
     st.divider()
 
     # =====================================================================
-    # LAYER 2 — Gaze Recommendations
+    # DETECTIONS & RECOMMENDATIONS
     # =====================================================================
 
     st.header("Detections & Recommendations")
@@ -475,22 +604,18 @@ if analyze and url:
     st.divider()
 
     # =====================================================================
-    # VISUALS — Screenshot + Heatmaps
+    # PER-SECTION HEATMAPS
     # =====================================================================
 
-    st.header("Full-Page Screenshot")
-    st.image(str(ss_path), use_container_width=True)
+    st.header("Per-Section Gaze Heatmaps")
 
-    st.header("Gaze Heatmaps")
-
-    if not crops:
-        st.warning("No section crops generated — cannot run Foveacast.")
-    else:
+    if crops:
         window = st.radio(
             "Viewing window",
             ["1s", "3s", "7s"],
             horizontal=True,
             index=1,
+            key="section_heatmap_window",
             help="1s = first glance, 3s = quick scan, 7s = full viewing",
         )
 
@@ -526,7 +651,82 @@ if analyze and url:
                 with st.expander("Original crop"):
                     st.image(img, use_container_width=True)
 
-    # --- Raw data ---
+    st.divider()
+
+    # =====================================================================
+    # SCROLL BEHAVIOR (Layer 4)
+    # =====================================================================
+
+    st.header("Scroll Behavior")
+
+    if scroll_behaviors:
+        scroll_data = []
+        for sb in scroll_behaviors:
+            sec_name = next(
+                (s.name for s in sections if s.index == sb.section_idx),
+                f"Section {sb.section_idx}",
+            )
+            scroll_data.append({
+                "Section": sec_name,
+                "Dwell (s)": f"{sb.dwell_sec:.1f}",
+                "Speed (px/s)": f"{sb.mean_speed_px_per_sec:.0f}",
+                "Pauses": sb.pause_count,
+                "Revisits": sb.revisit_count,
+                "Signals": ", ".join(sb.signals) if sb.signals else "—",
+            })
+        st.dataframe(scroll_data, use_container_width=True, hide_index=True)
+    else:
+        st.caption("No scroll data available.")
+
+    st.divider()
+
+    # =====================================================================
+    # JSON EXPORT & DOWNLOAD
+    # =====================================================================
+
+    st.header("Export Report")
+
+    # Read report files for download
+    page_report_path = report_dir / "page_report.json"
+    if page_report_path.exists():
+        col_d1, col_d2, col_d3 = st.columns(3)
+        with col_d1:
+            st.download_button(
+                "Download Full Report (JSON)",
+                data=page_report_path.read_text(),
+                file_name="legible_page_report.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+        with col_d2:
+            cta_path = report_dir / "cta_report.json"
+            if cta_path.exists():
+                st.download_button(
+                    "Download CTA Report",
+                    data=cta_path.read_text(),
+                    file_name="legible_cta_report.json",
+                    mime="application/json",
+                    use_container_width=True,
+                )
+        with col_d3:
+            wm_path = report_dir / "weak_moments.json"
+            if wm_path.exists():
+                st.download_button(
+                    "Download Weak Moments",
+                    data=wm_path.read_text(),
+                    file_name="legible_weak_moments.json",
+                    mime="application/json",
+                    use_container_width=True,
+                )
+
+    # Artifact manifest
+    manifest_path = report_dir / "artifacts.json"
+    if manifest_path.exists():
+        with st.expander("Artifact Manifest"):
+            manifest = json.loads(manifest_path.read_text())
+            st.json(manifest)
+
+    # Raw data
     with st.expander("Sections & Elements (raw data)"):
         st.subheader("Sections")
         if sections:
@@ -556,8 +756,7 @@ if analyze and url:
             if len(elements) > 20:
                 st.caption(f"Showing 20 of {len(elements)} elements.")
 
-    # Cleanup
-    shutil.rmtree(work_dir, ignore_errors=True)
+    # NOTE: Don't clean up work_dir here — Streamlit download buttons need the files
 
 elif not url:
     st.info("Enter a URL in the sidebar and click **Analyze** to begin.")
@@ -566,13 +765,14 @@ else:
         """
         ## Legible — Human Benchmark
 
-        This runs the full **3-layer Human Benchmarking pipeline** on any webpage:
+        This runs the full **6-layer Human Benchmarking pipeline** on any webpage:
 
         - **Layer 1** captures the page, finds sections and interactive elements
         - **Layer 2** predicts where human eyes land using Foveacast (1s / 3s / 7s)
-        - **Layer 3** predicts brain response (TRIBE v2) and interprets consumer behavior:
-          what emotions the page evokes, where buying desire or friction occurs,
-          and which visual elements (colors, copy, CTAs) drive each brain response
+        - **Layer 3** predicts brain response (TRIBE v2) and interprets consumer behavior
+        - **Layer 4** analyzes scroll behavior (dwell, speed, pauses, revisits)
+        - **Layer 5** compiles unified behavior profiles with composite scores
+        - **Layer 6** generates full-page overlays, Claude-powered diagnoses, and JSON exports
 
         Enter a URL in the sidebar and click **Analyze**.
 
