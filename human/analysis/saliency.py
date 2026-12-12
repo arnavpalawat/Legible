@@ -208,10 +208,12 @@ def analyze_section(
     crop: SectionCrop,
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    *,
+    calibrate: bool = False,
 ) -> SectionSaliency:
     """Run Foveacast on one section crop and return saliency results."""
     img = Image.open(crop.crop_path)
-    heatmaps = runner.predict_all(img)
+    heatmaps = runner.predict_all(img, calibrate=calibrate)
 
     cta = _find_primary_cta(crop.section_idx, elements)
     cta_m = _cta_mask(cta.bbox, crop) if cta else None
@@ -290,8 +292,10 @@ def analyze_all_sections(
     crops: list[SectionCrop],
     runner: FoveacastRunner,
     elements: list[InteractiveElement],
+    *,
+    calibrate: bool = False,
 ) -> list[SectionSaliency]:
     """Run saliency analysis on every section crop."""
-    results = [analyze_section(crop, runner, elements) for crop in crops]
+    results = [analyze_section(crop, runner, elements, calibrate=calibrate) for crop in crops]
     logger.info("Saliency analysis complete for %d sections.", len(results))
     return results
