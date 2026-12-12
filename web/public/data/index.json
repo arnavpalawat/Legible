@@ -42,18 +42,17 @@
     "successes": 22,
     "success_rate": 1.0,
     "median_turns": 2.0,
-    "mean_tokens": 11785,
-    "median_seconds": 6.0,
-    "cost_usd": 0.3075,
+    "mean_tokens": 11783,
+    "median_seconds": 7.42,
+    "cost_usd": 0.284,
     "model": "claude-sonnet-5-5"
    }
   },
-  "mcp_label": "local server, pre-deploy",
   "notes": [
-   "MCP channel: LOCAL SERVER, PRE-DEPLOY. Store MCP from branch mcp/fewer-turns (commit 124152f) run with npm run dev on this Mac (http://localhost:8797/mcp/), not the Netlify deployment. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns as the earlier run.",
-   "The task file's MCP shortest turns were counted for the old tool set (search_products had no prices, so one list_plans call per product). search_products now returns every plan and price, so the shortest MCP path is 2 calls for every task; MCP friction below 1.00 means fewer calls than that registered minimum. The task file is unchanged.",
-   "Browser channel: the existing run (claude-sonnet-5-5, 22 runs, rows from test_output/bench/20261212-011132), the same browser rows as the previous side-by-side."
+   "MCP channel: production deploy (legibleperi.netlify.app, main incl. PR #25), Dec 12 ~03:45 EST. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns.",
+   "Browser channel: the existing run (test_output/bench/20261212-011132), same rows as the earlier side-by-side.",
+   "The task file's MCP shortest turns were counted for the old tool set; search_products now returns every plan and price, so 2 calls is the floor and MCP friction below 1.00 means fewer calls than that registered minimum."
   ],
-  "source": "bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json"
+  "source": "bench/results/mcp-vs-browser-sonnet-5-5-prod.json"
  }
 }

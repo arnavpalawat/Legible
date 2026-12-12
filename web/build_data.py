@@ -6,9 +6,9 @@
 Per store it reads:
     human scan        scan_result.json, human_findings.json, screenshot.png, fullpage_overlay_3s.png
                       (glowup: ui/fixtures/glowup, the real-TRIBE scan; others: --human-scans/<host>/)
-    bench comparison  bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json (headline numbers)
+    bench comparison  bench/results/mcp-vs-browser-sonnet-5-5-prod.json (headline numbers)
     bench runs        --browser-bench (the browser run those numbers come from, with page snapshots) and
-                      --mcp-bench (the local, pre-deploy MCP run), for clicks, run steps and agent findings
+                      --mcp-bench (the MCP run on the production deploy), for clicks, run steps and agent findings
 
 Every honesty rule is the Streamlit report's (ui/report_lib.py), applied here so the front end only renders:
     - suggestions go through report_lib.clean_report (TRIBE findings only when meta.tribe_real, LOW_SIGNAL dropped,
@@ -42,8 +42,8 @@ from ui import report_lib as rl  # noqa: E402
 REPO_MAIN = Path("/Users/krishparmar/GitHub/eeg-peri")
 DEFAULT_HUMAN_SCANS = REPO_MAIN / ".claude/worktrees/agent-aa22f259702d97cbb/test_output/human_scans"
 DEFAULT_BROWSER_BENCH = REPO_MAIN / "test_output/bench/20261212-011132"
-DEFAULT_MCP_BENCH = REPO_MAIN / ".claude/worktrees/agent-a58794b6321f5eb4f/test_output/bench/mcp-local-predeploy-final"
-COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json"
+DEFAULT_MCP_BENCH = REPO_MAIN / "test_output/bench/mcp-prod-20261212"
+COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-prod.json"
 OUT = ROOT / "web/public/data"
 
 STORES = [  # (slug, display name); glowup first: it is the store with real TRIBE
@@ -54,7 +54,6 @@ STORES = [  # (slug, display name); glowup first: it is the store with real TRIB
 ]
 FIXTURES = {"glowup-fitness": ROOT / "ui/fixtures/glowup"}
 
-MCP_LABEL = "local server, pre-deploy"
 TRIBE_CAPTION = ("Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, "
                  "z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement.")
 TOOL_LABEL = {
@@ -343,7 +342,7 @@ def main(argv: list[str] | None = None) -> None:
                for r in compare.get("overall", [])}
     index = {
         "stores": stores,
-        "bench": {"overall": overall, "mcp_label": MCP_LABEL,
+        "bench": {"overall": overall,
                   "notes": [v for k, v in compare.get("meta", {}).items() if k.startswith("note")],
                   "source": COMPARE.relative_to(ROOT).as_posix()},
     }

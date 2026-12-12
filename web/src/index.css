@@ -1,0 +1,334 @@
+@import "tailwindcss";
+@import "@fontsource-variable/source-sans-3/index.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Authored colors. All other interface colors derive from these nine. */
+:root {
+  color-scheme: light;
+
+  --canvas: #eff3f8;
+  --surface: #ffffff;
+  --ink: #182233;
+  --human: #a43e12;
+  --shopper: #05658c;
+  --success: #08754f;
+  --failure: #b52040;
+  --mixed: #865b00;
+  --accent: #5941ba;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: #10151d;
+  --surface: #1b2330;
+  --ink: #f3f6fb;
+  --human: #ffa37d;
+  --shopper: #73cdfb;
+  --success: #57d7a4;
+  --failure: #ff808e;
+  --mixed: #f4cd60;
+  --accent: #b6a4ff;
+}
+
+:root,
+.dark {
+  --ink-2: color-mix(in srgb, var(--ink) 75%, var(--surface));
+  --ink-3: color-mix(in srgb, var(--ink) 65%, var(--surface));
+  --line: color-mix(in srgb, var(--ink) 14%, var(--surface));
+  --hover: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --human-tint: color-mix(in srgb, var(--human) 9%, var(--surface));
+  --shopper-tint: color-mix(in srgb, var(--shopper) 9%, var(--surface));
+  --accent-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --on-accent: var(--canvas);
+
+  --scrollbar-thumb: color-mix(in srgb, var(--ink) 24%, var(--surface));
+  --scrollbar-hover: color-mix(in srgb, var(--ink) 38%, var(--surface));
+}
+
+@theme static {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-human: var(--human);
+  --color-human-tint: var(--human-tint);
+  --color-shopper: var(--shopper);
+  --color-shopper-tint: var(--shopper-tint);
+  --color-success: var(--success);
+  --color-failure: var(--failure);
+  --color-mixed: var(--mixed);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-on-accent: var(--on-accent);
+
+  --font-sans:
+    "Source Sans 3 Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono:
+    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-title: 36px;
+  --text-title--line-height: 42px;
+  --text-title--letter-spacing: -0.9px;
+
+  --text-value: 32px;
+  --text-value--line-height: 36px;
+  --text-value--letter-spacing: -0.6px;
+
+  --text-section: 24px;
+  --text-section--line-height: 30px;
+  --text-section--letter-spacing: -0.4px;
+
+  --text-pane: 20px;
+  --text-pane--line-height: 26px;
+  --text-pane--letter-spacing: -0.2px;
+
+  --text-lead: 18px;
+  --text-lead--line-height: 26px;
+  --text-lead--letter-spacing: 0px;
+
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-body--letter-spacing: 0px;
+
+  --text-control: 15px;
+  --text-control--line-height: 20px;
+  --text-control--letter-spacing: 0px;
+
+  --text-data: 15px;
+  --text-data--line-height: 22px;
+  --text-data--letter-spacing: 0px;
+
+  --text-annot: 14px;
+  --text-annot--line-height: 20px;
+  --text-annot--letter-spacing: 0px;
+
+  --text-tech: 14px;
+  --text-tech--line-height: 21px;
+  --text-tech--letter-spacing: 0px;
+
+  --text-compact: 13px;
+  --text-compact--line-height: 18px;
+  --text-compact--letter-spacing: 0.1px;
+
+  --radius-surface: 12px;
+  --radius-control: 8px;
+  --radius-badge: 5px;
+
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-expand: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  html {
+    min-width: 320px;
+    background-color: var(--canvas);
+    scroll-padding-top: 88px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body text-ink antialiased;
+
+    min-height: 100dvh;
+    margin: 0;
+    font-synthesis: none;
+    font-kerning: normal;
+  }
+
+  #root {
+    min-height: 100dvh;
+    isolation: isolate;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: default;
+  }
+
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    color: var(--ink);
+    background-color: color-mix(in srgb, var(--accent) 32%, var(--surface));
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: var(--line);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: var(--scrollbar-thumb);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-hover);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+@layer components {
+  /*
+   * The maximum width describes the content, not its gutters.
+   * A 1440px viewport therefore has 1296px of working space.
+   */
+  .shell {
+    --shell-gutter: 72px;
+
+    box-sizing: content-box;
+    width: calc(100% - 2 * var(--shell-gutter));
+    max-width: 1296px;
+    margin-inline: auto;
+    padding-inline: var(--shell-gutter);
+  }
+
+  @media (width < 1280px) {
+    .shell {
+      --shell-gutter: 24px;
+    }
+  }
+
+  @media (width >= 1800px) {
+    .shell {
+      max-width: 1680px;
+    }
+  }
+
+  .odometer-slot {
+    display: inline-block;
+    vertical-align: baseline;
+    clip-path: inset(0 -0.08em);
+  }
+
+  .odometer-digit {
+    display: inline-block;
+    vertical-align: baseline;
+    animation: odometer-settle 320ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+
+  .copy-feedback {
+    animation: copy-feedback 120ms ease-out both;
+  }
+
+  .nav-scroll {
+    scrollbar-width: none;
+  }
+
+  .nav-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes odometer-settle {
+  from {
+    opacity: 0.35;
+    transform: translateY(0.52em);
+  }
+
+  78% {
+    opacity: 1;
+    transform: translateY(-0.025em);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes copy-feedback {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .odometer-digit {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  ::selection {
+    color: HighlightText;
+    background-color: Highlight;
+  }
+}

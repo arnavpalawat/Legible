@@ -1394,44 +1394,9 @@
     "success": true,
     "failure": null,
     "turns": 2,
-    "tokens": 11822,
-    "seconds": 5.94,
-    "cost_usd": 0.014634799999999998,
-    "shortest": 4,
-    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
-    "steps": [
-     {
-      "n": 1,
-      "channel": "mcp",
-      "tool": "search_products",
-      "label": "search_products",
-      "clicked": "",
-      "url_after": ""
-     },
-     {
-      "n": 2,
-      "channel": "mcp",
-      "tool": "create_checkout_link",
-      "label": "create_checkout_link",
-      "clicked": "",
-      "url_after": ""
-     }
-    ]
-   },
-   {
-    "id": "designforge-pro/annual-solo:mcp:claude-sonnet-5-5:r1",
-    "task_id": "designforge-pro/annual-solo",
-    "task": "annual-solo",
-    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
-    "channel": "mcp",
-    "model": "claude-sonnet-5-5",
-    "repeat": 1,
-    "success": true,
-    "failure": null,
-    "turns": 2,
-    "tokens": 11816,
-    "seconds": 6.44,
-    "cost_usd": 0.0132035,
+    "tokens": 11844,
+    "seconds": 9.67,
+    "cost_usd": 0.013310700000000002,
     "shortest": 4,
     "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
     "steps": [
@@ -1464,9 +1429,9 @@
     "success": true,
     "failure": null,
     "turns": 2,
-    "tokens": 11760,
-    "seconds": 6.48,
-    "cost_usd": 0.014280000000000001,
+    "tokens": 11748,
+    "seconds": 6.37,
+    "cost_usd": 0.0130974,
     "shortest": 3,
     "checkout": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
     "steps": [
@@ -1489,56 +1454,21 @@
     ]
    },
    {
-    "id": "designforge-pro/team:mcp:claude-sonnet-5-5:r1",
-    "task_id": "designforge-pro/team",
-    "task": "team",
-    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "id": "designforge-pro/annual-solo:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/annual-solo",
+    "task": "annual-solo",
+    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
     "channel": "mcp",
     "model": "claude-sonnet-5-5",
     "repeat": 1,
     "success": true,
     "failure": null,
     "turns": 2,
-    "tokens": 11740,
-    "seconds": 5.76,
-    "cost_usd": 0.0129142,
-    "shortest": 3,
-    "checkout": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
-    "steps": [
-     {
-      "n": 1,
-      "channel": "mcp",
-      "tool": "search_products",
-      "label": "search_products",
-      "clicked": "",
-      "url_after": ""
-     },
-     {
-      "n": 2,
-      "channel": "mcp",
-      "tool": "create_checkout_link",
-      "label": "create_checkout_link",
-      "clicked": "",
-      "url_after": ""
-     }
-    ]
-   },
-   {
-    "id": "designforge-pro/free-tier:mcp:claude-sonnet-5-5:r0",
-    "task_id": "designforge-pro/free-tier",
-    "task": "free-tier",
-    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
-    "channel": "mcp",
-    "model": "claude-sonnet-5-5",
-    "repeat": 0,
-    "success": true,
-    "failure": null,
-    "turns": 2,
-    "tokens": 11680,
-    "seconds": 5.8,
-    "cost_usd": 0.013675,
-    "shortest": 3,
-    "checkout": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+    "tokens": 11828,
+    "seconds": 7.01,
+    "cost_usd": 0.013388900000000002,
+    "shortest": 4,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
     "steps": [
      {
       "n": 1,
@@ -1569,11 +1499,81 @@
     "success": true,
     "failure": null,
     "turns": 2,
-    "tokens": 11626,
-    "seconds": 5.47,
-    "cost_usd": 0.0121138,
+    "tokens": 11680,
+    "seconds": 6.09,
+    "cost_usd": 0.0123958,
     "shortest": 3,
     "checkout": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/free-tier:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/free-tier",
+    "task": "free-tier",
+    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11679,
+    "seconds": 6.8,
+    "cost_usd": 0.0123858,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team",
+    "task": "team",
+    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11757,
+    "seconds": 8.61,
+    "cost_usd": 0.0130842,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
     "steps": [
      {
       "n": 1,
@@ -1613,9 +1613,9 @@
    "successes": 6,
    "success_rate": 1.0,
    "median_turns": 2.0,
-   "mean_tokens": 11741,
-   "median_seconds": 5.87,
-   "cost_usd": 0.0808,
+   "mean_tokens": 11756,
+   "median_seconds": 6.9,
+   "cost_usd": 0.0777,
    "median_friction": 0.67,
    "model": "claude-sonnet-5-5"
   },
