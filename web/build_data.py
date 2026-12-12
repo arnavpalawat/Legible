@@ -6,9 +6,16 @@
 Per store it reads:
     human scan        scan_result.json, human_findings.json, screenshot.png, fullpage_overlay_3s.png
                       (glowup: ui/fixtures/glowup, the real-TRIBE scan; others: --human-scans/<host>/)
-    bench comparison  bench/results/mcp-vs-browser-sonnet-5-5-prod.json (headline numbers)
+    bench comparison  --compare, default bench/results/mcp-vs-browser-sonnet-5-5-v2.json (headline numbers)
     bench runs        --browser-bench (the browser run those numbers come from, with page snapshots) and
-                      --mcp-bench (the MCP run on the production deploy), for clicks, run steps and agent findings
+                      --mcp-bench (the MCP run), for clicks, run steps and agent findings; default the v2 runs
+                      under test_output/bench/v2-{browser,mcp} (gitignored: rerun bench.run to regenerate)
+    tasks             --task-file, default bench/tasks/whop_checkout_v2.json (the file those runs used)
+    brain hero        HEROES: per store, a hero.json (brain result + snapshot + expected choice + the Claude
+                      rerun's Verification); its finding joins the agent findings, so the fix shows as verified
+    stale human scan  if the human scan's page height differs from the bench's page snapshot by more than 15%,
+                      the page was rewritten after the scan: the scan is not used (no gaze, no human findings)
+                      and the bench's own page screenshot is shown instead
 
 Every honesty rule is the Streamlit report's (ui/report_lib.py), applied here so the front end only renders:
     - suggestions go through report_lib.clean_report (TRIBE findings only when meta.tribe_real, LOW_SIGNAL dropped,
@@ -44,7 +51,12 @@ REPO_MAIN = Path("/Users/krishparmar/GitHub/eeg-peri")
 DEFAULT_HUMAN_SCANS = REPO_MAIN / ".claude/worktrees/agent-aa22f259702d97cbb/test_output/human_scans"
 DEFAULT_BROWSER_BENCH = REPO_MAIN / "test_output/bench/20261212-011132"
 DEFAULT_MCP_BENCH = REPO_MAIN / "test_output/bench/mcp-prod-20261212"
-COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-prod.json"
+DEFAULT_V2_BROWSER = ROOT / "test_output/bench/v2-browser"
+DEFAULT_V2_MCP = ROOT / "test_output/bench/v2-mcp"
+COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-v2.json"
+TASK_FILE = ROOT / "bench/tasks/whop_checkout_v2.json"
+HEROES = {"designforge-pro": ROOT / "brain/results/designforge_team_seats_32b/hero.json"}
+STALE_RATIO = 0.15
 OUT = ROOT / "web/public/data"
 
 STORES = [  # (slug, display name); glowup first: it is the store with real TRIBE
@@ -102,9 +114,41 @@ def _bench_runs(browser_dir: Path | None, mcp_dir: Path | None) -> list[dict] | 
 
 
 def _tasks() -> dict[str, dict]:
-    from bench.tasks import DEFAULT_FILE, load_tasks
+    from bench.tasks import load_tasks
     return {t.task_id: {"url": t.url, "prompt": t.prompt, "expected_plan": t.expected_plan}
-            for t in load_tasks(DEFAULT_FILE)}
+            for t in load_tasks(TASK_FILE)}
+
+
+def _hero(slug: str) -> dict | None:
+    """The store's brain hero (hero.json next to result.json/snapshot.json), loaded, or None."""
+    path = HEROES.get(slug)
+    h = _load(path)
+    if not h:
+        return None
+    return {"result": _load(path.parent / h["result"]), "snapshot": _load(path.parent / h["snapshot"]),
+            "expected_choice": h.get("expected_choice"), "verification": h.get("verification")}
+
+
+def _page_snapshot(runs: list[dict] | None, url: str) -> tuple[dict, Path] | None:
+    """The first bench page snapshot of this page (as the agent saw it) and its screenshot path."""
+    if not runs:
+        return None
+    from bench.scan_result import _snapshot_steps
+    for r, i, snap in _snapshot_steps(runs, url):
+        shot = Path(r["steps"][i]["snapshot"]).parent / snap.get("screenshot_path", "")
+        if shot.is_file():
+            return snap, shot
+    return None
+
+
+def _scan_is_stale(human: dict | None, snap: dict | None) -> bool:
+    """True if the human scan was taken of a different version of the page than the bench saw."""
+    if not human or not snap:
+        return False
+    sections = ((human.get("capture") or {}).get("sections") or [])
+    h_scan = max((s["bbox"]["y"] + s["bbox"]["h"] for s in sections if s.get("bbox")), default=0)
+    h_snap = (snap.get("page_size") or [0, 0])[1]
+    return bool(h_scan and h_snap) and abs(h_scan - h_snap) / max(h_scan, h_snap) > STALE_RATIO
 
 
 def _agent_scan(runs: list[dict] | None, url: str, human: dict | None, fallback: Path | None) -> dict | None:
@@ -116,7 +160,7 @@ def _agent_scan(runs: list[dict] | None, url: str, human: dict | None, fallback:
 
 
 def _suggestions(runs: list[dict] | None, url: str, human_dir: Path, human: dict | None,
-                 fallback: Path | None) -> dict | None:
+                 fallback: Path | None, hero: dict | None = None) -> dict | None:
     """Rebuild suggestions.json from the human findings + agent findings from the same runs as the numbers
     (so a fix never cites runs the overview doesn't show). Without the runs, the committed file."""
     if runs is None:
@@ -124,7 +168,7 @@ def _suggestions(runs: list[dict] | None, url: str, human_dir: Path, human: dict
     from bench.findings import bench_findings
     from suggest.merge import build_report, page_key
     from suggest.schema import Finding
-    raw = _load(human_dir / "human_findings.json")
+    raw = _load(human_dir / "human_findings.json") if human is not None else []
     if raw is None:  # glowup fixture: no human_findings.json, take the human findings its suggestions carry
         raw = [f for f in (_load(fallback) or {}).get("findings", []) if f.get("side") == "human"]
     if isinstance(raw, dict):
@@ -132,7 +176,12 @@ def _suggestions(runs: list[dict] | None, url: str, human_dir: Path, human: dict
     raw = [d for d in raw if is_reportable(d, tribe_real=rl.tribe_real(human))]
     tasks = _tasks()
     page_runs = [r for r in runs if page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(url)]
-    rep = build_report(url, human=[Finding.from_dict(d) for d in raw], agent=bench_findings(page_runs, tasks))
+    agent = bench_findings(page_runs, tasks)
+    if hero and hero.get("result"):
+        from bench.findings import brain_findings
+        agent += brain_findings(hero["result"], hero.get("snapshot"), verification=hero.get("verification"),
+                                expected_choice=hero.get("expected_choice"))
+    rep = build_report(url, human=[Finding.from_dict(d) for d in raw], agent=agent)
     return rep.to_dict()
 
 
@@ -345,9 +394,14 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
     human = _load(human_dir / "scan_result.json")
     url = ((human or {}).get("meta") or {}).get("url") or f"https://{host}/"
     tasks = _tasks()
+    page_snap = _page_snapshot(runs_all, url)
+    stale = _scan_is_stale(human, page_snap[0] if page_snap else None)
+    if stale:  # the page was rewritten after the human scan: never mix the old scan with the new page
+        print(f"{slug}: human scan is of an older version of the page; not used")
+        human = None
 
     agent = _agent_scan(runs_all, url, human, (fixture / "agent_scan_result.json") if fixture else None)
-    raw_sugg = _suggestions(runs_all, url, human_dir, human, human_dir / "suggestions.json")
+    raw_sugg = _suggestions(runs_all, url, human_dir, human, human_dir / "suggestions.json", _hero(slug))
     sugg = rl.clean_report(raw_sugg, tribe_real=rl.tribe_real(human))
     findings = (sugg or {}).get("findings") or []
     fixes = [_fix(s, findings) for s in rl.sorted_suggestions(sugg)]
@@ -357,11 +411,11 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
         shutil.rmtree(out)
     out.mkdir(parents=True)
     images = {}
-    shot = human_dir / "screenshot.png"
+    shot = human_dir / "screenshot.png" if human is not None else (page_snap[1] if page_snap else Path("-"))
     if shot.exists():
         w, h = _jpeg(shot, out / "screenshot.jpg")
         images.update(screenshot="screenshot.jpg", width=w, height=h)
-    heat = rl.find_heatmaps(human_dir, human)
+    heat = rl.find_heatmaps(human_dir, human) if human is not None else None
     if heat:
         _jpeg(heat[0][1], out / "gaze.jpg")
         images.update(gaze="gaze.jpg", gaze_window=heat[0][0].replace("window ", ""))
@@ -376,6 +430,7 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
         "sections": _sections(human),
         "human": {
             "has_scan": human is not None,
+            "stale_scan": stale,
             "scanned_at": ((human or {}).get("meta") or {}).get("timestamp"),
             "tribe": None if not series else {
                 "seconds": series["seconds"],
@@ -417,10 +472,14 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--human-scans", type=Path, default=DEFAULT_HUMAN_SCANS)
-    ap.add_argument("--browser-bench", type=Path, default=DEFAULT_BROWSER_BENCH)
-    ap.add_argument("--mcp-bench", type=Path, default=DEFAULT_MCP_BENCH)
+    ap.add_argument("--browser-bench", type=Path, default=DEFAULT_V2_BROWSER)
+    ap.add_argument("--mcp-bench", type=Path, default=DEFAULT_V2_MCP)
+    ap.add_argument("--compare", type=Path, default=COMPARE)
+    ap.add_argument("--task-file", type=Path, default=TASK_FILE)
     a = ap.parse_args(argv)
-    compare = json.loads(COMPARE.read_text())
+    global TASK_FILE
+    TASK_FILE = a.task_file
+    compare = json.loads(a.compare.read_text())
     runs_all = _bench_runs(a.browser_bench, a.mcp_bench)
     if runs_all is None:
         print("bench run dirs not found: falling back to committed agent scans / suggestions")
@@ -432,7 +491,7 @@ def main(argv: list[str] | None = None) -> None:
         "stores": stores,
         "bench": {"overall": overall,
                   "notes": [v for k, v in compare.get("meta", {}).items() if k.startswith("note")],
-                  "source": COMPARE.relative_to(ROOT).as_posix()},
+                  "source": a.compare.resolve().relative_to(ROOT).as_posix()},
     }
     (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False))
     print(f"wrote {OUT / 'index.json'}")

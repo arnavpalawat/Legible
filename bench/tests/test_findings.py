@@ -99,3 +99,15 @@ def test_end_to_end_with_a_human_finding_on_the_same_button():
     assert s.fix.startswith("relabel")  # the tested edit
     assert s.verified is not None and s.verified.after == 0.1
     assert len(s.why["agent"]) == 2 and len(s.why["human"]) == 1
+
+
+def test_brain_below_flip_bar_needs_a_claude_rerun_that_helped_and_says_so():
+    hero = {**BRAIN["hero"], "flipped": False, "new_choice": None, "flips": 7, "new_choice_counts": {"B": 7}}
+    res = {**BRAIN, "hero": hero}
+    assert brain_findings(res, SNAP, expected_choice="B") == []  # no rerun: not reported
+    worse = {"metric": "wrong-plan rate", "before": 0.5, "after": 0.6, "control": 0.5, "n": 15}
+    assert brain_findings(res, SNAP, expected_choice="B", verification=worse) == []
+    ok = {**worse, "after": 0.0}
+    [fd] = brain_findings(res, SNAP, expected_choice="B", verification=ok)
+    assert "7 of 10" in fd.summary and "below our 8-in-10 bar" in fd.summary
+    assert fd.fix.startswith("relabel")
