@@ -4,10 +4,6 @@ Two findings become one suggestion when they are on the same page, have the same
 same spot: same element text, overlapping boxes, or one box's center inside the other (an element inside a
 section). A page-level finding (no box, no element) joins the single located group of its issue on that page,
 if there is exactly one; otherwise it stands alone. Each side's evidence stays separate in `why`.
-
-One cross-issue join (RELATED): people find plans hard to compare in a section, and an AI shopper picked the
-wrong plan inside that section because a deciding fact was hidden or the buttons were identical. That is one
-problem with one fix (show what differs on each plan), so the agent group joins the human one.
 """
 
 from __future__ import annotations
@@ -190,37 +186,11 @@ def to_suggestion(fs: list[Finding], idx: int) -> Suggestion:
     )
 
 
-# human issue -> agent issues that are the same problem when the agent's spot lies inside the human's section.
-RELATED: dict[str, set[str]] = {"plans_hard_to_compare": {"key_info_hidden", "cta_unclear"}}
-
-
-def _join_related(groups: list[list[Finding]]) -> list[list[Finding]]:
-    """Join agent-only groups into the one human-only group of a RELATED issue whose box contains them."""
-    def only(g, side):
-        return all(f.side == side for f in g)
-
-    def center_in_any(inner_g, outer_g):
-        return any(i.anchor.bbox and o.anchor.bbox and _center_in(i.anchor.bbox, o.anchor.bbox)
-                   for i in inner_g for o in outer_g)
-
-    humans = [g for g in groups if only(g, "human") and g[0].issue in RELATED]
-    joined: set[int] = set()
-    for ai, ag in enumerate(groups):
-        if not only(ag, "agent"):
-            continue
-        hosts = [h for h in humans if ag[0].issue in RELATED[h[0].issue]
-                 and page_key(h[0].anchor.page_url) == page_key(ag[0].anchor.page_url) and center_in_any(ag, h)]
-        if len(hosts) == 1:  # exactly one human section around it, so no big box bridges two sections
-            hosts[0].extend(ag)
-            joined.add(ai)
-    return [g for i, g in enumerate(groups) if i not in joined]
-
-
 def merge(findings: list[Finding]) -> list[Suggestion]:
     bad = sorted({f.issue for f in findings} - set(ISSUE_TYPES))
     if bad:
         raise ValueError(f"unknown issue types: {bad}; use one of {ISSUE_TYPES}")
-    groups = sorted(_join_related(_groups(findings)), key=lambda g: min(f.finding_id for f in g))
+    groups = sorted(_groups(findings), key=lambda g: min(f.finding_id for f in g))
     sugg = [to_suggestion(g, i) for i, g in enumerate(groups)]
     sugg.sort(key=lambda s: (-s.priority, s.suggestion_id))
     return sugg
