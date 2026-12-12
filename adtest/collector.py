@@ -252,7 +252,7 @@ class Collector:
     def _security_headers(self) -> list[tuple[str, str]]:
         return [("content-security-policy", CSP), ("x-content-type-options", "nosniff"),
                 ("referrer-policy", "no-referrer"), ("x-frame-options", "DENY"),
-                ("permissions-policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()")]
+                ("permissions-policy", "camera=(), microphone=(), geolocation=()")]
 
     def static(self, rel: str, immutable: bool = False) -> Response:
         root = self.site.resolve()
