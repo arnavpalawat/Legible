@@ -57,6 +57,7 @@ def build_scan_result(
     *,
     gpu_available: bool = False,
     tribe_real: bool = False,
+    store: Any = None,
 ) -> dict:
     """Build the unified scan result dict.
 
@@ -77,9 +78,12 @@ def build_scan_result(
         Whether CUDA was available.
     tribe_real:
         Whether TRIBE ran on real GPU or synthetic fallback.
+    store:
+        Optional WhopStore instance to include in results.
     """
     return {
         "meta": _build_meta(capture.url, gpu_available, tribe_real),
+        "store": _build_store(store),
         "capture": _build_capture(capture),
         "gaze": _build_gaze(saliency_results),
         "brain": _build_brain(tribe_data),
@@ -103,6 +107,34 @@ def write_scan_result(result: dict, output_path: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def _build_store(store: Any) -> dict | None:
+    """Serialize a WhopStore to a plain dict, or None."""
+    if store is None:
+        return None
+    return {
+        "company_id": store.company_id,
+        "name": store.name,
+        "route": store.route,
+        "description": store.description,
+        "target_audience": store.target_audience,
+        "products": [{
+            "product_id": p.product_id,
+            "title": p.title,
+            "member_count": p.member_count,
+            "avg_rating": p.avg_rating,
+            "review_count": p.review_count,
+            "plans": [{
+                "plan_id": pl.plan_id,
+                "price": pl.price,
+                "billing_type": pl.billing_type,
+                "trial_days": pl.trial_days,
+                "purchase_url": pl.purchase_url,
+            } for pl in p.plans],
+        } for p in store.products],
+        "sample_reviews": store.reviews[:10],
+    }
+
+
 def _build_meta(url: str, gpu_available: bool, tribe_real: bool) -> dict:
     return {
         "url": url,
@@ -124,7 +156,7 @@ def _build_capture(capture: CaptureResult) -> dict:
 
     elements = []
     for el in capture.elements:
-        elements.append({
+        el_dict = {
             "tag": el.tag,
             "text": el.text,
             "href": el.href,
@@ -133,7 +165,19 @@ def _build_capture(capture: CaptureResult) -> dict:
             "source": el.source,
             "importance_prob": round(el.importance_prob, 4),
             "conversion_score": el.conversion_score,
-        })
+        }
+        # Whop metadata (only include when populated)
+        if el.whop_product_id:
+            el_dict["whop_product_id"] = el.whop_product_id
+        if el.whop_plan_id:
+            el_dict["whop_plan_id"] = el.whop_plan_id
+        if el.whop_price:
+            el_dict["whop_price"] = el.whop_price
+        if el.whop_trial_days is not None:
+            el_dict["whop_trial_days"] = el.whop_trial_days
+        if el.whop_member_count is not None:
+            el_dict["whop_member_count"] = el.whop_member_count
+        elements.append(el_dict)
 
     scroll_log = [
         {"timestamp_ms": e.timestamp_ms, "scroll_y": e.scroll_y}

@@ -384,6 +384,7 @@ if analyze and url:
             compilation=compilation,
             gpu_available=gpu_available,
             tribe_real=tribe_data.get("real_tribe", False),
+            store=capture_result.whop_store,
         )
         write_scan_result(scan_result, report_dir / "scan_result.json")
 

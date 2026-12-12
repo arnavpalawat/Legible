@@ -319,6 +319,7 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
             capture=capture_result, saliency_results=saliency_results, tribe_data=tribe_data,
             scroll_behaviors=scroll_behaviors, compilation=compilation,
             gpu_available=tribe_data["real_tribe"], tribe_real=tribe_data["real_tribe"],
+            store=capture_result.whop_store,
         )
         result["capture"]["screenshot_path"] = "screenshot.png"  # relative to scan_result.json
         if tribe_data["real_tribe"]:

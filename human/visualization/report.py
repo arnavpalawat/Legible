@@ -315,6 +315,7 @@ def generate_report(
         compilation=compilation,
         gpu_available=gpu_available,
         tribe_real=tribe_data.get("preds") is not None and gpu_available,
+        store=capture.whop_store,
     )
     write_scan_result(scan_result, output / "scan_result.json")
 
