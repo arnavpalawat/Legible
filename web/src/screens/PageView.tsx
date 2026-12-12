@@ -120,7 +120,7 @@ function Column(props: {
 }
 
 export default function PageView() {
-  const { report, focus, setFocus } = useApp();
+  const { report, focus, setFocus, go } = useApp();
   const regions = useRegions(report!);
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -174,6 +174,16 @@ export default function PageView() {
             </button>
           ))}
         </div>
+      )}
+
+      {!regions.some((r) => r.kind === "pick") && report.agent.runs.length > 0 && (
+        <p className="shell mt-6 text-ui text-fg-2">
+          No pick from the browser runs was mapped to an element on this page.{" "}
+          <button type="button" onClick={() => go("runs")} className="text-fg underline decoration-line-2 underline-offset-4 hover:decoration-fg">
+            See every step in Agent runs
+          </button>
+          .
+        </p>
       )}
 
       <div ref={root} className="shell mt-6 grid grid-cols-2 gap-4 lg:gap-6">

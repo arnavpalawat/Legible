@@ -29,8 +29,9 @@ export default function Crop(props: {
   className?: string;
   label?: string;
 }) {
-  const { report, box, aspect = 16 / 9, gaze, tone, className, label } = props;
+  const { report, box, gaze, tone, className, label } = props;
   const { w: W, h: H } = pagePx(report);
+  const aspect = props.aspect ?? Math.min(2.6, Math.max(16 / 9, box.w / (box.h + 240)));
   const r = cropRect(box, W, H, aspect);
   const src = assetUrl(report.store.slug, gaze && report.images.gaze ? report.images.gaze : (report.images.screenshot ?? "screenshot.jpg"));
   const stroke = tone === "human" ? "var(--human)" : tone === "agent" ? "var(--agent)" : "var(--fg)";
@@ -69,7 +70,7 @@ export default function Crop(props: {
           top: `${((by - r.y) / r.h) * 100}%`,
           width: `${(bw / r.w) * 100}%`,
           height: `${(bh / r.h) * 100}%`,
-          boxShadow: `0 0 0 100vmax color-mix(in srgb, #000 48%, transparent)`,
+          boxShadow: `0 0 0 100vmax color-mix(in srgb, #000 ${gaze ? 22 : 44}%, transparent)`,
           outline: `2px solid ${stroke}`,
           outlineOffset: "-1px",
           borderRadius: 6,

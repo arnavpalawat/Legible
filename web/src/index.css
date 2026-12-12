@@ -18,7 +18,7 @@
   --agent: #0077a8;
   --heat: #ff8a2a;
   --fg-2: color-mix(in srgb, var(--fg) 64%, var(--bg));
-  --fg-3: color-mix(in srgb, var(--fg) 46%, var(--bg));
+  --fg-3: color-mix(in srgb, var(--fg) 52%, var(--bg));
 }
 
 .dark {
@@ -30,7 +30,7 @@
   --agent: #3be3ff;
   --heat: #ff9a3c;
   --fg-2: color-mix(in srgb, var(--fg) 62%, var(--bg));
-  --fg-3: color-mix(in srgb, var(--fg) 40%, var(--bg));
+  --fg-3: color-mix(in srgb, var(--fg) 50%, var(--bg));
 }
 
 :root,

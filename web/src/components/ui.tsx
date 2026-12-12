@@ -106,7 +106,7 @@ export function AffectsChip({ affects }: { affects: Affects }): JSX.Element | nu
       )}
     >
       {dot}
-      {affects}
+      {affects === "Humans" ? "People" : affects}
     </span>
   );
 }

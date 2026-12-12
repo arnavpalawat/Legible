@@ -60,9 +60,10 @@ export function Terminal(props: {
   delay?: number;
   replayKey?: unknown;
   minLines?: number;
+  hidePrompt?: boolean;
   className?: string;
 }) {
-  const { run, title, play, beat = 520, delay = 400, replayKey, minLines = 0, className } = props;
+  const { run, title, play, beat = 520, delay = 400, replayKey, minLines = 0, hidePrompt, className } = props;
   const lines = run.steps;
   // steps + the result line
   const shown = useReplay(lines.length + 1, play, beat, delay, replayKey);
@@ -75,9 +76,11 @@ export function Terminal(props: {
         <span className="shrink-0 text-fg-3">{run.model}</span>
       </div>
       <div className="flex-1 px-5 pt-4 pb-5 font-mono text-[13.5px] leading-[24px]">
-        <p className="mb-2 text-fg-3">
-          <span className="text-fg-2">$</span> {run.prompt}
-        </p>
+        {!hidePrompt && (
+          <p className="mb-2 text-fg-3">
+            <span className="text-fg-2">$</span> {run.prompt}
+          </p>
+        )}
         <ol style={{ minHeight: `${minLines * 24}px` }}>
           {lines.slice(0, shown).map((s, i) => {
             const { tool, arg } = stepLine(s, lines[i - 1]);

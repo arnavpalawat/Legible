@@ -1,4 +1,4 @@
-import { CLAIM_LABEL, evidenceLines, strongestClaim } from "../lib";
+import { actionFor, CLAIM_LABEL, evidenceLines, strongestClaim } from "../lib";
 import type { Fix, Report } from "../types";
 import Crop, { StepsDiagram, TapTargetDiagram } from "./Crop";
 import { cx } from "./ui";
@@ -48,6 +48,13 @@ export function EvidenceSource({ fix }: { fix: Fix }) {
 }
 
 export function evidenceSentence(fix: Fix): string {
+  const sentences = fix.detail.match(/[^.!?]+(?:\.\d+[^.!?]*)*[.!?]+/g)?.map((x) => x.trim()) ?? [];
+  const claim = strongestClaim(fix);
+  const own =
+    claim === "prediction"
+      ? sentences.find((x) => /predicted gaze/i.test(x))
+      : sentences.find((x) => x !== actionFor(fix));
+  if (own) return own;
   const first = evidenceLines(fix)[0];
   return first ? first.text.replace(/\.?$/, ".") : "";
 }
