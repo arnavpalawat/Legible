@@ -92,25 +92,56 @@ Section 3.1 is the shared data layer. Sections 3.2–3.6 are the three deliverab
 - **Store catalog:** `GET /products`, `GET /plans`, `GET /reviews`, `GET /experiences` (paths verified in the spec; permission scopes not yet checked).
 - **Output:** the pages and steps to analyze first, plus the cancellation reasons, which are used as context for rewrites.
 
-### 3.2 Deliverable 1: human benchmarking (appeal + flow)
-- **Appeal (first impression):**
-  - Inputs: a screenshot and a 5–10 s video of the landing page.
-  - **Saliency** gives a heatmap of where the eye goes in the first seconds.
-  - **TRIBE v2** gives the predicted brain response.
-  - Output: an Appeal score, plus "the eye goes to X, not your Join button."
-- **Flow (moving through the store):**
-  - Record a human-paced journey (landing → plans → checkout) as video with String.
-  - Run TRIBE over time and saliency per frame.
-  - Map each second to a scroll position and DOM section.
-  - Output: moments where engagement drops, tied to page sections ("seconds 12–18, pricing block: low engagement; gaze goes to the testimonial carousel").
-- **TRIBE v2 facts (verified from Meta's release):**
-  - It predicts fMRI response, **T × 20,484 cortical vertices** (fsaverage5), from video, audio and text.
-  - Encoders: LLaMA 3.2-3B, V-JEPA2-Giant and Wav2Vec-BERT.
-  - It needs about 28–32 GB of GPU memory; the weights are about 22 GB.
-  - License: **CC BY-NC**.
-  - It covers the **cortex only**, predicts an **average** person, and was **not** validated against conversions.
-- **Important correction:** TRIBE does **not** tell you where someone looks. Gaze comes from the saliency model; TRIBE gives *when* engagement rises or falls. Never claim TRIBE is eye-tracking.
-- **Saliency model:** a model trained on UI and webpage screenshots, e.g. one trained on the UEyes dataset. **The specific model hasn't been chosen or verified yet.**
+### 3.2 Deliverable 1: human benchmarking (appeal + flow + behavior)
+
+The human pipeline captures, analyzes, and compiles **all observable user behaviors** for a store page. It runs two parallel analysis branches after capture, then compiles every signal into a unified per-section behavior profile. The full playbook is `docs/workflows/human-benchmarking.md`.
+
+#### Capture (String browser)
+- Full-page screenshot (PNG), scroll journey video (WebM), DOM sections with bounding boxes, scroll log (100ms resolution), and **interactive elements** (buttons, links, CTAs with bounding boxes).
+
+#### Branch A — Gaze prediction (Foveacast, no GPU)
+- **Model: Foveacast** — MSI-Net (~25M params) fine-tuned on UEyes (1,980 UI screenshots, 62 participants, real eye-tracking). MIT licensed. Runs via ONNX (~57 MB FP16).
+- **Three viewing windows:** 1s (first glance), 3s (scanning), 7s (full viewing). Each produces a 240×320 saliency heatmap normalized [0, 1].
+- Run per-section screenshot crops through all three models.
+- **Key metric per section:** does gaze hit the CTA? Computed by overlap between high-saliency regions and known interactive element bounding boxes.
+- **Appeal score** uses the 1s model on the landing page. **Flow detail** uses 3s/7s models per section.
+- Code: [github.com/khawkins98/foveacast-training](https://github.com/khawkins98/foveacast-training).
+- **Saliency ≠ clicks:** predicts where users *look*, not where they click. But if they don't see the CTA, nothing else matters.
+
+#### Branch B — Brain composites (TRIBE v2 + HCP-MMP1 parcels, GPU)
+- TRIBE v2 predicts fMRI response: **T × 20,484 cortical vertices** (fsaverage5) from video, audio and text.
+- Encoders: LLaMA 3.2-3B, V-JEPA2-Giant, Wav2Vec-BERT. ~28–32 GB GPU. License: **CC BY-NC**.
+- Raw vertices are parcellated via **HCP-MMP1** (Glasser 2016, 360 parcels; requires resampling to fsaverage5) or **Schaefer 2018** (zero-friction fallback, 7 networks native in nilearn) into **four composite scores per timestep:**
+
+| Composite | HCP-MMP1 parcels | What it measures |
+|-----------|-----------------|-----------------|
+| **Attention** | FEF, LIPv/d, VIP, MIP, AIP, IPS1, 7Am/Pm/PL/AL (DAN) + TPOJ1-3, PFm, PGi/s (VAN) + 46, p9-46v | Focused + stimulus-driven + executive attention |
+| **Engagement** | V1-V4, MT/MST, FFC (faces), PHA1-3 (scenes), VVC (objects) | Sensory processing intensity across visual hierarchy |
+| **Reward** | 10r/v/d, OFC, pOFC, 11l, 13l, 25, s32/p32, a24/p24, 9m | vmPFC/OFC valuation circuit (cortical proxy — NAcc is structurally absent) |
+| **Decision** | 46, p9-46v, a9-46v, 8C, 8Av (DLPFC) + 33pr, p24pr, a24pr, d32 (ACC) | Executive control + conflict monitoring |
+
+- Aggregation: mean activation per ROI per timestep → z-score across time → weighted combination → Gaussian smoothing (σ=2s).
+- **Important:** TRIBE does **not** tell you where someone looks. Gaze comes from Foveacast; TRIBE gives *when and what kind* of brain response rises or falls. Never claim TRIBE is eye-tracking.
+- Composite weights are tunable starting points, **not validated**. The cortex-only coverage means reward is a proxy, not the validated purchase predictor (NAcc).
+
+#### Scroll and dwell behavior (from capture logs)
+- **Scroll speed per section:** derived from scroll log. Fast = skimming. Slow = reading or stuck.
+- **Dwell time per section:** how long each section was in the viewport.
+- **Pause detection:** sections where scroll speed dropped below threshold or stopped entirely.
+- **Back-scrolling:** sections the user scrolled back to revisit — indicates confusion or re-evaluation.
+
+#### Behavior compilation (the unified profile)
+All signals are compiled into a **per-section behavior profile:**
+```
+Section: "Pricing Block"
+├─ Gaze:       saliency_1s=0.12 (missed), saliency_3s=0.34, saliency_7s=0.61, gaze_hits_cta=false
+├─ Brain:      attention=72, engagement=45, reward=28, decision=81
+├─ Scroll:     dwell_sec=4.2, speed=slow, paused=true, revisited=false
+├─ Diagnosis:  "Brain is deliberating (high decision) but not valuing (low reward).
+│               Eye misses the CTA at 1s. Dwell is high — user is trying but struggling."
+└─ Fix hint:   "Reframe value proposition near CTA. Increase CTA visual weight."
+```
+This profile feeds the fix loop (§3.7) and the dashboard (Screens 2, 4, 5).
 
 ### 3.3 Deliverable 2a: the benchmark design (tasks, channels, models, metrics)
 - **Idea:** replicate Shopify's comparison of MCP and browser automation, for any Whop store.
