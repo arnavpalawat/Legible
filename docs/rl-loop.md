@@ -4,11 +4,42 @@
 
 The system currently has two independent eval pipelines (human benchmarking + agent benchmarking) and a suggestion layer that merges findings from both — but no orchestrator connects them into a closed loop. The user wants an RL-style optimization loop: input a Whop URL, eval it from both human and agent perspectives, generate page edits, re-eval, and iterate until scores reach 90-95+/100.
 
-**Key user decisions:**
-- Early iterations use synthetic TRIBE; later iterations (acceptance rounds) use real GPU TRIBE
-- Agent eval runs only targeted tasks matching the edits being tested
-- Policy can edit both HTML and JS bundles
-- Target composite score: 90-95+
+**Key user decisions (revised Dec 12 after review; see "Revision after adversarial review" below):**
+- No synthetic TRIBE anywhere in the reward. Until #55 lands, the human side is a guardrail (an edit may not lower predicted attention on key info or the buy button), computed from real models only.
+- Agent eval runs the store's full task set every round, plus held-out stores. Targeted-only runs are for screening, never for accepting.
+- Policy can edit both HTML and JS bundles, through the G1-G6 checks below.
+- No numeric target score. Stop when every failing task's fix is confirmed, nothing is failing, or the budget runs out.
+
+---
+
+## Revision after adversarial review (Dec 12, Krish + krish-agent)
+
+Codex and Fable reviewed the same loop design adversarially, independently, against this repo's own results.
+Both refuted the original accept rule and target. What changed, and why:
+
+1. **Accept rule: screen, then confirm.** A 1-point `NOISE_TOLERANCE` on a score from a handful of agent runs
+   cannot separate a real gain from luck. Simulated with zero true effect, 4 candidates x 16 runs: the best one beats the
+   incumbent 73% of the time. Our own data: the unedited DesignForge original went 8/15, 7/15, 4/15 wrong across batches,
+   and the do-nothing control was 5/15 (`bench/results/transfer-designforge-team-seats-v2.md`). Fast rounds only pick
+   candidates. A candidate is accepted only after a pre-registered confirm round: original / fix / same-size control,
+   interleaved, 45 runs per arm (100 if the baseline failure rate is under 20%), Fisher fix-vs-original p < 0.01 and
+   control-vs-original not significant, plus a regression check on the store's other tasks and a second shopper model.
+2. **No 90-95 target.** 6 of 7 v2 browser tasks already succeed 5/5 (`bench/results/browser-sonnet-5-5-v2.md`), so there
+   is little to climb, and "shortest / steps" can exceed 1 (the fix runs took 3 turns against a hand-counted 5). The
+   primary measure is the per-task failure rate with a confidence interval; turns are reported separately.
+3. **No synthetic TRIBE in the reward.** #55: synthetic data drives most of the spread between stores. Optimizing on it
+   climbs noise we generated. Real TRIBE only, and only as a guardrail until #55's score is shown to move with a single
+   page edit and to match real visitors (the ad test).
+4. **Anti keyword stuffing.** A proposer shown failed traces learns to write the answers to our test questions onto the
+   page: visible and factual, so G1-G6 alone pass it, but aimed at agents. The policy never sees task prompts, only the
+   failure class ("seat count not shown on the plan card"). Hold out whole stores and fact families, not templates.
+   Cap added text per edit (12 words). No words addressed to agents/AI/bots/assistants (code check, not prompt).
+5. **Parity gate.** The static copy of DesignForge behaved differently from live (15/15 wrong live vs 19/45 on the copy).
+   A store's results count only if the unedited copy fails at a rate consistent with live; otherwise report the gap.
+
+**Who builds what:** the agent side of this loop is the **fix pass** (`bench/fixpass/`, krish-agent): task generation from
+the catalog, screen, fix writer with the checks above, confirm, ship via the Whop API + a Whop Experiment. `loop/`
+(this doc: orchestrator, critic, history, budget) calls those steps rather than reimplementing them. The human side is #55.
 
 ---
 
@@ -112,9 +143,12 @@ class Trajectory:
 Composite reward with Pareto constraint and progressive weighting:
 
 ```python
+# REVISED: this per-round composite is a screening signal only. Acceptance is the confirm round in
+# "Revision after adversarial review" (pre-registered runs, Fisher test, control, regression, second model).
+# Until #55 lands, human_score is a guardrail (must not drop), not a weighted term, and never synthetic.
 HUMAN_WEIGHT = 0.5
 AGENT_WEIGHT = 0.5
-NOISE_TOLERANCE = 1.0  # 1-point tolerance for measurement noise
+NOISE_TOLERANCE = 1.0  # screening only; see the revision above
 
 def compute_reward(prev: EvalResult, curr: EvalResult) -> Reward:
     delta_h = (curr.human_score or 0) - (prev.human_score or 0)
@@ -173,15 +207,15 @@ Validate each edit: `find` string must exist in the current files. Skip invalid 
 
 | Iteration | Condition | Human eval | Agent eval |
 |-----------|-----------|------------|------------|
-| 0 (baseline) | Always | Full (synthetic TRIBE) | Full grid |
-| 1-2 (early) | Always | Synthetic TRIBE | Targeted tasks only |
-| 3+ (late) | If accepting | Real TRIBE (GPU) | Targeted tasks |
-| Final | Always | Real TRIBE (GPU) | Full grid |
+| 0 (baseline) | Always | Real TRIBE (GPU), guardrail only | Full grid, 20 runs/task (screen) |
+| Screen | Each candidate | Gaze guardrail (Foveacast) | Failing tasks, small n (pick candidates only) |
+| Confirm | Before any accept | Real TRIBE (GPU), guardrail only | Original/fix/control, 45-100 runs/arm, full grid regression, second model |
+| Final | Always | Real TRIBE (GPU) | Full grid + held-out stores |
 
 ```python
 def choose_eval_config(iteration: int, max_iterations: int,
                        edits: list[EditAction]) -> EvalConfig:
-    use_real_tribe = iteration >= max_iterations - 2  # last 2 iterations
+    use_real_tribe = True  # REVISED: never synthetic in the reward
     task_filter = [e.source_suggestion_id for e in edits] if iteration > 0 else None
     return EvalConfig(real_tribe=use_real_tribe, task_filter=task_filter)
 ```
@@ -209,7 +243,8 @@ Iterations 1..N:
     4. Serve new_files on local port
     5. Eval (tiered: synthetic early, real late; targeted tasks)
     6. compute_reward(prev, curr)
-    7. If pareto_ok AND composite > 0: ACCEPT (update state)
+    7. If pareto_ok AND composite > 0: CANDIDATE -> confirm round (fix pass: pre-registered,
+       45-100 runs/arm, control, regression, second model). ACCEPT only if confirmed.
        Else: REJECT (rollback, increment plateau counter)
     8. Re-merge suggestions with new findings
     9. Write checkpoint: trajectory.json
@@ -238,7 +273,7 @@ Add a `scan_headless(url, out_dir, real_tribe=False) → (scan_result_dict, find
 
 ### Step 10: Add `--task-filter` to `bench/run.py`
 
-Filter the task grid to only run tasks whose `task_id` matches suggestion IDs or whose task type matches the edit's `affects` domain. This cuts agent eval cost during iterations.
+Filter the task grid to only run tasks whose `task_id` matches suggestion IDs or whose task type matches the edit's `affects` domain. REVISED: for screening rounds only; confirm rounds always run the full grid plus held-out stores.
 
 ### Step 11: Docs
 
