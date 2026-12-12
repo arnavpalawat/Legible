@@ -29,6 +29,11 @@ result.json is ``BrainResult.to_dict()`` plus keys the schema has no field for:
 - ``shuffles``: per shuffle seed, the unedited choice/margin/valid_mass and
   the hero and control edits' edited choice/margin/valid_mass.
 - ``task_ablation`` (with --ablate-task): the hero edit re-run on a shorter task.
+- ``scope`` (when the map ran): which items the removal map tested and which
+  it did not, with the rule and each tested item's reason
+  (``brain.removal.select_scope``; ``--scope auto|all|local``). Untested items
+  are greyed out on effect_map.png, distinct from below-noise (uncolored).
+- ``timing``: seconds per stage and query tokens computed.
 """
 
 from __future__ import annotations
@@ -45,6 +50,8 @@ from brain.gate import shuffle_gate
 from brain.removal import (
     LOW_VALID_MASS,
     NOISE_NATS,
+    SCOPE_MAX_ALL,
+    select_scope,
     build_recommendations,
     edit_by_role,
     find_hero,
@@ -140,6 +147,8 @@ def explain(
     threshold_nats: float = NOISE_NATS,
     ablate_task: str | None = None,
     log=print,
+    scope: str = "auto",
+    scope_max_all: int = SCOPE_MAX_ALL,
 ) -> tuple[BrainResult, dict]:
     """Run the whole pipeline. Returns (result, extras for result.json).
 
@@ -184,9 +193,17 @@ def explain(
     if not explained:
         log("not explained: " + ("gate failed" if not gate.gate.passed else
                                  f"valid_mass {base.valid_mass:.3f} < {min_valid_mass}"))
+    timing = {"gate": time.perf_counter() - t0}
+    extras["timing"] = timing
     if explained:
+        sc = select_scope(snapshot, task, base.choice, base.runner_up, scope, scope_max_all)
+        extras["scope"] = sc.to_dict()
+        log(f"scope {sc.mode}: testing {len(sc.tested)} of {len(sc.tested) + len(sc.untested)} items"
+            + (f" (task words {sc.task_words}, skipped as common {sc.common_words})" if sc.local else ""))
+        t1 = time.perf_counter()
         rmap = removal_map(scorer, snapshot, task, gate, n_pairs=n_pairs, threshold_nats=threshold_nats,
-                           min_valid_mass=min_valid_mass)
+                           min_valid_mass=min_valid_mass, scope=sc)
+        timing["removal_map_and_pairs"] = time.perf_counter() - t1
         n_sig = len(rmap.context_signal())
         log(f"removal map: {len(rmap.effects)} items, {n_sig} context items above noise, "
             f"focus {rmap.effect_focus:.2f}, hotspots {rmap.effect_hotspots} ({time.perf_counter() - t0:.1f}s)")
@@ -202,8 +219,10 @@ def explain(
             for a, b, c in zip(rmap.sections, rmap.sections_signed, rmap.sections_raw)
         ]
         extras["pairwise"] = pairs_to_dicts(rmap.pairs)
+        t1 = time.perf_counter()
         hero, tried = find_hero(scorer, snapshot, task, gate, rmap, top_n=hero_top_n,
                                 min_valid_mass=min_valid_mass)
+        timing["hero"] = time.perf_counter() - t1
         result.hero = hero
         extras["hero_edits"] = [e.summary() for e in tried]
         h, c = edit_by_role(tried, "hero"), edit_by_role(tried, "control")
@@ -226,6 +245,8 @@ def explain(
                     f"({ab['unedited']['shuffles_choosing_original']}/{k} shuffles on the original choice); "
                     f"hero edit Δ={he['delta_margin']:+.3f} flips {he['flips']}/{he['eligible']} eligible "
                     f"({time.perf_counter() - t0:.1f}s)")
+    timing["total"] = time.perf_counter() - t0
+    timing["query_tokens_computed"] = getattr(scorer, "tokens_computed", None)
     result.recommendations = build_recommendations(
         snapshot, task, scorer.model_id, base, k, gate.gate.consistent, gate.gate.passed, rmap, hero,
         min_valid_mass=min_valid_mass, tried=tried,
@@ -281,6 +302,7 @@ def write_outputs(
     from brain.viz import render_effect_map, render_signed_effect_map
 
     signal = {e["ref"]: bool(e.get("signal")) for e in d["elements"]}
+    untested = set((extras.get("scope") or {}).get("untested", []))
     labels = {it.ref: it.text for it in snapshot.items}
     png = out / "effect_map.png"
     try:
@@ -291,6 +313,7 @@ def write_outputs(
             choice_label=labels.get(result.choice, result.choice),
             threshold_nats=extras.get("noise_threshold_nats", NOISE_NATS),
             k=result.shuffle_gate.k if result.shuffle_gate else None,
+            untested=untested,
         )
         log(f"wrote {png}")
     except Exception as e:  # the PNG is optional; never lose result.json over it
@@ -326,6 +349,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="also run the hero edit with this shorter task (does the task clause matter?)")
     ap.add_argument("--unsigned-maps", action="store_true",
                     help="also write the max-normalized unsigned maps (not the default)")
+    ap.add_argument("--scope", default="auto", choices=["auto", "all", "local"],
+                    help="removal map items: all, or local (near the choice/runner-up + task words); "
+                         f"auto = all up to --scope-max-all rendered items")
+    ap.add_argument("--scope-max-all", type=int, default=SCOPE_MAX_ALL)
+    ap.add_argument("--no-prefix-cache", action="store_true",
+                    help="score every rendering with a full forward (reference path; slow on long pages)")
+    ap.add_argument("--pack-tokens", type=int, default=3072, help="query tokens per packed forward")
     ap.add_argument("--device", default=None)
     ap.add_argument("--dtype", default="float32", choices=["float32", "bfloat16", "float16"])
     ap.add_argument("--batch-size", type=int, default=8)
@@ -333,16 +363,18 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     snapshot = load(a.snapshot)
-    scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size)
+    scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size,
+                    prefix_cache=not a.no_prefix_cache, pack_tokens=a.pack_tokens)
     print(f"model {a.model} on {scorer.device}; label scheme {scorer.scheme_for(snapshot).mode}")
     result, extras = explain(
         scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass,
-        threshold_nats=a.noise_nats, ablate_task=a.ablate_task,
+        threshold_nats=a.noise_nats, ablate_task=a.ablate_task, scope=a.scope, scope_max_all=a.scope_max_all,
     )
     write_outputs(result, extras, snapshot, Path(a.out), cap_nats=a.cap_nats, unsigned_maps=a.unsigned_maps)
     n = sum(b for b, _ in scorer.forward_times)
     secs = sum(t for _, t in scorer.forward_times)
-    print(f"{n} renderings scored in {secs:.1f}s ({secs / max(n, 1) * 1000:.0f} ms each)")
+    print(f"{n} renderings scored in {secs:.1f}s ({secs / max(n, 1) * 1000:.0f} ms each); "
+          f"{scorer.tokens_computed} query tokens computed")
     return 0
 
 
