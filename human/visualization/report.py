@@ -375,25 +375,24 @@ def _run_tribe(capture: CaptureResult, output_dir: Path) -> dict:
     from human.analysis.section_mapper import map_timesteps_to_sections
     from human.analysis.weak_moments import detect_weak_moments
 
-    # Try real TRIBE.
+    # Try real TRIBE via Modal GPU.
     preds = None
     masks = None
     try:
-        import torch
-        if torch.cuda.is_available():
-            from human.inference.tribe_runner import load_model
-            from human.inference.video_prep import normalize_video
-            from human.analysis.atlas import load_atlas, build_composite_masks
+        from human.analysis.atlas import load_atlas, build_composite_masks
+        from human.inference.modal_tribe import predict_via_modal
 
-            model = load_model()
-            atlas = load_atlas()
-            masks = build_composite_masks(atlas)
+        atlas = load_atlas()
+        masks = build_composite_masks(atlas)
 
-            if capture.video_path:
-                video_path, audio_path = normalize_video(capture, output_dir / "tribe")
-                preds = model.predict(video_path, audio_path)
+        if capture.screenshot_path and capture.scroll_log:
+            result = predict_via_modal(capture.screenshot_path, capture.scroll_log)
+            if result is not None:
+                preds = TribePrediction(
+                    vertices=result["vertices"], timestamps=result["timestamps"],
+                )
     except Exception as e:
-        logger.warning("TRIBE unavailable: %s — using synthetic.", e)
+        logger.warning("Modal TRIBE unavailable: %s — using synthetic.", e)
 
     # Synthetic fallback.
     if preds is None:
