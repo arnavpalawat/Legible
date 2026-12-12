@@ -1,0 +1,13 @@
+{
+  "source": "DeskTangle Supply page text (https://desktangle-supply.whop.site/, read-only), transcribed for loop.guardrails.check_patch; the store has no catalog API",
+  "products": [
+    {"id": "clip-set", "title": "Clip Set", "description": "A starter set for one monitor or laptop cable run. Kraft box, 6 clips, Graphite or Sand. 6 magnetic clips, 2 adhesive mounting plates, fits cables up to 6 mm."},
+    {"id": "desk-kit", "title": "Desk Kit", "description": "Enough clips to organize a full desk, from charger to keyboard. Kraft box, 12 clips, Graphite or Sand. 12 magnetic clips, 4 adhesive mounting plates, fits cables up to 8 mm, placement card."},
+    {"id": "studio-kit", "title": "Studio Kit", "description": "For multi-monitor and studio setups with lots of cables. Kraft box, 24 clips, Graphite or Sand. 24 magnetic clips, 8 adhesive mounting plates, fits cables up to 10 mm, placement card, cable labels."}
+  ],
+  "plans": [
+    {"product_id": "clip-set", "plan_title": "Clip Set", "price": 14.0, "description": "6 magnetic cable clips"},
+    {"product_id": "desk-kit", "plan_title": "Desk Kit", "price": 24.0, "description": "12 magnetic cable clips"},
+    {"product_id": "studio-kit", "plan_title": "Studio Kit", "price": 39.0, "description": "24 magnetic cable clips"}
+  ]
+}

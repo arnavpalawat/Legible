@@ -1,0 +1,27 @@
+[
+  {
+    "finding_id": "human:d1_rule.accessibility_violations",
+    "side": "human",
+    "issue": "checkout_friction",
+    "title": "Small Touch Targets",
+    "detail": "19 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+    "severity": "warning",
+    "claim": "heuristic",
+    "source": "d1_rule",
+    "anchor": {
+      "page_url": "http://127.0.0.1:8765/?v=a",
+      "bbox": null,
+      "section_name": "",
+      "element_text": ""
+    },
+    "evidence": {
+      "detection_id": "d1_rule.accessibility_violations",
+      "category": "layout",
+      "metric": "undersized_elements=19",
+      "section_idx": null
+    },
+    "summary": "Page structure check: Small Touch Targets (undersized_elements=19)",
+    "fix": "",
+    "confidence": 1.0
+  }
+]
