@@ -116,14 +116,67 @@ def _run_capture(url: str, out_dir: Path):
     return asyncio.run(_capture(url, out_dir))
 
 
+def _get_tribe_server_url() -> str | None:
+    """Read TRIBE_SERVER_URL from env or Streamlit secrets."""
+    import os
+    url = os.environ.get("TRIBE_SERVER_URL")
+    if not url:
+        try:
+            url = st.secrets.get("TRIBE_SERVER_URL")
+        except Exception:
+            pass
+    return url or None
+
+
+def _try_remote_tribe(work_dir, sections, elements, scroll_log, screenshot_path) -> dict | None:
+    """Attempt Layer 3 via remote TRIBE server. Returns None on failure."""
+    server_url = _get_tribe_server_url()
+    if not server_url:
+        return None
+
+    from human.inference.tribe_client import TribeClient
+    client = TribeClient(server_url)
+
+    if not client.is_available():
+        logger.info("Remote TRIBE server not available at %s", server_url)
+        return None
+
+    # Need a video to send. Synthesize from screenshot + scroll.
+    from human.inference.video_prep import normalize_video
+    from human.capture.models import CaptureResult
+
+    capture = CaptureResult(
+        url="", screenshot_path=screenshot_path, video_path=None,
+        scroll_log=scroll_log, sections=sections, elements=elements, crops=[],
+    )
+    video_path, _ = normalize_video(capture, work_dir / "tribe_remote")
+
+    result = client.predict(video_path, sections, scroll_log, elements)
+    if result is not None:
+        logger.info("Remote TRIBE inference succeeded.")
+    return result
+
+
 def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path):
-    """Run Layer 3: TRIBE inference + composites + consumer behavior."""
+    """Run Layer 3: TRIBE inference + composites + consumer behavior.
+
+    Three-tier fallback:
+      1. Remote TRIBE server (H200 via TRIBE_SERVER_URL)
+      2. Local GPU (if CUDA available)
+      3. Synthetic brain data
+    """
     from human.config import TribePrediction, FSAVERAGE5_TOTAL_VERTICES
     from human.analysis.composites import extract_composites, compute_section_means
     from human.analysis.section_mapper import map_timesteps_to_sections
     from human.analysis.weak_moments import detect_weak_moments
     from human.analysis.consumer_behavior import analyze_consumer_behavior
 
+    # --- Tier 1: Remote TRIBE server ---
+    remote_result = _try_remote_tribe(work_dir, sections, elements, scroll_log, screenshot_path)
+    if remote_result is not None:
+        return remote_result
+
+    # --- Tier 2: Local GPU ---
     tribe_model = _get_tribe_model()
     atlas, masks = _get_atlas()
     used_real_tribe = False
@@ -144,6 +197,7 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
             logger.warning("TRIBE inference failed: %s — using synthetic fallback", e)
             tribe_model = None
 
+    # --- Tier 3: Synthetic fallback ---
     if tribe_model is None or masks is None:
         T = max(10, len(scroll_log) // 10) if scroll_log else 15
         rng = np.random.default_rng(hash(str(sections)[:50]) % 2**32)
@@ -198,6 +252,10 @@ with st.sidebar:
 
     st.divider()
     gpu_ok = _tribe_available()
+    tribe_url = _get_tribe_server_url()
+    tribe_status = "Remote H200 server" if tribe_url else (
+        "CUDA available (local)" if gpu_ok else "No GPU — synthetic brain data"
+    )
     st.markdown(
         "**Pipeline**\n\n"
         "1. Page capture (Playwright)\n"
@@ -206,8 +264,10 @@ with st.sidebar:
         "4. Scroll behavior analysis\n"
         "5. Behavior compilation\n"
         "6. Report + exports\n\n"
-        f"**GPU:** {'CUDA available' if gpu_ok else 'No GPU — synthetic brain data'}"
+        f"**TRIBE:** {tribe_status}"
     )
+    if tribe_url:
+        st.caption(f"Server: `{tribe_url}`")
 
 # ---------------------------------------------------------------------------
 # Main area
@@ -249,9 +309,11 @@ if analyze and url:
     with st.status("Layer 3: Brain composites + consumer behavior...", expanded=True) as status:
         tribe_data = _run_tribe_pipeline(work_dir, sections, elements, scroll_log, ss_path)
         report = tribe_data["report"]
-        label = "Layer 3 complete"
-        if not tribe_data["real_tribe"]:
-            label += " (synthetic brain data — no GPU)"
+        if tribe_data["real_tribe"]:
+            source = "remote H200" if tribe_data.get("preds") is None else "local GPU"
+            label = f"Layer 3 complete (real TRIBE v2 — {source})"
+        else:
+            label = "Layer 3 complete (synthetic brain data — no GPU)"
         status.update(label=label, state="complete")
 
     # =====================================================================
@@ -378,7 +440,7 @@ if analyze and url:
     if not tribe_data["real_tribe"]:
         st.caption(
             "Brain data is synthetic (no GPU detected). "
-            "Run on an H200 for real TRIBE v2 inference."
+            "Set TRIBE_SERVER_URL to connect to a remote H200, or run locally on GPU."
         )
 
     st.divider()

@@ -1,8 +1,9 @@
-"""Unified scan result — pure data, no interpretation.
+"""Unified scan result — measurements plus fix hints.
 
 Collects every measurement from every pipeline layer into a single
-JSON-serializable dict.  No diagnoses, no fix hints, no recommendations,
-no narratives.  Just numbers, coordinates, and classifications.
+JSON-serializable dict.  No diagnoses or narratives — just numbers,
+coordinates, classifications, and per-section fix hints (which flow
+into the suggestion layer as the `fix` field on human findings).
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ def build_scan_result(
     scroll_behaviors:
         Layer 4 output (per-section scroll metrics).
     compilation:
-        Layer 5 output (scores only — diagnoses/hints are excluded here).
+        Layer 5 output (scores and fix hints; diagnoses are excluded).
     gpu_available:
         Whether CUDA was available.
     tribe_real:
@@ -258,7 +259,7 @@ def _build_scroll(scroll_behaviors: list[ScrollBehavior]) -> dict:
 def _build_scores(compilation: PageBehaviorCompilation) -> dict:
     per_section = []
     for p in compilation.section_profiles:
-        per_section.append({
+        d = {
             "section_idx": p.section_idx,
             "section_name": p.section_name,
             "gaze_score": p.scores.gaze_score,
@@ -266,7 +267,10 @@ def _build_scores(compilation: PageBehaviorCompilation) -> dict:
             "scroll_score": p.scores.scroll_score,
             "overall_score": p.scores.overall_score,
             "is_weak": p.scores.is_weak,
-        })
+        }
+        if p.fix_hints:
+            d["fix_hints"] = p.fix_hints
+        per_section.append(d)
 
     return {
         "appeal_score": compilation.appeal_score,

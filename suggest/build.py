@@ -63,6 +63,18 @@ def main(argv: list[str] | None = None) -> None:
     scan = _load(a.human)
     tribe_real = bool(((scan or {}).get("meta") or {}).get("tribe_real")) if scan is not None else True
     raw = [d for d in raw if is_reportable(d, tribe_real=tribe_real)]
+    # If the scan result has fix_hints (per-section), backfill any finding that lacks a fix.
+    fix_hints: dict[int, list[str]] = {}
+    if scan:
+        for sec in (scan.get("scores") or {}).get("per_section") or []:
+            hints = sec.get("fix_hints")
+            if hints:
+                fix_hints[sec["section_idx"]] = hints
+    for d in raw:
+        if not d.get("fix") and fix_hints:
+            sec_idx = (d.get("evidence") or {}).get("section_idx")
+            if sec_idx is not None and sec_idx in fix_hints:
+                d["fix"] = fix_hints[sec_idx][0]
     human = [Finding.from_dict(d) for d in raw]
     agent = agent_findings_for_page(a.page, a.bench_dir, a.task_file, _load(a.brain), _load(a.brain_snapshot),
                                     a.expected_choice, _load(a.verification))

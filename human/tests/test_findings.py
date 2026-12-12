@@ -32,7 +32,7 @@ def test_d1_is_heuristic_and_unknown_ids_are_other():
     fs = detections_to_findings([det("d1_rule.pricing_confusion", "d1_rule"),
                                  det("tribe_cross.optimal_page_length", "tribe_cross", sec=None)],
                                 URL, SECTIONS, tribe_real=True)
-    assert [(f.issue, f.claim) for f in fs] == [("plans_hard_to_compare", "heuristic"), ("other", "prediction")]
+    assert [(f.issue, f.claim) for f in fs] == [("plans_hard_to_compare", "heuristic"), ("key_info_hidden", "prediction")]
     assert fs[1].anchor.bbox is None
 
 
