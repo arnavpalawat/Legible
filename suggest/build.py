@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--page", required=True)
     ap.add_argument("--human-findings", help="human_findings.json from the human scan")
+    ap.add_argument("--human", help="human scan_result.json; its meta.tribe_real gates TRIBE-derived findings")
     ap.add_argument("--bench-dir", action="append", default=[], help="bench output dir; repeatable")
     ap.add_argument("--task-file")
     ap.add_argument("--brain")
@@ -56,6 +57,12 @@ def main(argv: list[str] | None = None) -> None:
     raw = _load(a.human_findings) or []
     if isinstance(raw, dict):  # a report-shaped file: {"findings": [...]}
         raw = raw.get("findings", [])
+    # Same filter the report UI applies: drop low-signal detections, and TRIBE-derived ones unless TRIBE ran on
+    # real data. Without --human, trust the adapter, which already drops TRIBE findings from synthetic runs.
+    from human.findings import is_reportable
+    scan = _load(a.human)
+    tribe_real = bool(((scan or {}).get("meta") or {}).get("tribe_real")) if scan is not None else True
+    raw = [d for d in raw if is_reportable(d, tribe_real=tribe_real)]
     human = [Finding.from_dict(d) for d in raw]
     agent = agent_findings_for_page(a.page, a.bench_dir, a.task_file, _load(a.brain), _load(a.brain_snapshot),
                                     a.expected_choice, _load(a.verification))
