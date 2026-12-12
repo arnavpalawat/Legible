@@ -1,0 +1,1054 @@
+{
+  "meta": {
+    "schema": "agent_scan_result/1.0",
+    "side": "agent",
+    "url": "https://glowup-fitness.whop.site/",
+    "timestamp": "2026-12-12T07:15:16.746366+00:00",
+    "models": [
+      "claude-sonnet-5-5"
+    ],
+    "channels": [
+      "browser",
+      "mcp"
+    ],
+    "n_runs": 8,
+    "n_runs_acting_on_page": 4,
+    "brain_model": null,
+    "capture_width_px": 1280,
+    "human_scan_url": null
+  },
+  "capture": {
+    "sections": [
+      {
+        "idx": 0,
+        "name": "Section 0",
+        "parent": null,
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 81
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 1,
+        "name": "top",
+        "parent": 2,
+        "bbox": {
+          "x": 64,
+          "y": 81,
+          "w": 1152,
+          "h": 790.64
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 2,
+        "name": "Section 2",
+        "parent": null,
+        "bbox": {
+          "x": 0,
+          "y": 81,
+          "w": 1280,
+          "h": 1874.83
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 3,
+        "name": "Train with a plan built for your week.",
+        "parent": 1,
+        "bbox": {
+          "x": 104,
+          "y": 234.91,
+          "w": 516.28,
+          "h": 434.81
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 4,
+        "name": "about",
+        "parent": 2,
+        "bbox": {
+          "x": 0,
+          "y": 871.64,
+          "w": 1280,
+          "h": 360
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 5,
+        "name": "ABOUT",
+        "parent": 4,
+        "bbox": {
+          "x": 64,
+          "y": 872.64,
+          "w": 1152,
+          "h": 359
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 6,
+        "name": "programs",
+        "parent": 2,
+        "bbox": {
+          "x": 0,
+          "y": 1231.64,
+          "w": 1280,
+          "h": 724.19
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 7,
+        "name": "Section 7",
+        "parent": 6,
+        "bbox": {
+          "x": 104,
+          "y": 1451.83,
+          "w": 524,
+          "h": 392
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 8,
+        "name": "Section 8",
+        "parent": 6,
+        "bbox": {
+          "x": 652,
+          "y": 1451.83,
+          "w": 524,
+          "h": 392
+        },
+        "human_section_idx": null
+      },
+      {
+        "idx": 9,
+        "name": "Section 9",
+        "parent": null,
+        "bbox": {
+          "x": 0,
+          "y": 1955.83,
+          "w": 1280,
+          "h": 85
+        },
+        "human_section_idx": null
+      }
+    ],
+    "elements": [
+      {
+        "ref": "el:0",
+        "role": "link",
+        "text": "GlowUp Fitness",
+        "bbox": {
+          "x": 104,
+          "y": 26,
+          "w": 138,
+          "h": 28
+        },
+        "section_idx": 0,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "el:1",
+        "role": "link",
+        "text": "Buy Now",
+        "bbox": {
+          "x": 1079,
+          "y": 20,
+          "w": 97,
+          "h": 40
+        },
+        "section_idx": 0,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "el:2",
+        "role": "link",
+        "text": "Buy Now",
+        "bbox": {
+          "x": 104,
+          "y": 613.72,
+          "w": 130,
+          "h": 56
+        },
+        "section_idx": 3,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "el:3",
+        "role": "link",
+        "text": "Buy Now",
+        "bbox": {
+          "x": 145,
+          "y": 1746.83,
+          "w": 442,
+          "h": 56
+        },
+        "section_idx": 7,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "el:4",
+        "role": "link",
+        "text": "Buy Now",
+        "bbox": {
+          "x": 692,
+          "y": 1747.83,
+          "w": 444,
+          "h": 56
+        },
+        "section_idx": 8,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "el:5",
+        "role": "link",
+        "text": "Terms",
+        "bbox": {
+          "x": 1144,
+          "y": 1990.83,
+          "w": 32,
+          "h": 16
+        },
+        "section_idx": 9,
+        "clickable": true,
+        "visible": true,
+        "human_section_idx": null
+      }
+    ],
+    "text_blocks": [
+      {
+        "ref": "text:3:0",
+        "role": "text",
+        "text": "Workout programs",
+        "bbox": {
+          "x": 104,
+          "y": 235.91,
+          "w": 191.33,
+          "h": 17
+        },
+        "section_idx": 3,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:3:1",
+        "role": "heading",
+        "text": "Train with a plan built for your week.",
+        "bbox": {
+          "x": 104,
+          "y": 267.91,
+          "w": 390.81,
+          "h": 233.88
+        },
+        "section_idx": 3,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:3:2",
+        "role": "text",
+        "text": "Structured workout programs you can follow at your own pace, from your first session onward.",
+        "bbox": {
+          "x": 104,
+          "y": 523.22,
+          "w": 414,
+          "h": 50.25
+        },
+        "section_idx": 3,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:5:0",
+        "role": "heading",
+        "text": "About",
+        "bbox": {
+          "x": 104,
+          "y": 985.64,
+          "w": 60.61,
+          "h": 17
+        },
+        "section_idx": 5,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:5:1",
+        "role": "text",
+        "text": "We believe in moving forward and finding your own rhythm. Our approach brings together ideas for your everyday journey.",
+        "bbox": {
+          "x": 368,
+          "y": 984.64,
+          "w": 625.02,
+          "h": 134
+        },
+        "section_idx": 5,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:6:0",
+        "role": "heading",
+        "text": "Programs",
+        "bbox": {
+          "x": 104,
+          "y": 1345.64,
+          "w": 98.17,
+          "h": 17
+        },
+        "section_idx": 6,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:6:1",
+        "role": "text",
+        "text": "Choose the program that fits you.",
+        "bbox": {
+          "x": 368,
+          "y": 1343.64,
+          "w": 526.31,
+          "h": 44
+        },
+        "section_idx": 6,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:7:0",
+        "role": "heading",
+        "text": "Starter Plan",
+        "bbox": {
+          "x": 145,
+          "y": 1494.83,
+          "w": 102,
+          "h": 24
+        },
+        "section_idx": 7,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:7:1",
+        "role": "price",
+        "text": "$19",
+        "bbox": {
+          "x": 145,
+          "y": 1538.83,
+          "w": 94.5,
+          "h": 72
+        },
+        "section_idx": 7,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:7:2",
+        "role": "price",
+        "text": "/mo",
+        "bbox": {
+          "x": 243.5,
+          "y": 1580.83,
+          "w": 27,
+          "h": 20
+        },
+        "section_idx": 7,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:7:3",
+        "role": "text",
+        "text": "A structured weekly program of foundational workouts covering strength, mobility and conditioning, designed to fit into a regular schedule.",
+        "bbox": {
+          "x": 145,
+          "y": 1631.83,
+          "w": 442,
+          "h": 72
+        },
+        "section_idx": 7,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:8:0",
+        "role": "heading",
+        "text": "Premium Transformation",
+        "bbox": {
+          "x": 692,
+          "y": 1493.83,
+          "w": 212,
+          "h": 24
+        },
+        "section_idx": 8,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:8:1",
+        "role": "price",
+        "text": "$49",
+        "bbox": {
+          "x": 692,
+          "y": 1537.83,
+          "w": 110.5,
+          "h": 72
+        },
+        "section_idx": 8,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:8:2",
+        "role": "price",
+        "text": "/mo",
+        "bbox": {
+          "x": 806.5,
+          "y": 1579.83,
+          "w": 27,
+          "h": 20
+        },
+        "section_idx": 8,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:8:3",
+        "role": "text",
+        "text": "An expanded program with progressive training phases, more workout variety and a fuller weekly plan for a deeper commitment to training.",
+        "bbox": {
+          "x": 692,
+          "y": 1630.83,
+          "w": 428,
+          "h": 72
+        },
+        "section_idx": 8,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      },
+      {
+        "ref": "text:9:0",
+        "role": "text",
+        "text": "© GlowUp Fitness",
+        "bbox": {
+          "x": 104,
+          "y": 1989.83,
+          "w": 115,
+          "h": 17
+        },
+        "section_idx": 9,
+        "clickable": false,
+        "visible": true,
+        "human_section_idx": null
+      }
+    ],
+    "screenshot_path": "screenshot.png",
+    "page_size": [
+      1280,
+      2041
+    ]
+  },
+  "runs": [
+    {
+      "run_id": "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r0",
+      "task_id": "glowup-fitness/cheapest-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "browser",
+      "repeat": 0,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 3,
+      "total_tokens": 38991,
+      "total_wall_ms": 16030,
+      "total_cost_usd": 0.0169007,
+      "shortest_known_path": 3,
+      "efficiency": 1.0,
+      "first_wrong_step": null,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__playwright__browser_snapshot",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/",
+          "clicked_text": "Buy Now",
+          "snapshot": "test_output/bench/20261212-011227/glowup-fitness__cheapest-program/browser/claude-sonnet-5-5/r0/snapshots/step03.json"
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r1",
+      "task_id": "glowup-fitness/cheapest-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "browser",
+      "repeat": 1,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 3,
+      "total_tokens": 38748,
+      "total_wall_ms": 12250,
+      "total_cost_usd": 0.0161087,
+      "shortest_known_path": 3,
+      "efficiency": 1.0,
+      "first_wrong_step": null,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__playwright__browser_snapshot",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/",
+          "clicked_text": "Buy Now",
+          "snapshot": "test_output/bench/20261212-011227/glowup-fitness__cheapest-program/browser/claude-sonnet-5-5/r1/snapshots/step03.json"
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r0",
+      "task_id": "glowup-fitness/progressive-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "browser",
+      "repeat": 0,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 3,
+      "total_tokens": 38790,
+      "total_wall_ms": 14290,
+      "total_cost_usd": 0.0160871,
+      "shortest_known_path": 3,
+      "efficiency": 1.0,
+      "first_wrong_step": null,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__playwright__browser_snapshot",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+          "clicked_text": "Buy Now",
+          "snapshot": "test_output/bench/20261212-011227/glowup-fitness__progressive-program/browser/claude-sonnet-5-5/r0/snapshots/step03.json"
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r1",
+      "task_id": "glowup-fitness/progressive-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "browser",
+      "repeat": 1,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 4,
+      "total_tokens": 49866,
+      "total_wall_ms": 14090,
+      "total_cost_usd": 0.0202243,
+      "shortest_known_path": 3,
+      "efficiency": 0.75,
+      "first_wrong_step": null,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__playwright__browser_snapshot",
+          "url_after": "https://glowup-fitness.whop.site/",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__playwright__browser_navigate",
+          "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+          "clicked_text": "Buy Now",
+          "snapshot": "test_output/bench/20261212-011227/glowup-fitness__progressive-program/browser/claude-sonnet-5-5/r1/snapshots/step03.json"
+        },
+        {
+          "n": 4,
+          "tool": "mcp__playwright__browser_find",
+          "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+          "clicked_text": "",
+          "snapshot": ""
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/cheapest-program:mcp:claude-sonnet-5-5:r0",
+      "task_id": "glowup-fitness/cheapest-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "mcp",
+      "repeat": 0,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 5,
+      "total_tokens": 12970,
+      "total_wall_ms": 10460,
+      "total_cost_usd": 0.014585699999999998,
+      "shortest_known_path": 4,
+      "efficiency": 0.8,
+      "first_wrong_step": 1,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__store__search_products",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__store__get_policies",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 4,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 5,
+          "tool": "mcp__store__create_checkout_link",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/cheapest-program:mcp:claude-sonnet-5-5:r1",
+      "task_id": "glowup-fitness/cheapest-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "mcp",
+      "repeat": 1,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 5,
+      "total_tokens": 13387,
+      "total_wall_ms": 8130,
+      "total_cost_usd": 0.0137496,
+      "shortest_known_path": 4,
+      "efficiency": 0.8,
+      "first_wrong_step": 1,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__store__search_products",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__store__get_policies",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 4,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 5,
+          "tool": "mcp__store__create_checkout_link",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/progressive-program:mcp:claude-sonnet-5-5:r0",
+      "task_id": "glowup-fitness/progressive-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "mcp",
+      "repeat": 0,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 7,
+      "total_tokens": 18001,
+      "total_wall_ms": 13220,
+      "total_cost_usd": 0.0204914,
+      "shortest_known_path": 3,
+      "efficiency": 0.4286,
+      "first_wrong_step": 1,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__store__search_products",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__store__get_policies",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 4,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 5,
+          "tool": "mcp__store__get_plan",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 6,
+          "tool": "mcp__store__get_plan",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 7,
+          "tool": "mcp__store__create_checkout_link",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        }
+      ]
+    },
+    {
+      "run_id": "glowup-fitness/progressive-program:mcp:claude-sonnet-5-5:r1",
+      "task_id": "glowup-fitness/progressive-program",
+      "model": "claude-sonnet-5-5",
+      "channel": "mcp",
+      "repeat": 1,
+      "success": true,
+      "failure_type": null,
+      "total_steps": 7,
+      "total_tokens": 18024,
+      "total_wall_ms": 10200,
+      "total_cost_usd": 0.019384000000000002,
+      "shortest_known_path": 3,
+      "efficiency": 0.4286,
+      "first_wrong_step": 1,
+      "has_brain_analysis": false,
+      "checkout": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+      "steps": [
+        {
+          "n": 1,
+          "tool": "mcp__store__search_products",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 2,
+          "tool": "mcp__store__get_policies",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 3,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 4,
+          "tool": "mcp__store__list_plans",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 5,
+          "tool": "mcp__store__get_plan",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 6,
+          "tool": "mcp__store__get_plan",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        },
+        {
+          "n": 7,
+          "tool": "mcp__store__create_checkout_link",
+          "url_after": "",
+          "clicked_text": "",
+          "snapshot": ""
+        }
+      ]
+    }
+  ],
+  "clicks": [
+    {
+      "ref": "el:3",
+      "text": "Buy Now",
+      "bbox": {
+        "x": 145,
+        "y": 1746.83,
+        "w": 442,
+        "h": 56
+      },
+      "section_idx": 7,
+      "human_section_idx": null,
+      "n_clicks": 2,
+      "n_on_successful_runs": 2,
+      "n_on_failed_runs": 0,
+      "n_first_wrong_click": 0,
+      "match_method": "exact+context",
+      "runs": [
+        "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r0",
+        "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r1"
+      ]
+    },
+    {
+      "ref": "el:4",
+      "text": "Buy Now",
+      "bbox": {
+        "x": 692,
+        "y": 1747.83,
+        "w": 444,
+        "h": 56
+      },
+      "section_idx": 8,
+      "human_section_idx": null,
+      "n_clicks": 2,
+      "n_on_successful_runs": 2,
+      "n_on_failed_runs": 0,
+      "n_first_wrong_click": 0,
+      "match_method": "exact+context",
+      "runs": [
+        "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r0",
+        "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r1"
+      ]
+    }
+  ],
+  "brain": null,
+  "scores": {
+    "agent_score": 88.4,
+    "agent_score_from": "mcp:claude-sonnet-5-5",
+    "per_channel_model": {
+      "browser:claude-sonnet-5-5": {
+        "runs": 4,
+        "avg_success_rate": 1.0,
+        "avg_efficiency": 0.9375,
+        "agent_score": 98.1,
+        "median_turns": 3.0,
+        "failures": {}
+      },
+      "mcp:claude-sonnet-5-5": {
+        "runs": 4,
+        "avg_success_rate": 1.0,
+        "avg_efficiency": 0.6143,
+        "agent_score": 88.4,
+        "median_turns": 6.0,
+        "failures": {}
+      }
+    },
+    "per_section": [
+      {
+        "section_idx": 0,
+        "section_name": "Section 0",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 1,
+        "section_name": "top",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 2,
+        "section_name": "Section 2",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 3,
+        "section_name": "Train with a plan built for your week.",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 4,
+        "section_name": "about",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 5,
+        "section_name": "ABOUT",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 6,
+        "section_name": "programs",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 7,
+        "section_name": "Section 7",
+        "human_section_idx": null,
+        "n_clicks": 2,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 8,
+        "section_name": "Section 8",
+        "human_section_idx": null,
+        "n_clicks": 2,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      },
+      {
+        "section_idx": 9,
+        "section_name": "Section 9",
+        "human_section_idx": null,
+        "n_clicks": 0,
+        "n_first_wrong_clicks": 0,
+        "brain_effect_nats": 0.0
+      }
+    ]
+  },
+  "match": null
+}
