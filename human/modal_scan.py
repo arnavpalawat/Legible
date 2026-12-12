@@ -55,15 +55,14 @@ app = modal.App("human-scan")
 
 
 def _hf_secret() -> list[modal.Secret]:
-    """The local HF token (TRIBE's text encoder, LLaMA 3.2, is gated). Sent as an ephemeral
-    Modal secret at run time; never written to the repo."""
-    if not modal.is_local():
-        return []
-    tok = os.environ.get("HF_TOKEN")
+    """The local HF token (TRIBE's text encoder, LLaMA 3.2, is gated), sent as an ephemeral
+    Modal secret at run time and never written to the repo. Always exactly one secret, so the
+    function's dependency list is the same locally and in the container."""
+    tok = os.environ.get("HF_TOKEN", "")
     p = Path.home() / ".cache" / "huggingface" / "token"
-    if not tok and p.exists():
+    if modal.is_local() and not tok and p.exists():
         tok = p.read_text().strip()
-    return [modal.Secret.from_dict({"HF_TOKEN": tok})] if tok else []
+    return [modal.Secret.from_dict({"HF_TOKEN": tok})]
 
 
 # ---------------------------------------------------------------------------
