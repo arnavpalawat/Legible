@@ -46,9 +46,8 @@ def load_atlas(prefer: AtlasName = ATLAS_PREFER) -> AtlasInfo:
 
 
 def _load_hcp_mmp1() -> AtlasInfo:
-    """Load HCP-MMP1 (Glasser 2016) and resample to fsaverage5."""
+    """Load HCP-MMP1 (Glasser 2016) on fsaverage5."""
     import nibabel as nib
-    from nilearn import datasets
 
     cache = ATLAS_CACHE_DIR / "hcp_mmp1_fsaverage5"
     lh_cache = cache / "lh.annot.npy"
@@ -68,28 +67,21 @@ def _load_hcp_mmp1() -> AtlasInfo:
             vertex_labels_rh=rh_labels,
         )
 
-    # Load fsaverage and fsaverage5 surfaces for resampling.
-    logger.info("Loading HCP-MMP1 atlas and resampling to fsaverage5...")
-
-    fsaverage = datasets.fetch_surf_fsaverage(mesh="fsaverage")
-    fsaverage5 = datasets.fetch_surf_fsaverage(mesh="fsaverage5")
-
-    # Try to load HCP-MMP1 annot files from nilearn or FreeSurfer.
+    logger.info("Loading HCP-MMP1 atlas (fsaverage annots) and taking the fsaverage5 vertices...")
     annot_lh, annot_rh = _find_hcp_annots()
 
-    lh_annot_labels, lh_ctab, lh_names = nib.freesurfer.read_annot(annot_lh)
-    rh_annot_labels, rh_ctab, rh_names = nib.freesurfer.read_annot(annot_rh)
+    lh_annot_labels, _lh_ctab, lh_names = nib.freesurfer.read_annot(annot_lh)
+    rh_annot_labels, _rh_ctab, rh_names = nib.freesurfer.read_annot(annot_rh)
 
-    # Decode label names.
+    # build_composite_masks matches label indices against the lh name list for both hemispheres,
+    # so the two hemispheres must list their parcels in the same order (L_X_ROI at i <-> R_X_ROI at i).
     labels = [n.decode("utf-8") if isinstance(n, bytes) else n for n in lh_names]
+    rh_labels_names = [n.decode("utf-8") if isinstance(n, bytes) else n for n in rh_names]
+    if [n.replace("L_", "", 1) for n in labels] != [n.replace("R_", "", 1) for n in rh_labels_names]:
+        raise ValueError("HCP-MMP1 lh/rh annots list parcels in different orders")
 
-    # Resample from fsaverage to fsaverage5 via nearest-vertex mapping.
-    lh_resampled = _resample_labels(
-        lh_annot_labels, fsaverage["pial_left"], fsaverage5["pial_left"],
-    )
-    rh_resampled = _resample_labels(
-        rh_annot_labels, fsaverage["pial_right"], fsaverage5["pial_right"],
-    )
+    lh_resampled = fsaverage_to_fsaverage5(lh_annot_labels)
+    rh_resampled = fsaverage_to_fsaverage5(rh_annot_labels)
 
     # Cache.
     cache.mkdir(parents=True, exist_ok=True)
@@ -110,17 +102,6 @@ def _load_hcp_mmp1() -> AtlasInfo:
 
 def _find_hcp_annots() -> tuple[str, str]:
     """Locate HCP-MMP1 .annot files."""
-    from nilearn import datasets
-
-    # nilearn >= 0.10 ships fetch_atlas_surf_destrieux for fsaverage;
-    # HCP-MMP1 may be available via nilearn or needs manual download.
-    try:
-        atlas = datasets.fetch_atlas_surf_destrieux()
-        # This is Destrieux, not HCP-MMP1 — but check if nilearn has it.
-        raise FileNotFoundError("Need HCP-MMP1, not Destrieux")
-    except Exception:
-        pass
-
     # Check common FreeSurfer paths.
     import os
     fs_home = os.environ.get("FREESURFER_HOME", "")
@@ -146,8 +127,12 @@ def _download_hcp_annots() -> tuple[str, str]:
     cache = ATLAS_CACHE_DIR / "hcp_mmp1"
     cache.mkdir(parents=True, exist_ok=True)
 
-    # These are from the BALSA database / FreeSurfer community annotations.
-    base_url = "https://github.com/wayalan/HCP-MMP1/raw/master/fsaverage/label"
+    # Mills 2016 HCP-MMP1 annots on fsaverage (figshare 3498446), the files MNE's
+    # fetch_hcp_mmp_parcellation downloads. The old github.com/wayalan URL returns 404.
+    urls = {
+        "lh.HCPMMP1.annot": "https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528816/lh.HCPMMP1.annot",
+        "rh.HCPMMP1.annot": "https://s3-eu-west-1.amazonaws.com/pfigshare-u-files/5528819/rh.HCPMMP1.annot",
+    }
     files = {
         "lh.HCPMMP1.annot": cache / "lh.HCPMMP1.annot",
         "rh.HCPMMP1.annot": cache / "rh.HCPMMP1.annot",
@@ -162,7 +147,7 @@ def _download_hcp_annots() -> tuple[str, str]:
     for fname, local in files.items():
         if local.exists():
             continue
-        url = f"{base_url}/{fname}"
+        url = urls[fname]
         logger.info("Downloading %s", url)
         try:
             urllib.request.urlretrieve(url, local, context=ctx)  # type: ignore[call-overload]
@@ -172,23 +157,14 @@ def _download_hcp_annots() -> tuple[str, str]:
     return str(files["lh.HCPMMP1.annot"]), str(files["rh.HCPMMP1.annot"])
 
 
-def _resample_labels(
-    labels: NDArray[np.int32],
-    source_mesh: str,
-    target_mesh: str,
-) -> NDArray[np.int32]:
-    """Resample vertex labels from one mesh resolution to another via nearest-vertex."""
-    from nibabel import freesurfer as fs
-    from scipy.spatial import cKDTree
-
-    # Load vertex coordinates.
-    src_coords, _ = fs.read_geometry(source_mesh)
-    tgt_coords, _ = fs.read_geometry(target_mesh)
-
-    tree = cKDTree(src_coords)
-    _, nearest_idx = tree.query(tgt_coords)
-
-    return labels[nearest_idx].astype(np.int32)
+def fsaverage_to_fsaverage5(labels: NDArray[np.int32]) -> NDArray[np.int32]:
+    """fsaverage vertex labels -> fsaverage5. FreeSurfer's fsaverage meshes are nested icosahedral
+    subdivisions: fsaverage5's 10,242 vertices per hemisphere are the first 10,242 vertices of fsaverage
+    (same sphere coordinates), so taking that prefix is the exact mapping, no nearest-neighbour needed."""
+    labels = np.asarray(labels)
+    if labels.shape[0] < FSAVERAGE5_VERTICES_PER_HEMI:
+        raise ValueError(f"expected fsaverage labels (163,842 per hemisphere), got {labels.shape[0]}")
+    return labels[:FSAVERAGE5_VERTICES_PER_HEMI].astype(np.int32)
 
 
 def _load_schaefer() -> AtlasInfo:
