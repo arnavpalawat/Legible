@@ -27,6 +27,7 @@ if (mode === "record") {
 
 const server = createBiltReplayServer({
   mode, upstream, cassette: loadCassette(path), save: fileSaver(path),
-  onWrite: (w) => appendFileSync(`${path}.writes.jsonl`, JSON.stringify(w) + "\n"),
+  // BILT_WRITES_LOG: where mocked write attempts go (a benchmark run keeps one log per run).
+  onWrite: (w) => appendFileSync(process.env.BILT_WRITES_LOG ?? `${path}.writes.jsonl`, JSON.stringify(w) + "\n"),
 });
 await server.connect(new StdioServerTransport());

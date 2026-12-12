@@ -58,7 +58,7 @@ class _BrowserTaskAdapter:
 
 def load_channel(name: str, stack: contextlib.ExitStack | None = None, site_files: dict | None = None):
     """The channel module (or an adapter with .run), or None with a printed reason."""
-    mod_name = {"mcp": "bench.mcp_channel", "browser": "bench.browser"}.get(name)
+    mod_name = {"mcp": "bench.mcp_channel", "browser": "bench.browser", "bilt": "bench.bilt_channel"}.get(name)
     if not mod_name:
         print(f"[bench] unknown channel {name!r}: skipping", file=sys.stderr)
         return None
@@ -82,7 +82,7 @@ def _crash(task: Task, channel: str, model: str, repeat: int, e: Exception) -> R
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bench.run", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--channels", default="mcp", help="comma list: mcp,browser")
+    ap.add_argument("--channels", default="mcp", help="comma list: mcp,browser,bilt")
     ap.add_argument("--stores", default="", help="comma list of whop.site slugs (default all)")
     ap.add_argument("--tasks", default="", help="comma list of task ids (default all)")
     ap.add_argument("--task-file", default=str(DEFAULT_FILE))
@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             return None
         except Exception as e:  # a crashed run is a recorded failure, not a silent gap
             res = _crash(t, c, m, r, e)
-        grader.grade(t, res)
+        getattr(channels[c], "grade", grader.grade)(t, res)  # a channel may grade its own way (bilt)
         with lock:
             results.append(res)
             with log.open("a") as f:
