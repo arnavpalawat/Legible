@@ -1,35 +1,5 @@
 [
   {
-    "finding_id": "human:foveacast.delayed_cta_discovery:0",
-    "side": "human",
-    "issue": "cta_unclear",
-    "title": "Delayed CTA Discovery",
-    "detail": "The call-to-action is only noticed after 7 seconds of viewing. Most users won't look that long. Make the CTA more visually prominent — increase size, contrast, or reposition it into the natural scan path.",
-    "severity": "critical",
-    "claim": "prediction",
-    "source": "foveacast",
-    "anchor": {
-      "page_url": "http://127.0.0.1:8765/?v=b",
-      "bbox": [
-        0,
-        155,
-        1280,
-        656
-      ],
-      "section_name": "Section 0",
-      "element_text": ""
-    },
-    "evidence": {
-      "detection_id": "foveacast.delayed_cta_discovery",
-      "category": "cta",
-      "metric": "cta_seen_at=7s_only",
-      "section_idx": 0
-    },
-    "summary": "Predicted gaze: Delayed CTA Discovery (cta_seen_at=7s_only)",
-    "fix": "",
-    "confidence": 1.0
-  },
-  {
     "finding_id": "human:foveacast.delayed_cta_discovery:2",
     "side": "human",
     "issue": "cta_unclear",
@@ -64,7 +34,7 @@
     "side": "human",
     "issue": "checkout_friction",
     "title": "Small Touch Targets",
-    "detail": "18 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+    "detail": "19 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
     "severity": "warning",
     "claim": "heuristic",
     "source": "d1_rule",
@@ -77,40 +47,10 @@
     "evidence": {
       "detection_id": "d1_rule.accessibility_violations",
       "category": "layout",
-      "metric": "undersized_elements=18",
+      "metric": "undersized_elements=19",
       "section_idx": null
     },
-    "summary": "Page structure check: Small Touch Targets (undersized_elements=18)",
-    "fix": "",
-    "confidence": 1.0
-  },
-  {
-    "finding_id": "human:tribe.trust_deficit:6",
-    "side": "human",
-    "issue": "trust_missing",
-    "title": "Predicted activity: high lateral prefrontal/cingulate (dlPFC, ACC), below-average orbitofrontal/medial prefrontal (OFC, vmPFC)",
-    "detail": "Model prediction for an average viewer in section 'compare': high lateral prefrontal/cingulate (dlPFC, ACC), below-average orbitofrontal/medial prefrontal (OFC, vmPFC). TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
-    "severity": "critical",
-    "claim": "prediction",
-    "source": "tribe",
-    "anchor": {
-      "page_url": "http://127.0.0.1:8765/?v=b",
-      "bbox": [
-        90,
-        2103.28125,
-        1100,
-        259
-      ],
-      "section_name": "compare",
-      "element_text": ""
-    },
-    "evidence": {
-      "detection_id": "tribe.trust_deficit",
-      "category": "trust",
-      "metric": "lateral prefrontal/cingulate (dlPFC, ACC)=1.23σ, orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.57σ, fronto-parietal (FEF, IPS, TPJ)=1.17σ",
-      "section_idx": 6
-    },
-    "summary": "Predicted activity: high lateral prefrontal/cingulate (dlPFC, ACC), below-average orbitofrontal/medial prefrontal (OFC, vmPFC) (lateral prefrontal/cingulate (dlPFC, ACC)=1.23σ, orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.57σ, fronto-parietal (FEF, IPS, TPJ)=1.17σ)",
+    "summary": "Page structure check: Small Touch Targets (undersized_elements=19)",
     "fix": "",
     "confidence": 1.0
   },
@@ -137,10 +77,10 @@
     "evidence": {
       "detection_id": "tribe.reward_decay",
       "category": "reward",
-      "metric": "peak orbitofrontal/medial prefrontal (OFC, vmPFC)=1.33σ at section 0",
+      "metric": "peak orbitofrontal/medial prefrontal (OFC, vmPFC)=1.32σ at section 0",
       "section_idx": 1
     },
-    "summary": "Predicted activity: orbitofrontal/medial prefrontal (OFC, vmPFC) peaks early, then drops in later sections (peak orbitofrontal/medial prefrontal (OFC, vmPFC)=1.33σ at section 0)",
+    "summary": "Predicted activity: orbitofrontal/medial prefrontal (OFC, vmPFC) peaks early, then drops in later sections (peak orbitofrontal/medial prefrontal (OFC, vmPFC)=1.32σ at section 0)",
     "fix": "",
     "confidence": 1.0
   }
