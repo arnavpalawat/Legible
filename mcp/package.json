@@ -1,0 +1,16 @@
+{
+  "name": "@legible/mcp",
+  "private": true,
+  "type": "module",
+  "description": "Legible MCP servers: per-store Whop MCP and Bilt record-and-replay MCP",
+  "scripts": {
+    "dev": "node src/dev.ts",
+    "test": "node --test test/*.test.ts",
+    "smoke": "node test/live-smoke.ts"
+  },
+  "engines": { "node": ">=23.6" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.0.0"
+  }
+}
