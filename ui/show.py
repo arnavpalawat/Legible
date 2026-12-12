@@ -1,88 +1,40 @@
-"""The store report told through a brain, as one self-contained HTML file.
+"""Put the brain page (ui/show.html) and the report data it reads into one folder that any static host can serve.
 
-    python -m ui.show --dir ui/fixtures/glowup -o legible_report.html --open
+    python -m ui.show -o site && python -m http.server -d site
 
-Same inputs as ui/report.py, read through report_lib, so the same rules decide what may be shown. The page is a
-network of points in the shape of a brain; scrolling takes it apart, plays the brain model's prediction for the
-scan, then tells a few findings from the scan one sentence at a time, and ends on the fixes.
+The page holds no store data. When it opens it fetches data/index.json and data/<slug>/report.json, the files
+web/build_data.py writes for the web app, so both surfaces show the same scans and runs. Only the JSON is copied:
+the page draws no pictures of the stores.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
-import webbrowser
+import shutil
 from pathlib import Path
 
-from ui import report_lib as rl
-
-_TEMPLATE = Path(__file__).with_name("show.html")
-
-
-def story(p: rl.PageInputs, series: dict | None, onscreen: list | None) -> list[dict]:
-    """The steps told beside the brain. Each is one sentence, whether it is predicted or observed, and what the
-    brain shows meanwhile: regions lit above (+1) or below (-1) their average, or the sheet shape for AI shoppers.
-    The brain sentences only describe the predicted series (which region, when, what was on screen)."""
-    steps = []
-    if series:
-        secs = series["seconds"]
-        points = [(v, i, name) for name in series if name != "seconds" for i, v in enumerate(series[name])]
-        for (v, i, name), word, sign in ((max(points), "highest", 1), (min(points), "lowest", -1)):
-            region = name.split(" (")[0]
-            where = f", while “{onscreen[i]}” is on screen" if onscreen and onscreen[i] else ""
-            steps.append({"kind": "Predicted · brain model", "lit": {name: sign},
-                          "text": f"{region[0].upper()}{region[1:]} activity is predicted {word} {secs[i]:g} seconds into the scroll{where}."})
-    runs = rl.agent_summary(p.agent)
-    if runs["runs"]:
-        turns = f", in a median of {runs['median_turns']:g} turns" if runs["median_turns"] is not None else ""
-        steps.append({"kind": "Observed · benchmark runs", "sheets": True,
-                      "text": f"{runs['succeeded']} of {runs['runs']} AI shopper runs succeeded{turns}."})
-    return steps
+_PAGE = Path(__file__).with_name("show.html")
+_DATA = Path(__file__).resolve().parents[1] / "web" / "public" / "data"
 
 
-def build_data(p: rl.PageInputs) -> dict:
-    series = rl.tribe_series(p.human)  # None unless the scan says TRIBE ran on real data
-    onscreen = None
-    if series:  # the section the scroll was on at each timestep, from the scan's own scroll log
-        names = {sec.get("idx"): sec.get("name") for sec in ((p.human or {}).get("capture") or {}).get("sections") or []}
-        marks = ((p.human or {}).get("brain") or {}).get("section_assignments") or []
-        if len(marks) == len(series["seconds"]):
-            onscreen = [names.get(m) for m in marks]
-    return {
-        "url": p.url,
-        "series": series,
-        "stimulus": rl.tribe_stimulus(p.human),
-        "story": story(p, series, onscreen),
-        "fixes": [{"title": s.get("title", ""), "fix": s.get("fix", "")} for s in rl.sorted_suggestions(p.suggestions)],
-        "mcp_url": rl.mcp_url(p.url),
-        "checkout": rl.LEGIBLE_CHECKOUT,
-        "price": rl.LEGIBLE_PRICE,
-    }
-
-
-def build_html(p: rl.PageInputs) -> str:
-    # "</" would end the <script> the data sits in; every string reaches the page as text, never as HTML.
-    return _TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", json.dumps(build_data(p)).replace("</", "<\\/"))
+def assemble(out: Path, data: Path = _DATA) -> Path:
+    if not (data / "index.json").is_file():
+        raise SystemExit(f"No index.json in {data}. Run web/build_data.py first.")
+    (out / "data").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(_PAGE, out / "index.html")
+    shutil.copyfile(data / "index.json", out / "data" / "index.json")
+    for report in data.glob("*/report.json"):
+        (out / "data" / report.parent.name).mkdir(exist_ok=True)
+        shutil.copyfile(report, out / "data" / report.parent.name / "report.json")
+    return out
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--dir", default=str(Path(__file__).parent / "fixtures" / "glowup"))
-    ap.add_argument("--human")
-    ap.add_argument("--agent")
-    ap.add_argument("--suggestions")
-    ap.add_argument("--screenshot")
-    ap.add_argument("-o", "--out", default="legible_report.html")
-    ap.add_argument("--open", action="store_true", help="open the file in the default browser")
+    ap.add_argument("-o", "--out", default="site", help="folder to write (index.html and data/)")
+    ap.add_argument("--data", default=str(_DATA), help="folder holding index.json and <slug>/report.json")
     a = ap.parse_args()
-    p = rl.load_page(a.dir, human=a.human, agent=a.agent, suggestions=a.suggestions, screenshot=a.screenshot)
-    if not p.agent and not p.human:
-        raise SystemExit(f"No scan files found in {a.dir}.")
-    out = Path(a.out).resolve()
-    out.write_text(build_html(p), encoding="utf-8")
-    print(out)
-    if a.open:
-        webbrowser.open(out.as_uri())
+    print(assemble(Path(a.out).resolve(), Path(a.data)))
 
 
 if __name__ == "__main__":

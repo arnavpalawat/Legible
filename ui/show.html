@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Legible store report</title>
+<title>Legible</title>
 <style>
   :root { color-scheme: dark;
           --bg: #141415; --card: #19191b; --raised: #232325; --line: rgb(237 237 237 / .08);
@@ -81,7 +81,10 @@
   .ready h2 { max-width: 14ch; }
   .endpoint { width: 100%; max-width: 760px; }
   .ready .lede { color: var(--text2); }
-  .endpoint { display: block; margin: 48px 0 32px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  #live { min-height: 20px; margin-bottom: 32px; }
+  .nodata #fixes, .nodata #ready { display: none; }
+  footer a { color: var(--text2); } footer p + p { margin-top: 8px; }
+  .endpoint { display: block; margin: 48px 0 16px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
               font: clamp(14px, 1.6vw, 22px)/1.4 var(--mono); overflow-wrap: anywhere; min-height: 2.8em; }
   .endpoint::after { content: ""; display: inline-block; width: .55em; height: 1.1em; margin-left: 2px; background: var(--accent); vertical-align: -.2em; }
   .endpoint.done::after { display: none; }
@@ -136,13 +139,50 @@
   <h2>Make your store agent-ready</h2>
   <p class="lede fade">Give AI shoppers your store's own MCP server. They come back with a checkout link. Agents never pay.</p>
   <code class="endpoint" id="endpoint" aria-label="Your store's MCP address"></code>
+  <p class="small fade" id="live" aria-live="polite"></p>
   <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
 </section>
 
 <footer class="small" id="foot"></footer>
 
-<script>
-  const D = __DATA__;  // filled in by show.py from the same files ui/report.py reads
+<script type="module">
+  // Nothing about any store is written into this page. It reads the report data served next to it:
+  // data/index.json lists the stores and data/<slug>/report.json is each store's report (web/build_data.py writes both).
+  // ?store=<slug> picks the store; otherwise the first one that has brain-model data.
+  const get = async path => { const r = await fetch('data/' + path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
+  const median = list => { const a = [...list].sort((x, y) => x - y), m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
+  function fromReport(R, stores) {
+    const t = R.human?.tribe, name = R.store.name;  // tribe is only present when the brain model ran on real data for this scan
+    const regions = (t?.regions || []).filter(r => r.values.length === t.seconds.length);
+    const series = regions.length ? { seconds: t.seconds, ...Object.fromEntries(regions.map(r => [r.name, r.values])) } : null;
+    const story = [];  // one sentence per step, each marked predicted or observed, and what the network shows meanwhile
+    if (series) {
+      const points = regions.flatMap(r => r.values.map((v, i) => ({ v, i, name: r.name })));
+      for (const [word, sign] of [['highest', 1], ['lowest', -1]]) {
+        const at = points.reduce((a, b) => (b.v - a.v) * sign > 0 ? b : a), region = at.name.split(' (')[0];
+        story.push({ kind: `${name} · predicted by the brain model`, lit: { [at.name]: sign },
+                     text: `${region[0].toUpperCase()}${region.slice(1)} activity is predicted ${word} ${t.seconds[at.i]} seconds into the scroll.` });
+      }
+    }
+    const sum = R.agent?.summary, turns = median((R.agent?.runs || []).map(r => r.turns).filter(Number.isFinite));
+    if (sum?.runs) story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
+                                text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
+    return { slug: R.store.slug, name, series, stimulus: t?.stimulus || '', story, fixes: R.fixes || [], stores,
+             mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+  }
+  let D;
+  try {
+    const { stores } = await get('index.json');
+    const reports = (await Promise.all(stores.map(st => get(st.slug + '/report.json').catch(() => null)))).filter(Boolean);
+    const want = new URLSearchParams(location.search).get('store');
+    const R = reports.find(r => r.store.slug === want) || reports.find(r => r.human?.tribe) || reports[0];
+    if (!R) throw new Error('no store report');
+    D = fromReport(R, stores.filter(st => reports.some(r => r.store.slug === st.slug)));
+  } catch (err) {
+    console.error(err);
+    document.body.classList.add('nodata');
+    D = { series: null, stimulus: '', fixes: [], stores: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
+  }
   const $ = id => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
   const svgEl = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
@@ -157,14 +197,22 @@
   });
   D.fixes.slice(0, 3).forEach((f, i) => $('fixlist').append(el('li', { className: 'fade', style: `--d: ${i + 2}` }, el('div', {}, el('h3', {}, f.title), f.fix ? el('p', {}, f.fix) : ''))));
   if (!D.fixes.length) $('fixlist').append(el('li', {}, el('h3', {}, 'No fixes found for this page')));
-  $('foot').textContent = 'Brain-region activity is predicted by TRIBE v2 (CC BY-NC) for an average viewer; it is not a measurement of real visitors or an emotion.' +
-    (D.series && D.stimulus ? ` Its input was thin: ${D.stimulus}.` : '') +
-    ' The brain is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.' +
-    ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.';
+  $('foot').append(
+    el('p', {}, (D.series ? 'Brain-region activity is predicted by TRIBE v2 (CC BY-NC) for an average viewer; it is not a measurement of real visitors or an emotion.' +
+                            (D.stimulus ? ` Its input was thin: ${D.stimulus}.` : '')
+                          : 'No brain-model result is shown for this store: the model did not run on real data for its scan, so the brain stays uncoloured.') +
+      ' The brain is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.' +
+      ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.'),
+    D.stores.length > 1 ? el('p', {}, 'Stores: ', ...D.stores.flatMap((st, i) => [i ? ' · ' : '', st.slug === D.slug ? st.name : el('a', { href: '?store=' + encodeURIComponent(st.slug) }, st.name)])) : '');
 
   // --- Agent-ready ---
-  $('buy').textContent = `Get Legible for your store, ${D.price} on Whop`;
-  $('buy').href = D.checkout;
+  if (D.checkout) { $('buy').textContent = `Get Legible for your store${D.price ? ', ' + D.price : ''} on Whop`; $('buy').href = D.checkout; } else $('buy').remove();
+  // One live call to this store's MCP endpoint on the backend, made when the closing screen comes into view. It only
+  // answers where the page is served by that backend (same origin); anywhere else the line stays empty.
+  const askBackend = () => fetch(new URL(D.mcp_url).pathname, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_products', arguments: {} } }) })
+    .then(r => r.json()).then(j => { const got = JSON.parse(j.result.content[0].text); $('live').textContent = `Answering now: ${got.store}, ${got.total_matches} products listed`; })
+    .catch(() => {});
   function typeOut(node, text) {
     if (calm) { node.textContent = text; return node.classList.add('done'); }
     let i = 0;
@@ -500,7 +548,7 @@
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     e.target.classList.add('in');
-    if (e.target.id === 'ready') setTimeout(() => typeOut($('endpoint'), D.mcp_url), calm ? 0 : 900);
+    if (e.target.id === 'ready' && D.mcp_url) { setTimeout(() => typeOut($('endpoint'), D.mcp_url), calm ? 0 : 900); askBackend(); }
   }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(n => io.observe(n));
 
