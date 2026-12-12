@@ -45,6 +45,9 @@ MODEL, MODEL2 = "claude-sonnet-5-5", "claude-haiku-5-5"
 ALPHA_FIX, ALPHA_CONTROL, ALPHA_REGRESSION, ALPHA_PARITY = 0.01, 0.05, 0.10, 0.05
 N_REGRESSION, N_MODEL2, BATCH = 10, 30, 15
 ARMS = ("original", "fix", "control")
+# The words failure_class() writes around the family phrase (kept here so the leak guard knows them).
+_FC_TEMPLATE = ("Visitors who ended at the wrong plan another did not reach a checkout failed in of visits; "
+                "the plan that fits them is wrong_plan lost gave_up tool_error timeout or x")
 
 FAMILY_WORDS = {
     "seats": "needed a plan that covers a certain number of team seats",
@@ -122,6 +125,23 @@ def _trace_rows(rows: list[dict], cat: dict) -> list[dict]:
     return out[:6]
 
 
+_WORD = __import__("re").compile(r"[a-z0-9]+(?:['’][a-z]+)?")
+
+
+def assert_no_prompt_words(prompt: str, shown: object, page_text: str, cat: dict) -> None:
+    """Codex review: the 6-word-window guard misses a prompt spread over several fields. Every word of the task
+    prompt that is NOT on the page or in the catalog could only have come from the prompt; none may appear
+    anywhere in what the writer is shown (traces, failure class)."""
+    fixed = " ".join(FAMILY_WORDS.values()) + " " + _FC_TEMPLATE + " whop com checkout plan"  # our own wording
+    known = set(_WORD.findall((page_text + " " + checks.catalog_text(cat) + " " + fixed).lower()))
+    known |= checks.FUNCTION_WORDS
+    only_prompt = {w for w in _WORD.findall(prompt.lower()) if w not in known and len(w) > 2}
+    seen = set(_WORD.findall(json.dumps(shown, ensure_ascii=False).lower()))
+    leaked = sorted(only_prompt & seen)
+    if leaked:
+        raise writer.PromptLeakError(f"task-prompt-only words reach the fix writer: {leaked}")
+
+
 def write(task_id: str) -> dict:
     task, rows = task_by_id(task_id), screen_rows(task_id)
     cat = catalog_for(task["store"])
@@ -133,6 +153,7 @@ def write(task_id: str) -> dict:
         if r.get("_plan"):
             t["outcome"]["ended_at_plan"] = r["_plan"]
     outline = checks.visible_text(html)
+    assert_no_prompt_words(task["prompt"], {"traces": traces, "failure_class": fc}, outline, cat)
     res = writer.write_fix(store=task["store"], failure_class=fc, page_outline=outline, traces=traces, catalog=cat,
                            page_html=html, forbidden_text=task["prompt"])
     for arm in ("fix", "control"):  # static_site wants the count across the HTML and its JS bundles

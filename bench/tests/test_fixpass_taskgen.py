@@ -66,6 +66,19 @@ def test_unique_min_rejects_ties():
     assert G._unique_min([]) is None
 
 
+def test_v2_answers_recomputed_from_catalog():
+    cats = G.load_catalogs()
+    tasks = G.v2_tasks()
+    G.validate_v2(tasks, cats)  # raises on any disagreement
+    bad = [dict(tasks[-1], expected_plan="plan_wrong")]
+    try:
+        G.validate_v2(bad, cats)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a wrong v2 answer must be caught")
+
+
 def test_build_keeps_v2_and_no_duplicate_questions():
     doc = G.build(G.load_catalogs())
     ids = [t["task_id"] for t in doc["tasks"]]

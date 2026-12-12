@@ -33,6 +33,20 @@ def test_decide_flags_regression_and_model2():
     assert not d["accepted"]
 
 
+def test_prompt_words_spread_over_fields_are_caught():
+    import pytest
+
+    from bench.fixpass import catalog, writer
+    cat = catalog.load("designforge-pro")
+    prompt = "My team of three needs DesignForge Pro with team seats for a full year at the lowest total cost."
+    page = "Pro Annual $199/year Includes 3 team seats"
+    shown = {"traces": [{"clicked_text": "needs DesignForge"}, {"clicked_text": "lowest total"}]}
+    with pytest.raises(writer.PromptLeakError):
+        confirm.assert_no_prompt_words(prompt, shown, page, cat)
+    confirm.assert_no_prompt_words(prompt, {"traces": [{"clicked_text": "See all features"}],
+                                            "failure_class": confirm.FAMILY_WORDS["seats"]}, page, cat)
+
+
 def test_ports_are_shuffled_per_task_and_stable():
     a, b = confirm.ports("x/one"), confirm.ports("x/one")
     assert a == b and sorted(a.values()) == [8001, 8002, 8003]

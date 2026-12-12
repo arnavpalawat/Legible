@@ -238,6 +238,44 @@ def generate(cat: dict, max_per_store: int = MAX_PER_STORE, existing: list[dict]
     return out
 
 
+# How each v2 answer follows from the catalog (Codex review: v2 answers were hand-written, so recompute them).
+# (filter on plans, objective): objective = ("months", M) total cost, or ("upfront",) first payment.
+V2_RULES = {
+    "glowup-fitness/beginner-cheapest": ({"text": "beginner"}, ("months", 1)),
+    # API text: Premium Transformation is the one 'complete' program (the page says it combines strength and
+    # endurance); Strength and Endurance are separate products.
+    "glowup-fitness/strength-and-endurance": ({"text": "complete workout program"}, ("months", 1)),
+    "codementor-elite/one-on-one-review": ({"text": "1:1 code review"}, ("months", 1)),
+    "cryptovault-signals/one-month-cheapest": ({}, ("months", 1)),
+    "cryptovault-signals/delta-one-month": ({"product": "Delta Edge"}, ("months", 1)),
+    "designforge-pro/team-seats-upfront": ({"seats": 3}, ("upfront",)),
+    "designforge-pro/team-seats-year": ({"seats": 3}, ("months", 12)),
+}
+
+
+def v2_answer(task_id: str, cat: dict) -> str | None:
+    """The v2 task's answer recomputed from the catalog, or None if not unique."""
+    flt, obj = V2_RULES[task_id]
+    ps = [p for p in cat["plans"]
+          if ("text" not in flt or flt["text"] in C.plan_text(cat, p).lower())
+          and ("product" not in flt or p["product_title"] == flt["product"])
+          and ("seats" not in flt or (C.seats(cat, p) or 0) >= flt["seats"])]
+    cost = (lambda p: C.cost_for_months(p, obj[1])) if obj[0] == "months" else C.upfront
+    pl = _unique_min([(cost(p), p) for p in ps])
+    return pl["plan_id"] if pl else None
+
+
+def validate_v2(tasks: list[dict], catalogs: list[dict]) -> None:
+    by_store = {c["store"]: c for c in catalogs}
+    for t in tasks:
+        cat = by_store.get(t["store"])
+        if cat is None:
+            continue
+        got = v2_answer(t["task_id"], cat)
+        if got != t["expected_plan"]:
+            raise ValueError(f"{t['task_id']}: v2 says {t['expected_plan']}, the catalog gives {got}")
+
+
 def v2_tasks() -> list[dict]:
     doc = json.loads(V2.read_text())
     out = []
@@ -252,6 +290,7 @@ def v2_tasks() -> list[dict]:
 
 def build(catalogs: list[dict], max_per_store: int = MAX_PER_STORE) -> dict:
     tasks = v2_tasks()
+    validate_v2(tasks, catalogs)
     for cat in catalogs:
         mine = [t for t in tasks if t["store"] == cat["store"]]
         tasks += generate(cat, max_per_store, existing=mine)
