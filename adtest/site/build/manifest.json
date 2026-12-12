@@ -1,29 +1,30 @@
 {
-  "build_id": "8079dd199c7a96e3",
+  "build_id": "c7e32994684fccab",
   "files": {
     "_m/img/clip-set.png": "dac892b8d031817acdc8d73bdc2aecf5858141731d5c97616e5d218c4d7a93a7",
     "_m/img/desk-kit.png": "04b4f18e68e60d2c49a6dc18abebd2604062ab20b36bf1336c7d54c55a5b91bc",
     "_m/img/hero.png": "7d4fb6ab80f82cd096d90af0aa137802af23de5bc593914c22d3c1739a817a32",
     "_m/img/studio-kit.png": "1b9e984c913275028331b1ef31d10b6a22b0fed682d4d897f3147b3853bca84e",
-    "_t/privacy.html": "c99f821c7bf6b73fd1f89314a24a7dbc49889f6d8b81dc6416fe70bb47f720a6",
-    "_t/site_config.json": "895b6a60dd41ccd77c3f604eaccccef037933c86a52de685327191ec17f5bc37",
-    "_t/tracker.js": "4c78305c51073e0a6fd29412829bed7c3ea13584545e9c8541e7663e3f5ed1c4",
+    "_t/privacy.html": "2220a86ddd9abad99d4230ff8ec82b43ac17a5bb462173bf04391e26e88d08ad",
+    "_t/rrweb.js": "de68badde2dd798643356809cca6dbee6280a7096777f7f3c5239f7fff6bbbad",
+    "_t/site_config.json": "8f8ac3173649f14bb355d1a13371a0040d9a868ff8e007f43833f824dea0bd4a",
+    "_t/tracker.js": "4646c9bc6324fdf13580b0f083af0b55f096f7beab91eeafa9ee90e1c06f1b08",
     "a/_a/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
     "a/_a/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
     "a/_a/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
     "a/_a/assets/index-CfcTfuqM.js": "cf7613c2a708a96f7f3a1212e0688e698c9aa896dd8547fafffe613cc0db6185",
     "a/_a/assets/routes-C86ND5sh.js": "99e7f50c3d7024dc23a1c69e68472afa54d85e71275b60ac35a933d5b74d6aaa",
     "a/_a/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
-    "a/checkout/index.html": "e9c1d81e2b51c69203f1269a501a58956c5e661fd260b14571314b2e0fabfb91",
-    "a/index.html": "b8a1d7f26f8b045b10d34b1828ed92809639967b60535695cf64dfcebcc21717",
+    "a/checkout/index.html": "1cbda33e441e9190872836133ed9150364fb4943fcc623abaf1f76b9ccee3f11",
+    "a/index.html": "531960fb2ec5a247d7a5e023c8a0b205d9bfe930121e4026d302d92e93ad3da1",
     "b/_b/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
     "b/_b/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
     "b/_b/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
     "b/_b/assets/index-CfcTfuqM.js": "267795637e78c0b686c95579813e50edb87a2571d45d0c1f8c7919924d69c7ff",
-    "b/_b/assets/routes-C86ND5sh.js": "3451addedb74c06e94cf49fdc7a7a781015e77b0717dd84407f7aaf42b40893a",
+    "b/_b/assets/routes-C86ND5sh.js": "02e3e635b299c83d6aa329521684eb61bba65d548e504e2b854e85a3d077d5cc",
     "b/_b/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
-    "b/checkout/index.html": "42dd9ed24c8dcad150d947a0b726b5a5c9d8bbf805ba0495b436aa355935e799",
-    "b/index.html": "d928b1d95467a10b0b6c18046a19943fe516995b5d89f677887e513369fa06cc"
+    "b/checkout/index.html": "612c14fc6804c15eaf7087f24fc22b80279359bb31cb7a979b113fff48efdbc4",
+    "b/index.html": "fcb253af6380113eac46c3ff2449b27ef066a3123715eb1c0cd014d9795e085b"
   },
   "routes": [
     "/",
@@ -41,23 +42,29 @@
       "edits": [
         {
           "files": {
+            "assets/routes-C86ND5sh.js": 1,
             "index.html": 1
           },
-          "find": "<a class=\"low\" href=\"#packs\">Shop kits</a>",
-          "replace": "<a class=\"btn\" style=\"align-self:flex-start;background:#ffd23f;color:#111\" href=\"#packs\">Shop clip kits \u00b7 from $14</a>",
-          "replaced": 1
-        },
-        {
-          "files": {
-            "assets/routes-C86ND5sh.js": 1
-          },
-          "find": "(0,s.jsx)(`a`,{className:`low`,href:`#packs`,children:`Shop kits`})",
-          "replace": "(0,s.jsx)(`a`,{className:`btn`,style:{alignSelf:`flex-start`,background:`#ffd23f`,color:`#111`},href:`#packs`,children:`Shop clip kits \u00b7 from $14`})",
-          "replaced": 1
+          "find": "Shop kits",
+          "replace": "Shop kits: packs of 6, 12 or 24 clips",
+          "replaced": 2
         }
       ],
-      "name": "shop-kits-from-14-in-hero",
-      "why": "Live scan (adtest/scans/live): gaze never reaches the hero's call to action at 1s, 3s or 7s (section 0, gaze_hits_cta false in all windows; the 'Shop kits' link is 12px grey text), and the packs' 'Add to cart' is only predicted to be noticed at 7s (finding foveacast.delayed_cta_discovery, critical). Prices first appear at y=1278 on an 800px-tall screen. B turns the hero's 'Shop kits' link into a high-contrast button that states the real starting price, so the way to the packs and the price are above the fold."
+      "loop_guardrails": {
+        "blocking": [],
+        "catalog": "adtest/catalog.json",
+        "check": "loop.guardrails.check_patch",
+        "impl": {
+          "new_facts": "loop",
+          "plan_facts": "loop",
+          "size": "loop",
+          "steering": "loop",
+          "visible": "loop"
+        },
+        "warnings": []
+      },
+      "name": "gaze-guided-fix-round-1",
+      "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style."
     }
   }
 }

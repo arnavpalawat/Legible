@@ -22,14 +22,27 @@ beforehand.</p>
 keep them only for this study and delete them within 90 days of it ending.</p>
 <ul>
   <li>A random ID made up by our server. It is kept in one first-party cookie for 7 days
-      so a returning visitor sees the same version. It is not linked to your name, email,
-      IP address or any other account.</li>
+      so a returning visitor sees the same version (we note whether you had been here
+      before). It is not linked to your name, email, IP address or any other account.</li>
   <li>Which version of the page you saw.</li>
-  <li>How long the page was open and active, how long each section of the page was on
-      screen, and how far down you scrolled.</li>
-  <li>The height of the page and the size of your browser window, rounded to 32 pixels.</li>
-  <li>How many times you pressed "Add to cart", "Checkout", the cart button, and the three
-      buttons at the top of the page.</li>
+  <li>How you used the page: how long it was open and active, which sections were on
+      screen and in what order, how far down you scrolled, where the mouse pointer moved
+      (about 30 times a second while it moves), what you clicked or tapped (the section and
+      the button's or link's own label, such as "Add to cart"), when the pointer rested
+      on a pack or a button, and when you switched away from the tab and back.</li>
+  <li>A session recording of the page made with the open-source tool rrweb: what the page
+      showed (including the cart drawer, if you opened it), pointer, scrolling and window
+      size, so we can replay the visit. Every form field is masked: the recording shows ***,
+      never what you chose or typed.</li>
+  <li>The campaign tags in the page address (utm_source, utm_medium, utm_campaign,
+      utm_content, utm_term), whether an ad click id was present (not the id itself), and
+      the host name of the site that sent you here (for example facebook.com), nothing more
+      of that address.</li>
+  <li>The size of your browser window and screen, rounded to 32 pixels, and how long the
+      page took to load.</li>
+  <li>Your device type (desktop, phone or tablet) and the family of your operating system
+      and browser (for example "macOS", "Chrome"). Our server works these out from the
+      user agent and then discards the user agent.</li>
   <li>The time our server received each record (to the second).</li>
   <li>How many times the page was loaded from the same network address in the previous
       10 minutes (a number, used to spot automated traffic; the address itself is not kept).</li>
@@ -37,12 +50,12 @@ keep them only for this study and delete them within 90 days of it ending.</p>
 
 <h2>What is not recorded</h2>
 <ul>
-  <li>No name, email, address, payment details, or anything you type.</li>
+  <li>No keystrokes, no text you type, and no form values (which colour or quantity you pick).</li>
+  <li>No name, email, address or payment details.</li>
   <li>No IP address is stored. It is used in memory only, to limit abuse, and then forgotten.</li>
-  <li>No browser fingerprint: no user agent, screen, fonts, time zone, language or referrer.</li>
-  <li>No third-party trackers, ads pixels, analytics or fonts. This page talks only to its own server.</li>
-  <li>The store's own cart is kept in your browser's local storage, as on the original
-      store, and is never sent to us.</li>
+  <li>No browser fingerprint: no raw user agent, fonts, time zone, language or plug-ins.</li>
+  <li>No third-party trackers, ad pixels, analytics or fonts. This page talks only to its own
+      server; the recording tool is served from this site too.</li>
 </ul>
 
 <h2>Opting out</h2>

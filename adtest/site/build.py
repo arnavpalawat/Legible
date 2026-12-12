@@ -41,7 +41,7 @@ from bench.static_site import _get, apply_edits, mirror
 HERE = Path(__file__).resolve().parent
 CONFIG_PLACEHOLDER = "__ADTEST_CONFIG__"
 HEAD_SNIPPET = (f'<script id="adtest-config" type="application/json">{CONFIG_PLACEHOLDER}</script>'
-                '<script src="/_t/tracker.js" defer></script>')
+                '<script src="/_t/rrweb.js" defer></script><script src="/_t/tracker.js" defer></script>')
 VARIANTS = ("a", "b")
 TEXT_EXT = {".html", ".js", ".css"}
 _MEDIA_REF = re.compile(r"""["'`(](/[A-Za-z0-9_\-/]+\.(?:png|jpe?g|webp|gif|svg|ico|avif|woff2?))""")
@@ -119,6 +119,24 @@ def inject_head(html: str) -> str:
     return html.replace("</head>", HEAD_SNIPPET + "</head>", 1)
 
 
+def loop_guardrails(page: dict[str, bytes], variant: dict, spec: dict) -> dict:
+    """Run a variant's edits through the loop's own edit guardrails (loop.guardrails.check_patch,
+    the same call the loop makes on every fix) against the unedited page as served: index.html
+    plus its JS/CSS bundles, and the store's catalog (spec["catalog"]). Any blocking problem
+    stops the build. Returns the result, which goes into manifest.json."""
+    from loop import guardrails  # noqa: PLC0415
+
+    catalog = json.loads(Path(spec["catalog"]).read_text()) if spec.get("catalog") else None
+    files = {k: d for k, d in page.items() if k == "index.html" or k.endswith((".js", ".css"))}
+    edits = [{"find": e["find"], "replace": e["replace"]} for e in variant.get("edits", [])]
+    res = guardrails.check_patch(edits, catalog=catalog,
+                                 page_html=files["index.html"].decode("utf-8", "surrogateescape"), page_files=files)
+    if res["blocking"]:
+        raise ValueError(f"variant {variant.get('name')!r} fails loop.guardrails.check_patch: {res['blocking']}")
+    return {"check": "loop.guardrails.check_patch", "blocking": [], "warnings": res["warnings"],
+            "impl": res["impl"], "catalog": spec.get("catalog")}
+
+
 def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> dict:
     """Write out/<variant>/... and out/_t/..., plus out/manifest.json; return the manifest.
     ``files`` (a ready mirror) skips the network, for tests."""
@@ -139,6 +157,7 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
                       "third_party_tags_stripped": n_stripped, "variants": {}, "files": {}}
     for v in VARIANTS:
         vs = spec["variants"][v]
+        guard = loop_guardrails(stripped, vs, spec) if vs.get("loop_guardrails") else None
         edited, report = apply_edits(stripped, vs.get("edits", []))
         served = prefix_paths(edited, v)
         for name in list(served):
@@ -155,13 +174,18 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
             manifest["files"][rel] = sha256_bytes(data)
         manifest["variants"][v] = {"name": vs["name"], "edits": report}
         manifest["variants"][v]["why"] = vs.get("why", "")
+        if guard is not None:
+            manifest["variants"][v]["loop_guardrails"] = guard
     tracker_cfg = spec.get("tracker", {})
     if not tracker_cfg.get("units"):
         raise ValueError("spec.tracker.units is empty: the logger needs the page sections")
     if len(tracker_cfg["units"]) > 16 or len(tracker_cfg.get("aux", [])) > 4:
         raise ValueError("at most 16 units and 4 aux selectors")
+    if len(tracker_cfg.get("first_step", [])) > 8 or len(tracker_cfg.get("hover", [])) > 16:
+        raise ValueError("at most 8 first-step and 16 hover selectors")
     statics = {"tracker.js": (HERE / "tracker.js").read_bytes(),
                "privacy.html": (HERE / "privacy.html").read_bytes(),
+               "rrweb.js": (HERE / "vendor" / "rrweb-2.4.0.min.js").read_bytes(),
                "site_config.json": (json.dumps(tracker_cfg, indent=2, sort_keys=True) + "\n").encode()}
     (out / "_t").mkdir(exist_ok=True)
     for name, data in statics.items():

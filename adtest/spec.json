@@ -1,24 +1,21 @@
 {
   "url": "https://desktangle-supply.whop.site/",
   "routes": ["/checkout"],
+  "catalog": "adtest/catalog.json",
   "variants": {
     "a": {
       "name": "current",
       "edits": []
     },
     "b": {
-      "name": "shop-kits-from-14-in-hero",
-      "why": "Live scan (adtest/scans/live): gaze never reaches the hero's call to action at 1s, 3s or 7s (section 0, gaze_hits_cta false in all windows; the 'Shop kits' link is 12px grey text), and the packs' 'Add to cart' is only predicted to be noticed at 7s (finding foveacast.delayed_cta_discovery, critical). Prices first appear at y=1278 on an 800px-tall screen. B turns the hero's 'Shop kits' link into a high-contrast button that states the real starting price, so the way to the packs and the price are above the fold.",
+      "name": "gaze-guided-fix-round-1",
+      "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style.",
+      "loop_guardrails": true,
       "edits": [
         {
-          "find": "<a class=\"low\" href=\"#packs\">Shop kits</a>",
-          "replace": "<a class=\"btn\" style=\"align-self:flex-start;background:#ffd23f;color:#111\" href=\"#packs\">Shop clip kits · from $14</a>",
-          "count": 1
-        },
-        {
-          "find": "(0,s.jsx)(`a`,{className:`low`,href:`#packs`,children:`Shop kits`})",
-          "replace": "(0,s.jsx)(`a`,{className:`btn`,style:{alignSelf:`flex-start`,background:`#ffd23f`,color:`#111`},href:`#packs`,children:`Shop clip kits · from $14`})",
-          "count": 1
+          "find": "Shop kits",
+          "replace": "Shop kits: packs of 6, 12 or 24 clips",
+          "count": 2
         }
       ]
     }
@@ -39,6 +36,26 @@
       {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]"},
       {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]"},
       {"name": "cart_button", "sel": "button.cartbtn"}
+    ],
+    "first_step": [
+      {"name": "pack_color", "sel": "#packs .card select"},
+      {"name": "pack_quantity", "sel": "#packs .card input[type=\"number\"]"},
+      {"name": "add_to_cart", "sel": "#packs .card button.btn"},
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
+      {"name": "compare_table", "sel": "#compare table"}
+    ],
+    "hover": [
+      {"name": "pack_clip_set", "sel": "#packs .card", "nth": 0},
+      {"name": "pack_desk_kit", "sel": "#packs .card", "nth": 1},
+      {"name": "pack_studio_kit", "sel": "#packs .card", "nth": 2},
+      {"name": "add_to_cart_clip_set", "sel": "#packs .card button.btn", "nth": 0},
+      {"name": "add_to_cart_desk_kit", "sel": "#packs .card button.btn", "nth": 1},
+      {"name": "add_to_cart_studio_kit", "sel": "#packs .card button.btn", "nth": 2},
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]", "nth": 0},
+      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]", "nth": 0},
+      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]", "nth": 0},
+      {"name": "compare_table", "sel": "#compare table", "nth": 0},
+      {"name": "cart_button", "sel": "button.cartbtn", "nth": 0}
     ]
   }
 }

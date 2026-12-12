@@ -9,8 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from adtest.collector import (BUILD_DIR, MAX_BODY, Collector, MemoryStore, RateLimiter, client_ip,
-                              validate_event)
+import gzip
+
+from adtest.collector import (BUILD_DIR, MAX_BODY, MAX_RR_PER_PV, Collector, MemoryStore, RateLimiter,
+                              classify_ua, client_ip, validate_event, validate_trace)
 
 HOST = "adtest.example"
 
@@ -53,16 +55,48 @@ def event_for(cfg: dict, col: Collector, **over) -> dict:
           "active_ms": 4000, "max_y": 1600, "doc_h": 2774, "vw": 1280, "vh": 800,
           "band_ms": [3000, 1000, 0, 0, 0, 0][:col.n_units], "anchors_found": 2 ** col.n_units - 1,
           "cta": [], "cta_first_ms": -1, "cta_band": -1, "checkout": 0, "aux": [0] * col.n_aux,
-          "final": False}
+          "final": False, "fs_ms": -1, "fs_kind": -1, "fi_ms": 800, "fs_mask": 0, "order": [0, 1],
+          "exit_band": 1}
     ev.update(over)
     return ev
 
 
-def post(col, ev, ip="1.2.3.4", origin=f"https://{HOST}", raw: bytes | None = None, **hdr):
+def post(col, ev, ip="1.2.3.4", origin=f"https://{HOST}", raw: bytes | None = None, path="/_t/e", **hdr):
     hdrs = {"host": HOST, "origin": origin, "sec-fetch-site": "same-origin", **hdr}
     if origin is None:
         hdrs.pop("origin")
-    return col.handle("POST", "/_t/e", "", hdrs, raw if raw is not None else json.dumps(ev).encode(), ip)
+    return col.handle("POST", path, "", hdrs, raw if raw is not None else json.dumps(ev).encode(), ip)
+
+
+def ids_of(cfg: dict) -> dict:
+    return {k: cfg[k] for k in ("vid", "pv", "variant", "forced", "iat", "build", "sig")} | {"v": 1}
+
+
+def trace_for(cfg: dict, col: Collector, **over) -> dict:
+    ev = {**ids_of(cfg), "kind": "trace", "seq": 1, "t_ms": 4000, "vw": 1280, "vh": 800, "doc_h": 2774,
+          "units": [[155, 811]] + [[-1, -1]] * (col.n_units - 1),
+          "m": [100, 640, 400, 33, 5, -2, 33, 4, 0],            # first absolute, then deltas
+          "s": [0, 0, 500, 300],
+          "c": [[1500, 650, 1400, 2, 2, 0, "Clip Set > button:Add to cart"]],
+          "h": [[900, 1450, 0]], "vis": [[3000, 0]], "final": False}
+    ev.update(over)
+    return ev
+
+
+def meta_for(cfg: dict, **over) -> dict:
+    ev = {**ids_of(cfg), "kind": "meta",
+          "utm": {"source": "facebook", "medium": "paid", "campaign": "desktangle-ab", "content": "", "term": ""},
+          "click_id": True, "ref_host": "l.facebook.com", "screen_w": 1920, "screen_h": 1088,
+          "nav": [120, 640, 900]}
+    ev.update(over)
+    return ev
+
+
+def replay_body(cfg: dict, seq=1, events=None, enc="gzip", **over) -> bytes:
+    h = {**ids_of(cfg), "kind": "rr", "seq": seq, "enc": enc, "t_ms": 3000, **over}
+    data = json.dumps(events or [{"type": 4, "timestamp": 1, "data": {"href": "https://x/"}},
+                                 {"type": 2, "timestamp": 2, "data": {}}]).encode()
+    return json.dumps(h).encode() + b"\n" + (gzip.compress(data) if enc == "gzip" else data)
 
 
 # -- pages ---------------------------------------------------------------------------------
@@ -105,8 +139,8 @@ def test_tampered_cookie_is_ignored(env):
 def test_variant_b_page_has_the_visible_edit_and_a_does_not(env):
     col, *_ = env
     a, b = get(col, query="v=a"), get(col, query="v=b")
-    assert "Shop clip kits · from $14".encode() in b.body
-    assert "Shop clip kits".encode() not in a.body
+    assert b"Shop kits: packs of 6, 12 or 24 clips" in b.body
+    assert b"packs of 6, 12 or 24 clips" not in a.body and b"Shop kits" in a.body
     assert config_of(a)["forced"] is True and "set-cookie" not in dict(a.headers)
 
 
@@ -353,3 +387,118 @@ def test_asgi_adapter_round_trip(env):
 
     asyncio.run(run())
     assert sent[0]["status"] == 200 and b"adtest-config" in sent[1]["body"]
+
+
+# -- first step, traces, meta, replay, daily cap -------------------------------------------
+
+
+def test_first_step_fields_are_consistent(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    assert post(col, event_for(cfg, col, fs_ms=1200, fs_kind=2, fs_mask=0b100)).status == 204
+    bad = [event_for(cfg, col, seq=2, fs_ms=1200, fs_kind=-1),            # time without kind
+           event_for(cfg, col, seq=2, fs_ms=1200, fs_kind=2, fs_mask=0),  # kind without mask
+           event_for(cfg, col, seq=2, fs_kind=9, fs_ms=10, fs_mask=1),    # no such kind
+           event_for(cfg, col, seq=2, order=[0, 0]),                      # repeated section
+           event_for(cfg, col, seq=2, exit_band=col.n_units)]
+    for ev in bad:
+        assert post(col, ev).status == 400, ev
+    assert [r["fs_kind"] for r in store.records()] == [2]
+
+
+def test_trace_batch_is_validated_and_stored(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    assert cfg["first_step"] and cfg["hover"] and cfg["trace_endpoint"] == "/_t/x"
+    clock.t += 6
+    assert post(col, trace_for(cfg, col), path="/_t/x").status == 204
+    [rec] = store.records()
+    assert rec["kind"] == "trace" and "sig" not in rec and rec["c"][0][6].endswith("Add to cart")
+    bad = [trace_for(cfg, col, seq=2, m=[100, 640, 400, -50, 0, 0]),       # time going backwards
+           trace_for(cfg, col, seq=2, m=[100, 640, 400, 33, -700, 0]),     # off the page
+           trace_for(cfg, col, seq=2, m=[100, 640]),                       # not triples
+           trace_for(cfg, col, seq=2, c=[[1500, 1, 1, 0, 0, 0, "x" * 61]]),  # label too long
+           trace_for(cfg, col, seq=2, c=[[1500, 1, 1, 0, 0, 0, "a\nb"]]),   # control character
+           trace_for(cfg, col, seq=2, h=[[900, 800, 0]]),                  # leaves before it enters
+           trace_for(cfg, col, seq=2, h=[[900, 1000, col.n_hover]]),       # no such hover target
+           trace_for(cfg, col, seq=2, t_ms=999999999),
+           {**trace_for(cfg, col, seq=2), "keys": "abc"}]                  # no keystrokes, ever
+    for ev in bad:
+        assert post(col, ev, path="/_t/x").status == 400, ev
+    assert validate_trace(trace_for(cfg, col), col.n_units, col.n_first, col.n_hover) is None
+
+
+def test_meta_classifies_the_user_agent_and_drops_it(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 2
+    ua = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
+          "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    assert post(col, meta_for(cfg), path="/_t/m", **{"user-agent": ua}).status == 204
+    assert post(col, meta_for(cfg), path="/_t/m").status == 204  # a second meta is ignored
+    [rec] = store.records()
+    assert (rec["device"], rec["os"], rec["browser"]) == ("mobile", "ios", "safari")
+    assert rec["returning"] is False and rec["utm"]["source"] == "facebook" and rec["click_id"] is True
+    assert "Mozilla" not in json.dumps(rec) and "sig" not in rec
+    for ev in (meta_for(cfg, ref_host="evil.com/path?x=1"), meta_for(cfg, screen_w=1921),
+               meta_for(cfg, utm={"source": "x"}), {**meta_for(cfg), "ua": ua}):
+        assert post(col, ev, path="/_t/m").status == 400
+
+
+def test_returning_visitor_is_marked(env):
+    col, store, clock, _ = env
+    cookie = dict(get(col).headers)["set-cookie"].split(";")[0]
+    cfg = config_of(get(col, cookie=cookie))
+    clock.t += 2
+    post(col, meta_for(cfg), path="/_t/m")
+    assert store.records()[0]["returning"] is True
+
+
+def test_classify_ua():
+    assert classify_ua("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/131.0 Safari/537.36 Edg/131.0")["browser"] == "edge"
+    assert classify_ua("Mozilla/5.0 (Linux; Android 14; SM-X200) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+                       )["device"] == "tablet"
+    assert classify_ua("Googlebot/2.1")["bot_ua"] is True
+    assert classify_ua("")["device"] == "unknown"
+
+
+def test_replay_batches_are_checked_capped_and_stored_compressed(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    assert post(col, None, raw=replay_body(cfg), path="/_t/r").status == 204
+    assert post(col, None, raw=replay_body(cfg, seq=2, enc="json"), path="/_t/r").status == 204
+    assert post(col, None, raw=replay_body(cfg, seq=2), path="/_t/r").status == 204  # replayed seq: dropped
+    assert sorted(store.rr_blobs) == [(cfg["pv"], 1), (cfg["pv"], 2)]
+    assert all(b[:2] == b"\x1f\x8b" for b in store.rr_blobs.values())  # stored gzipped either way
+    assert [r["kind"] for r in store.records()] == ["rr", "rr"]
+    bad = [replay_body(cfg, seq=3, events=[{"no": "type"}]),
+           replay_body(cfg, seq=3, sig="0" * 64),
+           b"no header line",
+           json.dumps({**ids_of(cfg), "kind": "rr", "seq": 3, "enc": "gzip", "t_ms": 1}).encode() + b"\nnot gzip"]
+    codes = [post(col, None, raw=b, path="/_t/r").status for b in bad]
+    assert codes == [400, 403, 400, 400]
+    bomb = json.dumps({**ids_of(cfg), "kind": "rr", "seq": 3, "enc": "gzip", "t_ms": 1}).encode() + b"\n" + \
+        gzip.compress(b"[" + b" " * (9 * 1024 * 1024) + b"]")
+    assert post(col, None, raw=bomb, path="/_t/r").status == 400  # decompression bomb
+    # per-page-view cap
+    col.last_rr[cfg["pv"]] = (2, clock.t, MAX_RR_PER_PV)
+    n = len(store.rr_blobs)
+    post(col, None, raw=replay_body(cfg, seq=4), path="/_t/r")
+    assert len(store.rr_blobs) == n
+
+
+def test_daily_record_cap(env):
+    col, store, clock, _ = env
+    col.max_per_day = 2
+    cfgs = [config_of(get(col)) for _ in range(3)]
+    clock.t += 6
+    for c in cfgs:
+        post(col, event_for(c, col))
+    assert len(store.records()) == 2
+    clock.t += 86400  # a new UTC day
+    c = config_of(get(col))
+    clock.t += 6
+    assert post(col, event_for(c, col)).status == 204 and len(store.records()) == 3
