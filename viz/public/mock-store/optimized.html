@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeskTangle Supply</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #fafaf8;
+    --fg: #1a1a18;
+    --muted: #8a8a82;
+    --border: #e5e5e0;
+    --accent: #2a2a28;
+    --card-bg: #ffffff;
+    --warm: #f5f0eb;
+    --green: #2d7a4f;
+    --green-bg: #edf7f0;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Nav */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card-bg);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-brand {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+  }
+  .nav-links {
+    display: flex;
+    gap: 24px;
+    list-style: none;
+  }
+  .nav-links a {
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--fg); }
+  .nav-cart {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* Banner */
+  .banner {
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  /* Hero */
+  .hero {
+    padding: 80px 32px;
+    max-width: 720px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    margin-bottom: 20px;
+    color: var(--fg);
+  }
+  .hero p {
+    font-size: 17px;
+    color: var(--muted);
+    max-width: 480px;
+    margin: 0 auto 32px;
+    line-height: 1.7;
+  }
+  .hero-ctas {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+    border: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #3a3a38; }
+  .btn-secondary {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--muted); }
+
+  /* Social proof badge */
+  .social-proof {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 20px;
+    padding: 6px 14px;
+    background: var(--green-bg);
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--green);
+  }
+  .social-proof .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  /* Hero image placeholder */
+  .hero-img {
+    margin-top: 48px;
+    width: 100%;
+    height: 320px;
+    background: linear-gradient(135deg, #e8e4de 0%, #d4cfc6 50%, #c8c2b8 100%);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-img::before {
+    content: '';
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    top: -40px;
+    right: -40px;
+  }
+  .hero-img::after {
+    content: '';
+    position: absolute;
+    width: 120px;
+    height: 3px;
+    background: rgba(0,0,0,0.08);
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 2px;
+  }
+
+  /* Section */
+  section {
+    padding: 64px 32px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  section h2 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  section .subtitle {
+    font-size: 15px;
+    color: var(--muted);
+    margin-bottom: 40px;
+  }
+
+  /* Before/After */
+  .before-after {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-top: 32px;
+  }
+  .ba-card {
+    padding: 32px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  .ba-card.before {
+    background: #f0ece6;
+    border: 1px solid #e0dbd4;
+  }
+  .ba-card.after {
+    background: #eaf5ef;
+    border: 1px solid #d0e8da;
+  }
+  .ba-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .ba-card.before .ba-label { color: #9a8a7a; }
+  .ba-card.after .ba-label { color: #5a8a6a; }
+  .ba-desc {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  /* Products */
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .product-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    transition: box-shadow 0.2s;
+    position: relative;
+  }
+  .product-card:hover {
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  }
+  .product-card.popular {
+    border-color: var(--green);
+    box-shadow: 0 0 0 1px var(--green);
+  }
+  .popular-badge {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--green);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 3px 12px;
+    border-radius: 10px;
+  }
+  .product-name {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .product-price {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--fg);
+  }
+  .product-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .product-package {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 500;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .product-features {
+    list-style: none;
+    margin-bottom: 20px;
+    flex: 1;
+  }
+  .product-features li {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 4px 0;
+    padding-left: 16px;
+    position: relative;
+  }
+  .product-features li::before {
+    content: '·';
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .btn-add {
+    width: 100%;
+    justify-content: center;
+    background: var(--accent);
+    color: #fff;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: background 0.2s;
+  }
+  .btn-add:hover { background: #3a3a38; }
+
+  /* Compare table */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 24px;
+  }
+  .compare-table th,
+  .compare-table td {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .compare-table th {
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .compare-highlight {
+    background: var(--green-bg);
+    font-weight: 600;
+  }
+
+  /* Setup guide */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 32px;
+  }
+  .step {
+    text-align: center;
+    padding: 24px;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--warm);
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--fg);
+  }
+  .step p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Trust strip */
+  .trust-strip {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    padding: 32px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .trust-item {
+    text-align: center;
+  }
+  .trust-num {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .trust-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 500;
+    margin-top: 2px;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 48px 32px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 40px;
+    margin-bottom: 32px;
+  }
+  .footer-brand {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+  .footer-tagline {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .footer-col h4 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .footer-col a {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 3px 0;
+  }
+  .footer-col a:hover { color: var(--fg); }
+  .footer-copy {
+    font-size: 12px;
+    color: var(--muted);
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Highlight animation for edited text */
+  .edited {
+    position: relative;
+  }
+  .edited::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    top: -2px;
+    bottom: -2px;
+    background: rgba(0, 255, 136, 0.06);
+    border-radius: 4px;
+    border-left: 2px solid rgba(0, 255, 136, 0.3);
+    pointer-events: none;
+    animation: highlight-fade 4s ease-out forwards;
+  }
+  @keyframes highlight-fade {
+    0% { opacity: 1; }
+    70% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="banner">Orders are unavailable</div>
+
+  <nav>
+    <div class="nav-brand">DeskTangle Supply</div>
+    <ul class="nav-links">
+      <li><a href="#">New</a></li>
+      <li><a href="#">Clips</a></li>
+      <li><a href="#">Kits</a></li>
+      <li><a href="#">Colors</a></li>
+      <li><a href="#">Bundles</a></li>
+      <li><a href="#">Guides</a></li>
+      <li><a href="#">Compare</a></li>
+      <li><a href="#">Gifts</a></li>
+      <li><a href="#">Sale</a></li>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Help</a></li>
+    </ul>
+    <div class="nav-cart">Cart (0)</div>
+  </nav>
+
+  <div class="hero">
+    <div class="social-proof edited">
+      <span class="dot"></span>
+      1,200+ desks organized this month
+    </div>
+    <h1>Cables that stay where you put them.</h1>
+    <p class="edited">Graphite magnetic clips that hold USB-C, Lightning, and HDMI cables flat against your desk edge — no more fishing behind the monitor.</p>
+    <div class="hero-ctas">
+      <a href="#guide" class="btn btn-secondary">3-step setup</a>
+      <a href="#compare" class="btn btn-secondary">Compare all 3 kits</a>
+      <a href="#products" class="btn btn-primary edited">Start with the Desk Kit — $24</a>
+    </div>
+    <div class="hero-img">
+      <span>Graphite clips on a sunlit walnut desk</span>
+    </div>
+  </div>
+
+  <section id="before-after">
+    <h2>Before and after</h2>
+    <div class="before-after">
+      <div class="ba-card before">
+        <div class="ba-label">Before</div>
+        <div class="ba-desc">the usual tangle</div>
+      </div>
+      <div class="ba-card after">
+        <div class="ba-label">After</div>
+        <div class="ba-desc edited">every cable clipped and routed out of sight</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust strip (new section) -->
+  <div class="trust-strip edited">
+    <div class="trust-item">
+      <div class="trust-num">4,800+</div>
+      <div class="trust-label">Clips sold</div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-num">3</div>
+      <div class="trust-label">Kit sizes</div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-num">2 min</div>
+      <div class="trust-label">Average setup</div>
+    </div>
+    <div class="trust-item">
+      <div class="trust-num">30-day</div>
+      <div class="trust-label">Free returns</div>
+    </div>
+  </div>
+
+  <section id="products">
+    <h2 class="edited">What You Get</h2>
+    <p class="subtitle edited">Pick the kit that matches your cable count — most people start with the Desk Kit.</p>
+    <div class="products-grid">
+
+      <div class="product-card">
+        <div class="product-name">Clip Set</div>
+        <div class="product-price">$14.00</div>
+        <p class="product-desc edited">Covers one monitor or laptop — a starter set for minimal setups.</p>
+        <div class="product-package">Kraft box · 6 clips · Graphite or Sand</div>
+        <ul class="product-features">
+          <li>6 magnetic clips</li>
+          <li>2 adhesive mounting plates</li>
+          <li>Fits cables up to 6 mm</li>
+        </ul>
+        <button class="btn-add">Add to cart</button>
+      </div>
+
+      <div class="product-card popular">
+        <div class="popular-badge edited">Most Popular</div>
+        <div class="product-name">Desk Kit</div>
+        <div class="product-price">$24.00</div>
+        <p class="product-desc edited">Organizes a full desk from charger to keyboard — our best seller for home offices.</p>
+        <div class="product-package">Kraft box · 12 clips · Graphite or Sand</div>
+        <ul class="product-features">
+          <li>12 magnetic clips</li>
+          <li>4 adhesive mounting plates</li>
+          <li>Fits cables up to 8 mm</li>
+          <li>Placement card</li>
+        </ul>
+        <button class="btn-add">Add to cart</button>
+      </div>
+
+      <div class="product-card">
+        <div class="product-name">Studio Kit</div>
+        <div class="product-price">$39.00</div>
+        <p class="product-desc edited">Built for multi-monitor and studio rigs with 10+ cables to manage.</p>
+        <div class="product-package">Kraft box · 24 clips · Graphite or Sand</div>
+        <ul class="product-features">
+          <li>24 magnetic clips</li>
+          <li>8 adhesive mounting plates</li>
+          <li>Fits cables up to 10 mm</li>
+          <li>Placement card</li>
+          <li>Cable labels</li>
+        </ul>
+        <button class="btn-add">Add to cart</button>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2 class="edited">Compare all 3 kits</h2>
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>Pack</th>
+          <th>Clips</th>
+          <th>Best for</th>
+          <th>Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Clip Set</td><td>6</td><td class="edited">1 monitor, minimal setup</td><td>$14.00</td></tr>
+        <tr class="compare-highlight"><td>Desk Kit</td><td>12</td><td class="edited">Full home-office desk</td><td>$24.00</td></tr>
+        <tr><td>Studio Kit</td><td>24</td><td class="edited">Multi-monitor, 10+ cables</td><td>$39.00</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="guide">
+    <h2 class="edited">Set up in under 2 minutes</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <p>Clean the desk edge with the included wipe.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <p>Press the plate in place for 30 seconds.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <p>Snap a clip on and route the cable flat.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">DeskTangle Supply</div>
+        <div class="footer-tagline">Magnetic cable clips for tidier desks.</div>
+      </div>
+      <div class="footer-col">
+        <h4>Shop</h4>
+        <a href="#">Clip Set — $14</a>
+        <a href="#">Desk Kit — $24</a>
+        <a href="#">Studio Kit — $39</a>
+      </div>
+      <div class="footer-col">
+        <h4>Learn</h4>
+        <a href="#">Setup guide</a>
+        <a href="#">Compare all kits</a>
+      </div>
+    </div>
+    <div class="footer-copy edited">© DeskTangle Supply. Questions? Live chat — avg reply: 4 min.</div>
+  </footer>
+</body>
+</html>
