@@ -399,10 +399,14 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
         if m:
             url = m.group(1)
         aria = aria_for(url)
-        for block in re.findall(r"```yaml\n(.*?)```", c.result, re.S):
+        blocks = re.findall(r"```yaml\n(.*?)```", c.result, re.S)
+        for block in blocks:
             aria.update(block)
         if tool == "browser_find" and not c.is_error:
             aria.update_find(c.result)
+        elif not blocks and "[ref=" in c.result and not c.is_error:
+            # some long results also come without a ```yaml fence; links read there still count
+            aria.update(c.result)
         if snapshot_dir is not None:
             for rel in _SNAPSHOT_FILE_RE.findall(c.result):
                 p = Path(snapshot_dir) / Path(rel).name
