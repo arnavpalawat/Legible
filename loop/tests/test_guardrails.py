@@ -240,3 +240,11 @@ def test_character_cap_is_per_patch():
     page = "<h2>Team</h2>" + "".join(f"<p>Item {i} here.</p>" for i in range(12))
     edits = [{"find": f"Item {i} here.", "replace": f"Item {i} here. Includes 3 team seats."} for i in range(5)]
     assert any("per patch" in p for p in blocking(edits, page_html=page))
+
+
+def test_a_same_length_rewrite_counts_every_character_it_writes():
+    """Codex re-check 2: 101 x's -> 101 y's has zero net growth but writes 101 characters."""
+    find, replace = "x" * 101, "y" * 101
+    out = blocking([{"find": find, "replace": replace}], page_html=f"<p>{find}</p><p>{replace}</p>",
+                   catalog={"plans": [], "products": []})
+    assert any("per patch" in p for p in out), out

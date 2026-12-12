@@ -324,7 +324,8 @@ and `check_added_size`), per edit, on the text with tags stripped:
 - **A rewrite** (the find is not kept verbatim inside the replacement) is also at most 130% of the find's length.
 - **A pure addition** (the find is kept verbatim and text is added to it, e.g. `Team` -> `Team, 3 seats`) is exempt
   from the 130% bound, because it deletes nothing. It is capped instead:
-  - at most 100 added characters per patch (sum over edits of `len(replace) - len(find)`);
+  - at most 100 new characters per patch (sum over edits of `len(replace) - len(find)` for an addition, and of
+    `len(replace)` for a rewrite, so a same-length rewrite still counts every character it writes);
   - at most 12 added words per patch (the fix pass's size check);
   - at most 6 added punctuation/symbol characters (Unicode categories P and S) per edit;
   - no run of 3 or more punctuation/symbol characters in the added text;

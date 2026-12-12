@@ -247,11 +247,17 @@ def _has_symbol_run(text: str, run: int = 3) -> bool:
     return False
 
 
+def _new_chars(find: str, replace: str) -> int:
+    """Characters an edit writes: the growth for a pure addition (find kept verbatim), the whole replacement
+    for a rewrite (a same-length rewrite still writes every one of its characters)."""
+    return len(replace) - len(find) if find in replace else len(replace)
+
+
 def check_added_size(edits) -> list[str]:
-    """G1 companion: at most MAX_ADDED_CHARS added characters in the whole patch, at most MAX_ADDED_SYMBOLS
-    punctuation/symbol characters per edit, and no run of 3+ of them."""
+    """G1 companion: at most MAX_ADDED_CHARS new characters in the whole patch (a rewrite counts its whole
+    replacement), at most MAX_ADDED_SYMBOLS punctuation/symbol characters per edit, and no run of 3+ of them."""
     probs = []
-    total = sum(max(0, len(e["replace"]) - len(e["find"])) for e in _valid(edits))
+    total = sum(_new_chars(e["find"], e["replace"]) for e in _valid(edits))
     if total > MAX_ADDED_CHARS:
         probs.append(f"patch adds {total} characters; the cap is {MAX_ADDED_CHARS} per patch (G1)")
     for i, e in enumerate(_valid(edits)):
