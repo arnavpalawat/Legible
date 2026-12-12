@@ -54,7 +54,8 @@ class History:
         self.attempts.append(attempt)
         t = self.tasks.get(attempt["task_id"])
         if t is not None:
-            t["attempts"] += 1
+            if attempt.get("outcome") != "stopped_budget":  # a budget stop is not a try; a resume redoes it
+                t["attempts"] += 1
             if attempt.get("confirm") is not None:
                 t["confirmed"] = True  # a pre-registered confirm has run for this task
         return attempt

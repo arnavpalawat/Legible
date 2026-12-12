@@ -1,0 +1,298 @@
+"""The loop: screen -> (per failing task) fix -> guardrails -> critic -> human guardrail -> confirm -> accept.
+
+docs/rl-loop.md, "Revision after adversarial review":
+
+- The screen (the fix pass's live-page screen) only picks candidates: the tasks it keeps as failing.
+- Per round, every still-open task gets one fix from the fix pass's writer (which never sees the task prompt).
+  The fix and its same-size control must pass the loop's code guardrails (loop/guardrails.py) and must not
+  overlap an already accepted fix; the fix must pass the critic (G6) and the human-side guardrail (real models
+  only). Only then does it get its one pre-registered confirm round, and it is ACCEPTED only if loop/accept.py
+  says so (and the fix pass agrees).
+- A task gets ONE confirm. A rejection before the confirm (guardrail, critic, human side, overlap) leaves the task
+  open for the next round; a failed confirm closes it as not_confirmed.
+- No target score. Stop when every failing task is confirmed fixed, nothing is failing, no task is left open,
+  the rounds run out, or the budget runs out.
+- Shipping (the fix pass's ship step: our own Whop store only) runs only with ship=True, after the loop.
+
+trajectory.json is rewritten after every attempt, so a crash loses at most the attempt in flight.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from loop import accept, budget as B, guardrails, human_guard
+from loop.engine import Engine, EngineUnavailable
+from loop.history import CONFIRMED, EXHAUSTED, NOT_CONFIRMED, History, load_checkpoint, save_checkpoint
+
+STOP_ALL_FIXED = "all_failing_tasks_confirmed_fixed"
+STOP_NOTHING_FAILING = "nothing_failing"
+STOP_NO_OPEN = "no_open_tasks"
+STOP_MAX_ROUNDS = "max_rounds"
+STOP_BUDGET = "budget"
+
+
+@dataclass
+class Config:
+    url: str
+    out_dir: Path
+    max_rounds: int = 3
+    screen_runs: int = 20
+    ship: bool = False
+    dry_run: bool = False
+    resume: bool = False
+    extra: dict = field(default_factory=dict)
+
+
+class _Stop(Exception):
+    def __init__(self, reason: str, detail: str = ""):
+        super().__init__(reason)
+        self.reason, self.detail = reason, detail
+
+
+def _fails_n(x) -> int:
+    try:
+        return int(x[1])
+    except (TypeError, ValueError, IndexError):
+        return 0
+
+
+def confirm_run_count(res: dict) -> int:
+    """Shopper runs a confirm result reports (arms + regression + second model)."""
+    n = sum(_fails_n(res.get(k)) for k in ("before", "after", "control"))
+    for r in res.get("regression") or []:
+        if isinstance(r, dict):
+            n += _fails_n(r.get("original")) + _fails_n(r.get("fix"))
+    m2 = res.get("second_model") or {}
+    return n + _fails_n(m2.get("original")) + _fails_n(m2.get("fix"))
+
+
+class Loop:
+    def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None):
+        self.cfg, self.engine, self.critic = cfg, engine, critic
+        self.scanner = scanner or human_guard.NullScanner()
+        self.budget = budget or B.Budget(usd_limit=0.0)
+        self.history = History()
+        self.path = Path(cfg.out_dir) / "trajectory.json"
+        self.stop_reason: str | None = None
+        self.stop_detail = ""
+        self.screen_rows_charged = 0
+        self.baseline_scan: dict | None = None
+        self.shipped: list[dict] = []
+        self.by_id: dict[str, dict] = {}
+
+    # --- checkpoint ------------------------------------------------------------------------------------
+    def checkpoint(self, status: str = "running") -> Path:
+        cfg = {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(self.cfg).items()}
+        return save_checkpoint(self.path, {
+            "url": self.cfg.url, "status": status, "stop_reason": self.stop_reason, "stop_detail": self.stop_detail,
+            "config": cfg, "budget": self.budget.to_dict(), "screen_rows_charged": self.screen_rows_charged,
+            "history": self.history.to_dict(), "combined_patch": self.history.combined_patch(),
+            "shipped": self.shipped,
+            "human_score": {"value": None, "note": "#55 hook (loop/human_guard.human_score_hook): not used yet"},
+        })
+
+    def _restore(self) -> None:
+        d = load_checkpoint(self.path)
+        if not d:
+            return
+        if d.get("url") != self.cfg.url:
+            raise ValueError(f"{self.path} is a trajectory for {d.get('url')!r}, not {self.cfg.url!r}")
+        self.history = History.from_dict(d.get("history") or {})
+        self.budget.restore(d.get("budget") or {})
+        self.screen_rows_charged = int(d.get("screen_rows_charged") or 0)
+        self.shipped = d.get("shipped") or []
+
+    # --- main --------------------------------------------------------------------------------------------
+    def run(self) -> dict:
+        if self.cfg.resume:
+            self._restore()
+        try:
+            self._run()
+        except _Stop as s:
+            self.stop_reason, self.stop_detail = s.reason, s.detail
+        for tid in self.history.open_tasks():  # rounds or budget ran out with these still open
+            if self.stop_reason == STOP_MAX_ROUNDS:
+                self.history.set_state(tid, EXHAUSTED)
+        if self.cfg.ship and self.history.accepted:
+            self._ship()
+        self.checkpoint("stopped")
+        return load_checkpoint(self.path)
+
+    def _run(self) -> None:
+        url = self.cfg.url
+        tasks = self.engine.generate_tasks(url)
+        by_id = self.by_id = {t["task_id"]: t for t in tasks}
+        need = len(tasks) * self.cfg.screen_runs
+        ok, why = self.budget.can_afford(agent_runs=max(0, need - self.screen_rows_charged))
+        if not ok:
+            raise _Stop(STOP_BUDGET, f"before the screen: {why}")
+        screened = self.engine.screen(url, tasks, runs=self.cfg.screen_runs)
+        rows = screened.get("rows") or []
+        self.budget.charge(agent_runs=max(0, len(rows) - self.screen_rows_charged))
+        self.screen_rows_charged = max(self.screen_rows_charged, len(rows))
+
+        for s in screened.get("tasks") or []:
+            if s.get("kept") and s.get("task_id") in by_id:
+                summary = {k: s.get(k) for k in ("runs", "failures", "failure_rate", "ci95", "failure_classes")}
+                self.history.add_task(s["task_id"], summary, by_id[s["task_id"]].get("fact_family"))
+        self.checkpoint()
+        if not self.history.tasks:
+            raise _Stop(STOP_NOTHING_FAILING)
+
+        catalog = self.engine.catalog(url)
+        page_html = self.engine.page_html(url)
+        page_text = guardrails.visible_text(page_html)
+
+        # Round r = every open task's r-th fix attempt. Counted per task from the history, so a resumed run
+        # continues where it stopped instead of granting fresh rounds.
+        while True:
+            todo = [t for t in self.history.open_tasks() if self.history.tasks[t]["attempts"] < self.cfg.max_rounds]
+            if not todo:
+                break
+            round_no = min(self.history.tasks[t]["attempts"] for t in todo) + 1
+            for tid in todo:
+                if self.history.tasks[tid]["attempts"] + 1 == round_no:
+                    self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_html, page_text)
+                    self.checkpoint()
+        states = [v["state"] for v in self.history.tasks.values()]
+        if all(s == CONFIRMED for s in states):
+            raise _Stop(STOP_ALL_FIXED)
+        if not self.history.open_tasks():
+            raise _Stop(STOP_NO_OPEN)
+        raise _Stop(STOP_MAX_ROUNDS)
+
+    # --- one attempt -------------------------------------------------------------------------------------
+    def _attempt(self, round_no: int, task: dict, tasks: list[dict], rows: list[dict], catalog: dict,
+                 page_html: str, page_text: str) -> dict:
+        tid = task["task_id"]
+        rec: dict = {"round": round_no, "task_id": tid, "fix": None, "guardrails": None, "conflicts": None,
+                     "critic": None, "human": None, "confirm": None, "decision": None, "outcome": None,
+                     "reasons": []}
+
+        def done(outcome: str, reasons: list[str]) -> dict:
+            rec["outcome"], rec["reasons"] = outcome, reasons
+            return self.history.record(rec)
+
+        others = [t for t in tasks if t["task_id"] != tid]
+        rate = (self.history.tasks[tid].get("screen") or {}).get("failure_rate")
+        confirm_cost = B.confirm_runs(accept.required_n(rate), len(others))
+        scans = 2 if getattr(self.scanner, "gpu", False) else 0
+        ok, why = self.budget.can_afford(agent_runs=confirm_cost, scans=scans)
+        if not ok:  # do not start an attempt whose confirm and scans could not be paid for
+            done("stopped_budget", [why])
+            raise _Stop(STOP_BUDGET, why)
+
+        started = self.history.tasks[tid].get("confirm_started")
+        if started:  # resumed after a crash mid-confirm: finish THAT pre-registered confirm, never a new fix
+            fx = {"patch": started["patch"], "control": started["control"]}
+            rec["fix"] = {**fx, "resumed_confirm": True}
+        else:
+            try:
+                fx = self._fix_and_checks(rec, task, rows, catalog, page_html, page_text)
+            except _Stop as s:
+                done("stopped_budget", [s.detail])
+                raise
+            if fx is None:
+                return self.history.record(rec)
+            # Pre-registration is per task: once the confirm starts, a resume must finish it with this fix.
+            self.history.tasks[tid]["confirm_started"] = {"round": round_no, "patch": fx["patch"],
+                                                          "control": fx["control"]}
+            self.checkpoint()
+
+        try:
+            res = self.engine.confirm(task, fx, rows, others)
+        except EngineUnavailable:
+            raise
+        except Exception as e:  # noqa: BLE001 - one task's failure must not lose the run; it stays resumable
+            return done("error", [f"confirm failed: {type(e).__name__}: {str(e)[:200]}"])
+        self.budget.charge(agent_runs=confirm_run_count(res) or confirm_cost)
+        self.history.tasks[tid].pop("confirm_started", None)
+        rec["confirm"] = res
+        decision = accept.evaluate(res, rate, other_task_ids=[t["task_id"] for t in others])
+        rec["decision"] = decision
+        if decision["accepted"]:
+            self.history.accept(tid, round_no, fx["patch"])
+            return done("accepted", [])
+        self.history.set_state(tid, NOT_CONFIRMED)
+        return done("not_confirmed", decision["reasons"])
+
+    def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict, page_html: str,
+                        page_text: str) -> dict | None:
+        """Write one fix and run every check that comes before the confirm. Returns the fix, or None after
+        setting rec["outcome"] and rec["reasons"] on a rejection (the task stays open for the next round)."""
+
+        def reject(outcome: str, reasons: list[str]) -> None:
+            rec["outcome"], rec["reasons"] = outcome, reasons
+
+        try:
+            fx = self.engine.write_fix(task, rows)
+        except EngineUnavailable:
+            raise
+        except Exception as e:  # noqa: BLE001 - e.g. the writer's prompt-leak guard; the task stays open
+            self.budget.charge(writer_calls=1)
+            return reject("error", [f"write_fix failed: {type(e).__name__}: {str(e)[:200]}"])
+        self.budget.charge(writer_calls=1)
+        patch, control = fx.get("patch") or [], fx.get("control") or []
+        rec["fix"] = {"patch": patch, "control": control, "failure_class": fx.get("failure_class"),
+                      "fixpass_checks": fx.get("checks"), "fixpass_accepted": fx.get("accepted")}
+        if fx.get("accepted") is not True:
+            return reject("rejected", ["the fix pass's own code checks rejected the patch"])
+
+        g_fix = guardrails.check_patch(patch, catalog=catalog, page_html=page_html)
+        g_ctrl = guardrails.check_patch(control, catalog=catalog, page_html=page_html)
+        rec["guardrails"] = {"fix": g_fix, "control": g_ctrl}
+        blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
+        if blocking:
+            return reject("rejected", blocking)
+
+        rec["conflicts"] = self.history.conflicts(patch)
+        if rec["conflicts"]:
+            return reject("rejected", rec["conflicts"])
+
+        verdict = self.critic.review(page_text, patch)
+        self.budget.charge(critic_calls=1)
+        rec["critic"] = verdict
+        if verdict.get("veto") is not False:
+            return reject("rejected", ["critic veto: " + "; ".join(verdict.get("reasons") or ["(no reason)"])])
+
+        rec["human"] = self._human_check(patch)
+        if rec["human"]["status"] == "violation":
+            return reject("rejected", rec["human"]["violations"])
+        return fx
+
+    def _human_check(self, patch: list[dict]) -> dict:
+        gpu = getattr(self.scanner, "gpu", False)
+        if gpu:
+            ok, why = self.budget.can_afford(scans=1 + (self.baseline_scan is None))
+            if not ok:
+                raise _Stop(STOP_BUDGET, f"before the human scan: {why}")
+        if self.baseline_scan is None:
+            self.baseline_scan = self.scanner.scan(self.cfg.url, [])
+            if gpu and self.baseline_scan is not None:
+                self.budget.charge(scans=1)
+        after = self.scanner.scan(self.cfg.url, patch)
+        if gpu and after is not None:
+            self.budget.charge(scans=1)
+        return human_guard.check(self.baseline_scan, after, patch)
+
+    # --- ship --------------------------------------------------------------------------------------------
+    def _ship(self) -> None:
+        """The fix pass's ship step (our own Whop store only; it refuses anything else) for each accepted fix
+        not shipped yet. Opt-in (ship=True)."""
+        done = {s["task_id"] for s in self.shipped if "result" in s}
+        for acc in list(self.history.accepted):
+            tid = acc["task_id"]
+            if tid in done or tid not in self.by_id:
+                continue
+            fx = next((a["fix"] for a in reversed(self.history.attempts)
+                       if a["task_id"] == tid and a["outcome"] == "accepted"), None) or {}
+            fix = {"patch": fx.get("patch", acc["patch"]), "control": fx.get("control", [])}
+            try:
+                self.shipped.append({"task_id": tid, "result": self.engine.ship(self.by_id[tid], fix)})
+            except EngineUnavailable:
+                raise
+            except Exception as e:  # noqa: BLE001 - recorded; the confirmed fix stays accepted
+                self.shipped.append({"task_id": tid, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+            self.checkpoint()
