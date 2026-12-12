@@ -1,0 +1,704 @@
+{
+ "meta": {
+  "note 1": "MCP channel: LOCAL SERVER, PRE-DEPLOY. Store MCP from branch mcp/fewer-turns (commit 9356b26) run with npm run dev on this Mac (http://localhost:8797/mcp/), not the Netlify deployment. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns as the earlier run.",
+  "note 2": "The task file's MCP shortest turns were counted for the old tool set (search_products had no prices, so one list_plans call per product). search_products now returns every plan and price, so the shortest MCP path is 2 calls for every task; MCP friction below 1.00 means fewer calls than that registered minimum. The task file is unchanged.",
+  "note 3": "Browser channel: the existing run (claude-sonnet-5-5, 22 runs, rows from test_output/bench/20261212-011132), the same browser rows as the previous side-by-side.",
+  "sources": "test_output/bench/20261212-011132/runs.jsonl (browser, 22 runs); test_output/bench/mcp-local-predeploy/runs.jsonl (mcp, 22 runs)",
+  "friction basis": "shortest turns each run was graded with at run time (recorded in its runs.jsonl row)",
+  "shortest turns used": "browser: codementor-elite/cheapest-plan 3, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 20, cryptovault-signals/cheapest-plan 20, cryptovault-signals/delta-edge 5, designforge-pro/annual-solo 3, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 3, glowup-fitness/progressive-program 3; mcp: codementor-elite/cheapest-plan 5, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 8, cryptovault-signals/cheapest-plan 8, cryptovault-signals/delta-edge 3, designforge-pro/annual-solo 4, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 4, glowup-fitness/progressive-program 3"
+ },
+ "overall": [
+  {
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "runs": 22,
+   "successes": 22,
+   "success_rate": 1.0,
+   "median_turns": 4.5,
+   "median_friction": 1.0,
+   "mean_tokens": 78862,
+   "median_seconds": 14.25,
+   "cost_usd": 1.0189,
+   "failures": {}
+  },
+  {
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "runs": 22,
+   "successes": 22,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 11412,
+   "median_seconds": 5.97,
+   "cost_usd": 0.2874,
+   "failures": {}
+  }
+ ],
+ "by_store": [
+  {
+   "store": "codementor-elite",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 40945,
+   "median_seconds": 11.73,
+   "cost_usd": 0.2206,
+   "failures": {}
+  },
+  {
+   "store": "codementor-elite",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 10992,
+   "median_seconds": 6.17,
+   "cost_usd": 0.0722,
+   "failures": {}
+  },
+  {
+   "store": "cryptovault-signals",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 14.0,
+   "median_friction": 0.72,
+   "mean_tokens": 120434,
+   "median_seconds": 23.35,
+   "cost_usd": 0.322,
+   "failures": {}
+  },
+  {
+   "store": "cryptovault-signals",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.25,
+   "mean_tokens": 12496,
+   "median_seconds": 5.7,
+   "cost_usd": 0.0911,
+   "failures": {}
+  },
+  {
+   "store": "designforge-pro",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 6.0,
+   "median_friction": 2.0,
+   "mean_tokens": 93280,
+   "median_seconds": 15.68,
+   "cost_usd": 0.3682,
+   "failures": {}
+  },
+  {
+   "store": "designforge-pro",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 11379,
+   "median_seconds": 6.01,
+   "cost_usd": 0.079,
+   "failures": {}
+  },
+  {
+   "store": "glowup-fitness",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.5,
+   "median_friction": 1.17,
+   "mean_tokens": 51750,
+   "median_seconds": 11.85,
+   "cost_usd": 0.1082,
+   "failures": {}
+  },
+  {
+   "store": "glowup-fitness",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.58,
+   "mean_tokens": 10462,
+   "median_seconds": 6.29,
+   "cost_usd": 0.0451,
+   "failures": {}
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "codementor-elite/cheapest-plan",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 41006,
+   "median_seconds": 14.25,
+   "cost_usd": 0.1056,
+   "failures": {}
+  },
+  {
+   "task_id": "codementor-elite/cheapest-plan",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 5,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.4,
+   "mean_tokens": 10996,
+   "median_seconds": 5.9,
+   "cost_usd": 0.0247,
+   "failures": {}
+  },
+  {
+   "task_id": "codementor-elite/four-sessions",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 40994,
+   "median_seconds": 11.24,
+   "cost_usd": 0.0732,
+   "failures": {}
+  },
+  {
+   "task_id": "codementor-elite/four-sessions",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 10990,
+   "median_seconds": 6.16,
+   "cost_usd": 0.0232,
+   "failures": {}
+  },
+  {
+   "task_id": "codementor-elite/unlimited-sessions",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 40833,
+   "median_seconds": 11.54,
+   "cost_usd": 0.0418,
+   "failures": {}
+  },
+  {
+   "task_id": "codementor-elite/unlimited-sessions",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 10989,
+   "median_seconds": 6.27,
+   "cost_usd": 0.0242,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/best-under-50",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 20,
+   "turns": [
+    14,
+    17
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 15.5,
+   "median_friction": 0.77,
+   "mean_tokens": 178238,
+   "median_seconds": 32.21,
+   "cost_usd": 0.1484,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/best-under-50",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 8,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.25,
+   "mean_tokens": 12574,
+   "median_seconds": 5.84,
+   "cost_usd": 0.031,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/cheapest-plan",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 20,
+   "turns": [
+    15,
+    14
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 14.5,
+   "median_friction": 0.72,
+   "mean_tokens": 138310,
+   "median_seconds": 23.35,
+   "cost_usd": 0.1349,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/cheapest-plan",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 8,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.25,
+   "mean_tokens": 12468,
+   "median_seconds": 5.74,
+   "cost_usd": 0.0301,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/delta-edge",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 5,
+   "turns": [
+    3,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 3.5,
+   "median_friction": 0.7,
+   "mean_tokens": 44754,
+   "median_seconds": 10.52,
+   "cost_usd": 0.0387,
+   "failures": {}
+  },
+  {
+   "task_id": "cryptovault-signals/delta-edge",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 12448,
+   "median_seconds": 5.39,
+   "cost_usd": 0.03,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/annual-solo",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    6,
+    5
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 5.5,
+   "median_friction": 1.83,
+   "mean_tokens": 82288,
+   "median_seconds": 13.55,
+   "cost_usd": 0.1164,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/annual-solo",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 4,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.5,
+   "mean_tokens": 11457,
+   "median_seconds": 6.52,
+   "cost_usd": 0.0271,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/free-tier",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    6,
+    6
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 6.0,
+   "median_friction": 2.0,
+   "mean_tokens": 90014,
+   "median_seconds": 17.27,
+   "cost_usd": 0.1034,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/free-tier",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 11277,
+   "median_seconds": 5.78,
+   "cost_usd": 0.025,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/team",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    6,
+    6
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 6.0,
+   "median_friction": 2.0,
+   "mean_tokens": 107538,
+   "median_seconds": 15.35,
+   "cost_usd": 0.1484,
+   "failures": {}
+  },
+  {
+   "task_id": "designforge-pro/team",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 11403,
+   "median_seconds": 6.18,
+   "cost_usd": 0.0268,
+   "failures": {}
+  },
+  {
+   "task_id": "glowup-fitness/cheapest-program",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    3
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "median_friction": 1.0,
+   "mean_tokens": 38914,
+   "median_seconds": 11.35,
+   "cost_usd": 0.0334,
+   "failures": {}
+  },
+  {
+   "task_id": "glowup-fitness/cheapest-program",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 4,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.5,
+   "mean_tokens": 10356,
+   "median_seconds": 5.71,
+   "cost_usd": 0.0217,
+   "failures": {}
+  },
+  {
+   "task_id": "glowup-fitness/progressive-program",
+   "channel": "browser",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    4,
+    6
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 5.0,
+   "median_friction": 1.67,
+   "mean_tokens": 64586,
+   "median_seconds": 14.57,
+   "cost_usd": 0.0748,
+   "failures": {}
+  },
+  {
+   "task_id": "glowup-fitness/progressive-program",
+   "channel": "mcp",
+   "model": "claude-sonnet-5-5",
+   "expected": "",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 2,
+   "successes": 2,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 0.67,
+   "mean_tokens": 10568,
+   "median_seconds": 7.07,
+   "cost_usd": 0.0235,
+   "failures": {}
+  }
+ ]
+}
