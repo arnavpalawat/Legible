@@ -197,6 +197,11 @@ Found while running it on designforge (32B, bf16, H100):
 - **bf16 numeric floor on long pages.** On this 7k-token page, two plain full forwards that differ only in the attention kernel (cuDNN vs memory-efficient) already disagree by up to 0.9 nats on the margin to a runner-up at p ~1e-5. The shared-prefix path (default kernel) is within 0.2-0.7 nats of a per-job plain forward (`brain.run --check-prefix`). So on long pages, margins and Δs under ~1 nat are at the bf16 floor; the 1-nat noise threshold sits right there. Not fixable in the scorer short of fp32 (does not fit a 32B on one H100).
 - **Junk runner-up.** Both tasks' runner-up was a changelog "Top 74" link at p ~1e-5: the choice is not a near-tie, so the map measures the choice's lead over everything else. The scope adds nothing from a runner-up's parent when that parent is a page-wide wrapper.
 
+**Designforge results (Dec 12; 32B, bf16, H100, K=10, local scope).** Outputs in `test_output/brainjobs/designforge-pro__{team,annual-solo}/brain/`.
+- *Team* ("one plan that covers the whole group"): choice "Get Team" (el:73, the shopper's click), gate 9/10, valid_mass 1.00, lead 14.2 nats over the footer "Home" link. 73 of 652 items tested; **no context item above noise** (largest: "One plan for a group that shares design work." −1.6 ± 0.9). Largest edit (removing that line): −1.9 nats, flips 1/9; control (length-matched FAQ line) −1.0, flips 0/9. Not a hero.
+- *Annual solo* ("cheapest way to get a full year"): choice "Get Pro Annual" (el:70, the shopper's click), gate 10/10, valid_mass 1.00, lead 12.6 nats over a changelog "Top" link. 83 of 652 tested; only the button's own text is above noise (−3.9). No context item above noise; largest edit −0.9 nats, no flips.
+- Reading: on this page the 32B picks the right plan by a wide margin and no single line carries it; there is no hesitation to explain. Runtime 24 and 29 min (pipeline), ~7-9M query tokens each, ~5.5k tokens/s: the shuffle gate also moves sibling sections, so in most shuffles the pricing block sits early in the prompt and each removal recomputes most of the page.
+
 Still to do: the Claude transfer run (`brain/transfer.py`, needs Anthropic credentials), real Whop pages, and the app integration (§11 step 7).
 
 ## 13. Open questions
