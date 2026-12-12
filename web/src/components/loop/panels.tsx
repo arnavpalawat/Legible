@@ -31,7 +31,7 @@ function PanelHead({ title, children, right }: { title: ReactNode; children?: Re
   return (
     <header className="flex items-end justify-between gap-x-8">
       <div className="min-w-0">
-        <h2 className="text-[clamp(26px,2.3vw,38px)] leading-[1.05] font-[600] tracking-[-0.035em] text-fg">{title}</h2>
+        <h2 className="text-[30px] leading-[1.05] font-[600] tracking-[-0.035em] text-fg">{title}</h2>
         {children && <p className="mt-2 max-w-[78ch] text-ui text-fg-2">{children}</p>}
       </div>
       {right}
