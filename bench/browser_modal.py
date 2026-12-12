@@ -66,11 +66,34 @@ def server_cmd(port: int = PORT) -> list[str]:
     ]
 
 
+def start_static_servers(site_files: dict[str, bytes], root: str = "/tmp/site") -> list:
+    """Write ``site_files`` ('<port>/<path>' -> bytes, from ``bench.static_site.load_site``)
+    and serve each port directory at the root of http://127.0.0.1:<port>/, reachable
+    only from inside this container (the shopper's browser runs here too)."""
+    import subprocess
+    import sys
+
+    base = Path(root)
+    ports = set()
+    for name, data in site_files.items():
+        p = base / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        ports.add(name.split("/", 1)[0])
+    return [
+        subprocess.Popen([sys.executable, "-m", "http.server", port, "--bind", "127.0.0.1",
+                          "--directory", str(base / port)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for port in sorted(ports)
+    ]
+
+
 @app.function(cpu=2.0, memory=4096, timeout=4 * 3600)
-def serve(control: modal.Dict, max_seconds: int = 3 * 3600) -> str:
+def serve(control: modal.Dict, max_seconds: int = 3 * 3600, site_files: dict[str, bytes] | None = None) -> str:
     import socket
     import subprocess
 
+    statics = start_static_servers(site_files) if site_files else []
     proc = subprocess.Popen(server_cmd(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     t0 = time.time()
     while time.time() - t0 < 120:
@@ -89,6 +112,8 @@ def serve(control: modal.Dict, max_seconds: int = 3 * 3600) -> str:
             if control.get("stop", False) or proc.poll() is not None:
                 break
             time.sleep(2)
+    for s in statics:
+        s.terminate()
     proc.terminate()
     try:
         proc.wait(timeout=10)
@@ -150,12 +175,15 @@ def remote_capture(jobs: list[tuple[str, str]], out_dir: Path) -> dict[str, str 
 
 
 @contextmanager
-def remote_browser(max_seconds: int = 3 * 3600, wait_seconds: int = 600) -> Iterator[tuple[str, object]]:
+def remote_browser(max_seconds: int = 3 * 3600, wait_seconds: int = 600,
+                   site_files: dict[str, bytes] | None = None) -> Iterator[tuple[str, object]]:
     """Start the app, the MCP server and its tunnel; yield (mcp_url, capture).
-    Everything shuts down on exit."""
+    ``site_files`` (optional, from ``bench.static_site.load_site``) are served
+    inside the same container at http://127.0.0.1:<port>/ for the shopper's
+    browser. Everything shuts down on exit."""
     with modal.enable_output(), app.run():
         with modal.Dict.ephemeral() as control:
-            call = serve.spawn(control, max_seconds)
+            call = serve.spawn(control, max_seconds, site_files)
             t0 = time.time()
             while "url" not in control:
                 if "error" in control:

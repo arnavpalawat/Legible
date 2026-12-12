@@ -42,19 +42,21 @@ REPO = Path(__file__).resolve().parent.parent
 class _BrowserTaskAdapter:
     """run() over bench.browser.run_browser_task; opens the remote browser lazily, once."""
 
-    def __init__(self, mod, stack: contextlib.ExitStack):
+    def __init__(self, mod, stack: contextlib.ExitStack, site_files: dict | None = None):
         self.mod, self.stack, self.lock, self.session = mod, stack, threading.Lock(), None
+        self.site_files = site_files
 
     def run(self, task, *, model, repeat, max_turns, timeout, out_dir):
         with self.lock:
             if self.session is None:
                 remote = importlib.import_module("bench.browser_modal").remote_browser
-                self.session = self.stack.enter_context(remote())  # (mcp_url, capture)
+                kw = {"site_files": self.site_files} if self.site_files else {}
+                self.session = self.stack.enter_context(remote(**kw))  # (mcp_url, capture)
         mcp_url, capture = self.session
         return self.mod.run_browser_task(task, model, repeat, out_dir, mcp_url, capture, max_turns=max_turns)
 
 
-def load_channel(name: str, stack: contextlib.ExitStack | None = None):
+def load_channel(name: str, stack: contextlib.ExitStack | None = None, site_files: dict | None = None):
     """The channel module (or an adapter with .run), or None with a printed reason."""
     mod_name = {"mcp": "bench.mcp_channel", "browser": "bench.browser"}.get(name)
     if not mod_name:
@@ -68,7 +70,7 @@ def load_channel(name: str, stack: contextlib.ExitStack | None = None):
     if callable(getattr(mod, "run", None)):
         return mod
     if callable(getattr(mod, "run_browser_task", None)) and stack is not None:
-        return _BrowserTaskAdapter(mod, stack)
+        return _BrowserTaskAdapter(mod, stack, site_files)
     print(f"[bench] {mod_name} has no run(task, *, model, repeat, max_turns, timeout, out_dir); skipping", file=sys.stderr)
     return None
 
@@ -95,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--summary", default="", help="committed summary path stem, e.g. bench/results/mcp-sonnet")
     ap.add_argument("--mcp-base", default="", help="store MCP base URL for the mcp channel, e.g. "
                     "http://localhost:8787/mcp/ (default: $WHOPBENCH_MCP_BASE or the Netlify deployment)")
+    ap.add_argument("--static-dir", default="", help="browser channel: serve each <port>/ dir under this "
+                    "(bench.static_site output) at http://127.0.0.1:<port>/ inside the Modal browser container")
     ap.add_argument("--dry-run", action="store_true", help="print the grid and exit")
     a = ap.parse_args(argv)
 
@@ -105,8 +109,13 @@ def main(argv: list[str] | None = None) -> int:
     models = split(a.model)
     stack = contextlib.ExitStack()
     channels = {}
+    site_files = None
+    if a.static_dir:
+        from bench.static_site import load_site
+
+        site_files = load_site(a.static_dir)
     for c in split(a.channels):
-        mod = load_channel(c, stack)
+        mod = load_channel(c, stack, site_files)
         if mod:
             channels[c] = mod
     grid = [(t, c, m, r) for c in channels for m in models for t in tasks for r in range(a.repeats)]
@@ -172,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_turns": a.max_turns,
         "runs": f"{len(results)} of {len(grid)} planned" + (" (stopped: CLI not logged in)" if stop.is_set() else ""),
     }
+    if a.static_dir:
+        meta["static_dir"] = a.static_dir
     if "mcp" in channels:
         meta["mcp_base"] = os.environ.get("WHOPBENCH_MCP_BASE") or DEFAULT_MCP_BASE
     summary = report.write_report(results, tasks, out, meta=meta)
