@@ -193,7 +193,8 @@ def _layer3(sections, elements, scroll_log, ss_path, real_tribe: bool, log) -> d
     import zlib
 
     import numpy as np
-    from human.analysis.composites import compute_section_means, extract_composites
+    from human.analysis.composites import compute_section_means, extract_composites, log_composite_snr
+    from human.analysis.confidence import compute_scroll_speeds, estimate_timestep_confidence
     from human.analysis.consumer_behavior import analyze_consumer_behavior
     from human.analysis.section_mapper import map_timesteps_to_sections
     from human.analysis.weak_moments import detect_weak_moments
@@ -246,13 +247,23 @@ def _layer3(sections, elements, scroll_log, ss_path, real_tribe: bool, log) -> d
 
     timeseries = extract_composites(preds, masks)
     section_assignments = map_timesteps_to_sections(preds, scroll_log, sections)
-    section_means = compute_section_means(timeseries, section_assignments)
-    weak_moments = detect_weak_moments(timeseries, section_assignments)
+
+    # Compute per-timestep confidence from scroll speed.
+    scroll_speeds = compute_scroll_speeds(scroll_log, np.asarray(preds.timestamps, dtype=np.float32))
+    confidence = estimate_timestep_confidence(scroll_speeds)
+
+    section_means = compute_section_means(timeseries, section_assignments, confidence=confidence)
+    weak_moments = detect_weak_moments(timeseries, section_assignments, confidence=confidence)
+
+    # Log per-composite SNR.
+    snr_ratios = log_composite_snr(timeseries, section_assignments)
+
     report = analyze_consumer_behavior(timeseries, section_means, sections, elements, weak_moments)
     return {
         "timeseries": timeseries, "section_assignments": section_assignments,
         "section_means": section_means, "weak_moments": weak_moments, "report": report,
         "real_tribe": used_real, "tribe_error": tribe_error,
+        "snr_ratios": snr_ratios, "confidence": confidence,
     }
 
 

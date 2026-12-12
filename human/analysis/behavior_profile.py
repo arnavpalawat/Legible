@@ -15,8 +15,9 @@ from dataclasses import asdict
 
 import numpy as np
 
+from human.analysis import score_fusion, section_classifier
 from human.analysis.saliency import SectionSaliency, WindowResult
-from human.capture.models import Section
+from human.capture.models import InteractiveElement, Section
 from human.config import (
     PageBehaviorCompilation,
     PageBehaviorReport,
@@ -28,9 +29,6 @@ from human.config import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Weak-section threshold.
-_WEAK_THRESHOLD = 40.0
 
 
 # ---------------------------------------------------------------------------
@@ -46,8 +44,14 @@ def compile_behavior(
     scroll_behaviors: list[ScrollBehavior],
     weak_moments: list[WeakMoment],
     section_means: dict[int, dict[str, float]] | None,
+    elements: list[InteractiveElement] | None = None,
 ) -> PageBehaviorCompilation:
-    """Compile Phase 2-4 outputs into a unified page behavior report."""
+    """Compile Phase 2-4 outputs into a unified page behavior report.
+
+    Uses confidence-weighted adaptive fusion with sigmoid normalization
+    and GMM-based weak-section classification.
+    """
+    elements = elements or []
 
     # Index inputs by section_idx for O(1) lookup.
     sal_by_idx: dict[int, SectionSaliency] = {s.section_idx: s for s in saliency_results}
@@ -56,13 +60,27 @@ def compile_behavior(
     if behavior_report:
         brain_by_idx = {p.section_idx: p for p in behavior_report.sections}
     section_means = section_means or {}
+    tribe_available = behavior_report is not None
 
     # Median dwell for scroll scoring.
     dwells = [sb.dwell_sec for sb in scroll_behaviors]
     median_dwell = float(np.median(dwells)) if dwells else 0.0
 
-    # Build per-section profiles.
+    # Classify section types.
+    total_sections = len(sections)
+    for sec in sections:
+        sec.section_type = section_classifier.classify_section_type(
+            sec, elements, total_sections=total_sections,
+        )
+
+    # Build per-section profiles (first pass: compute scores, defer is_weak).
     profiles: list[UnifiedSectionProfile] = []
+    all_overall_scores: list[float] = []
+    all_gaze_scores: list[float] = []
+    all_brain_scores: list[float] = []
+    all_scroll_scores: list[float] = []
+    any_partial = False
+
     for sec in sections:
         idx = sec.index
         sal = sal_by_idx.get(idx)
@@ -75,18 +93,49 @@ def compile_behavior(
         brain_dict = _build_brain_dict(brain_profile, weak_moments, idx, composites)
         scroll_dict = _build_scroll_dict(scroll)
 
-        # Compute scores.
-        gaze_score = _compute_gaze_score(sal)
-        brain_score = _compute_brain_score(composites)
-        scroll_score = _compute_scroll_score(scroll, median_dwell)
-        overall = _compute_overall(gaze_score, brain_score, scroll_score)
+        # Compute raw scores.
+        raw_gaze = _compute_gaze_score(sal)
+        raw_brain = _compute_brain_score(composites)
+        raw_scroll = _compute_scroll_score(scroll, median_dwell)
+
+        # Sigmoid normalization.
+        norm_gaze = score_fusion.normalize_score(raw_gaze, "gaze")
+        norm_brain = score_fusion.normalize_score(raw_brain, "brain")
+        norm_scroll = score_fusion.normalize_score(raw_scroll, "scroll")
+
+        # Per-layer confidence.
+        gaze_conf = score_fusion.estimate_gaze_confidence(sal)
+        brain_conf = score_fusion.estimate_brain_confidence(composites, tribe_available)
+        scroll_conf = score_fusion.estimate_scroll_confidence(scroll)
+
+        confidences = {"gaze": gaze_conf, "brain": brain_conf, "scroll": scroll_conf}
+        weights, is_partial = score_fusion.compute_adaptive_weights(confidences)
+        if is_partial:
+            any_partial = True
+
+        # Weighted fusion.
+        overall = (
+            weights["gaze"] * norm_gaze
+            + weights["brain"] * norm_brain
+            + weights["scroll"] * norm_scroll
+        )
+
+        all_gaze_scores.append(norm_gaze)
+        all_brain_scores.append(norm_brain)
+        all_scroll_scores.append(norm_scroll)
+        all_overall_scores.append(overall)
 
         scores = SectionScores(
-            gaze_score=round(gaze_score, 1),
-            brain_score=round(brain_score, 1),
-            scroll_score=round(scroll_score, 1),
+            gaze_score=round(norm_gaze, 1),
+            brain_score=round(norm_brain, 1),
+            scroll_score=round(norm_scroll, 1),
             overall_score=round(overall, 1),
-            is_weak=overall < _WEAK_THRESHOLD,
+            is_weak=False,  # deferred to GMM batch classification
+            gaze_confidence=round(gaze_conf, 3),
+            brain_confidence=round(brain_conf, 3),
+            scroll_confidence=round(scroll_conf, 3),
+            section_type=sec.section_type,
+            fusion_weights=weights,
         )
 
         diagnosis = _generate_diagnosis(gaze_dict, brain_dict, scroll_dict, scores)
@@ -104,14 +153,42 @@ def compile_behavior(
             fix_hints=fix_hints,
         ))
 
+    # Batch weak-section classification via GMM.
+    weak_flags = score_fusion.classify_weak_sections(all_overall_scores)
+    for profile, is_weak in zip(profiles, weak_flags):
+        profile.scores.is_weak = is_weak
+
     # Page-level aggregation.
     appeal = _compute_appeal_score(profiles)
-    flow = _compute_flow_score(profiles)
+
+    # Multi-component flow score.
+    section_types = [sec.section_type for sec in sections]
+    section_dwells = [
+        scroll_by_idx[sec.index].dwell_sec if sec.index in scroll_by_idx else 0.0
+        for sec in sections
+    ]
+    flow_result = score_fusion.compute_flow_score(
+        all_overall_scores, section_types, section_dwells,
+    )
+    flow = flow_result["flow_score"]
+    flow_components = {
+        "smoothness": flow_result["smoothness"],
+        "momentum": flow_result["momentum"],
+        "recovery": flow_result["recovery"],
+        "cta_proximity": flow_result["cta_proximity"],
+        "section_quality_avg": flow_result["section_quality_avg"],
+    }
+
     human_score = round(0.4 * appeal + 0.6 * flow, 1)
     n_weak = sum(1 for p in profiles if p.scores.is_weak)
 
     best = max(profiles, key=lambda p: p.scores.overall_score) if profiles else None
     worst = min(profiles, key=lambda p: p.scores.overall_score) if profiles else None
+
+    # Rank consistency check.
+    rank_check = score_fusion.rank_consistency_check(
+        all_gaze_scores, all_brain_scores, all_scroll_scores, all_overall_scores,
+    )
 
     summary = _generate_behavior_summary(
         profiles, appeal, flow, human_score, n_weak,
@@ -130,6 +207,9 @@ def compile_behavior(
         best_section=best.section_name if best else "N/A",
         behavior_summary=summary,
         section_profiles=profiles,
+        flow_components=flow_components,
+        score_partial=any_partial,
+        fusion_metadata={"rank_consistency": rank_check},
     )
 
 
@@ -232,30 +312,12 @@ def _count_micro_clusters(pause_events: list) -> int:
     return sum(1 for count in micro_by_section.values() if count >= 3)
 
 
-def _compute_overall(gaze: float, brain: float, scroll: float) -> float:
-    return 0.35 * gaze + 0.40 * brain + 0.25 * scroll
-
-
 def _compute_appeal_score(profiles: list[UnifiedSectionProfile]) -> float:
     """Appeal = average gaze score of first 2 sections (hero + above-fold)."""
     if not profiles:
         return 50.0
     top = profiles[:2]
     return sum(p.scores.gaze_score for p in top) / len(top)
-
-
-def _compute_flow_score(profiles: list[UnifiedSectionProfile]) -> float:
-    """Flow = mean overall score, penalized by high variance."""
-    if not profiles:
-        return 50.0
-    scores = [p.scores.overall_score for p in profiles]
-    mean = sum(scores) / len(scores)
-    if len(scores) > 1:
-        variance = sum((s - mean) ** 2 for s in scores) / len(scores)
-        # Penalize variance: subtract sqrt(variance)/2 (max ~15 point penalty).
-        penalty = min(15.0, math.sqrt(variance) / 2.0)
-        mean = max(0.0, mean - penalty)
-    return mean
 
 
 # ---------------------------------------------------------------------------

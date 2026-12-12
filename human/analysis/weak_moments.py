@@ -75,18 +75,31 @@ def detect_weak_moments(
     section_assignments: NDArray[np.int32] | None = None,
     threshold: float = WEAK_MOMENT_THRESHOLD,
     min_duration: float = WEAK_MOMENT_MIN_DURATION,
+<<<<<<< HEAD
     synthetic: bool = False,
+=======
+    confidence: NDArray[np.float32] | None = None,
+    min_confidence: float = 0.3,
+>>>>>>> feat/tribe-noise-reduction
 ) -> list[WeakMoment]:
     """Detect and classify weak moments in the composite timeseries.
 
     A weak moment is any period where at least one composite drops below
     `threshold` for at least `min_duration` consecutive seconds.
 
+<<<<<<< HEAD
     Parameters
     ----------
     synthetic : bool
         When True, thresholds are tightened by WEAK_MOMENT_SYNTHETIC_THRESHOLD_OFFSET
         and all returned moments are flagged with synthetic=True.
+=======
+    When *confidence* is provided, a contiguous run of below-threshold
+    activity only counts as a weak moment if at least *min_duration*
+    seconds of that run have ``confidence >= min_confidence``.
+    Low-confidence timesteps within a run do not break the run, but they
+    do not count toward the minimum duration.
+>>>>>>> feat/tribe-noise-reduction
     """
     att = np.asarray(timeseries.attention, dtype=np.float32)
     eng = np.asarray(timeseries.engagement, dtype=np.float32)
@@ -115,8 +128,13 @@ def detect_weak_moments(
         | (dec < effective_threshold)
     )
 
+    # Build confidence mask if confidence is provided.
+    confidence_mask: NDArray[np.bool_] | None = None
+    if confidence is not None:
+        confidence_mask = np.asarray(confidence, dtype=np.float32) >= min_confidence
+
     # Find contiguous runs of low activity.
-    runs = _find_runs(any_low, min_samples)
+    runs = _find_runs(any_low, min_samples, confidence_mask=confidence_mask, tr=tr, min_duration=min_duration)
 
     moments: list[WeakMoment] = []
     for start_idx, end_idx in runs:
@@ -341,8 +359,18 @@ def _assign_confidence_labels(moments: list[WeakMoment]) -> list[WeakMoment]:
 def _find_runs(
     mask: NDArray[np.bool_],
     min_length: int,
+    confidence_mask: NDArray[np.bool_] | None = None,
+    tr: float = 1.0,
+    min_duration: float = 2.0,
 ) -> list[tuple[int, int]]:
-    """Find contiguous True runs in a boolean array of at least min_length."""
+    """Find contiguous True runs in a boolean array of at least min_length.
+
+    When *confidence_mask* is provided, a run must also have at least
+    *min_duration* seconds of high-confidence timesteps (where
+    confidence_mask is True) to qualify. Low-confidence timesteps
+    within a run do not break the run but do not count toward
+    the minimum duration.
+    """
     runs: list[tuple[int, int]] = []
     n = len(mask)
     i = 0
@@ -352,7 +380,14 @@ def _find_runs(
             while j < n and mask[j]:
                 j += 1
             if (j - i) >= min_length:
-                runs.append((i, j))
+                if confidence_mask is not None:
+                    # Count high-confidence timesteps within the run.
+                    high_conf_count = int(confidence_mask[i:j].sum())
+                    high_conf_seconds = high_conf_count * tr
+                    if high_conf_seconds >= min_duration:
+                        runs.append((i, j))
+                else:
+                    runs.append((i, j))
             i = j
         else:
             i += 1

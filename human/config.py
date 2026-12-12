@@ -102,6 +102,18 @@ DAN_CORRECTION_WEIGHT: float = 0.5       # discount factor applied to DMN when D
 SMOOTHING_SIGMA = 2.0  # Gaussian smoothing σ in seconds
 HEMODYNAMIC_DELAY = 5.0  # fMRI BOLD response lag in seconds
 
+# Signal processing — smoothing method
+SMOOTHING_METHOD: Literal["gaussian", "savgol"] = "savgol"
+SAVGOL_WINDOW = 5          # window length in TRs (must be odd, >= 5)
+SAVGOL_POLYORDER = 2       # polynomial order for Savitzky-Golay
+
+# Confidence estimation
+CONFIDENCE_SPEED_CENTER = 300.0   # px/s — sigmoid midpoint
+CONFIDENCE_SPEED_SCALE = 50.0     # px/s — sigmoid steepness
+
+# SNR quality gate
+SNR_MIN_F_RATIO = 1.5  # below this, flag composite as unreliable
+
 # ---------------------------------------------------------------------------
 # Weak moment detection
 # ---------------------------------------------------------------------------
@@ -149,6 +161,7 @@ class CompositeTimeseries:
     reward: object  # ndarray (T,) float32
     decision: object  # ndarray (T,) float32
     timestamps: object  # ndarray (T,) float32
+    confidence: object = None  # ndarray (T,) float32 in [0, 1], or None
 
 
 @dataclass(frozen=True)

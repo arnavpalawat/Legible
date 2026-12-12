@@ -166,7 +166,8 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
       3. Synthetic brain data
     """
     from human.config import TribePrediction, FSAVERAGE5_TOTAL_VERTICES
-    from human.analysis.composites import extract_composites, compute_section_means
+    from human.analysis.composites import extract_composites, compute_section_means, log_composite_snr
+    from human.analysis.confidence import compute_scroll_speeds, estimate_timestep_confidence
     from human.analysis.section_mapper import map_timesteps_to_sections
     from human.analysis.weak_moments import detect_weak_moments
     from human.analysis.consumer_behavior import analyze_consumer_behavior
@@ -214,8 +215,16 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
 
     timeseries = extract_composites(preds, masks)
     section_assignments = map_timesteps_to_sections(preds, scroll_log, sections)
-    section_means = compute_section_means(timeseries, section_assignments)
-    weak_moments = detect_weak_moments(timeseries, section_assignments)
+
+    # Compute per-timestep confidence from scroll speed.
+    scroll_speeds = compute_scroll_speeds(scroll_log, np.asarray(preds.timestamps, dtype=np.float32))
+    confidence = estimate_timestep_confidence(scroll_speeds)
+
+    section_means = compute_section_means(timeseries, section_assignments, confidence=confidence)
+    weak_moments = detect_weak_moments(timeseries, section_assignments, confidence=confidence)
+
+    # Log per-composite SNR.
+    snr_ratios = log_composite_snr(timeseries, section_assignments)
 
     report = analyze_consumer_behavior(
         timeseries, section_means, sections, elements, weak_moments,
@@ -230,6 +239,8 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
         "real_tribe": used_real_tribe,
         "preds": preds,
         "masks": masks,
+        "snr_ratios": snr_ratios,
+        "confidence": confidence,
     }
 
 

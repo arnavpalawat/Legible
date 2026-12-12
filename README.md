@@ -53,6 +53,7 @@ Produces 6 raw artifacts from a URL. No models, no GPU — just a browser + DOM 
 | `sections.py` | Semantic DOM section extraction — `<section>`, headings, common class names → `Section[]` with bounding boxes |
 | `elements.py` | Interactive element extraction — buttons, links, CTAs with bounding boxes |
 | `whop_enrich.py` | Enriches elements from Whop API — matches hrefs to known funnel URLs (plans, checkout). Matched = `importance_prob=1.0` |
+| `competitor.py` | Competitor intelligence — fetches rival Whop stores, compares pricing/trials/reviews/members/plans, emits findings |
 | `d1_classify.py` | Liquid D1 vision classification — scores untagged elements for purchase importance without heuristics |
 | `scroll.py` | Smooth scroll recording — WebM video + `{timestamp_ms, scroll_y}` log at 100ms |
 | `crops.py` | Full-page screenshot + per-section 240×320 crops for Foveacast input |
@@ -288,6 +289,19 @@ cd assistant && npm run chat             # Interactive terminal chat
 ```
 
 Or use replay mode (no Bilt account): `npm run chat -- --replay ../cassette.json`
+
+### Competitor Comparison
+
+Compare a store against competitors to surface pricing gaps, missing trials, and social proof deficits:
+
+```bash
+python -m suggest.build --page https://codementor-elite.whop.site/ \
+  --human scan_result.json \
+  --competitor-id glowup-fitness --competitor-id cryptovault-signals \
+  --out suggestions.json
+```
+
+Requires `WHOP_API_KEY`. Competitor findings merge into the same suggestion layer as gaze/brain/agent findings.
 
 ### Tests
 
