@@ -1,0 +1,37 @@
+{
+ "task_id": "legible-teams/seats_period-3-seats-12mo",
+ "store": "legible-teams",
+ "fact_family": "seats",
+ "written": "2026-12-12 16:25",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (gave_up x2, lost x2) in 4 of 20 visits; the plan that fits them is Studio Annual.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (gave_up x2, lost x2) in 4 of 20 visits; the plan that fits them is Studio Annual.",
+  "page_outline_chars": 514,
+  "traces": 4,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "ed8c02fa7449326b8c7b95f50645570ae3da422dfb2eaa5be1b681e46e929a9a",
+ "fix": [
+  {
+   "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+   "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Solo: no team seats; Studio and Studio Annual: 3; Team: 10.",
+   "count": 6
+  }
+ ],
+ "control": [
+  {
+   "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+   "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Every scan includes ranked page fixes for predicted human attention.",
+   "count": 6
+  }
+ ],
+ "diagnosis": "Visitors needing several team seats open the +3 options list, but the seat counts sit only in collapsed plan details. They cannot confirm which plan includes enough seats, so they bounce between Studio and Studio Annual and give up.",
+ "why_visible_and_useful_to_people": "The always-visible product description would state each plan\u2019s team seat count from the catalog, so a visitor can see that Studio Annual includes 3 team seats without opening collapsed plan details.",
+ "attempts": 2,
+ "checks": {
+  "fix": [],
+  "control": []
+ },
+ "accepted": true
+}
