@@ -130,3 +130,29 @@ def n_per_arm_two_props(p1: float, p2: float, alpha: float = 0.05, power: float 
     pbar = (p1 + p2) / 2
     num = (za * math.sqrt(2 * pbar * (1 - pbar)) + zb * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
     return math.ceil(num / (p1 - p2) ** 2)
+
+
+def superiority(xs: Sequence[float], ys: Sequence[float]) -> float | None:
+    """P(X < Y) + 0.5 P(X = Y) (Mann-Whitney probability of superiority of 'smaller');
+    infinities allowed (e.g. 'never'). None if either sample is empty."""
+    if not xs or not ys:
+        return None
+    r = ranks(list(xs) + list(ys))
+    ry = sum(r[len(xs):])
+    u_y = ry - len(ys) * (len(ys) + 1) / 2  # pairs where y > x, ties counted half
+    return u_y / (len(xs) * len(ys))
+
+
+def superiority_ci(xs: Sequence[float], ys: Sequence[float], *, n_boot: int = 4000, alpha: float = 0.05,
+                   seed: int = 0) -> tuple[float, float] | None:
+    """Percentile bootstrap CI of superiority(xs, ys), resampling each sample on its own."""
+    if len(xs) < 2 or len(ys) < 2:
+        return None
+    rng = random.Random(seed)
+    vals = []
+    for _ in range(n_boot):
+        bx = [xs[rng.randrange(len(xs))] for _ in xs]
+        by = [ys[rng.randrange(len(ys))] for _ in ys]
+        vals.append(superiority(bx, by))
+    vals.sort()
+    return quantile(vals, alpha / 2), quantile(vals, 1 - alpha / 2)

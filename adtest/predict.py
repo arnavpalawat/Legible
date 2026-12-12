@@ -44,7 +44,9 @@ ROOT = Path(__file__).resolve().parent
 WINDOWS = ("1s", "3s", "7s")
 PRIMARY_WINDOW = "7s"
 COMPOSITES = ("attention", "engagement", "reward", "decision")
-CODE_FILES = ("analyze.py", "stats.py", "common.py", "predict.py", "collector.py", "site/tracker.js")
+CODE_FILES = ("analyze.py", "stats.py", "common.py", "predict.py", "collector.py", "report.py",
+              "site/tracker.js")
+PACK_STEPS = ("pack_color", "pack_quantity", "add_to_cart")  # first-step kinds that act on a pack
 
 # Planned analysis constants (pre-registered; analyze.py reads them from predictions.json)
 PLAN = {
@@ -59,15 +61,21 @@ PLAN = {
     "bootstrap": {"n_boot": 4000, "seed": 20261212},
     "alpha": {"primary": 0.05, "secondary_each": round(0.05 / 3, 6)},
     "families": {
-        "primary": ["H1"],
-        "secondary_bonferroni": ["H1b", "H4", "H5"],
-        "exploratory_no_verdict": ["H1c", "H2", "H3", "sensitivity analyses"],
-        "descriptive": ["H6"],
+        "primary": ["P1 first-step rate, B > A"],
+        "secondary_bonferroni": ["S1 time to first step, B faster", "S2 time per section follows predicted gaze",
+                                 "S3 add-to-cart rate, B > A"],
+        "exploratory_no_verdict": ["S2b gaze beats position", "S2c per variant", "S2d other gaze windows",
+                                   "S2e TRIBE", "E1 hero link clicks", "E2 packs reached", "funnel",
+                                   "first step by kind", "session analytics", "sensitivity analyses"],
     },
+    "first_step": ("the first click (or keyboard choice) on any of: a pack's Color, a pack's Quantity, "
+                   "a pack's Add to cart, the hero link to the packs ('Shop kits'), or the compare table; "
+                   "logged as fs_ms / fs_kind by the logger"),
     "min_n": {"per_variant_rank": 30, "pooled_rank": 40},
     "power": {"alpha": 0.05, "power": 0.8},
     "busy_ip_loads_10min": 3,
     "sensitivity": ["desktop-width visitors only (window width >= 1024 px)",
+                    "without visitors whose user agent looks automated (bot, crawler, headless, preview)",
                     "without page views whose IP had loaded the page more than 3 times in the previous 10 minutes, "
                     "or whose count is unknown (collector restarted)"],
     "verdicts": {
@@ -161,6 +169,30 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
                       "served page (scans of /?v=a and /?v=b)"),
             "test": "not directly observable (no eye tracking); hero_shop_click is the behavioural counterpart",
         },
+        "first_step": {
+            "metric": ("share of visitors who take a first step toward buying: click a pack's Color, "
+                       "Quantity or Add to cart, the hero link to the packs, or the compare table"),
+            "direction": "b>a",
+            "role": "primary",
+            "model_backs_direction": model_backs_b,
+            "basis": ("B is one round of a gaze-guided fix: it adds what the packs contain to the hero link "
+                      "to them, the call to action the live scan says gaze misses. "
+                      + ("The scan of B predicts gaze reaches that link at least in one window where A's "
+                         "isn't reached." if model_backs_b else
+                         "The scan of B does NOT predict that gaze reaches the link in any window where A's "
+                         "isn't reached; a B > A result would then count for the fix, not for the gaze model.")),
+            "test": "difference of proportions B - A, Newcombe 95% CI; Fisher exact p reported",
+            "min_n_per_arm": p(0.10, 0.20),
+            "min_n_assumption": "10% in A vs 20% in B, alpha 0.05, power 0.8",
+        },
+        "time_to_first_step": {
+            "metric": ("P(a B visitor's first step comes sooner than an A visitor's); visitors with no first "
+                       "step count as never (slowest), so this combines rate and speed"),
+            "direction": "b faster (probability > 0.5)",
+            "role": "secondary",
+            "test": "Mann-Whitney probability of superiority, bootstrap 98.33% CI (resampling within arms)",
+            "min_n_per_arm": p(0.10, 0.20),
+        },
         "hero_shop_click": {
             "metric": "share of visitors who click the hero link to the packs (logger aux[0])",
             "direction": "b>a",
@@ -171,15 +203,15 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
                       ("Design hypothesis only: Foveacast does NOT predict that gaze reaches the hero CTA "
                        "in either variant. If B still gets clearly more clicks there, that counts against "
                        "the gaze model's CTA-level prediction, and the report says so.")),
-            "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary); Fisher exact p reported",
+            "test": "difference of proportions, Newcombe 95% CI (exploratory); Fisher exact p reported",
             "min_n_per_arm": p(0.05, 0.15),
             "min_n_assumption": "5% in A vs 15% in B, alpha 0.05, power 0.8",
         },
         "packs_reach": {
             "metric": "share of visitors whose 'packs' section was on screen for >= 1 s",
             "direction": "b>a",
-            "basis": "B points to the packs from the first screen and shows a price there",
-            "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary)",
+            "basis": "B says what the packs contain on the first screen, in the link to them",
+            "test": "difference of proportions, Newcombe 95% CI (exploratory)",
             "min_n_per_arm": p(0.5, 0.7),
             "min_n_assumption": "50% in A vs 70% in B, alpha 0.05, power 0.8",
         },
@@ -187,9 +219,10 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
             "metric": "share of visitors who press any 'Add to cart'",
             "direction": "b>=a",
             "basis": "descriptive only: the study is not powered for it",
-            "test": "difference of proportions with Newcombe 95% CI, Fisher exact p; never called 'matched'",
+            "role": "secondary",
+            "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary); Fisher exact p",
             "min_n_per_arm": p(0.03, 0.06),
-            "min_n_assumption": "3% vs 6%: far beyond a $50-100 budget, so reported as descriptive",
+            "min_n_assumption": "3% vs 6%, alpha 0.05, power 0.8: far beyond this budget, so expect inconclusive",
         },
     }
     return preds
@@ -212,7 +245,11 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
         "study": {
             "page": spec["url"],
             "variants": {v: {"name": spec["variants"][v]["name"], "why": spec["variants"][v].get("why", ""),
-                             "edits": spec["variants"][v].get("edits", [])} for v in ("a", "b")},
+                             "edits": spec["variants"][v].get("edits", []),
+                             "loop_guardrails": manifest.get("variants", {}).get(v, {}).get("loop_guardrails")}
+                         for v in ("a", "b")},
+            "b_is": ("one round of a gaze-guided fix under the loop's edit rules (loop.guardrails.check_patch), "
+                     "not a full optimisation loop"),
             "split": "50/50 at random on the first visit, sticky via a signed first-party cookie",
             "buy_action": ("'Add to cart' (the store is a product preview: its checkout page says "
                            "'Checkout unavailable ... No payment was taken')"),
@@ -234,32 +271,38 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "a_vs_b": ab,
         },
         "hypotheses": {
-            "H1_primary": ("Per visitor, the ranking of page sections by time on screen correlates "
+            "P1_primary": ("More B visitors than A visitors take a first step toward buying (a pack's Color, "
+                           "Quantity or Add to cart, the hero link to the packs, or the compare table)."),
+            "S1": "B visitors take their first step sooner (no first step = never).",
+            "S2": ("Per visitor, the ranking of page sections by time on screen correlates "
                            f"positively with the ranking by our per-section gaze score (Foveacast {PRIMARY_WINDOW}: "
                            "mean saliency of each section's own crop, as shown in our reports), pooled over "
                            "both variants (each visitor against their own variant's predictions). This tests "
                            "whether the per-section scores we report carry information about where real "
                            "visitors spend time; it is not an eye-tracking test."),
-            "H1b": "Foveacast beats the position-only baseline: mean per-visitor (rho_gaze - rho_position) > 0.",
-            "H1c": "H1 within each variant separately.",
-            "H2": "Gaze 1s and 3s windows, same test as H1 (secondary).",
-            "H3_exploratory": ("TRIBE section ranking (per composite, real TRIBE only) vs time on screen. "
-                               "TRIBE predicts cortical response, not dwell: exploratory, no verdict."),
-            "H4": "hero_shop_click: B > A.",
-            "H5": "packs_reach: B > A.",
-            "H6_descriptive": "add_to_cart: reported, no verdict.",
+            "S3": "More B visitors than A visitors press Add to cart.",
+            "S2b_exploratory": "Gaze beats the position-only baseline: mean per-visitor (rho_gaze - rho_position) > 0.",
+            "S2c_exploratory": "S2 within each variant separately.",
+            "S2d_exploratory": "Gaze 1s and 3s windows, same test as S2.",
+            "S2e_exploratory": ("TRIBE section ranking (per composite, real TRIBE only) vs time on screen. "
+                                "TRIBE predicts cortical response, not dwell."),
+            "E1_exploratory": "hero_shop_click: B > A.",
+            "E2_exploratory": "packs_reach: B > A.",
+            "funnel_exploratory": "landed -> packs on screen >= 1 s -> a pack's Color/Quantity/Add to cart -> Add to cart.",
         },
         "plan": PLAN,
         "honest_limits": [
             "Foveacast saliency is computed per section crop and normalised within the crop, so a "
             "section's mean is a prediction of how much of it draws the eye, not of its share of the page.",
             "Time on screen depends on scroll position: sections at the top are seen by everyone. "
-            "That's why the models must beat the position-only baseline (H1b) to count for much.",
+            "That's why the models must beat the position-only baseline (S2b) to count for much.",
             "The scans were captured at 1280x800; phones lay the page out differently. The logger "
             "times DOM sections (not pixel bands) so the units match on any device, and a desktop-only "
             "sensitivity analysis is pre-registered.",
             "With a $50-100 budget, expect roughly 50-300 visitors in total. Add-to-cart differences "
-            "are not detectable at that size.",
+            "are not detectable at that size, and the first-step test needs about "
+            f"{ab['first_step']['min_n_per_arm']} visitors per arm for a 10% -> 20% effect.",
+            "B is one text-only edit (the loop may not restyle or add prices); a small effect is likely.",
             "TRIBE composites are z-scored within each page: we do not predict which page drives a "
             "higher cortical response.",
             "Paid traffic includes bots and accidental clicks; automated browsers are not logged, "
@@ -312,13 +355,19 @@ def table_md(pred: dict) -> str:
             L.append(f"  - TRIBE: {t}")
     ab = pred["predictions"]["a_vs_b"]
     L += ["", "A vs B:", ""]
-    h = ab["hero_shop_click"]
-    L.append(f"- **H4 hero link clicks, B > A** (min n {h['min_n_per_arm']} per arm). Model backs the "
-             f"direction: **{'yes' if h['model_backs_direction'] else 'no'}**. {h['basis']}")
-    k = ab["packs_reach"]
-    L.append(f"- **H5 packs on screen >= 1 s, B > A** (min n {k['min_n_per_arm']} per arm). {k['basis']}.")
+    f = ab["first_step"]
+    L.append(f"- **P1 (primary) first-step rate, B > A** (min n {f['min_n_per_arm']} per arm; "
+             f"{f['min_n_assumption']}). Gaze model backs the direction: "
+             f"**{'yes' if f['model_backs_direction'] else 'no'}**. {f['basis']}")
+    L.append(f"- **S1 time to first step, B faster** (secondary, min n {ab['time_to_first_step']['min_n_per_arm']} "
+             "per arm).")
+    L.append("- **S2 time per section follows predicted gaze (7 s)** (secondary): the rankings above.")
     c = ab["add_to_cart"]
-    L.append(f"- **H6 add to cart:** descriptive only (would need {c['min_n_per_arm']} per arm).")
+    L.append(f"- **S3 add to cart, B > A** (secondary; would need {c['min_n_per_arm']} per arm: expect inconclusive).")
+    h = ab["hero_shop_click"]
+    L.append(f"- E1 hero link clicks, B > A (exploratory). {h['basis']}")
+    k = ab["packs_reach"]
+    L.append(f"- E2 packs on screen >= 1 s, B > A (exploratory). {k['basis']}.")
     L.append("- **TRIBE, which page is stronger:** " + "; ".join(
         f"{k2}: {v2}" for k2, v2 in ab["tribe_page_higher"].items()))
     return "\n".join(L)
