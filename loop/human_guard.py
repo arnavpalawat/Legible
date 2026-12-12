@@ -16,8 +16,9 @@ There is no human score in any decision. ``human_score_hook`` is where #55's rea
 it is shown to move with a single page edit and to match real visitors (the ad test). It returns None today.
 
 Scanner: ``scan(store_url, edits) -> scan_result dict | None`` (``edits=[]`` is the unedited page). The real scan
-runs on Modal (human/modal_scan.py, H100); until a headless entry point exists, ``NullScanner`` returns None and
-the guardrail reports ``unchecked`` (never ``pass``).
+runs on Modal: ``loop.modal_scanner.ModalScanner`` (``--human-scanner modal``) scans static copies of the page with
+human/modal_scan.py and real TRIBE (H100), and adds ``capture.text_blocks``. Without it, ``NullScanner`` returns None
+and the guardrail reports ``unchecked`` (never ``pass``).
 """
 
 from __future__ import annotations
@@ -29,7 +30,8 @@ from typing import Protocol
 ATTENTION_DROP_TOLERANCE = 0.05  # relative drop allowed before it counts as "lower" (model output jitter)
 SECTION_FLOOR = 35.0
 WINDOW = "3s"
-_BUY = re.compile(r"\b(buy|join|subscribe|checkout|check out|purchase|get access|get started|enroll|start)\b", re.I)
+_BUY = re.compile(r"\b(buy|join|subscribe|checkout|check out|purchase|get access|get started|enroll|start"
+                  r"|(?:choose|select|pick|get) (?:this |a |the )?plan)\b", re.I)
 
 
 class Scanner(Protocol):
@@ -77,11 +79,18 @@ def _elements(scan: dict) -> list[dict]:
     return ((scan.get("capture") or {}).get("elements")) or []
 
 
+def _text_blocks(scan: dict) -> list[dict]:
+    """Visible text blocks with their section (loop.modal_scanner adds them: the capture's elements are only the
+    interactive ones, so edited body text such as a plan card's description is found here)."""
+    blocks = (scan.get("capture") or {}).get("text_blocks")
+    return blocks if isinstance(blocks, list) else []
+
+
 def key_sections(scan: dict, edits: list[dict]) -> set[int]:
     """Sections holding the edited text (matched on the find text before, the replace text after)."""
     needles = [_norm(e.get(k, "")) for e in edits for k in ("find", "replace") if _norm(e.get(k, ""))]
     out = set()
-    for el in _elements(scan):
+    for el in _elements(scan) + _text_blocks(scan):
         text = _norm(el.get("text", ""))
         if text and el.get("section_idx") is not None and any(n in text or (len(text) >= 8 and text in n) for n in needles):
             out.add(int(el["section_idx"]))
