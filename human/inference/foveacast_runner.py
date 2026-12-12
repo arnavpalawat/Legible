@@ -9,6 +9,7 @@ Models come from https://github.com/khawkins98/foveacast-training/releases/tag/v
 from __future__ import annotations
 
 import logging
+import ssl
 import urllib.request
 from pathlib import Path
 from typing import Literal
@@ -51,7 +52,14 @@ def _ensure_model(window: TimeWindow) -> Path:
 
     url = f"{_RELEASE_URL}/{filename}"
     logger.info("Downloading %s → %s", url, local)
-    urllib.request.urlretrieve(url, local)  # noqa: S310
+    # Use certifi certs if available (macOS Python often lacks system certs).
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = None
+    with urllib.request.urlopen(url, context=ctx) as resp:  # noqa: S310
+        local.write_bytes(resp.read())
     logger.info("Downloaded %s (%.1f MB).", filename, local.stat().st_size / 1e6)
     return local
 
