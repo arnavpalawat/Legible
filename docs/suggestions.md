@@ -109,6 +109,31 @@ Per suggestion:
 - `behavior` is what an agent did in runs. That holds for any model, Claude included.
 - `intervention` from the brain is about the **open model** (Qwen). Claude claims come only from behavior or reruns.
 
+## Competitor intelligence (`human/competitor.py`)
+
+When competitor store IDs are provided, the system fetches their catalogs via the Whop API and compares pricing, trials, reviews, member counts, and plan complexity against the target store. All findings are `side="human"`, `claim="heuristic"`, `source="competitor"` with page-level anchors.
+
+| Rule | Issue Type | Trigger |
+|---|---|---|
+| **Price positioning** | `price_unclear` | Target's lowest price > competitor median by >30% |
+| **Trial gap** | `checkout_friction` | Competitors offer trials, target doesn't |
+| **Social proof gap** | `trust_missing` | Target's total reviews < 50% of competitor median |
+| **Member count gap** | `trust_missing` | Target's total members < 50% of competitor median |
+| **Choice overload** | `plans_hard_to_compare` | Target has 2x+ more plans than competitor median |
+
+Each finding includes competitor-level evidence (`target_value`, `competitor_median`, per-competitor breakdown) so the UI can show specifics like "3 of 4 competitors offer free trials; this store does not."
+
+Usage: add `--competitor-id <route>` (repeatable) to `suggest.build`:
+
+```bash
+python -m suggest.build --page https://codementor-elite.whop.site/ \
+  --human scan_result.json \
+  --competitor-id glowup-fitness --competitor-id cryptovault-signals \
+  --out suggestions.json
+```
+
+Requires `WHOP_API_KEY` for live fetches. Without it, competitor findings are silently skipped.
+
 ## One command
 
 ```bash
