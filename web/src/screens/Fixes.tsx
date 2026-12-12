@@ -1,521 +1,123 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import {
-  AudienceBadge,
-  Empty,
-  EvidenceLine,
-  Icon,
-  ScreenHeader,
-  SideLabel,
-  sourceTone,
-  cx,
-  useReducedMotion,
-} from "../components/ui";
+import { useEffect, useRef } from "react";
+import { EvidenceSource, evidenceSentence, FixVisual } from "../components/FixVisual";
+import { AffectsChip, cx, Empty, More, ScreenTitle } from "../components/ui";
+import { actionFor, CLAIM_LABEL, evidenceLines, rankFixes } from "../lib";
 import { useApp } from "../state";
 import type { Fix, Report } from "../types";
 
-const filters = ["All fixes", "Humans", "AI shoppers", "Both"] as const;
-const sides = ["human", "agent"] as const;
-
-type Filter = (typeof filters)[number];
-type RankedFix = { fix: Fix; rank: number };
-
-const claimExplanations = [
-  [
-    "heuristic",
-    "Page structure check: a rule about the page, not a measurement of people.",
-  ],
-  ["prediction", "Predicted: a model's prediction for an average viewer."],
-  ["behavior", "Observed: what AI shoppers did in the recorded runs."],
-  ["intervention", "Tested by editing the page."],
-] as const;
-
-function matchesFilter(fix: Fix, filter: Filter): boolean {
-  return filter === "All fixes" || fix.affects === filter;
-}
-
-function FilterControl({
-  fixes,
-  value,
-  onChange,
-}: {
-  fixes: Fix[];
-  value: Filter;
-  onChange: (filter: Filter) => void;
-}) {
-  const name = useId();
-
+function Details({ fix }: { fix: Fix; report: Report }) {
+  const { go, setFocus } = useApp();
+  const lines = evidenceLines(fix);
   return (
-    <div
-      role="radiogroup"
-      aria-label="Filter fixes by visitor type"
-      className="grid w-full grid-cols-2 gap-1 rounded-surface border border-line bg-surface p-1 sm:inline-flex sm:w-auto"
-    >
-      {filters.map((filter) => {
-        const count = fixes.filter((fix) => matchesFilter(fix, filter)).length;
-
-        return (
-          <label key={filter} className="relative cursor-pointer">
-            <input
-              type="radio"
-              name={name}
-              value={filter}
-              checked={value === filter}
-              onChange={() => onChange(filter)}
-              className="peer sr-only"
-            />
-            <span
-              className={cx(
-                "flex min-h-10 items-center justify-center gap-1 rounded-control px-3",
-                "text-control font-[600] whitespace-nowrap tabular-nums sm:px-4",
-                "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
-                "motion-safe:transition-colors motion-safe:duration-100",
-                value === filter
-                  ? "bg-accent-tint text-accent"
-                  : "text-ink-2 hover:bg-hover hover:text-ink",
-              )}
-            >
-              {filter} ({count})
-            </span>
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-function SourceLabels({ fix }: { fix: Fix }) {
-  return (
-    <>
-      {sides.map((side) => {
-        const prefixes = new Set<string>();
-
-        for (const line of fix.evidence[side] ?? []) {
-          const separator = line.indexOf(": ");
-          if (separator > 0) prefixes.add(line.slice(0, separator));
-        }
-
-        return Array.from(prefixes).map((prefix) => (
-          <span
-            key={`${side}:${prefix}`}
-            className={cx("text-annot font-[600]", sourceTone(prefix, side))}
-          >
-            {prefix}
-          </span>
-        ));
-      })}
-    </>
-  );
-}
-
-function FixList({
-  items,
-  selectedId,
-  inspectorId,
-}: {
-  items: RankedFix[];
-  selectedId: string;
-  inspectorId: string;
-}) {
-  const { setFixId } = useApp();
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-
-  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-    let next: number;
-    switch (event.key) {
-      case "ArrowDown":
-      case "ArrowRight":
-        next = Math.min(index + 1, items.length - 1);
-        break;
-      case "ArrowUp":
-      case "ArrowLeft":
-        next = Math.max(index - 1, 0);
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = items.length - 1;
-        break;
-      default:
-        return;
-    }
-
-    event.preventDefault();
-    if (next === index) return;
-
-    setFixId(items[next].fix.id);
-    const button = buttons.current[next];
-    button?.focus({ preventScroll: true });
-    button?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-
-  return (
-    <ol
-      role="list"
-      aria-label="Ranked fixes"
-      className="divide-y divide-line"
-    >
-      {items.map(({ fix, rank }, index) => {
-        const selected = fix.id === selectedId;
-
-        return (
-          <li key={fix.id} value={rank}>
-            <button
-              ref={(node) => {
-                buttons.current[index] = node;
-              }}
-              type="button"
-              aria-current={selected ? "true" : undefined}
-              aria-controls={inspectorId}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setFixId(fix.id)}
-              onKeyDown={(event) => handleKeyDown(event, index)}
-              className={cx(
-                "relative grid w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)] gap-2",
-                "scroll-mt-24 scroll-mb-6 px-4 py-4 text-left sm:gap-3 sm:px-6 sm:py-[18px]",
-                "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-                "motion-safe:transition-colors motion-safe:duration-100",
-                selected ? "bg-accent-tint" : "hover:bg-hover",
-              )}
-            >
-              {selected && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-1 bg-accent"
-                />
-              )}
-
-              <span
-                className={cx(
-                  "text-pane font-[600] tabular-nums",
-                  selected ? "text-accent" : "text-ink-3",
-                )}
-              >
-                <span className="sr-only">Rank </span>
-                {rank}
-              </span>
-
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <span className="min-w-0 flex-1 basis-40 text-pane font-[650] text-ink">
-                    {fix.title}
-                  </span>
-                  <AudienceBadge affects={fix.affects} size="sm" />
+    <More summary="Evidence and details" className="mt-6">
+      <div className="max-w-[64ch] space-y-5">
+        <p className="text-ui text-fg-2">{fix.detail}</p>
+        {lines.length > 0 && (
+          <ul className="space-y-2">
+            {lines.map((l, i) => (
+              <li key={i} className="grid grid-cols-[auto_1fr] gap-3 text-ui">
+                <span className={cx("mt-2 size-1.5 rounded-full", l.side === "agent" ? "bg-agent" : "bg-human")} />
+                <span className="text-fg-2">
+                  {l.source && <span className="text-fg">{l.source}: </span>}
+                  {l.text}
                 </span>
-
-                {fix.where_label && (
-                  <span className="mt-0.5 block text-data font-[500] text-ink-2">
-                    {fix.where_label}
-                  </span>
-                )}
-                <span className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 empty:hidden">
-                  <SourceLabels fix={fix} />
-                </span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Evidence({ fix }: { fix: Fix }) {
-  const explanations = claimExplanations.filter(([claim]) =>
-    fix.claims.includes(claim),
-  );
-  const groups = sides.filter((side) => (fix.evidence[side]?.length ?? 0) > 0);
-
-  if (!groups.length && !explanations.length && !fix.verified) return null;
-
-  return (
-    <section className="space-y-4 border-t border-line pt-5">
-      <h3 className="text-body font-[650] text-ink">Evidence</h3>
-
-      {groups.map((side) => (
-        <div key={side} className="space-y-2">
-          {/* "Humans", not "Humans (predicted)": a page structure check is not a prediction */}
-          <SideLabel side={side}>{side === "human" ? "Humans" : "AI shoppers"}</SideLabel>
-          <ul className="space-y-2 text-annot font-[450] text-ink-2">
-            {fix.evidence[side]?.map((text, index) => (
-              <li key={`${side}:${index}`}>
-                <EvidenceLine text={text} side={side} />
               </li>
             ))}
           </ul>
-        </div>
-      ))}
-
-      {explanations.length > 0 && (
-        <div className="space-y-2 text-annot font-[450] text-ink-2">
-          {explanations.map(([claim, explanation]) => (
-            <p key={claim}>{explanation}</p>
-          ))}
-        </div>
-      )}
-
-      {fix.verified && (
-        <p className="text-annot font-[450] text-ink-2">
-          <span className="font-[600] text-ink">Checked by rerun:</span>{" "}
-          {fix.verified}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function InspectorContent({
-  item,
-  total,
-}: {
-  item: RankedFix;
-  total: number;
-}) {
-  const { setFocus, go } = useApp();
-  const { fix, rank } = item;
-  const hasAction = Boolean(fix.fix.trim());
-
-  return (
-    <div className="space-y-5 p-5 [overflow-wrap:anywhere] sm:p-6">
-      <header className="space-y-3">
-        <h2 className="text-section font-[650] text-ink">{fix.title}</h2>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-annot font-[450] text-ink-2">
-          <AudienceBadge affects={fix.affects} />
-          <span className="tabular-nums">
-            Rank {rank} of {total}
-          </span>
-          {fix.severity && <span>Severity: {fix.severity}</span>}
-        </div>
-      </header>
-
-      <section className="space-y-1">
-        <h3 className="text-body font-[650] text-ink">
-          {hasAction ? "What to change" : "What the check says"}
-        </h3>
-        <p className="text-body whitespace-pre-wrap text-ink">
-          {hasAction ? fix.fix : fix.detail}
-        </p>
-      </section>
-
-      {fix.where_label && (
-        <section className="space-y-1">
-          <h3 className="text-body font-[650] text-ink">Where</h3>
-          <p className="text-body whitespace-pre-wrap text-ink-2">{fix.where_label}</p>
-        </section>
-      )}
-
-      {hasAction && (
-        <section className="space-y-1">
-          <h3 className="text-body font-[650] text-ink">Why</h3>
-          <p className="text-body whitespace-pre-wrap text-ink-2">
-            {fix.detail}
+        )}
+        {fix.fix && fix.fix !== actionFor(fix) && (
+          <p className="text-ui text-fg-2">
+            <span className="text-fg">General advice for this kind of issue: </span>
+            {fix.fix}
           </p>
-        </section>
-      )}
-
-      <Evidence fix={fix} />
-
-      {fix.bbox != null && (
-        <button
-          type="button"
-          onClick={() => {
-            setFocus({ kind: "fix", fixId: fix.id });
-            go("page");
-          }}
-          className={cx(
-            "flex min-h-11 w-full cursor-pointer items-center justify-center gap-2",
-            "rounded-control bg-accent px-4 py-3 text-control font-[600] text-on-accent",
-            "hover:brightness-105 active:brightness-95",
-            "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
-            "motion-safe:transition-[filter] motion-safe:duration-100",
-          )}
-        >
-          <Icon.target />
-          Show on page
-        </button>
-      )}
-      {fix.bbox == null && (
-        <button
-          type="button"
-          onClick={() => go("page")}
-          className={cx(
-            "flex min-h-11 w-full cursor-pointer items-center justify-center gap-2",
-            "rounded-control border border-accent/50 px-4 py-3 text-control font-[600] text-accent",
-            "hover:bg-accent-tint",
-            "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
-          )}
-        >
-          Open page view
-        </button>
-      )}
-    </div>
+        )}
+        <p className="font-mono text-mono text-fg-3">
+          {fix.claims.map((c) => CLAIM_LABEL[c] ?? c).join(", ")}
+          {fix.where_label ? `, ${fix.where_label}` : ""}
+          {fix.verified ? `, verified: ${fix.verified}` : ""}
+        </p>
+        {fix.bbox && (
+          <button
+            type="button"
+            onClick={() => {
+              setFocus({ kind: "fix", fixId: fix.id });
+              go("page");
+            }}
+            className="inline-flex h-10 items-center rounded-full px-4 text-ui font-[550] text-fg ring-1 ring-line-2 transition-colors hover:bg-hover"
+          >
+            Show it on the page
+          </button>
+        )}
+      </div>
+    </More>
   );
 }
 
-function Inspector({
-  item,
-  total,
-  id,
-}: {
-  item: RankedFix;
-  total: number;
-  id: string;
-}) {
-  const reducedMotion = useReducedMotion();
-  const previous = useRef(item);
-  const pane = useRef<HTMLElement>(null);
-  const incoming = useRef<HTMLDivElement>(null);
-  const outgoing = useRef<HTMLDivElement>(null);
-  const [leaving, setLeaving] = useState<RankedFix | null>(null);
-
-  useLayoutEffect(() => {
-    if (previous.current.fix.id === item.fix.id) return;
-
-    setLeaving(reducedMotion ? null : previous.current);
-    previous.current = item;
-    if (pane.current) pane.current.scrollTop = 0;
-  }, [item, reducedMotion]);
-
-  useLayoutEffect(() => {
-    if (!leaving) return;
-
-    const from = outgoing.current;
-    const to = incoming.current;
-
-    if (reducedMotion || !from?.animate || !to?.animate) {
-      setLeaving(null);
-      return;
-    }
-
-    // Only the incoming inspector is interactive or exposed to assistive tech.
-    from.inert = true;
-    const timing = { duration: 100, easing: "ease-out" };
-    const fadeOut = from.animate([{ opacity: 1 }, { opacity: 0 }], timing);
-    const fadeIn = to.animate([{ opacity: 0 }, { opacity: 1 }], timing);
-
-    fadeOut.onfinish = () => setLeaving(null);
-
-    return () => {
-      fadeOut.onfinish = null;
-      fadeOut.cancel();
-      fadeIn.cancel();
-    };
-  }, [leaving, reducedMotion]);
+function FixRow({ fix, report, rank, lead, selected }: { fix: Fix; report: Report; rank: number; lead?: boolean; selected?: boolean }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: "center" });
+  }, [selected]);
+  const action = actionFor(fix);
 
   return (
-    <aside
-      ref={pane}
-      id={id}
-      aria-label={`Fix details: ${item.fix.title}`}
-      tabIndex={0}
+    <article
+      ref={ref}
+      id={`fix-${fix.id}`}
+      aria-labelledby={`fix-${fix.id}-title`}
       className={cx(
-        "relative min-w-0 scroll-mt-24 self-start border-t border-line",
-        "md:sticky md:top-24 md:max-h-[calc(100dvh-7.5rem)] md:overflow-y-auto md:border-t-0",
-        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+        "grid gap-8 lg:grid-cols-12 lg:gap-12",
+        lead ? "items-center" : "items-start border-t border-line pt-12",
       )}
     >
-      <div ref={incoming}>
-        <InspectorContent item={item} total={total} />
-      </div>
-      {leaving && !reducedMotion && (
-        <div
-          ref={outgoing}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
+      <FixVisual fix={fix} report={report} className={lead ? "lg:col-span-7" : "lg:col-span-5"} />
+      <div className={lead ? "lg:col-span-5" : "lg:col-span-7"}>
+        <p className="font-mono text-mono text-fg-3">
+          <span className="tnum text-fg">{rank}</span> of {report.fixes.length}
+          {lead && ", fix this first"}
+        </p>
+        <h2
+          id={`fix-${fix.id}-title`}
+          className={cx("mt-3 font-[600] text-fg", lead ? "text-h2" : "text-h3 lg:text-[26px] lg:leading-[32px] lg:tracking-[-0.025em]")}
         >
-          <InspectorContent item={leaving} total={total} />
+          {fix.title}
+        </h2>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <AffectsChip affects={fix.affects} />
+          <EvidenceSource fix={fix} />
         </div>
-      )}
-    </aside>
-  );
-}
-
-function FixWorkspace({ report }: { report: Report }) {
-  const { fixId, setFixId } = useApp();
-  const [filter, setFilter] = useState<Filter>("All fixes");
-  const inspectorId = useId();
-
-  // Assign ranks before filtering so an audience view never renumbers fixes.
-  const ranked = useMemo(
-    () => report.fixes.map((fix, index) => ({ fix, rank: index + 1 })),
-    [report.fixes],
-  );
-  const visible = ranked.filter(({ fix }) => matchesFilter(fix, filter));
-  const selected = visible.find(({ fix }) => fix.id === fixId) ?? visible[0];
-  const selectedId = selected?.fix.id;
-
-  useEffect(() => {
-    // An empty filter preserves the last selection for the return to All fixes.
-    if (selectedId != null && selectedId !== fixId) setFixId(selectedId);
-    if (!ranked.length && fixId != null) setFixId(null);
-  }, [fixId, ranked.length, selectedId, setFixId]);
-
-  return (
-    <div className="pb-12">
-      <ScreenHeader
-        title="What to fix first"
-        subtitle="One ranked list of changes for people and AI shoppers, with the evidence behind each."
-      />
-
-      <div className="mt-6">
-        <FilterControl fixes={report.fixes} value={filter} onChange={setFilter} />
+        <p className="mt-4 max-w-[54ch] text-body text-fg-2">{evidenceSentence(fix)}</p>
+        {action && <p className="mt-2 max-w-[54ch] text-body text-fg">{action}</p>}
+        <Details fix={fix} report={report} />
       </div>
-
-      <div
-        className={cx(
-          "mt-4 grid overflow-clip rounded-surface border border-line bg-surface",
-          selected && "md:grid-cols-[minmax(0,5fr)_minmax(22rem,6fr)]",
-        )}
-      >
-        <div className={cx("min-w-0", selected && "md:border-r md:border-line")}>
-          {selected ? (
-            <FixList
-              items={visible}
-              selectedId={selected.fix.id}
-              inspectorId={inspectorId}
-            />
-          ) : (
-            <div role="status">
-              <Empty
-                className="p-8"
-                title={
-                  ranked.length
-                    ? "No fixes were reported for this visitor type."
-                    : "No fixes were reported for this store."
-                }
-              />
-            </div>
-          )}
-
-          {report.shared_count === 0 && (
-            <p className="border-t border-line px-4 py-5 text-body text-ink-2 sm:px-6">
-              {report.no_shared_text}
-            </p>
-          )}
-        </div>
-
-        {selected && (
-          <Inspector id={inspectorId} item={selected} total={ranked.length} />
-        )}
-      </div>
-    </div>
+    </article>
   );
 }
 
 export default function Fixes() {
-  const { report } = useApp();
+  const { report, fixId } = useApp();
+  if (!report) return null;
+  const fixes = rankFixes(report.fixes);
 
-  return report ? (
-    <FixWorkspace key={report.store.slug} report={report} />
-  ) : null;
+  return (
+    <div>
+      <ScreenTitle title="Fixes, ranked.">
+        One list for both visitors. Ranked by severity, by who it affects, and by how strong the evidence is:
+        measured in runs beats a model prediction beats a page rule.
+      </ScreenTitle>
+      {report.shared_count === 0 && report.no_shared_text && (
+        <p className="shell mt-6 font-mono text-mono text-fg-3">{report.no_shared_text.toLowerCase()}</p>
+      )}
+
+      <div className="shell mt-14 space-y-12">
+        {fixes.length === 0 ? (
+          <Empty title="No fixes were reported for this store." />
+        ) : (
+          fixes.map((f, i) => (
+            <FixRow key={f.id} fix={f} report={report} rank={i + 1} lead={i === 0} selected={fixId === f.id} />
+          ))
+        )}
+      </div>
+    </div>
+  );
 }

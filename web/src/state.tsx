@@ -7,7 +7,7 @@ import type { Index, Report } from "./types";
 export type Tab = "overview" | "page" | "fixes" | "runs" | "ready";
 export const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "page", label: "Page view" },
+  { id: "page", label: "Page" },
   { id: "fixes", label: "Fixes" },
   { id: "runs", label: "Agent runs" },
   { id: "ready", label: "Agent-ready" },

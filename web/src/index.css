@@ -1,147 +1,103 @@
 @import "tailwindcss";
-@import "@fontsource-variable/source-sans-3/index.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Authored colors. All other interface colors derive from these nine. */
+/*
+ * Monochrome interface. Color appears only when it carries data:
+ *   human = what we predict about people (gaze heat)        -> amber
+ *   agent = what AI shoppers did in the benchmark runs       -> electric cyan
+ */
 :root {
   color-scheme: light;
-
-  --canvas: #eff3f8;
-  --surface: #ffffff;
-  --ink: #182233;
-  --human: #a43e12;
-  --shopper: #05658c;
-  --success: #08754f;
-  --failure: #b52040;
-  --mixed: #865b00;
-  --accent: #5941ba;
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --raise: #f4f4f2;
+  --human: #c2410c;
+  --agent: #0077a8;
+  --heat: #ff8a2a;
+  --fg-2: color-mix(in srgb, var(--fg) 64%, var(--bg));
+  --fg-3: color-mix(in srgb, var(--fg) 52%, var(--bg));
 }
 
 .dark {
   color-scheme: dark;
-
-  --canvas: #10151d;
-  --surface: #1b2330;
-  --ink: #f3f6fb;
-  --human: #ffa37d;
-  --shopper: #73cdfb;
-  --success: #57d7a4;
-  --failure: #ff808e;
-  --mixed: #f4cd60;
-  --accent: #b6a4ff;
+  --bg: #060606;
+  --fg: #fefefe;
+  --raise: #0f0f0f;
+  --human: #ff9a3c;
+  --agent: #3be3ff;
+  --heat: #ff9a3c;
+  --fg-2: color-mix(in srgb, var(--fg) 62%, var(--bg));
+  --fg-3: color-mix(in srgb, var(--fg) 50%, var(--bg));
 }
 
 :root,
 .dark {
-  --ink-2: color-mix(in srgb, var(--ink) 75%, var(--surface));
-  --ink-3: color-mix(in srgb, var(--ink) 65%, var(--surface));
-  --line: color-mix(in srgb, var(--ink) 14%, var(--surface));
-  --hover: color-mix(in srgb, var(--ink) 6%, var(--surface));
-  --human-tint: color-mix(in srgb, var(--human) 9%, var(--surface));
-  --shopper-tint: color-mix(in srgb, var(--shopper) 9%, var(--surface));
-  --accent-tint: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --on-accent: var(--canvas);
-
-  --scrollbar-thumb: color-mix(in srgb, var(--ink) 24%, var(--surface));
-  --scrollbar-hover: color-mix(in srgb, var(--ink) 38%, var(--surface));
+  --line: color-mix(in srgb, var(--fg) 11%, var(--bg));
+  --line-2: color-mix(in srgb, var(--fg) 20%, var(--bg));
+  --hover: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --human-soft: color-mix(in srgb, var(--human) 16%, transparent);
+  --agent-soft: color-mix(in srgb, var(--agent) 16%, transparent);
 }
 
 @theme static {
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-raise: var(--raise);
   --color-line: var(--line);
+  --color-line-2: var(--line-2);
   --color-hover: var(--hover);
   --color-human: var(--human);
-  --color-human-tint: var(--human-tint);
-  --color-shopper: var(--shopper);
-  --color-shopper-tint: var(--shopper-tint);
-  --color-success: var(--success);
-  --color-failure: var(--failure);
-  --color-mixed: var(--mixed);
-  --color-accent: var(--accent);
-  --color-accent-tint: var(--accent-tint);
-  --color-on-accent: var(--on-accent);
+  --color-human-soft: var(--human-soft);
+  --color-agent: var(--agent);
+  --color-agent-soft: var(--agent-soft);
 
-  --font-sans:
-    "Source Sans 3 Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
-  --font-mono:
-    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --text-title: 36px;
-  --text-title--line-height: 42px;
-  --text-title--letter-spacing: -0.9px;
+  --text-mono: 13px;
+  --text-mono--line-height: 20px;
+  --text-cap: 13px;
+  --text-cap--line-height: 18px;
+  --text-ui: 15px;
+  --text-ui--line-height: 22px;
+  --text-body: 17px;
+  --text-body--line-height: 27px;
+  --text-h3: 22px;
+  --text-h3--line-height: 28px;
+  --text-h3--letter-spacing: -0.02em;
+  --text-h2: 34px;
+  --text-h2--line-height: 38px;
+  --text-h2--letter-spacing: -0.035em;
+  --text-h1: 76px;
+  --text-h1--line-height: 0.98;
+  --text-h1--letter-spacing: -0.05em;
+  --text-num: 128px;
+  --text-num--line-height: 0.86;
+  --text-num--letter-spacing: -0.06em;
 
-  --text-value: 32px;
-  --text-value--line-height: 36px;
-  --text-value--letter-spacing: -0.6px;
-
-  --text-section: 24px;
-  --text-section--line-height: 30px;
-  --text-section--letter-spacing: -0.4px;
-
-  --text-pane: 20px;
-  --text-pane--line-height: 26px;
-  --text-pane--letter-spacing: -0.2px;
-
-  --text-lead: 18px;
-  --text-lead--line-height: 26px;
-  --text-lead--letter-spacing: 0px;
-
-  --text-body: 16px;
-  --text-body--line-height: 24px;
-  --text-body--letter-spacing: 0px;
-
-  --text-control: 15px;
-  --text-control--line-height: 20px;
-  --text-control--letter-spacing: 0px;
-
-  --text-data: 15px;
-  --text-data--line-height: 22px;
-  --text-data--letter-spacing: 0px;
-
-  --text-annot: 14px;
-  --text-annot--line-height: 20px;
-  --text-annot--letter-spacing: 0px;
-
-  --text-tech: 14px;
-  --text-tech--line-height: 21px;
-  --text-tech--letter-spacing: 0px;
-
-  --text-compact: 13px;
-  --text-compact--line-height: 18px;
-  --text-compact--letter-spacing: 0.1px;
-
-  --radius-surface: 12px;
-  --radius-control: 8px;
-  --radius-badge: 5px;
-
-  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-expand: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
   html {
     min-width: 320px;
-    background-color: var(--canvas);
-    scroll-padding-top: 88px;
+    background: var(--bg);
+    scroll-padding-top: 80px;
     -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
   }
 
   body {
-    @apply bg-canvas font-sans text-body text-ink antialiased;
-
-    min-height: 100dvh;
+    @apply bg-bg font-sans text-body text-fg antialiased;
     margin: 0;
+    min-height: 100dvh;
     font-synthesis: none;
-    font-kerning: normal;
+    font-optical-sizing: auto;
+    font-feature-settings: "cv11", "ss01", "ss03";
   }
 
   #root {
@@ -158,26 +114,23 @@
   }
 
   button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]),
-  [role="option"]:not([aria-disabled="true"]),
-  select:not(:disabled),
+  [role="button"],
+  [role="option"],
+  [role="slider"],
   summary {
     cursor: pointer;
   }
 
-  button:disabled,
-  [aria-disabled="true"] {
-    cursor: default;
-  }
-
   a {
-    text-underline-offset: 3px;
+    color: inherit;
+    text-underline-offset: 4px;
     text-decoration-thickness: 1px;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--fg);
     outline-offset: 3px;
+    border-radius: 2px;
   }
 
   :focus:not(:focus-visible) {
@@ -185,8 +138,8 @@
   }
 
   ::selection {
-    color: var(--ink);
-    background-color: color-mix(in srgb, var(--accent) 32%, var(--surface));
+    color: var(--bg);
+    background: var(--fg);
   }
 
   *,
@@ -197,112 +150,127 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+    scrollbar-color: var(--line-2) transparent;
   }
 
-  *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background-color: var(--scrollbar-thumb);
-    background-clip: padding-box;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-hover);
-  }
-
-  .tabular-nums {
+  .tnum {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
+  }
+
+  code,
+  kbd,
+  .font-mono {
+    font-feature-settings: "zero" 0, "calt" 0;
   }
 }
 
 @layer components {
-  /*
-   * The maximum width describes the content, not its gutters.
-   * A 1440px viewport therefore has 1296px of working space.
-   */
   .shell {
-    --shell-gutter: 72px;
-
-    box-sizing: content-box;
-    width: calc(100% - 2 * var(--shell-gutter));
-    max-width: 1296px;
+    width: 100%;
+    max-width: calc(1200px + 2 * var(--gutter));
     margin-inline: auto;
-    padding-inline: var(--shell-gutter);
+    padding-inline: var(--gutter);
+    --gutter: 20px;
   }
 
-  @media (width < 1280px) {
+  @media (width >= 768px) {
     .shell {
-      --shell-gutter: 24px;
+      --gutter: 40px;
     }
   }
 
-  @media (width >= 1800px) {
+  @media (width >= 1280px) {
     .shell {
-      max-width: 1680px;
+      --gutter: 48px;
     }
   }
 
-  .odometer-slot {
-    display: inline-block;
-    vertical-align: baseline;
-    clip-path: inset(0 -0.08em);
+  @media (width >= 1600px) {
+    .shell {
+      max-width: calc(1360px + 2 * var(--gutter));
+    }
   }
 
-  .odometer-digit {
-    display: inline-block;
-    vertical-align: baseline;
-    animation: odometer-settle 320ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
-  }
-
-  .copy-feedback {
-    animation: copy-feedback 120ms ease-out both;
-  }
-
-  .nav-scroll {
+  .no-scrollbar {
     scrollbar-width: none;
   }
 
-  .nav-scroll::-webkit-scrollbar {
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* blinking terminal caret */
+  .caret {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -0.2em;
+    background: currentColor;
+    animation: caret 1s steps(1) infinite;
+  }
+
+  .fade-in {
+    animation: fade-in 420ms var(--ease-out) both;
+  }
+
+  .line-in {
+    animation: line-in 260ms var(--ease-out) both;
+  }
+
+  .dot-land {
+    animation: dot-land 520ms var(--ease-out) both;
+  }
+
+  .ping {
+    animation: ping 1.8s var(--ease-out) infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 }
 
-@keyframes odometer-settle {
-  from {
-    opacity: 0.35;
-    transform: translateY(0.52em);
-  }
-
-  78% {
-    opacity: 1;
-    transform: translateY(-0.025em);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
+@keyframes caret {
+  50% {
+    opacity: 0;
   }
 }
 
-@keyframes copy-feedback {
+@keyframes fade-in {
   from {
-    opacity: 0.55;
+    opacity: 0;
   }
+}
 
-  to {
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes dot-land {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
     opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ping {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
   }
 }
 
@@ -312,23 +280,12 @@
   *::after {
     animation: none !important;
     transition-duration: 0s !important;
-    transition-delay: 0s !important;
     scroll-behavior: auto !important;
-  }
-
-  .odometer-digit {
-    opacity: 1;
-    transform: none;
   }
 }
 
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: Highlight;
-  }
-
-  ::selection {
-    color: HighlightText;
-    background-color: Highlight;
   }
 }

@@ -83,14 +83,14 @@ function CheckoutLoading({
         aria-atomic="true"
         className="space-y-2"
       >
-        <p className="text-body text-ink-2">
+        <p className="text-body text-fg-2">
           Loading Whop checkout…
         </p>
 
         {slow && (
           <ExternalLink
             href={fallbackUrl}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-control text-control font-[600] text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full text-ui font-[600] text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             Open it on Whop instead.
           </ExternalLink>
@@ -99,21 +99,21 @@ function CheckoutLoading({
 
       <div aria-hidden="true" className="space-y-5">
         <div className="space-y-2">
-          <Skeleton className="h-4 w-1/3 rounded-badge" />
-          <Skeleton className="h-11 w-full rounded-control" />
+          <Skeleton className="h-4 w-1/3 rounded" />
+          <Skeleton className="h-11 w-full rounded-full" />
         </div>
 
         <div className="space-y-2">
-          <Skeleton className="h-4 w-1/4 rounded-badge" />
-          <Skeleton className="h-11 w-full rounded-control" />
+          <Skeleton className="h-4 w-1/4 rounded" />
+          <Skeleton className="h-11 w-full rounded-full" />
 
           <div className="grid grid-cols-2 gap-3">
-            <Skeleton className="h-11 rounded-control" />
-            <Skeleton className="h-11 rounded-control" />
+            <Skeleton className="h-11 rounded-full" />
+            <Skeleton className="h-11 rounded-full" />
           </div>
         </div>
 
-        <Skeleton className="h-11 w-full rounded-control" />
+        <Skeleton className="h-11 w-full rounded-full" />
       </div>
     </div>
   );
@@ -122,13 +122,13 @@ function CheckoutLoading({
 function CheckoutError({ fallbackUrl }: { fallbackUrl: string }) {
   return (
     <div className="flex flex-col items-start gap-5 py-4">
-      <p role="alert" className="max-w-[42ch] text-body text-ink">
+      <p role="alert" className="max-w-[42ch] text-body text-fg">
         Checkout couldn't be loaded here. Open it on Whop instead.
       </p>
 
       <ExternalLink
         href={fallbackUrl}
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent px-4 py-3 text-control font-[600] text-on-accent! transition-colors duration-150 hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none"
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-fg px-4 py-3 text-ui font-[600] text-bg! transition-colors duration-150 hover:bg-fg/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg motion-reduce:transition-none"
       >
         Open checkout on Whop
       </ExternalLink>
@@ -149,7 +149,7 @@ function CheckoutBody({
   const [load, setLoad] = useState<WhopLoad | null>(null);
 
   const appearance = useMemo(
-    () => ({ theme: { appearance: theme, accentColor: "iris" as const, grayColor: "slate" as const } }),
+    () => ({ theme: { appearance: theme, accentColor: "gray" as const, grayColor: "gray" as const } }),
     [theme],
   );
 
@@ -354,14 +354,14 @@ export default function CheckoutModal(props: {
 
         if (dismiss) onClose();
       }}
-      className="fixed inset-0 m-auto max-h-[90vh] w-[560px] max-w-[calc(100%_-_2rem)] overflow-hidden rounded-surface border-0 bg-surface p-0 text-ink shadow-2xl outline-none backdrop:bg-black/50 motion-safe:transition-transform motion-safe:duration-[160ms] motion-safe:ease-snap motion-safe:starting:scale-[0.98] motion-safe:backdrop:transition-colors motion-safe:backdrop:duration-[160ms] motion-safe:backdrop:ease-snap motion-safe:starting:backdrop:bg-black/0"
+      className="fixed inset-0 m-auto max-h-[90vh] w-[560px] max-w-[calc(100%_-_2rem)] overflow-hidden rounded-[14px] border-0 bg-raise p-0 text-fg shadow-2xl outline-none backdrop:bg-black/50 motion-safe:transition-transform motion-safe:duration-[160ms] motion-safe:ease-out motion-safe:starting:scale-[0.98] motion-safe:backdrop:transition-colors motion-safe:backdrop:duration-[160ms] motion-safe:backdrop:ease-out motion-safe:starting:backdrop:bg-black/0"
     >
-      <div className="flex max-h-[90vh] min-w-0 flex-col rounded-surface border border-line bg-surface supports-[height:100dvh]:max-h-[90dvh]">
+      <div className="flex max-h-[90vh] min-w-0 flex-col rounded-[14px] border border-line bg-raise supports-[height:100dvh]:max-h-[90dvh]">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-5 py-3 sm:px-6">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-pane font-[650] text-ink"
+              className="text-h3 font-[650] text-fg"
             >
               Checkout
             </h2>
@@ -379,7 +379,7 @@ export default function CheckoutModal(props: {
             type="button"
             aria-label="Close checkout"
             onClick={onClose}
-            className="-mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-control text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            className="-mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg-2 transition-colors duration-150 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg motion-reduce:transition-none"
           >
             <Icon.close className="size-5" />
           </button>
@@ -400,7 +400,7 @@ export default function CheckoutModal(props: {
         >
           <ExternalLink
             href={fallbackUrl}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2 text-control font-[600] text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-ui font-[600] text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             Open checkout on Whop
           </ExternalLink>
