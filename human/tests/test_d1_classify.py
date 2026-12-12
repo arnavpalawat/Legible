@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from human.capture.d1_classify import classify_elements
 from human.capture.models import BoundingBox, InteractiveElement, Section, SectionCrop
@@ -57,9 +57,9 @@ async def test_api_success(sample_sections, sample_crops):
     api_response = {
         "choices": [{"message": {"content": "YES, 4"}}]
     }
-    mock_resp = AsyncMock()
+    mock_resp = MagicMock()
     mock_resp.json.return_value = api_response
-    mock_resp.raise_for_status = AsyncMock()
+    mock_resp.raise_for_status = MagicMock()
 
     with patch.dict("os.environ", {"LIQUID_API_KEY": "test_key"}):
         with patch("human.capture.d1_classify.httpx.AsyncClient") as MockClient:
@@ -83,9 +83,9 @@ async def test_api_no_response(sample_sections, sample_crops):
     api_response = {
         "choices": [{"message": {"content": "NO, 2"}}]
     }
-    mock_resp = AsyncMock()
+    mock_resp = MagicMock()
     mock_resp.json.return_value = api_response
-    mock_resp.raise_for_status = AsyncMock()
+    mock_resp.raise_for_status = MagicMock()
 
     with patch.dict("os.environ", {"LIQUID_API_KEY": "test_key"}):
         with patch("human.capture.d1_classify.httpx.AsyncClient") as MockClient:
