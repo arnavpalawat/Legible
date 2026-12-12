@@ -31,7 +31,7 @@ function HeroNumbers() {
         <div className="pl-2 lg:pl-6">
           <CountUp value={tokenX} format={(n) => fmtX(n)} play={firstView} delay={150} className={`${big} block text-fg`} />
           <p className="mt-3 text-ui text-fg-2">
-            <span className="font-[550] text-fg">fewer tokens</span> with the store MCP
+            <span className="font-[550] text-fg">the tokens</span> in a browser
           </p>
         </div>
         <p className="col-span-2 mt-1 font-mono text-mono text-fg-3">median steps to a checkout link</p>

@@ -73,7 +73,7 @@ function Column(props: {
             ? gaze
               ? `gaze (Foveacast), first ${report.images.gaze_window ?? "3s"}`
               : "no gaze prediction for this page"
-            : `browser runs, ${report.agent.summary.succeeded}/${report.agent.summary.runs} reached checkout`}
+            : (() => { const b = report.agent.runs.filter((r) => r.channel === "browser"); return `browser runs, ${b.filter((r) => r.success).length}/${b.length} reached checkout`; })()}
         </span>
       </div>
       <div className="relative overflow-hidden rounded-[8px] ring-1 ring-line" style={{ aspectRatio: `${W} / ${H}` }}>

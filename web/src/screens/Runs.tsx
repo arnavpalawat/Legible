@@ -85,7 +85,7 @@ export default function Runs() {
   return (
     <div>
       <ScreenTitle title="Agent runs.">
-        Every benchmark run on {report.store.name}. Each dot is one step the AI shopper took to get a checkout link.
+        {runIds ? "The benchmark runs that clicked this element" : "Every benchmark run"} on {report.store.name}. Each dot is one step the AI shopper took to get a checkout link.
         Pick a run to replay it.
       </ScreenTitle>
 
