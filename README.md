@@ -226,6 +226,7 @@ Tasks and expected answers: `bench/tasks/whop_checkout.json`.
 
 | Decision | Choice | Why |
 |---|---|---|
+| Browser | String stealth browser (CDP) | Anti-detection for Whop pages; falls back to local Chromium without `STRING_API_KEY` |
 | Saliency model | Foveacast (MSI-Net on UEyes) | No GPU, 3 temporal windows, MIT license, trained on real eye-tracking |
 | Element importance | Whop funnel data + Liquid D1 3B | No heuristics — funnel data for known targets, D1 vision for everything else |
 | Brain model | TRIBE v2 (CC BY-NC) | 20K+ cortex vertices, won Algonauts 2025. Honest framing: cortical response, not engagement |
