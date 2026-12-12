@@ -33,7 +33,7 @@ Rules for how we talk about it:
 | `Section` and `section_idx` everywhere (crops, saliency, recommendations) | Brain results are **summed per section** as well as per element |
 | `human/visualization/heatmap.py`: warm colour table + blend | A **cool** colour table with the same blend. Arnav owns that file: add a sibling function, or ask first |
 | Saliency metrics `entropy`, `focus_ratio`, `hotspot_count` | Parallel names: `hesitation_margin`, `effect_focus` (the top element's share of the total effect), `effect_hotspots` (elements with a significant effect) |
-| `human/analysis/recommendations.py` `Recommendation(title, description, severity, section_idx, metric)` | Brain findings are emitted in **the same format**, so the Fix screen shows both visitors in one list |
+| `human/analysis/recommendations.py` `Recommendation(title, description, severity, category, section_idx, metric)` | Brain findings are emitted in **the same format**, so the Fix screen shows both visitors in one list |
 
 **Gap to fill:** `extract_interactive_elements` only finds buttons and links. The brain also needs the **text blocks** around them (prices, headings, "Students save 50%"), because those usually move the choice. Add a text-block extractor that maps each block to a `section_idx` in the same way. It's a new file, so it doesn't touch Arnav's.
 
@@ -125,7 +125,7 @@ The main Bilt gaps are **tools that don't exist** (points valuation, redemption 
   "hero": {"edit": "remove 'Students save 50%'", "flipped": true, "new_choice": "B",
            "delta_margin": -0.9, "rank": 1, "control_ref": "text:hero:1", "control_flipped": false},
   "transfer": {"claude": {"agree": 4, "of": 5, "samples": 10}, "gpt": null},
-  "recommendations": [{"title": "...", "description": "...", "severity": "warning",
+  "recommendations": [{"title": "...", "description": "...", "severity": "warning", "category": "agent_decision",
                        "section_idx": 2, "metric": "delta_margin: -0.9"}]
 }
 ```
