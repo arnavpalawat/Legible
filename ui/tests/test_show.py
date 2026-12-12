@@ -25,6 +25,7 @@ def test_fixture_builds_a_complete_page():
     assert len(d["runs"]) == len(p.agent["runs"]) and len(d["fixes"]) == len(rl.sorted_suggestions(p.suggestions))
     assert {c["tone"] for c in d["clicks"]} <= {"ok", "bad", "mixed"}
     assert "not measurements of real visitors" in d["note"]
+    assert len(d["onscreen"]) == len(d["series"]["seconds"]) and d["onscreen"][0] == "top"  # the brain view's "on screen" line
 
 
 def test_brain_series_only_when_tribe_was_real_and_text_stays_text(tmp_path):
@@ -34,5 +35,5 @@ def test_brain_series_only_when_tribe_was_real_and_text_stays_text(tmp_path):
     page = show.build_html(rl.load_page(tmp_path))
     d = _data(page)
 
-    assert d["series"] is None and "Nothing from the TRIBE brain model is shown" in d["note"]
+    assert d["series"] is None and d["onscreen"] is None and "Nothing from the TRIBE brain model is shown" in d["note"]
     assert page.count("</script>") == 1 and d["url"].endswith("</script><b>")

@@ -61,6 +61,13 @@ def build_data(p: rl.PageInputs) -> dict:
     brain = agent.get("brain")
     size = Image.open(p.screenshot).size if p.screenshot else (rl.CAPTURE_WIDTH, 800)
     width = (agent.get("meta") or {}).get("capture_width_px") or rl.CAPTURE_WIDTH
+    series = rl.tribe_series(p.human)  # None unless the scan says TRIBE ran on real data
+    onscreen = None
+    if series:  # the section the scroll was on at each timestep, from the scan's own scroll log
+        names = {sec.get("idx"): sec.get("name") for sec in ((p.human or {}).get("capture") or {}).get("sections") or []}
+        marks = ((p.human or {}).get("brain") or {}).get("section_assignments") or []
+        if len(marks) == len(series["seconds"]):
+            onscreen = [names.get(m) for m in marks]
     return {
         "url": p.url,
         "note": human_note(p),
@@ -73,7 +80,8 @@ def build_data(p: rl.PageInputs) -> dict:
         "clicks": _boxes(rl.click_boxes(p.agent)),
         "brain": brain and {"boxes": _boxes(rl.brain_boxes(p.agent)), "model": brain.get("model") or "Qwen",
                             "choice": brain.get("choice"), "runner_up": brain.get("runner_up")},
-        "series": rl.tribe_series(p.human),
+        "series": series,
+        "onscreen": onscreen,
         "stimulus": rl.tribe_stimulus(p.human),
         "rows": rl.runs_table(p.agent),
         "runs": [{"id": r["run_id"], "ok": bool(r.get("success")), "failure": r.get("failure_type"),
