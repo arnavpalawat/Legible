@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { EvidenceSource, evidenceSentence, FixVisual } from "../components/FixVisual";
 import { AffectsChip, cx, Empty, More, ScreenTitle } from "../components/ui";
-import { actionFor, CLAIM_LABEL, evidenceLines, rankFixes } from "../lib";
+import { actionFor, claimLabel, CLAIM_LABEL, evidenceLines, openModel, plainTitle, rankFixes } from "../lib";
 import { useApp } from "../state";
 import type { Fix, Report } from "../types";
 
@@ -11,7 +11,13 @@ function Details({ fix }: { fix: Fix; report: Report }) {
   return (
     <More summary="Evidence and details" className="mt-6">
       <div className="max-w-[64ch] space-y-5">
-        <p className="text-ui text-fg-2">{fix.detail}</p>
+        {plainTitle(fix) !== fix.title && (
+          <p className="font-mono text-mono text-fg-2">
+            <span className="text-fg-3">technical finding: </span>
+            {fix.title}
+          </p>
+        )}
+        <p className="text-ui text-fg-2">{openModel(fix.detail)}</p>
         {lines.length > 0 && (
           <ul className="space-y-2">
             {lines.map((l, i) => (
@@ -32,7 +38,7 @@ function Details({ fix }: { fix: Fix; report: Report }) {
           </p>
         )}
         <p className="font-mono text-mono text-fg-3">
-          {fix.claims.map((c) => CLAIM_LABEL[c] ?? c).join(", ")}
+          {fix.claims.map((c) => (c === "prediction" ? claimLabel({ ...fix, claims: [c] }) : (CLAIM_LABEL[c] ?? c))).join(", ")}
           {fix.where_label ? `, ${fix.where_label}` : ""}
           {fix.verified ? `, verified: ${fix.verified}` : ""}
         </p>
@@ -80,7 +86,7 @@ function FixRow({ fix, report, rank, lead, selected }: { fix: Fix; report: Repor
           id={`fix-${fix.id}-title`}
           className={cx("mt-3 font-[600] text-fg", lead ? "text-h2" : "text-h3 lg:text-[26px] lg:leading-[32px] lg:tracking-[-0.025em]")}
         >
-          {fix.title}
+          {plainTitle(fix)}
         </h2>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <AffectsChip affects={fix.affects} />

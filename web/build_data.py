@@ -418,9 +418,14 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
     fixes = [_fix(s, findings) for s in rl.sorted_suggestions(sugg)]
 
     out = OUT / slug
+    # web/build_proof.py and design/shoot_cards.py write proof.json and card-*.jpg here; keep them
+    keep = {p.name: p.read_bytes() for p in (out.glob("proof.json") if out.exists() else [])}
+    keep |= {p.name: p.read_bytes() for p in (out.glob("card-*.jpg") if out.exists() else [])}
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    for fname, data in keep.items():
+        (out / fname).write_bytes(data)
     images = {}
     shot = human_dir / "screenshot.png" if human is not None else (page_snap[1] if page_snap else Path("-"))
     if shot.exists():

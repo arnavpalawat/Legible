@@ -67,3 +67,16 @@ export interface Report {
   checkout_links: CheckoutLink[];
   legible: { checkout: string; plan_id: string; price: string };
 }
+
+/** A fix that was tested by rerunning AI shoppers on edited copies of the page (web/build_proof.py). */
+export interface Proof {
+  source: string; fix_id: string; task: string; prompt: string; model: string;
+  right_plan: string; right_price: string; picked_plan: string; picked_price: string;
+  live: { wrong: number; runs: number };
+  planned: { runs: number; original: number; fix: number; control: number; p_fix: number; p_control: number };
+  all: { runs: number; original: number; fix: number; control: number; p_fix: number };
+  fix_text: string; control_text: string;
+  open_model: { moved: number; orders: number; bar: number };
+  mcp: { right: number; runs: number };
+  images: { before: string; after: string };
+}

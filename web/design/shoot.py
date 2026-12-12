@@ -28,14 +28,13 @@ THEMES = ["dark", "light"]
 WIDTHS = [(1280, 800), (1440, 900)]
 
 
+def page_jobs(stores: list[str], tabs: list[str], themes: list[str], widths: list[tuple[int, int]]) -> list[dict]:
+    return [{"name": f"{s}_{t}_{th}_{w}", "slug": s, "tab": t, "theme": th, "w": w, "h": h, "full": True}
+            for s in stores for t in tabs for th in themes for w, h in widths]
+
+
 def default_jobs() -> list[dict]:
-    jobs = []
-    for s in STORES:
-        for t in TABS:
-            for th in THEMES:
-                for w, h in WIDTHS:
-                    jobs.append({"name": f"{s}_{t}_{th}_{w}", "slug": s, "tab": t, "theme": th, "w": w, "h": h,
-                                 "full": True})
+    jobs = page_jobs(STORES, TABS, THEMES, WIDTHS)
     # the projector fold, and the embedded checkout
     for th in THEMES:
         jobs.append({"name": f"glowup-fitness_overview-fold_{th}_1280", "slug": "glowup-fitness", "tab": "overview",
@@ -95,11 +94,20 @@ def shoot(dist_tar: bytes, jobs: list[dict]) -> list[tuple[str, bytes]]:
 
 
 @app.local_entrypoint()
-def main(out: str = "design/screens/v2", only: str = ""):
+def main(out: str = "design/screens/v2", only: str = "", stores: str = "", tabs: str = "", themes: str = "",
+         width: int = 0):
+    """--stores/--tabs/--themes (comma lists) and --width pick a subset of full-page shots, no fold/checkout extras."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as t:
         t.add(WEB / "dist", arcname=".")
-    jobs = [j for j in default_jobs() if not only or any(o in j["name"] for o in only.split(","))]
+    if stores or tabs or themes or width:
+        def sel(v: str, d: list[str]) -> list[str]:
+            return v.split(",") if v else d
+        ws = [(w, h) for w, h in WIDTHS if w == width] or [(width, 800)] if width else WIDTHS
+        jobs = page_jobs(sel(stores, STORES), sel(tabs, TABS), sel(themes, THEMES), ws)
+    else:
+        jobs = default_jobs()
+    jobs = [j for j in jobs if not only or any(o in j["name"] for o in only.split(","))]
     dest = Path(out) if Path(out).is_absolute() else WEB / out
     dest.mkdir(parents=True, exist_ok=True)
     for name, png in shoot.remote(buf.getvalue(), jobs):
