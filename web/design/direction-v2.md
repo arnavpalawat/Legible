@@ -51,12 +51,16 @@ Scale: 12 / 13 / 15 / 17 / 22 / 32 / 56 / 80 / 128 (the hero numbers).
 
 ## Screens
 
-**Overview.** Headline "Two visitors. One page." with the production benchmark's two numbers beside it:
-2 steps vs 4.5, and 6.7x fewer tokens (both computed from `index.json`, never typed in). Under it the hero:
-the store page, full width and crisp, as a split view. Left of the handle, predicted gaze heat fades in. Right
-of it, the page is clean. Over both, the AI shopper's path draws in cyan, numbered dots landing on the real
-buttons it picked, while the stage pans down the page with it. Then a live race: the same task typed out as two
-terminals, browser and MCP, step by step. Then "Fix this first", shown as the crop of the page it's about.
+**Overview (owner story, Dec 12).** Written for the store owner, in the order they ask: (1) am I losing
+sales, and where? (2) what exactly do I change? (3) does it work? (4) does it help people too? (5) what else
+to fix, ranked; (6) how do I get AI shoppers to check out easily? A store with a tested fix (`proof.json`, built
+by `web/build_proof.py` from the transfer rerun) leads with it: the wrong-plan result on the live page, the
+before/after crop of the plan cards (`design/shoot_cards.py`), the rerun with its control and caveats, then
+the people finding and the AI-shopper finding side by side, each with its own evidence, never merged. Other
+stores lead with their top fix and what AI shoppers did there. The stage (gaze + AI shopper path) sits under
+the headline as the "where". The store-MCP numbers (from `index.json`), the MCP vs browser terminals and the
+$19/mo Legible checkout close the page as the answer to (6). Technical finding titles (TRIBE regions) get a
+plain headline; the original stays under "Evidence and details" on Fixes.
 
 **Page.** The page twice, side by side, at the same scale: people on the left, AI shopper on the right. Hover a
 region on one side and the same region lights on the other. TRIBE (predicted brain-region activity over the
