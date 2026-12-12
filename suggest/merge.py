@@ -34,9 +34,13 @@ _CLAIM_RANK = {"intervention": 3, "behavior": 2, "prediction": 1, "heuristic": 0
 
 def page_key(url: str) -> str:
     """Same page regardless of scheme, www, trailing slash, query or fragment."""
-    p = urlsplit(url if "//" in url else "//" + url)
+    try:
+        p = urlsplit(url if "//" in url else "//" + url)
+        port_n = p.port
+    except ValueError:  # malformed URL: compare it as plain text rather than crash
+        return url.strip().lower().rstrip("/")
     host = (p.hostname or "").removeprefix("www.")
-    port = f":{p.port}" if p.port and p.port not in (80, 443) else ""
+    port = f":{port_n}" if port_n and port_n not in (80, 443) else ""
     return host + port + (p.path.rstrip("/") or "")
 
 

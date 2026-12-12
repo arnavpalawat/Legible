@@ -34,7 +34,7 @@ def agent_findings_for_page(page: str, bench_dirs: list[str], task_file: str | N
     tasks = {t.task_id: {"url": t.url, "prompt": t.prompt, "expected_plan": t.expected_plan}
              for t in load_tasks(Path(task_file) if task_file else DEFAULT_FILE)}
     runs = [r for d in bench_dirs for r in load_runs(d)
-            if page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(page)]
+            if r.get("task_id") and page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(page)]
     out = bench_findings(runs, tasks)
     if brain:
         out += brain_findings(brain, brain_snapshot, expected_choice=expected_choice, verification=verification)
@@ -53,7 +53,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--verification", help="JSON with metric/before/after/control/n from a Claude rerun")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    human = [Finding.from_dict(d) for d in (_load(a.human_findings) or [])]
+    raw = _load(a.human_findings) or []
+    if isinstance(raw, dict):  # a report-shaped file: {"findings": [...]}
+        raw = raw.get("findings", [])
+    human = [Finding.from_dict(d) for d in raw]
     agent = agent_findings_for_page(a.page, a.bench_dir, a.task_file, _load(a.brain), _load(a.brain_snapshot),
                                     a.expected_choice, _load(a.verification))
     rep = build_report(a.page, human=human, agent=agent)

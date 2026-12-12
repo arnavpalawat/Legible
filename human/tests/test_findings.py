@@ -57,3 +57,21 @@ def test_build_merges_human_and_agent_into_suggestions(tmp_path):
     assert d["page_url"] == URL and len(d["findings"]) == 2
     sides = sorted(tuple(s["affects"]) for s in d["suggestions"])
     assert sides == [("agent",), ("human",)]  # different issues stay separate
+
+
+def test_distinct_detections_with_same_id_and_section_both_kept():
+    a, b = det("d1_rule.choice_overload", "d1_rule"), det("d1_rule.choice_overload", "d1_rule")
+    b.metric = "m=2"
+    fs = detections_to_findings([a, b, a], URL, SECTIONS)
+    assert [f.finding_id for f in fs] == ["human:d1_rule.choice_overload:3", "human:d1_rule.choice_overload:3#2"]
+
+
+def test_build_accepts_report_shaped_human_file_and_bad_urls(tmp_path):
+    from suggest.merge import page_key
+    assert page_key("http://[") == "http://["
+    hf = detections_to_findings([det("foveacast.banner_blindness", "foveacast")], URL, SECTIONS)
+    (tmp_path / "h.json").write_text(json.dumps({"findings": [f.__dict__ | {"anchor": f.anchor.__dict__}
+                                                             for f in hf]}))
+    out = tmp_path / "s.json"
+    build_main(["--page", URL, "--human-findings", str(tmp_path / "h.json"), "--out", str(out)])
+    assert len(json.loads(out.read_text())["suggestions"]) == 1

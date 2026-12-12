@@ -108,16 +108,23 @@ def detection_to_finding(det: Any, url: str, sections: list[Any]) -> Finding:
 
 def detections_to_findings(detections: list[Any], url: str, sections: list[Any], *,
                            tribe_real: bool = False) -> list[Finding]:
-    """Map detections, dropping TRIBE-based ones when TRIBE ran on synthetic data. Duplicate ids keep the first."""
+    """Map detections, dropping TRIBE-based ones when TRIBE ran on synthetic data. Exact repeats (same id, section,
+    title and metric) collapse; a second distinct detection with the same id and section gets a numbered id."""
     out: list[Finding] = []
-    seen: set[str] = set()
+    seen: dict[str, int] = {}
+    exact: set[tuple] = set()
     for det in detections:
         if det.source in ("tribe", "tribe_cross") and not tribe_real:
             continue
-        f = detection_to_finding(det, url, sections)
-        if f.finding_id in seen:
+        key = (det.detection_id, det.section_idx, det.title, det.metric)
+        if key in exact:
             continue
-        seen.add(f.finding_id)
+        exact.add(key)
+        f = detection_to_finding(det, url, sections)
+        n = seen.get(f.finding_id, 0)
+        seen[f.finding_id] = n + 1
+        if n:
+            f.finding_id = f"{f.finding_id}#{n + 1}"
         out.append(f)
     return out
 
