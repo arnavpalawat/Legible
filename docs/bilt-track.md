@@ -78,10 +78,23 @@ Then run `/mcp`, select `bilt` and sign in. Sign-in uses your phone number and a
 
 ## Bilt Checkout (staging; no real money moves)
 
-- **Setup:** start with the Checkout SDK quick start guide (linked in the PDF).
-- **What it does:** load a cart and check out with items.
-- **Limits:** hardcoded to **one merchant**, **guest checkout only**.
-- **Credentials:** client ID `partner-bilt-hackathon`. The client secret is in the PDF and stays **server-side only**.
+Source: [Checkout SDK quick start](https://developers.bilt.com/docs/#checkout-sdk/description/quick-start) (the link in the track guide). Checked Dec 11.
+
+- **What it is:** a backend-to-backend Partner API. The **one-time hosted payment** flow is the one we use: our server opens a session with our own **line items**, and the member pays on a **Bilt-hosted** checkout page.
+- **Credentials:** client ID `partner-bilt-hackathon`. The client secret is in the PDF; keep it in `.env.local` only, never in the repo or the browser.
+
+| Step | Call |
+|---|---|
+| 1. Token | `POST https://staging.biltrewards.com/realms/enterprise-partner/protocol/openid-connect/token`, client-credentials grant. Tokens last about 15 min. Scope and audience are bound to the client; never send them |
+| 2. Session | `POST https://staging.partnerapi.biltrewards.com/partner/checkout/v1/checkout-sessions`. Headers: `Authorization: Bearer …` and `Idempotency-Key: <uuid>`. Body: `integratorCustomerId`, `orderId`, `lineItems[]` (`integratorSkuId`, `title`, `lineItemType: "PRODUCT"`, `quantity`, `unitPriceCents`, `amountCents`, `currency`), optional `redirectOverrides` (`paymentSuccess`, `sessionCancel`, `sessionExpired`; https or `http://localhost:<port>`). Returns 200 with `status: OPEN`, `sessionId` and a one-time `launchCode` (about 5 min) |
+| 3. Pay | Open `https://staging.biltrewards.com/checkout/{sessionId}#launchCode={launchCode}`. Staging accepts only Adyen test cards (listed in the docs) |
+| 4. Result | `GET …/checkout-sessions/{sessionId}`: `status: COMPLETED`, `checkoutPaymentId` set. Webhooks (`checkout.session.*`, Standard Webhooks signing) are the source of truth; a 200 or 202 doesn't mean money moved |
+
+**Notes:**
+- **Line items:** per the docs, "if Bilt has set you up to send your own line items, `title` is required and any `integratorCustomerId` works"; otherwise you get 404 `CUSTOMER_NOT_FOUND`. The hackathon client is pinned to one merchant, so the line items we send are effectively our catalog. **Unverified:** confirm with one test session.
+- **Reusing a session:** re-posting with the same `Idempotency-Key` while the session is open returns a new `launchCode` for the same session. Changing `orderId` starts a new session.
+- **Also in the API:** headless payment, refunds, payment-method reads, session reads and a separate **Cart SDK** section. These aren't explored yet.
+- **Design implication:** the payment page is **hosted by Bilt**. Our "recommended checkout" can change the cart, the line items (titles, grouping, quantities) and the steps before and after payment (our pages and redirects), but not Bilt's payment UI. Both benchmarks score the whole path: our cart page → Bilt's hosted page → our success page.
 
 ---
 
@@ -119,5 +132,5 @@ Our product is a **benchmark for how well people and AI agents can shop**. A pur
 
 ## Open questions
 - Who on the team has a Bilt account with a linked lease, the card or dining history? Tool results depend on it.
-- Where is the Checkout SDK quick start, and what does the pinned merchant sell? That decides what carts we can build.
+- Can we send our own line items on the hackathon client? Test one staging session to confirm.
 - Does `[ACCESS_NOT_ENABLED]` apply to our accounts? Test sign-in early.
