@@ -62,3 +62,15 @@ test("Bilt errors surface with their code", async () => {
   await assert.rejects(co.createSession([{ item: items[0], quantity: 1 }], "m"),
     (e: unknown) => e instanceof BiltCheckoutError && e.code === "CUSTOMER_NOT_FOUND" && e.status === 404);
 });
+
+test("an order key reuses the idempotency key and orderId, so a re-post gets a fresh launch code for the same session", async () => {
+  const { calls, fetchImpl } = fakeBilt();
+  const co = biltCheckout({ clientId: "c", clientSecret: "s", merchant: "Shop", items, fetchImpl });
+  const order = { idempotencyKey: "11111111-1111-4111-8111-111111111111", orderId: "legible-fixed" };
+  const s = await co.createSession([{ item: items[0], quantity: 1 }], "m", order);
+  await co.createSession([{ item: items[0], quantity: 1 }], "m", order);
+  const posts = calls.filter((c) => c.init.method === "POST" && c.url.endsWith("/checkout-sessions"));
+  assert.deepEqual(posts.map((p) => (p.init.headers as Record<string, string>)["Idempotency-Key"]), [order.idempotencyKey, order.idempotencyKey]);
+  assert.deepEqual(posts.map((p) => JSON.parse(String(p.init.body)).orderId), ["legible-fixed", "legible-fixed"]);
+  assert.equal(s.launchCodeExpiresAt, "2026-12-12T02:05:00Z");
+});
