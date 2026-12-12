@@ -343,8 +343,13 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
         m = _PAGE_URL_RE.search(c.result)
         if m:
             url = m.group(1)
-        for block in re.findall(r"```yaml\n(.*?)```", c.result, re.S):
+        blocks = re.findall(r"```yaml\n(.*?)```", c.result, re.S)
+        for block in blocks:
             aria.update(block)
+        if not blocks and "[ref=" in c.result:
+            # browser_find (and some long results) return the aria tree without a ```yaml fence; links read
+            # there still count, so opening their URL later is attributed to the link.
+            aria.update(c.result)
         if snapshot_dir is not None:
             for rel in _SNAPSHOT_FILE_RE.findall(c.result):
                 p = Path(snapshot_dir) / Path(rel).name
