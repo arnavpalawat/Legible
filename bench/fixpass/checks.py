@@ -431,6 +431,72 @@ def check_prices(edits, *, catalog: dict) -> list[str]:
         gone = Counter(numbers_in(find)) - Counter(numbers_in(repl))
         if gone:
             probs.append(f"edit {i}: deletes or alters the number(s) {sorted(gone)} in the find text")
+        if numbers_in(find) and find not in repl:
+            # Codex review: '$24 / month and $199 / year' -> '$199 / month and $24 / year' keeps the same
+            # multiset of prices. Text that holds a number may only be added to, never rewritten.
+            probs.append(f"edit {i}: the find text holds numbers or prices, so the replace must keep it verbatim "
+                         "and only add to it")
+    return probs
+
+
+# ---------------------------------------------------------------------------
+# Check 4b: a fact is true of the plan it is placed on (Codex review: 'Includes 10 team seats' on Pro Annual
+# uses only catalog words and numbers, but it is Team's fact)
+# ---------------------------------------------------------------------------
+
+_SEAT_CLAIM = re.compile(r"\b(no|\d+|" + "|".join(_NUM_WORDS) + r")\s+(?:team\s+)?seats?\b", re.I)
+
+
+def _plan_labels(cat: dict) -> dict[str, list[dict]]:
+    """Display name -> plans: the plan title, or the product title for a product with one plan."""
+    out: dict[str, list[dict]] = {}
+    for pl in cat.get("plans", []):
+        siblings = [p for p in cat["plans"] if p["product_id"] == pl["product_id"]]
+        label = pl.get("plan_title") or (pl.get("product_title") if len(siblings) == 1 else "")
+        if label:
+            out.setdefault(label, []).append(pl)
+    return out
+
+
+def _label_hits(text: str, labels) -> list[tuple[int, str]]:
+    hits = []
+    for lab in sorted(labels, key=len, reverse=True):  # case-sensitive, whole words, longest first
+        for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(lab)}(?![A-Za-z0-9])", text):
+            if not any(s <= m.start() < s + len(o) for s, o in hits):
+                hits.append((m.start(), lab))
+    return sorted(hits)
+
+
+def check_plan_facts(edits, *, catalog: dict, page_text: str) -> list[str]:
+    """Each seat-count or price claim in the added text must be true of the plan it is about: the plan named
+    just before it in the added text, else the plan whose card the edit sits on (the nearest plan name before
+    the find text on the page). A claim on product-level text that names no plan is rejected as ambiguous."""
+    labels = _plan_labels(catalog)
+    text = _norm_ws(page_text)
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        add = added_text(e["find"], e["replace"])
+        pos = text.find(_norm_ws(_html.unescape(e["find"])))
+        before = _label_hits(text[:pos], labels) if pos >= 0 else []
+        card = before[-1][1] if before else None
+        claims = [(m.start(), "seats", m.group(1)) for m in _SEAT_CLAIM.finditer(add)]
+        claims += [(m.start(), "price", m.group(0)) for m in _PRICE_RE.finditer(add)]
+        named = _label_hits(add, labels)
+        for at, kind, val in claims:
+            subject = next((lab for s, lab in reversed(named) if s < at), card)
+            if subject is None:
+                probs.append(f"edit {i}: the claim {val!r} does not say which plan it is about")
+                continue
+            plans = labels[subject]
+            if kind == "seats":
+                n = 0 if val.lower() == "no" else int(val) if val.isdigit() else _NUM_WORDS[val.lower()]
+                have = {_catalog.seats(catalog, p) for p in plans}
+                if n not in have and not (n == 1 and 0 in have):
+                    probs.append(f"edit {i}: says {val} seats for {subject}, but the catalog says {sorted(have, key=str)}")
+            else:
+                num = _catalog._norm_num(re.sub(r"[^\d.]", "", val))
+                if num not in {_catalog._norm_num(f"{p['price']:.2f}") for p in plans}:
+                    probs.append(f"edit {i}: says {val} for {subject}, which is not {subject}'s price")
     return probs
 
 
@@ -505,6 +571,7 @@ def check_patch(edits, *, catalog: dict, page_html: str, page_text: str | None =
     probs += check_agent_words(edits, catalog=catalog)
     probs += check_new_facts(edits, catalog=catalog, page_text=text)
     probs += check_prices(edits, catalog=catalog)
+    probs += check_plan_facts(edits, catalog=catalog, page_text=text)
     probs += check_size(edits)
     if control_of is not None:
         probs += check_control(edits, fix=control_of)

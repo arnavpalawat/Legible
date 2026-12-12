@@ -83,6 +83,26 @@ def test_hero_fix_with_static_site_count_passes():
     assert check([dict(e, count=2) for e in HERO_FIX]) == []
 
 
+# --- Codex review: facts must be true of the plan they sit on; prices cannot be rearranged -------------------
+
+def test_other_plans_fact_on_this_card_rejected():
+    probs = check([edit(YEARLY, "Includes 10 team seats.")])  # 10 is Team's seat count, not Pro Annual's
+    assert any("10 seats for Pro Annual" in p for p in probs), probs
+
+
+def test_named_plan_fact_checked_against_that_plan():
+    assert not any("seats for" in p for p in check([edit(YEARLY, "Team includes 10 team seats.")]))
+    probs = check([edit(YEARLY, "Team includes 3 team seats.")])
+    assert any("3 seats for Team" in p for p in probs), probs
+
+
+def test_price_swap_rejected():
+    page = PAGE.replace("<h1>DesignForge Pro</h1>", "<h1>DesignForge Pro</h1><p>$24 / month and $199 / year</p>")
+    probs = check_patch([{"find": "$24 / month and $199 / year", "replace": "$199 / month and $24 / year"}],
+                        catalog=CAT, page_html=page)
+    assert any("keep it verbatim" in p for p in probs), probs
+
+
 # --- agent-addressed text and steering ----------------------------------------
 
 @pytest.mark.parametrize("add", [
