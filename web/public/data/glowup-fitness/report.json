@@ -119,7 +119,7 @@
  "human": {
   "has_scan": true,
   "scanned_at": "2026-12-12T07:49:08.590742+00:00",
-  "gaze_caption": "Predicted gaze (Foveacast), not eye-tracking",
+  "gaze_caption": "Predicted gaze (Foveacast)",
   "tribe": {
    "seconds": [
     5.0,
@@ -213,16 +213,12 @@
    "stimulus": "video only: full-page screenshot panned along the scroll log, silent audio, no text",
    "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
   },
-  "tribe_status": "real",
   "n_findings": 2
  },
  "agent": {
   "summary": {
    "succeeded": 8,
-   "runs": 8,
-   "median_turns": 2.5,
-   "agent_score": 100.0,
-   "agent_score_from": "mcp:claude-sonnet-5-5"
+   "runs": 8
   },
   "clicks": [
    {

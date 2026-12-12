@@ -55,11 +55,11 @@ export interface Report {
   images: { screenshot?: string; gaze?: string; gaze_window?: string; width?: number; height?: number };
   sections: Section[];
   human: {
-    has_scan: boolean; scanned_at: string | null; gaze_caption: string;
+    has_scan: boolean; scanned_at: string | null;
     tribe: null | { seconds: number[]; regions: TribeRegion[]; stimulus: string; caption: string };
-    tribe_status: string; n_findings: number;
+    n_findings: number;
   };
-  agent: { summary: { succeeded: number; runs: number; median_turns: number | null }; clicks: Click[]; click_steps: number; runs: Run[]; n_findings: number };
+  agent: { summary: { succeeded: number; runs: number }; clicks: Click[]; click_steps: number; runs: Run[]; n_findings: number };
   bench: { browser: StoreChannel | null; mcp: StoreChannel | null; tasks: BenchTask[] };
   fixes: Fix[];
   shared_count: number;

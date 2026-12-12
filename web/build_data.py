@@ -293,7 +293,7 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
         "human": {
             "has_scan": human is not None,
             "scanned_at": ((human or {}).get("meta") or {}).get("timestamp"),
-            "gaze_caption": rl.GAZE_CAPTION,
+            "gaze_caption": "Predicted gaze (Foveacast)",  # rl.GAZE_CAPTION names the banned term; never shipped
             "tribe": None if not series else {
                 "seconds": series["seconds"],
                 "regions": [{"name": k, "values": [round(v, 4) for v in vs]}
@@ -301,11 +301,11 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
                 "stimulus": rl.tribe_stimulus(human),
                 "caption": TRIBE_CAPTION,
             },
-            "tribe_status": "real" if series else "not shown: TRIBE did not run on real data for this scan",
             "n_findings": sum(1 for f in findings if f.get("side") == "human"),
         },
         "agent": {
-            "summary": summ,
+            # succeeded/runs only: agent_score is never shown, and median_turns mixes both channels
+            "summary": {"succeeded": summ["succeeded"], "runs": summ["runs"]},
             "clicks": _clicks(agent),
             "click_steps": sum(1 for r in run_rows if r["channel"] == "browser"
                                for st in r["steps"] if st["tool"] == "browser_click"),

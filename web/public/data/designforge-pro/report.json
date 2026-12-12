@@ -919,18 +919,14 @@
  "human": {
   "has_scan": true,
   "scanned_at": "2026-12-12T07:41:16.333394+00:00",
-  "gaze_caption": "Predicted gaze (Foveacast), not eye-tracking",
+  "gaze_caption": "Predicted gaze (Foveacast)",
   "tribe": null,
-  "tribe_status": "not shown: TRIBE did not run on real data for this scan",
   "n_findings": 5
  },
  "agent": {
   "summary": {
    "succeeded": 12,
-   "runs": 12,
-   "median_turns": 3.5,
-   "agent_score": 100.0,
-   "agent_score_from": "mcp:claude-sonnet-5-5"
+   "runs": 12
   },
   "clicks": [
    {
