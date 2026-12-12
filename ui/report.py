@@ -147,6 +147,7 @@ def agent_ready(p: rl.PageInputs) -> None:
     st.markdown("Give AI shoppers your store's own MCP server: they get your catalog, plans and policies, and "
                 "come back with a checkout link for the buyer. Agents never pay.")
     st.code(rl.mcp_url(p.url), language=None)
+    st.link_button(f"Get Legible for your store, {rl.LEGIBLE_PRICE} on Whop", rl.LEGIBLE_CHECKOUT)
 
 
 def main() -> None:

@@ -212,6 +212,11 @@ def sorted_suggestions(report: dict | None) -> list[dict]:
                   key=lambda s: (-(s.get("priority") or 0), SEVERITY_ORDER.get(s.get("severity"), 3)))
 
 
+# Legible's own plan on Whop (Krish's Momentum Labs store); see docs/project-context.md "Legible on Whop".
+LEGIBLE_CHECKOUT = "https://whop.com/checkout/plan_HMWGCXGFB4syP"
+LEGIBLE_PRICE = "$19 / month"
+
+
 def mcp_url(page_url: str) -> str:
     """https://legibleperi.netlify.app/mcp/<sub>.whop.site for a store page."""
     host = urlsplit(page_url if "://" in page_url else f"https://{page_url}").hostname or ""
