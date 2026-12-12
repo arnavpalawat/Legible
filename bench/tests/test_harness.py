@@ -91,3 +91,18 @@ def test_transcript_written(fake_cli, tmp_path):
 def test_short_tool_name():
     assert harness.short_tool_name("mcp__store__list_plans") == "list_plans"
     assert harness.short_tool_name("browser_click") == "browser_click"
+
+
+def test_browser_style_keyword_call(fake_cli, tmp_path):
+    """bench/browser.py calls run_agent(prompt=, mcp_config=<file path>, cwd=, transcript=) and reads flat fields."""
+    calls = fake_cli("glowup_cheapest_success.jsonl")
+    cfg = tmp_path / "mcp.json"
+    cfg.write_text("{}")
+    run = harness.run_agent(prompt="TASK", system_prompt="S", mcp_config=str(cfg), allowed_tools=["a"],
+                            model="m", max_turns=3, cwd=str(tmp_path), transcript=str(tmp_path / "s.jsonl"))
+    cmd = calls[0]["cmd"]
+    assert cmd[cmd.index("-p") + 1] == "TASK" and cmd[cmd.index("--mcp-config") + 1] == str(cfg)
+    assert calls[0]["cwd"] == str(tmp_path) and tmp_path.exists()
+    assert (tmp_path / "s.jsonl").exists()
+    assert run.final_answer.startswith("The cheapest") and run.input_tokens == 12200 and run.output_tokens == 450
+    assert run.cost_usd > 0 and run.events[0]["type"] == "system" and run.events[-1]["type"] == "result"

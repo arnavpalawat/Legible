@@ -56,9 +56,27 @@ class AgentRun:
     results: list[str] = field(default_factory=list)  # tool result text, parallel to steps
     result_errors: list[bool] = field(default_factory=list)  # tool result is_error, parallel to steps
     stop_reason: str = ""  # the result event's subtype, e.g. success / error_max_turns
+    events: list[dict] = field(default_factory=list)  # every parsed stream-json event, in order
 
     def __iter__(self) -> Iterator:
         return iter((self.steps, self.final_text, self.usage, self.seconds, self.error))
+
+    # Flat names, so callers can read the run without knowing the usage dict (bench/browser.py does).
+    @property
+    def final_answer(self) -> str:
+        return self.final_text
+
+    @property
+    def input_tokens(self) -> int:
+        return int(self.usage.get("input_tokens", 0))
+
+    @property
+    def output_tokens(self) -> int:
+        return int(self.usage.get("output_tokens", 0))
+
+    @property
+    def cost_usd(self) -> float:
+        return float(self.usage.get("cost_usd", 0.0))
 
 
 def mcp_server_config(name: str, url: str, transport: str = "http", headers: dict | None = None) -> dict:
@@ -128,6 +146,9 @@ def parse_stream(lines: Iterable[str]) -> AgentRun:
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not isinstance(ev, dict):
+            continue
+        run.events.append(ev)
         kind = ev.get("type")
         if kind == "assistant":
             for block in ev.get("message", {}).get("content", []) or []:
@@ -196,33 +217,46 @@ def _spawn(cmd: list[str], cwd: str, env: dict, timeout: float) -> tuple[str, st
 
 
 def run_agent(
-    system_prompt: str,
-    task_prompt: str,
-    mcp_config: dict | str,
-    allowed_tools: list[str],
+    system_prompt: str = "",
+    task_prompt: str = "",
+    mcp_config: dict | str = "",
+    allowed_tools: list[str] | tuple = (),
     model: str = DEFAULT_MODEL,
     max_turns: int = 20,
     timeout: float = DEFAULT_TIMEOUT,
     transcript_path: Path | str | None = None,
     claude_bin: str | None = None,
     extra_env: dict | None = None,
+    *,
+    prompt: str | None = None,
+    cwd: str | Path | None = None,
+    transcript: Path | str | None = None,
 ) -> AgentRun:
-    """Run one headless agent episode. mcp_config may name any server type Claude
-    Code accepts (http / sse remote URLs, or stdio); the agent sees only allowed_tools.
+    """Run one headless agent episode.
+
+    mcp_config: a dict, a JSON string, or a path to a JSON file, naming any server
+    type Claude Code accepts: remote http / sse URLs (e.g. a browser MCP on Modal)
+    or stdio. The agent sees only allowed_tools. prompt= and transcript= are
+    aliases of task_prompt and transcript_path. cwd defaults to a fresh empty temp
+    dir (removed afterwards); a caller-given cwd is used as is and kept.
 
     Raises AuthError if the CLI is not logged in."""
+    task_prompt = prompt if prompt is not None else task_prompt
+    transcript_path = transcript_path or transcript
     claude_bin = claude_bin or os.environ.get("WHOPBENCH_CLAUDE_BIN") or shutil.which("claude") or "claude"
-    cmd = build_command(system_prompt, task_prompt, mcp_config, allowed_tools, model, max_turns, claude_bin)
+    cmd = build_command(system_prompt, task_prompt, mcp_config, list(allowed_tools), model, max_turns, claude_bin)
     env = dict(os.environ)
     env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"  # no CLAUDE.md / memory in the agent's context
     if extra_env:
         env.update(extra_env)
-    cwd = tempfile.mkdtemp(prefix="whopbench-")
+    own_cwd = cwd is None
+    run_cwd = tempfile.mkdtemp(prefix="whopbench-") if own_cwd else str(cwd)
     t0 = time.monotonic()
     try:
-        out, err, timed_out = _spawn(cmd, cwd, env, timeout)
+        out, err, timed_out = _spawn(cmd, run_cwd, env, timeout)
     finally:
-        shutil.rmtree(cwd, ignore_errors=True)
+        if own_cwd:
+            shutil.rmtree(run_cwd, ignore_errors=True)
     seconds = time.monotonic() - t0
     if transcript_path:
         p = Path(transcript_path)
