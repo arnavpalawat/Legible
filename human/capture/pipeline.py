@@ -17,6 +17,7 @@ from human.capture.crops import capture_screenshot, generate_section_crops
 from human.capture.d1_classify import classify_elements
 from human.capture.d1_semantic import analyze_sections
 from human.capture.elements import extract_interactive_elements
+from human.capture.ensemble import classify_with_ensemble
 from human.capture.models import CaptureResult
 from human.capture.scroll import smooth_scroll
 from human.capture.sections import extract_sections
@@ -57,22 +58,52 @@ async def capture_page(
     async with browser_context() as (browser, page):
         # 1. Navigate
         logger.info("Navigating to %s", url)
-        await page.goto(url, wait_until="networkidle", timeout=60_000)
+        await page.goto(url, wait_until="domcontentloaded", timeout=60_000)
 
-        # 2. Extract sections
+        # 1b. Wait for SPA hydration
+        try:
+            await page.wait_for_function(
+                """() => {
+                    // Next.js
+                    if (window.__NEXT_DATA__) return true;
+                    // Vue
+                    if (document.querySelector('[data-v-]') || document.querySelector('.__vue-app__')) return true;
+                    // React
+                    if (document.querySelector('[data-reactroot]')) return true;
+                    // Generic: DOM stable
+                    return document.readyState === 'complete';
+                }""",
+                timeout=5000,
+            )
+        except Exception:
+            pass  # Timeout is fine -- we tried
+
+        # 2. Extract sections (DOM-only first pass)
         sections = await extract_sections(page)
+
+        # 2b. Visual fallback: if too few sections, take screenshot early and re-run
+        screenshot_path_early = None
+        if len(sections) < 3:
+            page_height = await page.evaluate("() => document.body.scrollHeight")
+            if page_height > 2000:
+                await page.evaluate("window.scrollTo(0, 0)")
+                await page.wait_for_timeout(300)
+                screenshot_path_early = await capture_screenshot(page, output)
+                sections = await extract_sections(page, screenshot_path=screenshot_path_early)
 
         # 3. Extract interactive elements
         elements = await extract_interactive_elements(page, sections)
 
         # 4. Scroll recording (video + scroll log)
-        scroll_log, video_path = await smooth_scroll(page, output)
+        scroll_log, video_path, _sticky_header_px = await smooth_scroll(page, output)
 
-        # 5. Full-page screenshot
-        # Scroll back to top first so the screenshot captures the full page.
-        await page.evaluate("window.scrollTo(0, 0)")
-        await page.wait_for_timeout(300)
-        screenshot_path = await capture_screenshot(page, output)
+        # 5. Full-page screenshot (skip if already captured for visual fallback)
+        if screenshot_path_early is not None:
+            screenshot_path = screenshot_path_early
+        else:
+            await page.evaluate("window.scrollTo(0, 0)")
+            await page.wait_for_timeout(300)
+            screenshot_path = await capture_screenshot(page, output)
 
     # --- Steps below don't need the browser ---
 
@@ -87,11 +118,15 @@ async def capture_page(
         if whop_store:
             elements = enrich_from_whop(elements, whop_store)
 
-    # 8. d1 classification
+    # 8. d1 semantic analysis (section-level) — moved before classification
+    #    so the ensemble step can access per-section has_pricing flags.
+    d1_analyses = await analyze_sections(crops, sections)
+
+    # 9. d1 classification
     elements = await classify_elements(elements, crops, sections)
 
-    # 9. d1 semantic analysis (section-level)
-    d1_analyses = await analyze_sections(crops, sections)
+    # 9b. Ensemble with heuristic signals
+    elements = classify_with_ensemble(elements, d1_analyses)
 
     result = CaptureResult(
         url=url,
