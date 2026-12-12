@@ -5,33 +5,55 @@ neutralized with each baseline (``blank``, ``placeholder``) while its label,
 role, line and the candidate set stay fixed, then the page is re-scored under
 every shuffle from the gate.
 
-    delta_margin[baseline] = mean over shuffles k of
-        (logp_k'(choice) - logp_k'(runner_up)) - (logp_k(choice) - logp_k(runner_up))
+    d[k, b] = (logp_k'(choice) - logp_k'(runner_up)) - (logp_k(choice) - logp_k(runner_up))
+    delta_margin[b] = mean over used shuffles k of d[k, b]
 
 where choice / runner_up are the unshuffled choice and runner-up (by ref),
 k is the unperturbed scoring under shuffle k and k' the neutralized one.
 Negative = the item's text supported the choice over the runner-up;
-positive = it worked against it. Units: nats.
+positive = it worked against it. Units: nats. A shuffle is *used* only if the
+unperturbed rendering under it kept valid_mass >= 0.8 (§4). Neutralized
+renderings are not filtered (neutralizing the chosen element's own text often
+sends mass off the option list, which is the effect being measured); each
+item records how many of its neutralized renderings fell below 0.8
+(``low_valid_mass``).
 
-Ranking uses the item's mean effect over both baselines, by absolute value.
+An item's effect is the mean over baselines (= mean over used shuffles of the
+per-shuffle baseline mean d_k). Noise per item:
 
-effect_focus    = |top item's effect| / sum of |effect| over all items.
+    std_shuffles = sample std of d_k over used shuffles
+    baseline_gap = |delta_margin[blank] - delta_margin[placeholder]|
+    std_err      = sqrt(std_shuffles**2 / n_used + (baseline_gap / 2)**2)
+    signal       = n_used >= 2 and |effect| > max(threshold_nats, 2 * std_err)
+
+threshold_nats defaults to 1.0 (a 1-nat move = odds change of e:1).
+
+Ranking uses |effect|. Section sums (``sections[].effect``) and effect_focus
+use only *context* items (not the choice's own label) that are signal:
+
+effect_focus    = |top context signal item| / sum of |effect| over context signal items.
 effect_hotspots = number of items with |effect| > mean(|effect|) + 2 * std(|effect|)
                   (population std over all N items). With N <= 5 this can never
                   fire: max z-score of one outlier is (N-1)/sqrt(N).
 
 Hero (§7): minimal-pair edits on the top context items (whole-line removal of a
-text block, or one phrase of it), scored over the same shuffles. A flip counts
-in shuffle k only if the unedited page chose the original choice under k and
-the edited page does not; the hero flips if that holds in >= ceil(0.8 K)
-shuffles (the gate's bar). The control is a low-ranked item of the same kind,
-in the same section where possible, given the same edit.
+text block, or one phrase of it) plus surface edits, scored over the same
+shuffles. A shuffle is *eligible* for an edit if the unedited page chose the
+original choice under it and both renderings kept valid_mass >= 0.8. Each
+edit's Δ is the mean margin change over its eligible shuffles; that one number
+is used everywhere (hero, hero_edits, recommendation text). A flip counts in
+an eligible shuffle if the edited page chooses something else; the edit flips
+if flips >= ceil(0.8 K) (the gate's bar, counted against all K). The control
+is a below-noise item of the same kind and role, closest in length to the
+edited text (within ±40% if any exist), same section preferred, given the same
+edit.
 """
 
 from __future__ import annotations
 
 import math
 import re
+import statistics
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from itertools import combinations
@@ -46,17 +68,31 @@ from brain.schema import (
     ItemEffect,
     Scored,
     SectionEffect,
+    ShuffleGate,
     Snapshot,
 )
 from brain.scorer import Job, Scorer, margin_between
 
 HESITATION_NATS = 1.0  # margin below this (p ratio < e:1) is called hesitation
 LOW_VALID_MASS = 0.8  # spec G1
+NOISE_NATS = 1.0  # an item is signal only if |effect| exceeds this (and 2 * std_err)
 
 
 def mean_effect(e: ItemEffect) -> float:
     vals = list(e.delta_margin.values())
     return sum(vals) / len(vals) if vals else 0.0
+
+
+@dataclass
+class ItemNoise:
+    effect: float  # mean over baselines and used shuffles (= mean_effect)
+    per_shuffle: list[float | None]  # baseline-mean d_k per shuffle; None = not used (low valid_mass)
+    n_used: int
+    std_shuffles: float | None  # sample std of d_k over used shuffles (None if n_used < 2)
+    baseline_gap: float  # |blank - placeholder|
+    std_err: float | None  # None if n_used < 2
+    signal: bool
+    low_valid_mass: int = 0  # neutralized renderings (all baselines x shuffles) with valid_mass < 0.8
 
 
 @dataclass
@@ -72,12 +108,17 @@ class RemovalMap:
     choice: str
     runner_up: str
     effects: list[ItemEffect]  # ranked, rank 1 = largest |mean effect|
-    sections: list[SectionEffect]
+    sections: list[SectionEffect]  # context + signal items only (the headline)
     effect_focus: float
     effect_hotspots: int
     hotspot_threshold: float
     base_margins: list[float]  # per shuffle, unperturbed margin of choice vs runner_up
     pairs: list[PairEffect] = field(default_factory=list)
+    noise: dict[str, ItemNoise] = field(default_factory=dict)
+    threshold_nats: float = NOISE_NATS
+    sections_raw: list[SectionEffect] = field(default_factory=list)  # every item, |effect| summed
+    sections_signed: list[SectionEffect] = field(default_factory=list)  # context + signal, signed sum
+    base_valid: list[bool] = field(default_factory=list)  # per shuffle: unperturbed valid_mass ok
 
     def by_ref(self) -> dict[str, ItemEffect]:
         return {e.ref: e for e in self.effects}
@@ -85,38 +126,80 @@ class RemovalMap:
     def context(self) -> list[ItemEffect]:
         return [e for e in self.effects if not e.own_label]
 
+    def is_signal(self, ref: str) -> bool:
+        n = self.noise.get(ref)
+        return bool(n and n.signal)
+
+    def context_signal(self) -> list[ItemEffect]:
+        return [e for e in self.context() if self.is_signal(e.ref)]
+
 
 # ---------------------------------------------------------------------------
 # Scoring helpers
 # ---------------------------------------------------------------------------
 
 
-def _deltas(
-    scorer: Scorer,
-    snapshot: Snapshot,
-    task: str,
-    choice: str,
-    runner_up: str,
-    perms: list[Permutation],
-    base_margins: list[float],
-    variants: list[dict],
-) -> list[tuple[float, list[Scored]]]:
+def _score_variants(
+    scorer: Scorer, snapshot: Snapshot, task: str, perms: list[Permutation], variants: list[dict]
+) -> list[list[Scored]]:
     """Score each variant (kwargs for Job: neutralize/baseline/text_override)
-    under every shuffle. Returns (mean Δmargin, per-shuffle Scored) per variant."""
+    under every shuffle. Returns one list of K Scored per variant."""
     jobs = [Job(snapshot, task, p, **v) for v in variants for p in perms]
     scored = scorer.score_many(jobs)
-    out = []
     K = len(perms)
-    for n in range(len(variants)):
-        chunk = scored[n * K : (n + 1) * K]
-        d = [margin_between(s, choice, runner_up) - m0 for s, m0 in zip(chunk, base_margins)]
-        out.append((sum(d) / K, chunk))
-    return out
+    return [scored[n * K : (n + 1) * K] for n in range(len(variants))]
+
+
+def _shuffle_deltas(
+    chunk: list[Scored], choice: str, runner_up: str, base_margins: list[float], base_ok: list[bool],
+) -> list[float | None]:
+    """Per-shuffle margin change; None where the unperturbed rendering had low valid_mass."""
+    return [
+        (margin_between(s, choice, runner_up) - m0) if ok else None
+        for s, m0, ok in zip(chunk, base_margins, base_ok)
+    ]
+
+
+def _mean(xs: list[float]) -> float:
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def item_noise(
+    per_baseline: dict[str, list[float | None]], threshold_nats: float = NOISE_NATS
+) -> tuple[dict[str, float], ItemNoise]:
+    """Per-baseline mean Δ and the noise record from per-shuffle deltas."""
+    K = len(next(iter(per_baseline.values()), []))
+    used = [k for k in range(K) if all(v[k] is not None for v in per_baseline.values())]
+    dm = {b: _mean([v[k] for k in used]) for b, v in per_baseline.items()}  # type: ignore[misc]
+    per_shuffle: list[float | None] = [None] * K
+    for k in used:
+        per_shuffle[k] = _mean([v[k] for v in per_baseline.values()])  # type: ignore[misc]
+    d = [x for x in per_shuffle if x is not None]
+    effect = _mean(d)
+    vals = list(dm.values())
+    gap = (max(vals) - min(vals)) if len(vals) > 1 else 0.0
+    if len(d) >= 2:
+        sd = statistics.stdev(d)
+        se = math.sqrt(sd**2 / len(d) + (gap / 2) ** 2)
+        signal = abs(effect) > max(threshold_nats, 2 * se)
+    else:
+        sd = se = None
+        signal = False
+    return dm, ItemNoise(effect, per_shuffle, len(d), sd, gap, se, signal)
 
 
 # ---------------------------------------------------------------------------
 # Removal map
 # ---------------------------------------------------------------------------
+
+
+def _section_sums(snapshot: Snapshot, effects: list[ItemEffect], keep, signed: bool = False) -> list[SectionEffect]:
+    sec: dict[int, float] = {}
+    for e in effects:
+        if e.section_idx is not None and keep(e):
+            v = mean_effect(e)
+            sec[e.section_idx] = sec.get(e.section_idx, 0.0) + (v if signed else abs(v))
+    return [SectionEffect(s.idx, s.name, sec.get(s.idx, 0.0)) for s in snapshot.sections]
 
 
 def removal_map(
@@ -126,18 +209,25 @@ def removal_map(
     gate: GateRun,
     baselines: Iterable[Baseline] = BASELINES,
     n_pairs: int = 4,
+    threshold_nats: float = NOISE_NATS,
+    min_valid_mass: float = LOW_VALID_MASS,
 ) -> RemovalMap:
     baselines = list(baselines)
     choice, runner_up = gate.base.choice, gate.base.runner_up
     perms = gate.permutations
     base_margins = [margin_between(s, choice, runner_up) for s in gate.shuffled]
+    base_ok = [s.valid_mass >= min_valid_mass for s in gate.shuffled]
     items = rendered_items(snapshot)
 
     variants = [{"neutralize": [it.ref], "baseline": b} for it in items for b in baselines]
-    res = _deltas(scorer, snapshot, task, choice, runner_up, perms, base_margins, variants)
+    chunks = _score_variants(scorer, snapshot, task, perms, variants)
     effects: list[ItemEffect] = []
+    noise: dict[str, ItemNoise] = {}
     for n, it in enumerate(items):
-        dm = {b: res[n * len(baselines) + m][0] for m, b in enumerate(baselines)}
+        mine = [chunks[n * len(baselines) + m] for m in range(len(baselines))]
+        per_b = {b: _shuffle_deltas(mine[m], choice, runner_up, base_margins, base_ok) for m, b in enumerate(baselines)}
+        dm, noise[it.ref] = item_noise(per_b, threshold_nats)
+        noise[it.ref].low_valid_mass = sum(1 for ch in mine for x in ch if x.valid_mass < min_valid_mass)
         effects.append(
             ItemEffect(
                 ref=it.ref,
@@ -153,20 +243,30 @@ def removal_map(
         e.rank = r
 
     mags = [abs(mean_effect(e)) for e in effects]
-    total = sum(mags)
-    focus = mags[0] / total if total > 0 else 0.0
-    mu = total / len(mags) if mags else 0.0
+    mu = sum(mags) / len(mags) if mags else 0.0
     sd = math.sqrt(sum((x - mu) ** 2 for x in mags) / len(mags)) if mags else 0.0
     thresh = mu + 2 * sd
     hotspots = sum(1 for x in mags if x > thresh) if sd > 0 else 0
 
-    sec_eff: dict[int, float] = {}
-    for e in effects:
-        if e.section_idx is not None:
-            sec_eff[e.section_idx] = sec_eff.get(e.section_idx, 0.0) + abs(mean_effect(e))
-    sections = [SectionEffect(s.idx, s.name, sec_eff.get(s.idx, 0.0)) for s in snapshot.sections]
+    def ctx_signal(e: ItemEffect) -> bool:
+        return not e.own_label and noise[e.ref].signal
 
-    rmap = RemovalMap(choice, runner_up, effects, sections, focus, hotspots, thresh, base_margins)
+    cs = [abs(mean_effect(e)) for e in effects if ctx_signal(e)]  # already sorted by |effect|
+    focus = cs[0] / sum(cs) if cs and sum(cs) > 0 else 0.0
+
+    rmap = RemovalMap(
+        choice, runner_up, effects,
+        sections=_section_sums(snapshot, effects, ctx_signal),
+        effect_focus=focus,
+        effect_hotspots=hotspots,
+        hotspot_threshold=thresh,
+        base_margins=base_margins,
+        noise=noise,
+        threshold_nats=threshold_nats,
+        sections_raw=_section_sums(snapshot, effects, lambda e: True),
+        sections_signed=_section_sums(snapshot, effects, ctx_signal, signed=True),
+        base_valid=base_ok,
+    )
     if n_pairs >= 2:
         rmap.pairs = pairwise(scorer, snapshot, task, gate, rmap, baselines, n_pairs)
     return rmap
@@ -187,13 +287,17 @@ def pairwise(
     if not pairs:
         return []
     variants = [{"neutralize": list(p), "baseline": b} for p in pairs for b in baselines]
-    res = _deltas(
-        scorer, snapshot, task, rmap.choice, rmap.runner_up, gate.permutations, rmap.base_margins, variants
-    )
+    chunks = _score_variants(scorer, snapshot, task, gate.permutations, variants)
+    base_ok = rmap.base_valid or [True] * len(rmap.base_margins)
     single = rmap.by_ref()
     out = []
     for n, (a, b_) in enumerate(pairs):
-        dm = {b: res[n * len(baselines) + m][0] for m, b in enumerate(baselines)}
+        per_b = {
+            b: _shuffle_deltas(chunks[n * len(baselines) + m], rmap.choice, rmap.runner_up, rmap.base_margins,
+                               base_ok)
+            for m, b in enumerate(baselines)
+        }
+        dm, _ = item_noise(per_b, rmap.threshold_nats)
         ss = {b: single[a].delta_margin[b] + single[b_].delta_margin[b] for b in baselines}
         out.append(PairEffect((a, b_), dm, ss, {b: dm[b] - ss[b] for b in baselines}))
     return out
@@ -218,23 +322,37 @@ class EditResult:
     ref: str
     edit: str
     override: dict
-    delta_margin: float
-    flips: int  # shuffles where the edit moved the choice away from the original
-    new_choice: str | None
+    delta_margin: float  # mean margin change over eligible shuffles (see delta_basis)
+    flips: int  # eligible shuffles where the edited page chose something else
+    new_choice: str | None  # most common destination among the flips
+    eligible: int = 0  # shuffles: unedited choice == original, both valid_mass >= 0.8
+    k: int = 0
+    new_choice_counts: dict[str, int] = field(default_factory=dict)
+    delta_basis: str = "eligible"  # "eligible" | "valid" (no eligible shuffle) | "none"
+    edited_text: str = ""  # the text the edit removes or surfaces (for length matching)
+    per_shuffle: list[dict] = field(default_factory=list)
+    role: str = ""  # "hero" | "control" | ""
+    control: dict | None = None  # for role == "control": how it was matched
+
+    def summary(self) -> dict:
+        d = asdict(self)
+        d.pop("per_shuffle")
+        d["of"] = self.k
+        return d
 
 
-def _edit_variants(item: Item) -> list[tuple[str, dict]]:
-    """(description, text_override) minimal-pair edits for one item."""
-    out: list[tuple[str, dict]] = []
+def _edit_variants(item: Item) -> list[tuple[str, dict, str]]:
+    """(description, text_override, edited text) minimal-pair edits for one item."""
+    out: list[tuple[str, dict, str]] = []
     if item.clickable:
-        out.append((f"remove the text '{item.text}' from {item.role} {item.ref}", {item.ref: ""}))
+        out.append((f"remove the text '{item.text}' from {item.role} {item.ref}", {item.ref: ""}, item.text))
     else:
-        out.append((f"remove '{item.text}'", {item.ref: None}))
+        out.append((f"remove '{item.text}'", {item.ref: None}, item.text))
     pieces = phrases(item.text)
     if len(pieces) > 1:
         for p in pieces:
             rest = " ".join((item.text.replace(p, "", 1)).split())
-            out.append((f"remove '{p}'", {item.ref: rest}))
+            out.append((f"remove '{p}'", {item.ref: rest}, p))
     return out
 
 
@@ -282,49 +400,129 @@ def surface_edits(snapshot: Snapshot, buttons: list[Item], max_len: int = 160) -
     return out
 
 
-def _evaluate_edits(
+def _surfaced_fact(desc: str) -> str:
+    m = re.match(r"show '(.*)' (next to|at the same spot)", desc)
+    return m.group(1) if m else ""
+
+
+def evaluate_edits(
     scorer: Scorer,
     snapshot: Snapshot,
     task: str,
     gate: GateRun,
-    rmap: RemovalMap,
+    choice: str,
+    runner_up: str,
     edits: list[tuple[str, str, dict]],  # (ref, description, override)
+    min_valid_mass: float = LOW_VALID_MASS,
+    edited_texts: list[str] | None = None,
 ) -> list[EditResult]:
+    """Score edits under the gate's shuffles; flips and Δ over eligible shuffles.
+
+    ``gate.shuffled`` is the unedited scoring under each shuffle (for the task
+    being scored); ``choice``/``runner_up`` are the original refs."""
     if not edits:
         return []
-    variants = [{"text_override": ov} for _, _, ov in edits]
-    res = _deltas(
-        scorer, snapshot, task, rmap.choice, rmap.runner_up, gate.permutations, rmap.base_margins, variants
-    )
+    chunks = _score_variants(scorer, snapshot, task, gate.permutations, [{"text_override": ov} for _, _, ov in edits])
+    K = len(gate.permutations)
     out = []
-    for (ref, desc, ov), (delta, scored) in zip(edits, res):
-        flips = 0
+    for n, ((ref, desc, ov), scored) in enumerate(zip(edits, chunks)):
+        recs: list[dict] = []
+        elig_d: list[float] = []
+        valid_d: list[float] = []
         moved: Counter = Counter()
-        for s0, s1 in zip(gate.shuffled, scored):
-            if s0.choice == rmap.choice and s1.choice != rmap.choice:
-                flips += 1
+        for p, s0, s1 in zip(gate.permutations, gate.shuffled, scored):
+            m0 = margin_between(s0, choice, runner_up)
+            m1 = margin_between(s1, choice, runner_up)
+            ok = s0.valid_mass >= min_valid_mass and s1.valid_mass >= min_valid_mass
+            eligible = ok and s0.choice == choice
+            flipped = eligible and s1.choice != choice
+            if ok:
+                valid_d.append(m1 - m0)
+            if eligible:
+                elig_d.append(m1 - m0)
+            if flipped:
                 moved[s1.choice] += 1
-        new = moved.most_common(1)[0][0] if moved else None
-        out.append(EditResult(ref, desc, ov, delta, flips, new))
+            recs.append({
+                "seed": p.seed,
+                "unedited_choice": s0.choice, "unedited_margin": m0, "unedited_valid_mass": s0.valid_mass,
+                "edited_choice": s1.choice, "edited_margin": m1, "edited_valid_mass": s1.valid_mass,
+                "low_valid_mass": not ok, "eligible": eligible, "flipped": flipped,
+            })
+        if elig_d:
+            delta, basis = _mean(elig_d), "eligible"
+        elif valid_d:
+            delta, basis = _mean(valid_d), "valid"
+        else:
+            delta, basis = 0.0, "none"
+        text = edited_texts[n] if edited_texts else _surfaced_fact(desc)
+        out.append(EditResult(
+            ref, desc, ov, delta, sum(moved.values()),
+            moved.most_common(1)[0][0] if moved else None,
+            eligible=len(elig_d), k=K, new_choice_counts=dict(moved.most_common()), delta_basis=basis,
+            edited_text=text, per_shuffle=recs,
+        ))
     return out
 
 
-def _pick_control(snapshot: Snapshot, rmap: RemovalMap, target: Item) -> Item | None:
-    """A low-ranked item of the same kind, same section if possible, closest in
-    text length. Never the target, the choice or the runner-up."""
+def _is_heading(it: Item) -> bool:
+    return it.role == "heading"
+
+
+def _pick_control(
+    snapshot: Snapshot, rmap: RemovalMap, target: Item, target_len: int | None = None
+) -> Item | None:
+    """Matched control for a hero edit on ``target``.
+
+    Pool: items of the same kind whose removal effect is below the noise
+    threshold (not signal); if the map has no noise records, the lowest-ranked
+    half. Same role as the target if any exist, else the same heading/non-heading
+    class (never a heading for a sentence). Prefer text within ±40% of the
+    edited text's length; among those prefer the same section, then the closest
+    length. Never the target, the choice or the runner-up."""
     eff = rmap.by_ref()
     n = len(rmap.effects)
+    tl = target_len if target_len is not None else len(target.text)
     exclude = {target.ref, rmap.choice, rmap.runner_up}
-    pool = [
-        it
-        for it in rendered_items(snapshot)
-        if it.ref not in exclude and it.kind == target.kind and it.ref in eff and eff[it.ref].rank > n / 2
+    same_kind = [
+        it for it in rendered_items(snapshot)
+        if it.ref not in exclude and it.kind == target.kind and it.ref in eff and it.text.strip()
     ]
-    same = [it for it in pool if it.section_idx == target.section_idx]
-    pool = same or pool
+    if rmap.noise:
+        quiet = [it for it in same_kind if not rmap.is_signal(it.ref)]
+    else:
+        quiet = [it for it in same_kind if eff[it.ref].rank > n / 2]
+    pool = [it for it in quiet if it.role == target.role] or [
+        it for it in quiet if _is_heading(it) == _is_heading(target)
+    ]
     if not pool:
         return None
-    return min(pool, key=lambda it: (abs(len(it.text) - len(target.text)), -eff[it.ref].rank))
+    near = [it for it in pool if abs(len(it.text) - tl) <= 0.4 * tl]
+    if near:
+        return min(near, key=lambda it: (it.section_idx != target.section_idx, abs(len(it.text) - tl),
+                                         -eff[it.ref].rank))
+    return min(pool, key=lambda it: (abs(len(it.text) - tl), it.section_idx != target.section_idx,
+                                     -eff[it.ref].rank))
+
+
+def control_match(rmap: RemovalMap, target: Item, control: Item, target_len: int) -> dict:
+    """How the control was matched, for result.json and the recommendation text."""
+    e = rmap.by_ref()[control.ref]
+    chars = len(control.text)
+    return {
+        "ref": control.ref,
+        "text": control.text,
+        "chars": chars,
+        "target_chars": target_len,
+        "length_ratio": chars / target_len if target_len else None,
+        "length_matched": abs(chars - target_len) <= 0.4 * target_len,
+        "rank": e.rank,
+        "of": len(rmap.effects),
+        "effect": mean_effect(e),
+        "signal": rmap.is_signal(control.ref),
+        "same_section": control.section_idx == target.section_idx,
+        "role": control.role,
+        "target_role": target.role,
+    }
 
 
 def find_hero(
@@ -335,31 +533,42 @@ def find_hero(
     rmap: RemovalMap,
     top_n: int = 3,
     surface: bool = True,
+    min_valid_mass: float = LOW_VALID_MASS,
 ) -> tuple[Hero | None, list[EditResult]]:
     """Try minimal-pair edits on the top ``top_n`` context items.
 
     Returns the hero (best flipping edit; if none flips, the edit that cut the
-    choice's lead most) and every edit tried.
+    choice's lead most) and every edit tried. The hero's EditResult has
+    role "hero", the control's role "control".
     """
     by_ref = {it.ref: it for it in snapshot.items}
     targets = [by_ref[e.ref] for e in rmap.context()[:top_n]]
-    edits = [(t.ref, d, ov) for t in targets for d, ov in _edit_variants(t)]
+    edits: list[tuple[str, str, dict]] = []
+    texts: list[str] = []
+    for t in targets:
+        for d, ov, txt in _edit_variants(t):
+            edits.append((t.ref, d, ov))
+            texts.append(txt)
     if surface:
         # Show an existing page fact next to the runner-up (or the choice).
         buttons = [by_ref[r] for r in (rmap.runner_up, rmap.choice) if by_ref.get(r) and by_ref[r].clickable]
-        edits += surface_edits(snapshot, buttons)
-    tried = _evaluate_edits(scorer, snapshot, task, gate, rmap, edits)
+        for ref, d, ov in surface_edits(snapshot, buttons):
+            edits.append((ref, d, ov))
+            texts.append(_surfaced_fact(d))
+    tried = evaluate_edits(scorer, snapshot, task, gate, rmap.choice, rmap.runner_up, edits, min_valid_mass, texts)
     if not tried:
         return None, []
     need = required(len(gate.permutations))
     flipped = [e for e in tried if e.flips >= need]
     best = min(flipped or tried, key=lambda e: e.delta_margin)
+    best.role = "hero"
     target = by_ref[best.ref]
+    tlen = len(best.edited_text or target.text)
 
-    control = _pick_control(snapshot, rmap, target)
+    control = _pick_control(snapshot, rmap, target, tlen)
     control_flipped = None
     if control is not None:
-        d, ov = _edit_variants(control)[0]
+        d, ov, txt = _edit_variants(control)[0]
         if best.edit.startswith("show '"):
             # Matched control for a surface edit: surface the control fact at the same anchor.
             (anchor_ref, anchor_text), = best.override.items()
@@ -367,7 +576,11 @@ def find_hero(
             fact = " ".join(control.text.split())
             d = f"show '{fact}' at the same spot (control)"
             ov = {anchor_ref: f"{base_text} · {fact}"}
-        (c,) = _evaluate_edits(scorer, snapshot, task, gate, rmap, [(control.ref, d, ov)])
+            txt = fact
+        (c,) = evaluate_edits(scorer, snapshot, task, gate, rmap.choice, rmap.runner_up,
+                              [(control.ref, d, ov)], min_valid_mass, [txt])
+        c.role = "control"
+        c.control = control_match(rmap, target, control, tlen)
         control_flipped = c.flips >= need
         tried.append(c)
 
@@ -382,6 +595,60 @@ def find_hero(
         control_flipped=control_flipped,
     )
     return hero, tried
+
+
+def edit_by_role(tried: list[EditResult], role: str) -> EditResult | None:
+    return next((e for e in tried if e.role == role), None)
+
+
+def task_ablation(
+    scorer: Scorer,
+    snapshot: Snapshot,
+    short_task: str,
+    gate: GateRun,
+    choice: str,
+    runner_up: str,
+    edit: EditResult,
+    min_valid_mass: float = LOW_VALID_MASS,
+) -> dict:
+    """Re-run one edit (the hero) with a shorter task, same shuffles, same
+    original choice/runner-up refs. Says whether the task clause matters."""
+    base = scorer.score(snapshot, short_task)
+    shuffled = scorer.score_many([Job(snapshot, short_task, p) for p in gate.permutations])
+    K = len(gate.permutations)
+    consistent = sum(1 for s in shuffled if s.choice == choice)
+    short_gate = GateRun(ShuffleGate(K, consistent, consistent >= required(K)), base, gate.permutations, shuffled)
+    (r,) = evaluate_edits(scorer, snapshot, short_task, short_gate, choice, runner_up,
+                          [(edit.ref, edit.edit, edit.override)], min_valid_mass, [edit.edited_text])
+    need = required(K)
+    return {
+        "task": short_task,
+        "edit": edit.edit,
+        "unedited": {
+            "choice": base.choice,
+            "runner_up": base.runner_up,
+            "margin": base.margin,
+            "valid_mass": base.valid_mass,
+            "margin_choice_vs_runner_up": margin_between(base, choice, runner_up),
+            "shuffles_choosing_original": consistent,
+            "k": K,
+        },
+        "hero_edit": {
+            "delta_margin": r.delta_margin,
+            "delta_basis": r.delta_basis,
+            "flips": r.flips,
+            "eligible": r.eligible,
+            "k": K,
+            "flipped": r.flips >= need,
+            "new_choice": r.new_choice,
+            "new_choice_counts": r.new_choice_counts,
+        },
+        "full_task_hero_edit": {
+            "delta_margin": edit.delta_margin, "flips": edit.flips, "eligible": edit.eligible, "k": edit.k,
+            "flipped": edit.flips >= need,
+        },
+        "shuffles": r.per_shuffle,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -410,6 +677,7 @@ def build_recommendations(
     hero: Hero | None,
     max_items: int = 3,
     min_valid_mass: float = LOW_VALID_MASS,
+    tried: list[EditResult] | None = None,
 ) -> list[BrainRecommendation]:
     items = {it.ref: it for it in snapshot.items}
     name = _model_name(model)
@@ -464,10 +732,16 @@ def build_recommendations(
     if rmap is None:
         return recs
     n = len(rmap.effects)
-    for e in rmap.effects[:max_items]:
+    shown = 0
+    for e in rmap.effects:
+        if shown >= max_items:
+            break
+        if rmap.noise and not rmap.is_signal(e.ref):
+            continue  # below the noise threshold: not reported
         d = mean_effect(e)
         if abs(d) < 1e-3:
             continue
+        shown += 1
         if e.own_label:
             recs.append(
                 BrainRecommendation(
@@ -500,22 +774,48 @@ def build_recommendations(
 
     if hero is not None:
         target = items.get(hero.target_ref)
+        h = edit_by_role(tried or [], "hero")
+        c = edit_by_role(tried or [], "control")
+        K = len(rmap.base_margins)
         ctrl = ""
-        if hero.control_ref:
+        if hero.control_ref and c is not None and c.control:
+            m = c.control
+            matched = "length-matched " if m["length_matched"] else ""
             ctrl = (
-                f" A similar low-ranked element, {label(hero.control_ref)}, "
-                f"{'also flipped it' if hero.control_flipped else 'did not flip it'} with the same edit."
+                f" Control: the same edit on {label(hero.control_ref)}, a {matched}{m['role']} line "
+                f"({m['chars']} characters vs {m['target_chars']} for the edited text; "
+                f"{'same' if m['same_section'] else 'different'} section; removal-map rank {m['rank']} of "
+                f"{m['of']}, effect {m['effect']:+.2f} nats, "
+                f"{'above' if m['signal'] else 'below'} the noise threshold) moved the lead by "
+                f"{c.delta_margin:+.2f} nats and flipped the choice in {c.flips} of {c.eligible} eligible "
+                f"shuffles."
             )
+        elif hero.control_ref:
+            ctrl = (
+                f" Control: the same edit on {label(hero.control_ref)} "
+                f"{'also flipped it' if hero.control_flipped else 'did not flip it'}."
+            )
+        held = ""
+        if h is not None:
+            held = (f"it flipped the choice in {h.flips} of {h.eligible} eligible shuffles "
+                    f"({h.flips} of {h.k} overall)")
+        else:
+            held = f"it held in at least {required(K)} of {K} label shuffles"
+        rank_txt = (f"the edited item ranks {hero.rank} of {n} in the removal map")
         if hero.flipped:
+            if h is not None and h.new_choice_counts:
+                dest = ", ".join(f"{label(r)} in {k}" for r, k in h.new_choice_counts.items())
+                dest = f"{label(hero.new_choice or '')} (destinations: {dest})"
+            else:
+                dest = label(hero.new_choice or "")
             recs.append(
                 BrainRecommendation(
                     title=f"One edit flips the agent's choice: {hero.edit}",
                     description=(
                         f"On this page and task, this edit moved {name}'s preference from "
-                        f"{label(rmap.choice)} to {label(hero.new_choice or '')} by {hero.delta_margin:+.2f} nats "
-                        f"({'the largest effect of any element' if hero.rank == 1 else f'rank {hero.rank} of {n} in the removal map'}); "
-                        f"it held in at least "
-                        f"{required(len(rmap.base_margins))} of {len(rmap.base_margins)} label shuffles.{ctrl}"
+                        f"{label(rmap.choice)} to {dest}; the lead of {label(rmap.choice)} over "
+                        f"{label(rmap.runner_up)} changed by {hero.delta_margin:+.2f} nats (mean over eligible "
+                        f"shuffles); {held}; {rank_txt}.{ctrl}"
                     ),
                     severity="critical",
                     section_idx=target.section_idx if target else None,
@@ -523,7 +823,11 @@ def build_recommendations(
                 )
             )
         else:
-            m0 = sum(rmap.base_margins) / len(rmap.base_margins) if rmap.base_margins else 0.0
+            if h is not None:
+                m0s = [r["unedited_margin"] for r in h.per_shuffle if r["eligible"]]
+            else:
+                m0s = list(rmap.base_margins)
+            m0 = sum(m0s) / len(m0s) if m0s else 0.0
             pct = (-hero.delta_margin / m0 * 100) if m0 > 0 else 0.0
             recs.append(
                 BrainRecommendation(
@@ -531,7 +835,7 @@ def build_recommendations(
                     description=(
                         f"No single edit flipped {name}'s choice. This one moved the lead of "
                         f"{label(rmap.choice)} over {label(rmap.runner_up)} by {hero.delta_margin:+.2f} nats "
-                        f"({'cut' if pct >= 0 else 'raised'} the lead by {abs(pct):.0f}%).{ctrl}"
+                        f"({'cut' if pct >= 0 else 'raised'} the lead by {abs(pct):.0f}%; {held}).{ctrl}"
                     ),
                     severity="info",
                     section_idx=target.section_idx if target else None,
