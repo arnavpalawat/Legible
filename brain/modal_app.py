@@ -38,7 +38,7 @@ app = modal.App("agent-brain", image=image)
 @app.function(gpu=GPU, volumes={"/cache": cache}, timeout=60 * 60)
 def run_brain(
     snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int,
-    batch_size: int = BATCH_SIZE, ablate_task: str = "", edits_json: str = "",
+    batch_size: int = BATCH_SIZE, ablate_task: str = "", edits_json: str = "", contrast: str = "",
 ) -> dict[str, bytes]:
     import json
     import os
@@ -60,6 +60,8 @@ def run_brain(
     if edits_json:
         (work / "edits.json").write_text(edits_json)
         cmd += ["--edits", str(work / "edits.json")]
+    if contrast:
+        cmd += ["--contrast", contrast]
     proc = subprocess.run(cmd, cwd="/root/repo", env={**os.environ, "PYTHONPATH": "/root/repo"},
                           capture_output=True, text=True)
     (work / "out" / "log.txt").write_text(
@@ -71,7 +73,8 @@ def run_brain(
 
 @app.local_entrypoint()
 def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pairs: int = 4,
-         gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = "", edits: str = ""):
+         gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = "", edits: str = "",
+         contrast: str = ""):
     """--task takes several tasks separated by " | "; each runs in its own container, in parallel."""
     import json
 
@@ -83,7 +86,7 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
     tasks = [t.strip() for t in task.split(" | ") if t.strip()]
     fn = run_brain.with_options(gpu=gpu)
     edits_json = Path(edits).read_text() if edits else ""
-    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, edits_json)
+    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, edits_json, contrast)
             for t in tasks]
     for n, (t, files) in enumerate(zip(tasks, fn.starmap(args))):
         out_dir = Path(out) / (f"task{n}" if len(tasks) > 1 else "")

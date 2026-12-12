@@ -176,7 +176,7 @@ def evaluate_proposed(scorer: Scorer, snapshot: Snapshot, task: str, gate, rmap,
         control_ref=c.ref if c else None, control_flipped=(c.flips >= need) if c else None,
     )
     if c is not None:
-        c.control = {"ref": c.ref, "description": c.edit, "edited_text": c.edited_text,
+        c.control = {"proposed": True, "ref": c.ref, "description": c.edit, "edited_text": c.edited_text,
                      "target_chars": len(h.edited_text), "chars": len(c.edited_text),
                      "delta_margin": c.delta_margin, "flips": c.flips, "eligible": c.eligible}
     return hero, rows
@@ -194,6 +194,7 @@ def explain(
     threshold_nats: float = NOISE_NATS,
     ablate_task: str | None = None,
     edits: dict | None = None,
+    contrast: str | None = None,
     log=print,
 ) -> tuple[BrainResult, dict]:
     """Run the whole pipeline. Returns (result, extras for result.json).
@@ -241,7 +242,9 @@ def explain(
                                  f"valid_mass {base.valid_mass:.3f} < {min_valid_mass}"))
     if explained:
         rmap = removal_map(scorer, snapshot, task, gate, n_pairs=n_pairs, threshold_nats=threshold_nats,
-                           min_valid_mass=min_valid_mass)
+                           min_valid_mass=min_valid_mass, contrast=contrast)
+        if contrast:
+            extras["contrast"] = contrast  # every Δ (map, hero, control) is the lead of choice over this ref
         n_sig = len(rmap.context_signal())
         log(f"removal map: {len(rmap.effects)} items, {n_sig} context items above noise, "
             f"focus {rmap.effect_focus:.2f}, hotspots {rmap.effect_hotspots} ({time.perf_counter() - t0:.1f}s)")
@@ -390,6 +393,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--edits", default=None,
                     help='JSON file {"hero": {...}, "control": {...}}: a proposed fix and its matched control, '
                          'each {"description", "edited_text", "edits": [{"find", "replace"}]}; scored as the hero')
+    ap.add_argument("--contrast", default=None,
+                    help="measure the removal map and edits as the lead of the choice over this ref (e.g. the "
+                         "right answer) instead of over the runner-up")
     ap.add_argument("--unsigned-maps", action="store_true",
                     help="also write the max-normalized unsigned maps (not the default)")
     ap.add_argument("--device", default=None)
@@ -404,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     result, extras = explain(
         scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass,
         threshold_nats=a.noise_nats, ablate_task=a.ablate_task,
-        edits=json.loads(Path(a.edits).read_text()) if a.edits else None,
+        edits=json.loads(Path(a.edits).read_text()) if a.edits else None, contrast=a.contrast,
     )
     write_outputs(result, extras, snapshot, Path(a.out), cap_nats=a.cap_nats, unsigned_maps=a.unsigned_maps)
     n = sum(b for b, _ in scorer.forward_times)

@@ -99,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
                     "http://localhost:8787/mcp/ (default: $WHOPBENCH_MCP_BASE or the Netlify deployment)")
     ap.add_argument("--static-dir", default="", help="browser channel: serve each <port>/ dir under this "
                     "(bench.static_site output) at http://127.0.0.1:<port>/ inside the Modal browser container")
+    ap.add_argument("--interleave", action="store_true", help="run repeat 0 of every task, then repeat 1, ... "
+                    "(for page-variant comparisons)")
     ap.add_argument("--dry-run", action="store_true", help="print the grid and exit")
     a = ap.parse_args(argv)
 
@@ -119,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
         if mod:
             channels[c] = mod
     grid = [(t, c, m, r) for c in channels for m in models for t in tasks for r in range(a.repeats)]
+    if a.interleave:  # repeat-major: r0 of every task, then r1, ... (A/B variants run side by side in time)
+        grid.sort(key=lambda cell: cell[3])
     print(f"[bench] {len(tasks)} tasks x {len(channels)} channels {list(channels)} x {len(models)} models "
           f"x {a.repeats} repeats = {len(grid)} runs", file=sys.stderr)
     if not grid:
