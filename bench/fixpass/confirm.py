@@ -1,0 +1,373 @@
+"""Fix pass steps 3-4: write one fix + control per kept task, pre-register, confirm (docs/fix-pass.md).
+
+    python -m bench.fixpass.confirm write   <task_id>   # fix writer (Opus via claude -p), checks in code
+    python -m bench.fixpass.confirm prereg  <task_id>   # plan -> bench/results/fixpass-confirm-<slug>.md, BEFORE runs
+    python -m bench.fixpass.confirm run     <task_id>   # original / fix / control runs, regression, 2nd model
+    python -m bench.fixpass.confirm analyze <task_id>   # decision + numbers appended to the results file
+
+Protocol (fixed in code, written into the pre-registration):
+- Arms: original / fix / control. whop.site stores: static copies (bench.static_site) served at
+  http://127.0.0.1:<port>/ inside the Modal browser container; the port-to-arm map is shuffled per task
+  and the URL never names the arm. Whop-hosted store (ours): hidden copies of the product on neutral
+  random routes (bench.fixpass.whop_ship.make_variant_products), deleted afterwards.
+- n per arm: 45 (100 if the live screen failure rate is < 20%), repeat-major interleaved, so the arms
+  run side by side in time; reported per batch of 15.
+- Accept iff Fisher (two-sided) fix vs original p < 0.01 with fewer fix failures, AND control vs original
+  p >= 0.05, AND no regression, AND the second model is not worse on the fix.
+- Regression: each of the store's other tasks, 10 runs on the original copy and 10 on the fix copy;
+  a regression is a task that fails more often on the fix copy with Fisher p < 0.10.
+- Second model: claude-haiku-5-5, 30 runs each on original and fix; "not worse" = fix failures <= original.
+- Parity gate: the copy's original vs the live screen (Fisher). p < 0.05 is reported as a PARITY GAP
+  (the copy does not behave like the live page); the fix may still be accepted on the copies, loudly caveated.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+from bench import static_site
+from bench.fixpass import checks, runner, screen, stats, writer
+from bench.fixpass import taskgen as G
+
+REPO = G.REPO
+FIX_DIR = REPO / "bench" / "fixpass" / "fixes"
+RESULTS = REPO / "bench" / "results"
+OUT = REPO / "test_output" / "fixpass"
+SCREEN_LOG = OUT / "screen" / "runs.jsonl"
+MODEL, MODEL2 = "claude-sonnet-5-5", "claude-haiku-5-5"
+ALPHA_FIX, ALPHA_CONTROL, ALPHA_REGRESSION, ALPHA_PARITY = 0.01, 0.05, 0.10, 0.05
+N_REGRESSION, N_MODEL2, BATCH = 10, 30, 15
+ARMS = ("original", "fix", "control")
+
+FAMILY_WORDS = {
+    "seats": "needed a plan that covers a certain number of team seats",
+    "billing_period": "were comparing monthly and yearly billing for a set number of months",
+    "feature": "needed a plan with one specific feature",
+    "license": "needed a plan with a specific license",
+    "price": "were looking for the lowest price",
+}
+
+
+def slug(task_id: str) -> str:
+    return task_id.replace("/", "__")
+
+
+def task_by_id(task_id: str) -> dict:
+    return next(t for t in screen.load_task_file() if t["task_id"] == task_id)
+
+
+def catalog_for(store: str) -> dict:
+    return next(c for c in G.load_catalogs() if c["store"] == store)
+
+
+def is_ours(task: dict) -> bool:
+    return task["store"] == "legible-teams"
+
+
+def screen_rows(task_id: str) -> list[dict]:
+    return [r for r in runner.load_rows(SCREEN_LOG) if r["task_id"] == task_id]
+
+
+def failure_class(task: dict, rows: list[dict], cat: dict) -> str:
+    """One plain sentence about what went wrong, from the fact family and the outcomes (no task text)."""
+    fails = [r for r in rows if not r["success"]]
+    titles = [G.plan_label(p) for p in cat["plans"]]
+    picks = Counter()
+    for r in fails:
+        named = runner._names(r.get("plan_line", ""), titles) if r.get("plan_line") else []
+        if r["failure"] == "wrong_plan":
+            picks[" or ".join(named) or (writer.plan_for_url(r.get("checkout", ""), cat) or "another plan")] += 1
+    other = Counter(r["failure"] for r in fails if r["failure"] != "wrong_plan")
+    who = FAMILY_WORDS.get(task.get("fact_family", ""), "had a specific need")
+    parts = []
+    if picks:
+        parts.append("ended at the wrong plan (" + ", ".join(f"{k} x{v}" for k, v in picks.most_common()) + ")")
+    if other:
+        parts.append("did not reach a checkout (" + ", ".join(f"{k} x{v}" for k, v in other.items()) + ")")
+    right = G.plan_label(next(p for p in cat["plans"] if p["plan_id"] == task["expected_plan"]))
+    return (f"Visitors who {who} {' or '.join(parts) or 'failed'} in {len(fails)} of {len(rows)} visits; "
+            f"the plan that fits them is {right}.")
+
+
+def page_for(task: dict) -> tuple[str, dict[str, bytes]]:
+    """(index html, mirrored files) of the live page the shopper starts on."""
+    files = static_site.mirror(task["url"]) if not is_ours(task) else {"index.html": static_site._get(task["url"])}
+    return files["index.html"].decode("utf-8", "replace"), files
+
+
+def _trace_rows(rows: list[dict], cat: dict) -> list[dict]:
+    titles = [G.plan_label(p) for p in cat["plans"]]
+    out = []
+    for r in rows:
+        if r["success"]:
+            continue
+        r = dict(r)
+        if r.get("plan_line"):  # Whop-hosted page: the plan is only in the PLAN line; pass its catalog title only
+            named = runner._names(r["plan_line"], titles)
+            r["checkout"] = r.get("checkout", "")
+            r["_plan"] = " or ".join(named)
+        out.append(r)
+    return out[:6]
+
+
+def write(task_id: str) -> dict:
+    task, rows = task_by_id(task_id), screen_rows(task_id)
+    cat = catalog_for(task["store"])
+    html, files = page_for(task)
+    fc = failure_class(task, rows, cat)
+    raw = _trace_rows(rows, cat)
+    traces = writer.strip_traces(raw, task["prompt"], cat)
+    for t, r in zip(traces, raw):
+        if r.get("_plan"):
+            t["outcome"]["ended_at_plan"] = r["_plan"]
+    outline = checks.visible_text(html)
+    res = writer.write_fix(store=task["store"], failure_class=fc, page_outline=outline, traces=traces, catalog=cat,
+                           page_html=html, forbidden_text=task["prompt"])
+    for arm in ("fix", "control"):  # static_site wants the count across the HTML and its JS bundles
+        for e in res[arm]:
+            e["count"] = sum(d.decode("utf-8", "replace").count(e["find"]) for n, d in files.items()
+                             if Path(n).suffix in static_site.TEXT_EXT)
+    rec = {"task_id": task_id, "store": task["store"], "fact_family": task.get("fact_family"),
+           "written": datetime.now().strftime("%Y-%m-%d %H:%M"), "writer_model": writer.DEFAULT_MODEL,
+           "failure_class": fc, "writer_saw": {"failure_class": fc, "page_outline_chars": len(outline),
+                                               "traces": len(traces), "task_prompt": "never shown"},
+           "page_sha256": hashlib.sha256(html.encode()).hexdigest(), **res}
+    rec.pop("raw", None)
+    FIX_DIR.mkdir(parents=True, exist_ok=True)
+    (FIX_DIR / f"{slug(task_id)}.json").write_text(json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
+def load_fix(task_id: str) -> dict:
+    return json.loads((FIX_DIR / f"{slug(task_id)}.json").read_text())
+
+
+def live_rate(task_id: str) -> tuple[int, int]:
+    rows = screen_rows(task_id)
+    return sum(not r["success"] for r in rows), len(rows)
+
+
+def n_per_arm(task_id: str) -> int:
+    k, n = live_rate(task_id)
+    return 45 if n and k / n >= 0.20 else 100
+
+
+def ports(task_id: str) -> dict[str, int]:
+    """arm -> port, shuffled per task (seeded by the task id, so the pre-registration can state it)."""
+    p = [8001, 8002, 8003]
+    random.Random(task_id).shuffle(p)
+    return dict(zip(ARMS, p))
+
+
+def other_tasks(task: dict) -> list[dict]:
+    return [t for t in screen.load_task_file() if t["store"] == task["store"] and t["task_id"] != task["task_id"]]
+
+
+def results_path(task_id: str) -> Path:
+    return RESULTS / f"fixpass-confirm-{slug(task_id)}.md"
+
+
+def prereg(task_id: str) -> Path:
+    task, fx = task_by_id(task_id), load_fix(task_id)
+    k, n = live_rate(task_id)
+    npa = n_per_arm(task_id)
+    lines = [f"# Fix pass confirm: {task_id}", "",
+             f"## Pre-registration (written {datetime.now().strftime('%Y-%m-%d %H:%M')}, before any confirm run)", "",
+             f"- **Task:** {task['prompt']}",
+             f"- **Expected:** {task.get('plan_title') or task['expected_plan']} {task['expected_price']} "
+             f"(fact family: {task.get('fact_family')})",
+             f"- **Live screen:** {stats.rate(k, n)} failed (claude-sonnet-5-5, browser).",
+             f"- **Failure class given to the fix writer:** {fx['failure_class']}",
+             f"- **Fix writer:** {fx['writer_model']} via claude -p; saw the failure class, the page's visible text, "
+             f"{fx['writer_saw']['traces']} stripped failed traces and the catalog; never the task prompt. "
+             f"Accepted by the code checks: {fx['accepted']} (attempt {fx['attempts']}).",
+             f"- **Writer's diagnosis:** {fx.get('diagnosis', '')}", "",
+             "**Fix** (find -> replace):", ""]
+    lines += [f"- `{e['find']}` -> `{e['replace']}`" for e in fx["fix"]]
+    lines += ["", "**Control** (same size, same spots, a fact unrelated to the failure):", ""]
+    lines += [f"- `{e['find']}` -> `{e['replace']}`" for e in fx["control"]]
+    where = ("hidden copies of the Whop product on neutral random routes (whop_ship.make_variant_products)"
+             if is_ours(task) else f"static copies, ports {ports(task_id)} (URL shows only the port)")
+    lines += ["", "**Plan:**", "",
+              f"- Arms: original / fix / control, {where}.",
+              f"- {npa} runs per arm, claude-sonnet-5-5, browser channel, repeat-major interleaved "
+              f"(batches of {BATCH}).",
+              f"- Accept iff Fisher fix vs original p < {ALPHA_FIX} (fix fails less), control vs original "
+              f"p >= {ALPHA_CONTROL}, no regression, second model not worse.",
+              f"- Regression: the store's other tasks ({len(other_tasks(task))}), {N_REGRESSION} runs each on the "
+              f"original and fix copies; regression = fix fails more with Fisher p < {ALPHA_REGRESSION}.",
+              f"- Second model: {MODEL2}, {N_MODEL2} runs each on original and fix; not worse = fix failures <= "
+              f"original failures.",
+              f"- Parity gate: copy original vs live screen, Fisher p < {ALPHA_PARITY} = PARITY GAP, reported.", ""]
+    p = results_path(task_id)
+    p.write_text("\n".join(lines) + "\n")
+    return p
+
+
+# ---------------------------------------------------------------------------
+# Runs
+# ---------------------------------------------------------------------------
+
+def _arm_tasks(task: dict, urls: dict[str, str]) -> tuple[list[dict], dict]:
+    tasks, extra = [], {}
+    for arm, url in urls.items():
+        t = dict(task, task_id=f"{task['task_id']}~{arm}", url=url)
+        tasks.append(t)
+        extra[t["task_id"]] = {"arm": arm, "base_task": task["task_id"]}
+    return tasks, extra
+
+
+def _site(task: dict, fx: dict) -> tuple[dict[str, str], dict[str, bytes] | None, Path | None]:
+    """arm -> URL the shopper starts on, plus the static files (whop.site) to serve."""
+    if is_ours(task):
+        from bench.fixpass import whop_ship  # noqa: PLC0415
+        reg = whop_ship._read("variants.json", {})
+        live = {a: reg[a] for a in ARMS if a in reg and not reg[a].get("deleted_at")}
+        if len(live) < 3:
+            base = whop_ship._read("store.json", {})["product_id"]
+            whop_ship.make_variant_products(base, {"original": [], "fix": fx["fix"], "control": fx["control"]})
+            reg = whop_ship._read("variants.json", {})
+        return {a: reg[a]["url"] for a in ARMS}, None, None
+    pm = ports(task["task_id"])
+    spec = {"url": task["url"], "variants": {str(pm[a]): {"name": a, "edits": fx[a] if a != "original" else []}
+                                              for a in ARMS}}
+    site = OUT / "confirm" / slug(task["task_id"]) / "site"
+    static_site.build(spec, site)
+    return {a: f"http://127.0.0.1:{pm[a]}/" for a in ARMS}, static_site.load_site(site), site
+
+
+def run(task_id: str, parts: str = "main,regression,model2") -> None:
+    task, fx = task_by_id(task_id), load_fix(task_id)
+    if not fx["accepted"]:
+        raise SystemExit(f"[confirm] the fix for {task_id} did not pass the code checks; nothing to confirm")
+    urls, files, _ = _site(task, fx)
+    out = OUT / "confirm" / slug(task_id)
+    titles = screen.plan_titles()
+    arms, extra = _arm_tasks(task, urls)
+    want = parts.split(",")
+    if "main" in want:
+        runner.run_grid(arms, repeats=n_per_arm(task_id), models=[MODEL], out=out / "main", site_files=files,
+                        titles=titles, extra=extra)
+    if "regression" in want:
+        reg_tasks, reg_extra = [], {}
+        for t in other_tasks(task):
+            ts, ex = _arm_tasks(t, {a: urls[a] for a in ("original", "fix")})
+            reg_tasks += ts
+            reg_extra.update(ex)
+        if reg_tasks:
+            runner.run_grid(reg_tasks, repeats=N_REGRESSION, models=[MODEL], out=out / "regression",
+                            site_files=files, titles=titles, extra=reg_extra)
+    if "model2" in want:
+        runner.run_grid([a for a in arms if a["task_id"].endswith(("~original", "~fix"))], repeats=N_MODEL2,
+                        models=[MODEL2], out=out / "model2", site_files=files, titles=titles, extra=extra)
+
+
+# ---------------------------------------------------------------------------
+# Analysis
+# ---------------------------------------------------------------------------
+
+def _fails(rows: list[dict], arm: str, task_id: str | None = None) -> tuple[int, int]:
+    rs = [r for r in rows if r.get("arm") == arm and (task_id is None or r.get("base_task") == task_id)]
+    return sum(not r["success"] for r in rs), len(rs)
+
+
+def decide(main: list[dict], regression: list[dict], model2: list[dict], live: tuple[int, int],
+           others: list[str]) -> dict:
+    o, f, c = (_fails(main, a) for a in ARMS)
+    p_fix = stats.fisher(f[0], f[1], o[0], o[1]) if o[1] and f[1] else 1.0
+    p_ctrl = stats.fisher(c[0], c[1], o[0], o[1]) if o[1] and c[1] else 1.0
+    regs = []
+    for tid in others:
+        ro, rf = _fails(regression, "original", tid), _fails(regression, "fix", tid)
+        if not ro[1] or not rf[1]:
+            continue
+        p = stats.fisher(rf[0], rf[1], ro[0], ro[1])
+        regs.append({"task_id": tid, "original": ro, "fix": rf, "p": p,
+                     "regression": rf[0] > ro[0] and p < ALPHA_REGRESSION})
+    m2o, m2f = _fails(model2, "original"), _fails(model2, "fix")
+    p_m2 = stats.fisher(m2f[0], m2f[1], m2o[0], m2o[1]) if m2o[1] and m2f[1] else 1.0
+    p_par = stats.fisher(o[0], o[1], live[0], live[1]) if o[1] and live[1] else 1.0
+    batches = {}
+    for arm in ARMS:
+        rs = sorted((r for r in main if r.get("arm") == arm), key=lambda r: r["repeat"])
+        for b in range(0, len(rs), BATCH):
+            chunk = rs[b:b + BATCH]
+            batches.setdefault(arm, []).append(f"{sum(not r['success'] for r in chunk)}/{len(chunk)}")
+    checks_ = {
+        "fix_beats_original": f[0] < o[0] and p_fix < ALPHA_FIX,
+        "control_not_significant": p_ctrl >= ALPHA_CONTROL,
+        "no_regression": not any(r["regression"] for r in regs),
+        "model2_not_worse": bool(m2f[1]) and m2f[0] <= m2o[0],
+    }
+    return {"original": o, "fix": f, "control": c, "p_fix": p_fix, "p_control": p_ctrl, "batches": batches,
+            "regression": regs, "model2": {"original": m2o, "fix": m2f, "p": p_m2},
+            "live": live, "p_parity": p_par, "parity_gap": p_par < ALPHA_PARITY,
+            "checks": checks_, "accepted": all(checks_.values())}
+
+
+def analyze(task_id: str) -> dict:
+    task = task_by_id(task_id)
+    out = OUT / "confirm" / slug(task_id)
+    rows = {k: runner.load_rows(out / k / "runs.jsonl") for k in ("main", "regression", "model2")}
+    d = decide(rows["main"], rows["regression"], rows["model2"], live_rate(task_id),
+               [t["task_id"] for t in other_tasks(task)])
+    d["task_id"] = task_id
+    wrong = Counter((r.get("arm"), (r.get("plan_line") or r.get("checkout") or "")[:50]) for r in rows["main"]
+                    if not r["success"])
+    r = lambda kn: stats.rate(*kn)
+    lines = ["", f"## Results (analyzed {datetime.now().strftime('%Y-%m-%d %H:%M')})", "",
+             f"**Decision: {'ACCEPTED' if d['accepted'] else 'NOT ACCEPTED'}** "
+             f"({', '.join(k for k, v in d['checks'].items() if not v) or 'all checks pass'}"
+             f"{' failed' if not d['accepted'] else ''})", "",
+             "| arm | failures (95% CI) | per batch of 15 | Fisher vs original |", "|---|---|---|---|",
+             f"| original | {r(d['original'])} | {', '.join(d['batches'].get('original', []))} | — |",
+             f"| fix | {r(d['fix'])} | {', '.join(d['batches'].get('fix', []))} | p = {d['p_fix']:.2g} |",
+             f"| control | {r(d['control'])} | {', '.join(d['batches'].get('control', []))} | "
+             f"p = {d['p_control']:.2g} |", "",
+             f"- **Parity (copy original vs live screen):** copy {r(d['original'])} vs live {r(d['live'])}, "
+             f"p = {d['p_parity']:.2g}" + (" — **PARITY GAP: the copy does not fail like the live page.**"
+                                            if d["parity_gap"] else " (consistent)."),
+             f"- **Second model ({MODEL2}):** original {r(d['model2']['original'])}, fix {r(d['model2']['fix'])}, "
+             f"p = {d['model2']['p']:.2g}.",
+             "- **Regression (store's other tasks, original copy vs fix copy):** " + ("; ".join(
+                 f"{x['task_id'].split('/', 1)[1]} {x['original'][0]}/{x['original'][1]} -> {x['fix'][0]}/{x['fix'][1]}"
+                 f"{' **REGRESSION**' if x['regression'] else ''}" for x in d["regression"]) or "none run"),
+             "- **Failed runs' picks (arm, plan line / checkout):** " + ("; ".join(
+                 f"{a}: {p or '(none)'} x{n}" for (a, p), n in wrong.most_common()) or "none"), ""]
+    p = results_path(task_id)
+    with p.open("a") as f:
+        f.write("\n".join(lines) + "\n")
+    (RESULTS / f"fixpass-confirm-{slug(task_id)}.json").write_text(json.dumps(d, indent=1) + "\n")
+    return d
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m bench.fixpass.confirm")
+    ap.add_argument("cmd", choices=["write", "prereg", "run", "analyze"])
+    ap.add_argument("task_id")
+    ap.add_argument("--parts", default="main,regression,model2")
+    a = ap.parse_args(argv)
+    if a.cmd == "write":
+        rec = write(a.task_id)
+        print(json.dumps({k: rec[k] for k in ("accepted", "attempts", "fix", "control", "checks", "diagnosis")},
+                         indent=1))
+    elif a.cmd == "prereg":
+        print(prereg(a.task_id))
+    elif a.cmd == "run":
+        run(a.task_id, a.parts)
+    else:
+        d = analyze(a.task_id)
+        print(json.dumps({k: d[k] for k in ("accepted", "checks", "original", "fix", "control", "p_fix",
+                                            "p_control", "p_parity")}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

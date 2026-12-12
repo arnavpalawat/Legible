@@ -1,0 +1,38 @@
+from bench.fixpass import confirm
+
+
+def _rows(arm, fails, n, base="s/t", model="m"):
+    return [{"arm": arm, "base_task": base, "success": i >= fails, "repeat": i, "model": model} for i in range(n)]
+
+
+def test_decide_accepts_hero_like_result():
+    main = _rows("original", 19, 45) + _rows("fix", 0, 45) + _rows("control", 15, 45)
+    reg = _rows("original", 1, 10, "s/a") + _rows("fix", 1, 10, "s/a")
+    m2 = _rows("original", 10, 30) + _rows("fix", 2, 30)
+    d = confirm.decide(main, reg, m2, live=(20, 20), others=["s/a"])
+    assert d["checks"] == {"fix_beats_original": True, "control_not_significant": True, "no_regression": True,
+                           "model2_not_worse": True}
+    assert d["accepted"]
+    assert d["parity_gap"]  # 19/45 on the copy vs 20/20 live: reported, does not block
+    assert d["batches"]["original"] == ["15/15", "4/15", "0/15"]
+
+
+def test_decide_rejects_when_control_also_moves():
+    main = _rows("original", 20, 45) + _rows("fix", 2, 45) + _rows("control", 5, 45)
+    d = confirm.decide(main, [], _rows("original", 5, 30) + _rows("fix", 5, 30), live=(10, 20), others=[])
+    assert d["checks"]["fix_beats_original"] and not d["checks"]["control_not_significant"]
+    assert not d["accepted"]
+
+
+def test_decide_flags_regression_and_model2():
+    main = _rows("original", 20, 45) + _rows("fix", 0, 45) + _rows("control", 18, 45)
+    reg = _rows("original", 0, 10, "s/a") + _rows("fix", 6, 10, "s/a")
+    m2 = _rows("original", 3, 30) + _rows("fix", 6, 30)
+    d = confirm.decide(main, reg, m2, live=(10, 20), others=["s/a"])
+    assert not d["checks"]["no_regression"] and not d["checks"]["model2_not_worse"]
+    assert not d["accepted"]
+
+
+def test_ports_are_shuffled_per_task_and_stable():
+    a, b = confirm.ports("x/one"), confirm.ports("x/one")
+    assert a == b and sorted(a.values()) == [8001, 8002, 8003]
