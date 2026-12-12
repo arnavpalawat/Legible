@@ -109,9 +109,10 @@ def screen_rows(root: Path, store: str) -> list[dict]:
 
 
 def git_first_commit(repo: Path, rel: str, rev: str | None) -> dict | None:
-    """The commit that first added *rel* (its sha, time and the file's sha256 at that commit), or None."""
+    """The commit that first added *rel*: its sha, committer time, and the file's text and sha256 at that commit.
+    A commit time is what git records, not a trusted timestamp; the replay labels it as such."""
     try:
-        cmd = ["git", "-C", str(repo), "log", "--diff-filter=A", "--format=%H%x09%aI"] + ([rev] if rev else []) + \
+        cmd = ["git", "-C", str(repo), "log", "--diff-filter=A", "--format=%H%x09%cI"] + ([rev] if rev else []) + \
             ["--", rel]
         out = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=30).stdout.strip()
         if not out:
@@ -119,7 +120,8 @@ def git_first_commit(repo: Path, rel: str, rev: str | None) -> dict | None:
         sha, when = out.splitlines()[-1].split("\t")
         blob = subprocess.run(["git", "-C", str(repo), "show", f"{sha}:{rel}"], capture_output=True, check=True,
                               timeout=30).stdout
-        return {"commit": sha, "at": _utc(when), "sha256": hashlib.sha256(blob).hexdigest()}
+        return {"commit": sha, "at": _utc(when), "sha256": hashlib.sha256(blob).hexdigest(),
+                "text": blob.decode("utf-8", "replace")}
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 
@@ -156,28 +158,29 @@ def decide(main: list[dict], reg: list[dict], m2: list[dict], live: list[int], p
     for t in sorted({r.get("base_task") for r in reg}, key=str):
         ro, rf = arm(reg, "original", t), arm(reg, "fix", t)
         p = fisher(rf[0], rf[1], ro[0], ro[1])
-        worse = rf[1] and ro[1] and rf[0] / rf[1] > ro[0] / ro[1]
+        worse = rf[0] > ro[0]  # as in bench/fixpass/confirm.py decide()
         regression.append({"task_id": t, "original": ro, "fix": rf, "p": p, "regression": bool(worse and p < a["regression"])})
     mo, mf = arm(m2, "original"), arm(m2, "fix")
     p_parity = fisher(o[0], o[1], live[0], live[1]) if live[1] else None
     n, nr, nm = plan.get("n_per_arm"), plan.get("n_regression_per_arm"), plan.get("n_model2_per_arm")
-    planned = (n is None or o[1] == f[1] == c[1] == n) and \
-        (nr is None or all(x["original"][1] == x["fix"][1] == nr for x in regression)) and \
-        (nm is None or mo[1] == mf[1] == nm)
+    # bench/fixpass/confirm.py planned_n_short: an arm below its pre-registered n fails; more runs do not.
+    planned = (n is None or min(o[1], f[1], c[1]) >= n) and \
+        (nr is None or all(min(x["original"][1], x["fix"][1]) >= nr for x in regression)) and \
+        (nm is None or min(mo[1], mf[1]) >= nm)
     checks = {
         "preregistered": prereg_ok,
         "runs_as_planned": bool(planned),
-        "fix_beats_original": p_fix < a["fix"] and f[0] / max(f[1], 1) < o[0] / max(o[1], 1),
+        "fix_beats_original": f[0] < o[0] and p_fix < a["fix"],
         "control_not_significant": p_control >= a["control"],
         "no_regression": not any(x["regression"] for x in regression),
-        "second_model_agrees": bool(m2) and mf[0] <= mo[0],
+        "second_model_agrees": bool(mf[1]) and mf[0] <= mo[0],
         "parity_ok": p_parity is None or p_parity >= a["parity"],
     }
-    rule = RULE + ("preregistered", "runs_as_planned")
+    rule = RULE + ("runs_as_planned",)  # the fix pass's accept rule (planned_n_reached = runs_as_planned)
     return {
         "accepted": all(checks[k] for k in rule), "checks": checks,
-        "reasons": [k for k in rule if not checks[k]], "reported": ["parity_ok"],
-        "rule": "fix pass: " + ", ".join(RULE), "alphas": a,
+        "reasons": [k for k in rule if not checks[k]], "reported": ["parity_ok", "preregistered"],
+        "rule": "fix pass: " + ", ".join(rule), "alphas": a,
         "counts": {"original": o, "fix": f, "control": c, "live": live, "p_fix": p_fix, "p_control": p_control,
                    "p_parity": p_parity, "regression": regression,
                    "second_model": {"original": mo, "fix": mf} if m2 else None},
@@ -312,7 +315,14 @@ def events_for(root: Path, store: str, *, repo: Path = ROOT, rev: str | None = N
 
         probs = fx.get("checks") or {}
         fprobs, cprobs = list(probs.get("fix") or []), list(probs.get("control") or [])
-        for gate, label in FIXPASS_CHECKS:
+        if fprobs or cprobs:
+            # The fix pass keeps one problem list per patch, not per check: show it as one result.
+            s.emit("check", {"gate": "fixpass", "label": "Fix pass's code checks", "status": "fail",
+                             "group": "guardrails", "source": "bench/fixpass/checks.py",
+                             "detail": "; ".join([f"fix: {p}" for p in fprobs] + [f"control: {p}" for p in cprobs])[:400],
+                             "fix": "fail" if fprobs else "pass", "control": "fail" if cprobs else "pass"},
+                   round_no=1, task_id=t)
+        for gate, label in ([] if fprobs or cprobs else FIXPASS_CHECKS):
             on_fix = gate != "control"
             # The fix pass records problems as one list per patch; a problem is attributed to every check here.
             bad_fix, bad_ctl = (fprobs if on_fix else []), cprobs
@@ -339,6 +349,10 @@ def events_for(root: Path, store: str, *, repo: Path = ROOT, rev: str | None = N
         md = md_path.read_text() if md_path.is_file() else ""
         plan = parse_plan(md)
         reg_commit = git_first_commit(repo, rel_md, rev) if md else None
+        if reg_commit:
+            plan = parse_plan(reg_commit["text"])
+            if parse_plan(md) != plan:
+                notes.append(f"{t}: the plan in the current write-up differs from the registered one; used the registered one")
         main, reg, m2 = (confirm_rows(t, p) for p in ("main", "regression", "model2"))
         all_rows = main + reg + m2
         first_run = min((r["ts"] for r in all_rows if r.get("ts")), default=None)
@@ -348,6 +362,7 @@ def events_for(root: Path, store: str, *, repo: Path = ROOT, rev: str | None = N
                 "schema": "fixpass_prereg", "task_id": t, "store_url": url, "created_at": reg_commit and reg_commit["at"],
                 "commit": reg_commit and reg_commit["commit"], "sha256": reg_commit and reg_commit["sha256"],
                 "file": md_path.name, "before_first_run": before, "first_run_finished": first_run,
+                "time_source": "git commit time of the first commit adding the write-up (not a trusted timestamp)",
                 "n_per_arm": plan.get("n_per_arm"), "n_regression_per_arm": plan.get("n_regression_per_arm"),
                 "n_model2_per_arm": plan.get("n_model2_per_arm"), "alphas": plan["alphas"],
             }, ts=reg_commit["at"] if reg_commit else None, round_no=1, task_id=t)
@@ -379,7 +394,7 @@ def events_for(root: Path, store: str, *, repo: Path = ROOT, rev: str | None = N
                                    "model": r.get("model"), "repeat": r.get("repeat"),
                                    "success": r.get("success") is True}, ts=r.get("ts"), round_no=1, task_id=t)
         live = _count([r for r in screen if r["task_id"] == t])
-        d = decide(main, reg, m2, live, plan, prereg_ok=before and bound_ok)
+        d = decide(main, reg, m2, live, plan, prereg_ok=bool(before and bound_ok and reg_commit))
         result_path = results / f"fixpass-confirm-{_slug(t)}.json"
         result = json.loads(result_path.read_text()) if result_path.is_file() else None
         _cross_check(t, d, result)

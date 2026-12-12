@@ -115,7 +115,7 @@ def test_real_replay_recomputes_from_rows(tmp_path):
     d = by_type(ev, "confirm.decision")[0]["payload"]
     assert d["counts"]["original"] == [3, 4] and d["counts"]["fix"] == [0, 4] and d["counts"]["control"] == [3, 4]
     assert d["counts"]["second_model"] == {"original": [1, 2], "fix": [0, 2]}
-    assert d["accepted"] is True and d["reasons"] == [] and d["reported"] == ["parity_ok"]
+    assert d["accepted"] is True and d["reasons"] == [] and d["reported"] == ["parity_ok", "preregistered"]
     assert by_type(ev, "attempt.end")[0]["payload"]["state"] == "confirmed"
     stop = ev[-1]["payload"]
     assert ev[-1]["type"] == "loop.stop" and stop["not_run"] == ["ship"] and not by_type(ev, "ship.start")
@@ -129,13 +129,48 @@ def test_disagreement_with_the_fix_pass_is_an_error(tmp_path):
         FP.build(root, STORE, "shop-fixpass", dest=tmp_path / "site", repo=root)
 
 
-def test_prereg_after_the_first_run_is_not_accepted(tmp_path):
-    root = make_root(tmp_path, md_date="2026-01-03T00:00:00+00:00", accepted=False)
+def test_prereg_after_the_first_run_is_reported_not_hidden(tmp_path):
+    # The fix pass's rule does not include the pre-registration time, so the decision stands, but the replay
+    # carries the failed check and the page shows it.
+    root = make_root(tmp_path, md_date="2026-01-03T00:00:00+00:00")
     ev, _ = FP.events_for(root, STORE, repo=root)
     pre = by_type(ev, "prereg")[0]["payload"]
     d = by_type(ev, "confirm.decision")[0]["payload"]
     assert pre["before_first_run"] is False and d["checks"]["preregistered"] is False
-    assert d["accepted"] is False and "preregistered" in d["reasons"]
+    assert d["accepted"] is True and "preregistered" in d["reported"]
+
+
+def test_plan_comes_from_the_registered_text(tmp_path):
+    root = make_root(tmp_path)
+    md = root / f"bench/results/fixpass-confirm-{STORE}__three-seats.md"
+    md.write_text(MD.replace("4 runs per arm", "3 runs per arm"))  # edited after registration
+    ev, meta = FP.events_for(root, STORE, repo=root)
+    assert by_type(ev, "prereg")[0]["payload"]["n_per_arm"] == 4
+    assert any("differs from the registered one" in n for n in meta["notes"])
+
+
+def test_short_arm_fails_the_planned_n(tmp_path):
+    root = make_root(tmp_path, accepted=False)
+    c = root / f"test_output/fixpass/confirm/{STORE}__three-seats/main/runs.jsonl"
+    rows = [json.loads(x) for x in c.read_text().splitlines()]
+    c.write_text("".join(json.dumps(r) + "\n" for r in rows if not (r["arm"] == "control" and r["repeat"] == 0)))
+    (root / f"bench/results/fixpass-confirm-{STORE}__three-seats.json").write_text(
+        json.dumps({"original": [3, 4], "fix": [0, 4], "control": [2, 3], "accepted": False}))
+    ev, _ = FP.events_for(root, STORE, repo=root)
+    d = by_type(ev, "confirm.decision")[0]["payload"]
+    assert d["checks"]["runs_as_planned"] is False and d["accepted"] is False and d["reasons"] == ["runs_as_planned"]
+
+
+def test_fixpass_problems_are_one_aggregate_check(tmp_path):
+    root = make_root(tmp_path, confirm=False)
+    p = root / f"bench/fixpass/fixes/{STORE}__three-seats.json"
+    fx = json.loads(p.read_text())
+    fx["checks"] = {"fix": ["adds a number not in the catalog"], "control": []}
+    p.write_text(json.dumps(fx))
+    ev, _ = FP.events_for(root, STORE, repo=root)
+    code = [e["payload"] for e in by_type(ev, "check") if e["payload"].get("group") == "guardrails"]
+    assert [c["gate"] for c in code] == ["fixpass", "loop_only"] and code[0]["status"] == "fail"
+    assert by_type(ev, "attempt.end")[0]["payload"]["outcome"] == "rejected"
 
 
 def test_confirm_not_on_disk_is_shown_as_not_run(tmp_path):
