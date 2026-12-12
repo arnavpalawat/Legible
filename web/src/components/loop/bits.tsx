@@ -73,6 +73,8 @@ export function StatusGlyph({ status, className }: { status: GlyphStatus; classN
       return <span aria-label={status} className={cx(base, "bg-human text-bg", className)}>!</span>;
     case "skipped":
       return <span aria-label="not reached" className={cx(base, "text-fg-3", className)}>–</span>;
+    case "not_run":
+      return <span aria-label="not run" className={cx(base, "ring-1 ring-inset ring-dashed ring-line-2 text-fg-3", className)}>–</span>;
     default:
       return <span aria-label="waiting" className={cx(base, "ring-1 ring-inset ring-line-2", className)} />;
   }

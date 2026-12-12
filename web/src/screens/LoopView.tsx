@@ -206,9 +206,23 @@ function useStageZoom(): number {
   return z;
 }
 
-function Loop({ events, live, title, label, simulated, params, header }: {
+function ReplayPicker({ index, current }: { index: ReplayIndex; current: string }) {
+  return (
+    <label className="flex items-center gap-2 text-cap text-fg-3">
+      <span className="sr-only">Replay</span>
+      <select value={current} onChange={(e) => { window.location.hash = `#/loop/${e.target.value}`; }}
+        className="h-8 max-w-[15rem] truncate rounded-full bg-transparent px-3 text-cap text-fg-2 ring-1 ring-line-2 focus-visible:outline-2 focus-visible:outline-fg">
+        {index.replays.map((r) => (
+          <option key={r.name} value={r.name}>{r.title}{r.simulated ? " (simulated)" : ""}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Loop({ events, live, title, label, simulated, params, header, picker }: {
   events: LoopEvent[]; live: boolean; title: string; label: string; simulated: boolean; params: URLSearchParams;
-  header: ReactNode;
+  header: ReactNode; picker?: ReactNode;
 }) {
   const reduced = useReducedMotion();
   const zoom = useStageZoom();
@@ -258,6 +272,7 @@ function Loop({ events, live, title, label, simulated, params, header }: {
           Optimization loop <span className="font-[450] text-fg-3">{title}</span>
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {picker}
           {live && <Chip tone="line"><span aria-hidden="true" className="relative inline-flex size-2"><span className="ping absolute inset-0 rounded-full bg-agent" /><span className="size-2 rounded-full bg-agent" /></span>Live</Chip>}
           {isSim ? <Chip tone="fg">{label || "Dry run with simulated data"}</Chip> : <Chip tone="line">{label || "AI-shopper benchmark runs"}</Chip>}
         </div>
@@ -277,7 +292,9 @@ function Loop({ events, live, title, label, simulated, params, header }: {
           <p className="mt-auto text-[12px] leading-[17px] text-fg-3">
             {isSim
               ? "Dry run: every run, verdict and number here is simulated by the loop’s test fakes. No AI shopper, critic or scan ran."
-              : "AI-shopper benchmark runs: Claude shopping the live page (screen) or copies of it (confirm). Agents never pay; the store returns checkout links."}
+              : v.start?.source === "fixpass"
+                ? "Real AI-shopper runs from the fix pass: Claude shopping the live page (screen) and local copies of it (confirm). Every count is recomputed from the run rows; steps the fix pass did not run are shown as not run. Agents never pay."
+                : "AI-shopper benchmark runs: Claude shopping the live page (screen) or copies of it (confirm). Agents never pay; the store returns checkout links."}
             {" "}Replay pacing is not run time.
           </p>
         </aside>
@@ -312,15 +329,9 @@ export default function LoopView({ name, params, header }: { name: string | null
   if (error) return <Shell header={header}><p className="text-h3 text-fg">{error}</p></Shell>;
   if (!replay) return <Shell header={header}><p className="font-mono text-mono text-fg-3">loading…</p></Shell>;
   return (
-    <>
-      <Loop key={replay.name} events={replay.events} live={false} title={replay.title} label={replay.label}
-        simulated={replay.simulated} params={params} header={header} />
-      {index && index.replays.length > 1 && (
-        <nav aria-label="Other replays" className="sr-only focus-within:not-sr-only">
-          {index.replays.map((r) => <a key={r.name} href={`#/loop/${r.name}`}>{r.title}</a>)}
-        </nav>
-      )}
-    </>
+    <Loop key={replay.name} events={replay.events} live={false} title={replay.title} label={replay.label}
+      simulated={replay.simulated} params={params} header={header}
+      picker={index && index.replays.length > 1 ? <ReplayPicker index={index} current={replay.name} /> : undefined} />
   );
 }
 

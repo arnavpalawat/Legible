@@ -47,7 +47,7 @@ export interface Ctx { prefix: string; find: string; replace: string; suffix: st
 export interface Check {
   gate: string;
   label: string;
-  status: "pass" | "fail" | "warn" | "unchecked" | "waived";
+  status: "pass" | "fail" | "warn" | "unchecked" | "waived" | "not_run";
   detail: string;
   fix?: string;
   control?: string;
@@ -212,7 +212,7 @@ export function fold(events: LoopEvent[], n: number): View {
 
 /* ---------- pacing: how long each event holds the screen in a replay at 1x (ms) ---------- */
 
-const QUICK_GATES = new Set(["shape", "g1", "size", "g4", "markup", "agent_words", "visible", "facts", "style"]);
+const QUICK_GATES = new Set(["shape", "g1", "size", "g4", "markup", "agent_words", "visible", "facts", "style", "prices", "plan_facts", "control", "loop_only"]);
 
 export function beat(e: LoopEvent): number {
   const p = e.payload ?? {};
@@ -228,7 +228,7 @@ export function beat(e: LoopEvent): number {
     case "fix.proposed": return 4200;
     case "check": {
       const slow = !QUICK_GATES.has(p.gate);
-      const bad = p.status !== "pass";
+      const bad = p.status !== "pass" && p.status !== "not_run";
       return (slow ? 1500 : 380) + (bad ? 2200 : 0);
     }
     case "prereg": return 2600;
@@ -292,6 +292,8 @@ export const OUTCOME_LABEL: Record<string, string> = {
   not_confirmed: "rejected by confirm",
   error: "error",
   stopped_budget: "stopped: budget",
+  confirm_not_run: "confirm not run yet",
+  not_run: "not run",
 };
 
 export const STOP_LABEL: Record<string, string> = {
@@ -300,6 +302,7 @@ export const STOP_LABEL: Record<string, string> = {
   no_open_tasks: "no task left open",
   max_rounds: "out of rounds",
   budget: "out of budget",
+  end_of_record: "end of the recorded runs",
 };
 
 /** The accept rule's checks, in plain words (loop/accept.py). */
