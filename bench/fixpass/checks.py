@@ -535,8 +535,19 @@ def _added_numbers(edits) -> set[str]:
     return out
 
 
-def check_control(control, *, fix) -> list[str]:
+def check_control(control, *, fix, catalog: dict | None = None) -> list[str]:
+    """Same spots, same size, none of the fix's words. And neutral: no numbers and no plan names, so the control
+    cannot carry a decision fact of its own (a control that said 'Team includes 10 team seats' would be a second
+    fix, not a placebo)."""
     probs = []
+    nums = sorted(_added_numbers(control))
+    if nums:
+        probs.append(f"control adds the number(s) {nums}; a control must add no numbers, prices or counts")
+    if catalog is not None:
+        added = " ".join(added_text(e["find"], e["replace"]) for e in _valid(control))
+        named = [lab for _, lab in _label_hits(added, _plan_labels(catalog))]
+        if named:
+            probs.append(f"control names the plan(s) {sorted(set(named))}; a control must not point at a plan")
     cf = {e["find"] for e in _valid(control)}
     ff = {e["find"] for e in _valid(fix)}
     if cf != ff:
@@ -573,5 +584,5 @@ def check_patch(edits, *, catalog: dict, page_html: str, page_text: str | None =
     probs += check_plan_facts(edits, catalog=catalog, page_text=text)
     probs += check_size(edits)
     if control_of is not None:
-        probs += check_control(edits, fix=control_of)
+        probs += check_control(edits, fix=control_of, catalog=catalog)
     return probs

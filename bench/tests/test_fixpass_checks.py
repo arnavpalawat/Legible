@@ -96,6 +96,12 @@ def test_named_plan_fact_checked_against_that_plan():
     assert any("3 seats for Team" in p for p in probs), probs
 
 
+def test_control_with_its_own_fact_rejected():
+    ctl = [edit(MONTHLY, "Team includes 10 team seats."), edit(YEARLY, "Team includes 10 team seats.")]
+    probs = check(ctl, control_of=HERO_FIX)
+    assert any("no numbers" in p for p in probs) and any("must not point at a plan" in p for p in probs), probs
+
+
 def test_price_swap_rejected():
     page = PAGE.replace("<h1>DesignForge Pro</h1>", "<h1>DesignForge Pro</h1><p>$24 / month and $199 / year</p>")
     probs = check_patch([{"find": "$24 / month and $199 / year", "replace": "$199 / month and $24 / year"}],
