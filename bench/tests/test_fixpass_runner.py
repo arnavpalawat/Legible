@@ -88,3 +88,55 @@ def test_run_grid_resumes_and_interleaves(tmp_path):
     summ = screen.summarize(rows, [TASK, t2])
     assert all(s["runs"] == 2 and not s["kept"] for s in summ)
     assert runner_url  # keep linters quiet
+
+
+# --- cart stores --------------------------------------------------------------------------------------------
+
+COLORS = ["Graphite", "Sand"]
+CART_TASK = {"task_id": "desktangle-supply/q", "store": "desktangle-supply", "url": "u", "prompt": "p",
+             "expected_plan": "pack:Studio Kit", "expected_price": "$78", "accept": [],
+             "cart": {"lines": [{"pack": "Studio Kit", "color": "Sand", "qty": 2}], "addons": []}}
+
+
+def _drawer(sign, lines, items, straps=False):
+    out = [f'{sign}   - complementary "Cart" [ref=e1]:']
+    for pack, color, q in lines:
+        out.append(f'{sign}         - spinbutton "Quantity for {pack} {color}" [ref=e2]: "{q}"')
+    out.append(f'{sign}       - checkbox "Add tie straps (10-pack) +$5.00"{" [checked]" if straps else ""} [ref=e3]')
+    out.append(f"{sign}         - generic [ref=e4]: Subtotal ({items} items)")
+    return "\n".join(out)
+
+
+def test_cart_last_state_survives_closing_the_drawer():
+    results = [_drawer("+", [("Studio Kit", "Sand", 1)], 1),
+               _drawer("-", [("Studio Kit", "Sand", 1)], 1),          # drawer closed: cart unchanged
+               _drawer("+", [("Studio Kit", "Sand", 2)], 2)]
+    cart = runner.cart_from_results(results, COLORS)
+    assert cart["lines"] == [{"pack": "Studio Kit", "color": "Sand", "qty": 2}] and cart["consistent"]
+    assert runner.grade_cart(CART_TASK, _res("PLAN: x"), cart).success
+    closed_only = runner.cart_from_results(results[:2], COLORS)
+    assert closed_only["lines"] == [{"pack": "Studio Kit", "color": "Sand", "qty": 1}]
+
+
+def test_cart_failure_classes():
+    def g(lines, items, straps=False):
+        cart = runner.cart_from_results([_drawer("+", lines, items, straps)], COLORS)
+        return runner.grade_cart(CART_TASK, _res("PLAN: x"), cart).failure
+    assert g([("Desk Kit", "Sand", 2)], 2) == "wrong_pack"
+    assert g([("Studio Kit", "Graphite", 2)], 2) == "wrong_color"
+    assert g([("Studio Kit", "Sand", 1)], 1) == "wrong_quantity"
+    assert g([("Studio Kit", "Sand", 2)], 2, straps=True) == "extra_items"
+    assert runner.grade_cart(CART_TASK, _res("PLAN: x"), runner.cart_from_results([], COLORS)).failure == "gave_up"
+    assert runner.grade_cart(CART_TASK, _res("PLAN: x", error="max_turns"),
+                             runner.cart_from_results([_drawer("+", [("Studio Kit", "Sand", 2)], 2)], COLORS)
+                             ).failure == "lost"
+    removed = [_drawer("+", [("Studio Kit", "Sand", 2), ("Desk Kit", "Sand", 1)], 3),
+               "\n".join([_drawer(" ", [("Studio Kit", "Sand", 2)], 2),
+                          '-         - spinbutton "Quantity for Desk Kit Sand" [ref=e9]: "1"'])]
+    assert runner.cart_from_results(removed, COLORS)["lines"] == [{"pack": "Studio Kit", "color": "Sand", "qty": 2}]
+
+
+def test_cart_row_regrades_from_stored_cart():
+    row = {**_res("PLAN: x").to_dict(), "cart_seen": {"lines": [{"pack": "Studio Kit", "color": "Sand", "qty": 2}],
+                                                      "addons": [], "items": 2, "consistent": True}}
+    assert runner.regrade_row(row, CART_TASK, [])["success"]

@@ -8,7 +8,10 @@ Claude Code login, Playwright MCP + Chromium on Modal), with three additions:
 - interleaved: repeat-major order, so page variants run side by side in time;
 - plan-title grading for Whop-hosted pages (task["plan_title"]): the product URL is the
   same for every plan and the checkout opens in place, so the shopper's final PLAN line
-  is the only record of which plan it chose (bench/results/fixpass-whop-store.md).
+  is the only record of which plan it chose (bench/results/fixpass-whop-store.md);
+- cart grading for cart stores (task["cart"]; orders unavailable, no checkout exists): the
+  last cart the page showed, read from the Playwright snapshots in the run transcript
+  (stream.jsonl), must hold exactly the expected (pack, color, qty) lines and no add-ons.
 
 No brain snapshots are captured (screen and confirm only need outcomes and traces).
 """
@@ -98,8 +101,105 @@ def grade_plan_title(task: dict, res: RunResult, titles: list[str], product_titl
     return res
 
 
+# ---------------------------------------------------------------------------
+# Cart stores
+# ---------------------------------------------------------------------------
+
+_SPIN = re.compile(r'^(?P<sign>[+\- ]?)\s*- spinbutton "Quantity for (?P<label>[^"]+)"[^:\n]*:\s*"?(?P<q>\d+)"?\s*$')
+_SUBTOTAL = re.compile(r"^(?P<sign>[+\- ]?)\s*- generic \[ref=[^\]]+\]: Subtotal \((?P<n>\d+) items?\)\s*$")
+_CO_CART = re.compile(r"^(?P<sign>[+\- ]?)\s*- .*Your cart: (?P<n>\d+) items? · \$(?P<t>[\d,.]+)")
+_ADDON_BOX = re.compile(r'^(?P<sign>[+\- ]?)\s*- checkbox "Add (?P<title>[^"+]+?) \+[^"]*"(?P<rest>.*)$')
+
+
+def _tool_results(stream: Path) -> list[str]:
+    """Text of every tool result in a claude -p stream-json transcript, in order."""
+    out = []
+    if not stream.exists():
+        return out
+    for line in stream.read_text().splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        msg = ev.get("message")
+        if ev.get("type") != "user" or not isinstance(msg, dict) or not isinstance(msg.get("content"), list):
+            continue
+        for b in msg["content"]:
+            if isinstance(b, dict) and b.get("type") == "tool_result":
+                c = b.get("content")
+                if isinstance(c, list):
+                    c = "\n".join(x.get("text", "") for x in c if isinstance(x, dict))
+                out.append(c if isinstance(c, str) else "")
+    return out
+
+
+def cart_from_results(results: list[str], colors: list[str]) -> dict:
+    """The last cart the page showed: {"lines": [{"pack", "color", "qty"}], "addons": [...], "items": n|None,
+    "consistent": bool}. Snapshots are often diffs ('+' added, '-' removed lines); closing the drawer removes every
+    cart line without emptying the cart, so a removed line only counts as removed while the drawer is still shown."""
+    cart: dict[tuple[str, str], int] = {}
+    addons: dict[str, bool] = {}
+    items = None
+    for text in results:
+        seen_now: dict[tuple[str, str], int] = {}
+        gone: set[tuple[str, str]] = set()
+        drawer_shown = False
+        for line in text.splitlines():
+            m = _SPIN.match(line)
+            if m:
+                label = m["label"].strip()
+                color = next((c for c in colors if label.endswith(" " + c)), "")
+                key = (label[: -len(color) - 1] if color else label, color)
+                (gone.add(key) if m["sign"] == "-" else seen_now.__setitem__(key, int(m["q"])))
+                continue
+            m = _SUBTOTAL.match(line) or _CO_CART.match(line)
+            if m and m["sign"] != "-":
+                drawer_shown, items = True, int(m["n"])
+                continue
+            m = _ADDON_BOX.match(line)
+            if m and m["sign"] != "-":
+                addons[m["title"].strip()] = "[checked]" in m["rest"]
+        cart.update(seen_now)
+        if drawer_shown:
+            for k in gone - set(seen_now):
+                cart.pop(k, None)
+            if items == 0:
+                cart.clear()
+    lines = [{"pack": p, "color": c, "qty": q} for (p, c), q in sorted(cart.items()) if q > 0]
+    total = sum(x["qty"] for x in lines)
+    return {"lines": lines, "addons": sorted(a for a, on in addons.items() if on), "items": items,
+            "consistent": items is None or items == total}
+
+
+def grade_cart(task: dict, res: RunResult, cart: dict) -> RunResult:
+    """Success iff the shopper finished and the last cart shown is exactly the expected cart."""
+    if res.error in ("timeout", "max_turns"):
+        res.success, res.failure = False, {"timeout": "timeout", "max_turns": "lost"}[res.error]
+        return res
+    want = sorted((x["pack"], x["color"], x["qty"]) for x in task["cart"]["lines"])
+    got = sorted((x["pack"], x["color"], x["qty"]) for x in cart["lines"])
+    if not got:
+        res.success, res.failure = False, "tool_error" if res.error else "gave_up"
+    elif got == want and not cart["addons"] and cart["consistent"]:
+        res.success, res.failure = True, ""
+    elif not cart["consistent"]:
+        res.success, res.failure = False, "grader_unsure"
+    elif sorted({g[0] for g in got}) != sorted({w[0] for w in want}):
+        res.success, res.failure = False, "wrong_pack"
+    elif sorted((g[0], g[1]) for g in got) != sorted((w[0], w[1]) for w in want):
+        res.success, res.failure = False, "wrong_color"
+    elif got != want:
+        res.success, res.failure = False, "wrong_quantity"
+    else:
+        res.success, res.failure = False, "extra_items"
+    return res
+
+
 def regrade_row(row: dict, task: dict, titles: list[str], product_titles: list[str] = ()) -> dict:
-    """Re-grade a stored plan-title row from its final answer (rows keep final_answer and error)."""
+    """Re-grade a stored plan-title or cart row (rows keep final_answer, error and cart_seen)."""
+    if task.get("cart") and row.get("cart_seen") is not None:
+        res = grade_cart(task, RunResult.from_dict(row), row["cart_seen"])
+        return {**row, "success": res.success, "failure": res.failure}
     if not task.get("plan_title"):
         return row
     res = RunResult.from_dict(row)
@@ -129,11 +229,15 @@ def load_rows(log: Path) -> list[dict]:
 def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, site_files: dict | None = None,
              parallel: int = 3, max_turns: int = 30, pause: float = 2.0, titles: dict[str, list[str]] | None = None,
              product_titles: dict[str, list[str]] | None = None,
-             extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None) -> list[dict]:
+             extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None,
+             colors: dict[str, list[str]] | None = None) -> list[dict]:
     """Run tasks x models x repeats (repeat-major, i.e. interleaved), appending one JSON row per run
     to out/runs.jsonl. Returns the rows of this grid (old + new). *titles* maps store -> plan titles
     for plan-title grading. *extra* maps task_id -> fields copied into each row (variant name etc.)."""
     out.mkdir(parents=True, exist_ok=True)
+    if colors is None and any(t.get("cart") for t in tasks):  # cart stores: color names from their catalogs
+        from bench.fixpass import taskgen  # noqa: PLC0415
+        colors = {c["store"]: c.get("options", {}).get("color", []) for c in taskgen.load_catalogs()}
     log = out / "runs.jsonl"
     have = done_keys(log)
     grid = [(t, m, r) for r in range(repeat_offset, repeat_offset + repeats) for m in models for t in tasks]
@@ -171,10 +275,17 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
                 res = RunResult(task_id=task.task_id, channel="browser", model=m, repeat=r, success=False,
                                 final_answer="", checkout="", turns=0, error=f"cli: {type(e).__name__}: {e}"[:300],
                                 failure="tool_error")
-            if t.get("plan_title"):
+            cart = None
+            if t.get("cart"):
+                stream = Path(bmod.run_dir(out, task, m, r)).resolve() / "stream.jsonl"
+                cart = cart_from_results(_tool_results(stream), (colors or {}).get(t["store"], []))
+                grade_cart(t, res, cart)
+            elif t.get("plan_title"):
                 grade_plan_title(t, res, (titles or {}).get(t["store"], [t["plan_title"]]),
                                  (product_titles or {}).get(t["store"], []))
             row = res.to_dict()
+            if cart is not None:
+                row["cart_seen"] = cart
             row["fact_family"] = t.get("fact_family", "")
             row["plan_line"] = plan_line(res.final_answer)
             row.update((extra or {}).get(t["task_id"], {}))
