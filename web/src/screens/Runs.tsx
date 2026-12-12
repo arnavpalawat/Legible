@@ -499,7 +499,7 @@ export default function Runs() {
   const model = browser?.model;
 
   return (
-    <div className="shell space-y-8 pb-12">
+    <div className="space-y-8 pb-12">
       <ScreenHeader
         title="How AI shoppers reached checkout"
         subtitle="Compare browser and MCP runs, then inspect the steps behind each result."

@@ -284,7 +284,7 @@ export default function AgentReady() {
   if (!report) return null;
 
   return (
-    <div className="shell space-y-8 pt-8 pb-12">
+    <div className="space-y-8 pb-12">
       <ScreenHeader
         title="Make your store agent-ready"
         subtitle="Give AI shoppers a way to find your products and get checkout links. They never pay."

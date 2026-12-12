@@ -5939,3 +5939,3272 @@ export default function App() {
   <path class="s" d="M16 8h10.5A2.5 2.5 0 0 1 29 10.5v15a2.5 2.5 0 0 1-2.5 2.5h-8a2.5 2.5 0 0 1-2.5-2.5V16"/>
 </svg>
 ```
+
+
+---
+
+## 2C. Code: Page view (paired viewer + section map)
+
+_2026-12-12 08:48 UTC, model `gpt-6.3-astra`, reasoning effort high_
+
+### Prompt
+
+````
+## YOUR TASK: the Page view (the signature screen)
+Write `web/src/screens/PageView.tsx` (default export, no props) plus whatever helpers you need under `web/src/components/viewer/` (e.g. `PairedViewer.tsx`, `SectionMap.tsx`, `geometry.ts`). Implement your direction's Screen 2 and section 5 exactly:
+- ScreenHeader "How each visitor sees your page" / your subhead.
+- One framed instrument: header row (Humans (predicted) + "Predicted gaze (Foveacast)" | AI shoppers + "Browser clicks" | "Page map"), then ONE vertically scrolling container (height: fill the viewport below the header, min 480px; e.g. `calc(100vh - 300px)`) holding two equal columns that share one coordinate system, plus the map rail (80px) outside the scroll container on the right, then a legend/footer row (caveat line left; outcome legend right: solid green check "Successful runs", dashed red cross "Failed runs", amber double "Both").
+- scale = columnWidth / report.images.width; image height = images.height * scale; boxes = bbox * scale. Reserve geometry before the image loads (aspect-ratio box, skeleton bg). If gaze image missing, left column shows the screenshot dimmed with "Predicted gaze (Foveacast) is unavailable for this page."
+- Section hover: pointer position in either column -> source coords -> smallest containing section (ties: source order). Highlight that section in BOTH columns instantly (no travel), warm outline + corner brackets left, cool right, faint fill; show its name in an inspection strip in the header row. Sections are `report.sections` (bbox in source px; they overlap: parents and children).
+- Click annotations (right column only) from `report.agent.clicks`: outline by outcome (success solid green + check marker, failure dashed red + cross, mixed amber double), with an outer keyline for contrast and an opaque label chip ("Buy Now ×2"). Clicking one opens a small popover: text, "Observed in {runs.length} runs", "{on_success} clicks on successful runs", "{on_failure} clicks on failed runs", button "View matching runs" -> setRunIds(click.runs); go("runs"). Escape closes.
+- If no placeable clicks: an overlay note pinned at the top of the AI shopper column with the same two empty states as the overview (no clicks + direct navigation explanation only when supported by steps; or "AI shoppers clicked, but the page positions weren't saved." + "View the recorded steps").
+- Focus handling from `useApp().focus`: on mount and when it changes: kind "fix" -> find the fix; if bbox, scroll so the bbox sits ~25% from the top (smooth 240ms if near, instant + 160ms emphasis if > 3 viewports away) and pin an iris (accent) outline with corner brackets on both columns plus a compact bar above the viewer: AudienceBadge, fix title, "Back to fixes" (go("fixes")) and a close button (setFocus(null)). If no bbox: show "No specific page location was recorded for this fix." in that bar. kind "click" -> scroll to that click and open its popover. kind "y" -> scroll to that y.
+- Toolbar under the header (outside the images): "Jump to a click" menu (lists clicks by text and y; disabled-looking only if none, with the reason in a tooltip/title), "Show fixes" menu (lists located fixes by rank + title -> setFocus({kind:"fix"})), and Fit width / Inspect toggle (Inspect = 1.6x scale with shared horizontal scroll, preserving the source anchor).
+- Section map rail: full height = full page. Draw section boundaries (top edge of top-level-ish sections, quiet), click markers (outcome colors), located-fix markers (accent), and the viewport window (draggable, with a larger invisible hit area when tiny). Click anywhere = center there. Keyboard: the scroll container is focusable; Home/End/PageUp/PageDown work natively; the map has role="scrollbar" with aria-valuenow etc.
+- Performance: only render click/section overlay elements whose source y-range intersects the visible source range +/- one viewport. Use requestAnimationFrame for scroll-driven state. Must be smooth on designforge-pro (1280x22817, 90 sections, image files are half-res: scale by report.images.width).
+- Resize: preserve the current source y.
+
+
+## Shared design tokens (Tailwind v4 `@theme`, defined in web/src/index.css; every file uses these class names)
+Colors (CSS variables switch between dark and light; values from your direction, derived ones via color-mix):
+`canvas`, `surface`, `ink`, `ink-2` (secondary text, 75% ink), `ink-3` (quiet text, 65% ink), `line` (divider, 14% ink), `hover` (6% ink), `human`, `human-tint`, `shopper`, `shopper-tint`, `success`, `failure`, `mixed`, `accent`, `accent-tint` (12% accent), `on-accent` (= canvas).
+So classes like `bg-canvas bg-surface text-ink text-ink-2 border-line bg-hover text-human bg-human-tint text-shopper bg-shopper-tint text-success text-failure text-mixed bg-accent text-on-accent bg-accent-tint ring-accent outline-accent`.
+Fonts: `font-sans` (Source Sans 3 Variable), `font-mono` (IBM Plex Mono).
+Type scale utilities (each sets size + line-height + tracking; weight is separate, e.g. `font-[650]`):
+`text-title` 36/42 -0.9px, `text-value` 32/36 -0.6px, `text-section` 24/30 -0.4px, `text-pane` 20/26 -0.2px, `text-lead` 18/26, `text-body` 16/24, `text-control` 15/20, `text-data` 15/22, `text-annot` 14/20, `text-tech` 14/21, `text-compact` 13/18 +0.1px.
+Radii: `rounded-surface` 12px, `rounded-control` 8px, `rounded-badge` 5px.
+Easing: `ease-snap` = cubic-bezier(.2,.8,.2,1), `ease-expand` = cubic-bezier(.2,0,0,1). `tabular-nums` for numbers.
+Layout: content container class `.shell` = max-width 1296px (1680px at >=1800px viewport), margin-inline auto, padding-inline 72px (24px under 1280px).
+
+## Shared UI primitives (web/src/components/ui.tsx; import what you need)
+```ts
+export function Odometer(props: { value: string; animate: boolean; className?: string }): JSX.Element
+  // renders the FINAL string; when animate, each digit glyph settles vertically into its slot (320ms), no fake intermediate numbers; aria-label = value; reduced-motion => static
+e
+
+[... prompt truncated in log ...]
+````
+
+### Response
+
+=== FILE: web/src/screens/PageView.tsx ===
+```tsx
+import { ScreenHeader } from "../components/ui";
+import PairedViewer from "../components/viewer/PairedViewer";
+import { useApp } from "../state";
+
+export default function PageView() {
+  const { report, slug } = useApp();
+
+  if (!report || report.store.slug !== slug) return null;
+
+  return (
+    <div className="min-w-0 space-y-5">
+      <ScreenHeader
+        title="How each visitor sees your page"
+        subtitle="Compare predicted gaze (Foveacast) with where AI shoppers clicked in browser runs."
+      />
+
+      <PairedViewer key={slug} report={report} />
+    </div>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/geometry.ts ===
+```tsx
+import type { Box, Click, Fix, Report, Section, Step } from "../../types";
+
+export const PANE_GAP = 16;
+export const PANE_INSET = 8;
+export const INSPECT_ZOOM = 1.6;
+
+export type LocatedClick = Click & {
+  index: number;
+};
+
+export type LocatedFix = Fix & {
+  bbox: Box;
+  rank: number;
+};
+
+export interface PageModel {
+  width: number;
+  height: number;
+  sections: Section[];
+  boundaries: number[];
+  clicks: LocatedClick[];
+  fixes: LocatedFix[];
+}
+
+export interface Viewport {
+  width: number;
+  height: number;
+  pane: number;
+  scale: number;
+  top: number;
+  left: number;
+}
+
+export interface SourceRange {
+  start: number;
+  end: number;
+}
+
+export const EMPTY_VIEWPORT: Viewport = {
+  width: 0,
+  height: 0,
+  pane: 0,
+  scale: 0,
+  top: 0,
+  left: 0,
+};
+
+export function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(value, Math.max(min, max)));
+}
+
+export function usableBox(
+  box: Box | null | undefined,
+  width: number,
+  height: number,
+): box is Box {
+  return (
+    !!box &&
+    Number.isFinite(box.x) &&
+    Number.isFinite(box.y) &&
+    Number.isFinite(box.w) &&
+    Number.isFinite(box.h) &&
+    box.w > 0 &&
+    box.h > 0 &&
+    box.x < width &&
+    box.y < height &&
+    box.x + box.w > 0 &&
+    box.y + box.h > 0
+  );
+}
+
+function containsBox(parent: Box, child: Box) {
+  return (
+    parent.x <= child.x &&
+    parent.y <= child.y &&
+    parent.x + parent.w >= child.x + child.w &&
+    parent.y + parent.h >= child.y + child.h &&
+    parent.w * parent.h > child.w * child.h
+  );
+}
+
+/**
+ * Keep the outer section structure on the rail, including the first level
+ * below a document-sized wrapper. Nested controls remain in the navigator.
+ */
+function sectionBoundaries(
+  sections: Section[],
+  width: number,
+  height: number,
+) {
+  const structural = sections.filter(({ bbox }) => {
+    if (bbox.w >= width * 0.95 && bbox.h >= height * 0.95) return false;
+
+    return !sections.some(({ bbox: parent }) => {
+      if (parent.w >= width * 0.95 && parent.h >= height * 0.95) {
+        return false;
+      }
+
+      return containsBox(parent, bbox);
+    });
+  });
+
+  return [...new Set(structural.map(({ bbox }) => bbox.y))]
+    .filter((y) => y > 0 && y < height)
+    .sort((a, b) => a - b);
+}
+
+export function createPageModel(report: Report): PageModel | null {
+  const { width, height } = report.images;
+
+  if (
+    !width ||
+    !height ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+
+  const sections = report.sections.filter(({ bbox }) =>
+    usableBox(bbox, width, height),
+  );
+
+  // Keep original indices: PageFocus.index addresses report.agent.clicks,
+  // not the filtered or page-ordered list.
+  const clicks = report.agent.clicks
+    .map((click, index) => ({ ...click, index }))
+    .filter(({ bbox }) => usableBox(bbox, width, height))
+    .sort((a, b) => a.bbox.y - b.bbox.y || a.index - b.index);
+
+  const fixes: LocatedFix[] = [];
+
+  report.fixes.forEach((fix, index) => {
+    if (usableBox(fix.bbox, width, height)) {
+      fixes.push({ ...fix, bbox: fix.bbox, rank: index + 1 });
+    }
+  });
+
+  return {
+    width,
+    height,
+    sections,
+    boundaries: sectionBoundaries(sections, width, height),
+    clicks,
+    fixes,
+  };
+}
+
+export function measureViewport(
+  width: number,
+  height: number,
+  sourceWidth: number,
+  inspect: boolean,
+): Viewport {
+  const pane = Math.max(1, (width - PANE_GAP - 2 * PANE_INSET) / 2);
+  const scale = (pane / sourceWidth) * (inspect ? INSPECT_ZOOM : 1);
+
+  return { width, height, pane, scale, top: 0, left: 0 };
+}
+
+export function sourceRange(view: Viewport, overscan = 0): SourceRange {
+  if (!view.scale) return { start: 0, end: 0 };
+
+  return {
+    start: Math.max(0, (view.top - view.height * overscan) / view.scale),
+    end: (view.top + view.height * (1 + overscan)) / view.scale,
+  };
+}
+
+export function intersectsRange(box: Box, range: SourceRange) {
+  return box.y + box.h >= range.start && box.y <= range.end;
+}
+
+export function isVisible(box: Box, view: Viewport) {
+  return (
+    intersectsRange(box, sourceRange(view)) &&
+    (box.x + box.w) * view.scale >= view.left &&
+    box.x * view.scale <= view.left + view.pane
+  );
+}
+
+export function scaledBox(box: Box, scale: number) {
+  return {
+    left: box.x * scale,
+    top: box.y * scale,
+    width: box.w * scale,
+    height: box.h * scale,
+  };
+}
+
+export function sourcePoint(
+  localX: number,
+  localY: number,
+  view: Viewport,
+  page: PageModel,
+) {
+  if (
+    !view.scale ||
+    localY < 0 ||
+    localY >= view.height ||
+    localX < PANE_INSET
+  ) {
+    return null;
+  }
+
+  const firstX = localX - PANE_INSET;
+  const secondX = firstX - view.pane - PANE_GAP;
+
+  const x =
+    firstX >= 0 && firstX < view.pane
+      ? firstX
+      : secondX >= 0 && secondX < view.pane
+        ? secondX
+        : null;
+
+  if (x === null) return null;
+
+  const sourceX = (x + view.left) / view.scale;
+  const sourceY = (localY + view.top) / view.scale;
+
+  if (sourceX >= page.width || sourceY >= page.height) return null;
+
+  return { x: sourceX, y: sourceY };
+}
+
+/**
+ * Strictly smaller replaces the current candidate. Equal-area candidates
+ * retain their source order, independently of the section's supplied idx.
+ */
+export function sectionAt(
+  sections: Section[],
+  x: number,
+  y: number,
+): Section | null {
+  let result: Section | null = null;
+  let smallest = Infinity;
+
+  for (const section of sections) {
+    const box = section.bbox;
+
+    if (
+      x < box.x ||
+      y < box.y ||
+      x > box.x + box.w ||
+      y > box.y + box.h
+    ) {
+      continue;
+    }
+
+    const area = box.w * box.h;
+
+    if (area < smallest) {
+      smallest = area;
+      result = section;
+    }
+  }
+
+  return result;
+}
+
+export function clickLabel(click: Click) {
+  return click.text.trim() || "Browser click";
+}
+
+export function hasRecordedClicks(report: Report) {
+  return (
+    report.agent.click_steps > 0 ||
+    report.agent.clicks.length > 0 ||
+    report.agent.runs.some(
+      (run) =>
+        run.channel === "browser" &&
+        run.steps.some(
+          (step) =>
+            step.channel === "browser" &&
+            (Boolean(step.clicked.trim()) ||
+              /(?:^|_)click(?:$|_)/i.test(step.tool)),
+        ),
+    )
+  );
+}
+
+function isPageRead(step: Step) {
+  return (
+    /(?:^|_)(snapshot|read_page)(?:$|_)/i.test(step.tool) ||
+    /^read (?:the )?page\b/i.test(step.label)
+  );
+}
+
+function isDirectPlanNavigation(step: Step, checkout: string) {
+  if (!/(?:^|_)(navigate|open_url)(?:$|_)/i.test(step.tool)) {
+    return false;
+  }
+
+  const destination = step.url_after.trim();
+
+  if (!destination) return false;
+
+  return (
+    (Boolean(checkout.trim()) && destination === checkout.trim()) ||
+    /(?:\/checkout\/|\/plans?\/|\/plan_[a-z0-9]+)/i.test(destination) ||
+    /\bopen (?:the )?plan page\b/i.test(step.label)
+  );
+}
+
+/**
+ * Do not explain an absence of clicks from the run outcome alone.
+ * Require an actual read followed by a direct plan navigation.
+ */
+export function hasDirectPlanNavigation(report: Report) {
+  if (hasRecordedClicks(report)) return false;
+
+  return report.agent.runs.some((run) => {
+    if (run.channel !== "browser") return false;
+
+    let read = false;
+
+    for (const step of run.steps) {
+      if (step.channel !== "browser") continue;
+      if (isPageRead(step)) read = true;
+      if (read && isDirectPlanNavigation(step, run.checkout)) return true;
+    }
+
+    return false;
+  });
+}
+
+export function noClicksMessage(report: Report) {
+  return hasRecordedClicks(report)
+    ? "AI shoppers clicked, but the page positions weren’t saved."
+    : "AI shoppers didn’t click on this page.";
+}
+```
+
+=== FILE: web/src/components/viewer/useViewport.ts ===
+```tsx
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { Box, Report } from "../../types";
+import { useReducedMotion } from "../ui";
+import {
+  clamp,
+  EMPTY_VIEWPORT,
+  measureViewport,
+  type PageModel,
+  type Viewport,
+} from "./geometry";
+
+interface SavedPosition {
+  y: number;
+  centerX: number;
+}
+
+// A tab revisit can restore its page position without putting scroll
+// coordinates in the route or retaining old report objects indefinitely.
+const positions = new WeakMap<Report, SavedPosition>();
+
+export interface JumpOptions {
+  box?: Box;
+  align?: number;
+  direct?: boolean;
+}
+
+export type JumpTo = (sourceY: number, options?: JumpOptions) => void;
+
+/**
+ * Evaluate cubic-bezier(.2,.8,.2,1) on the time axis, rather than using
+ * the curve parameter as elapsed time.
+ */
+function snapEase(progress: number) {
+  let low = 0;
+  let high = 1;
+
+  for (let i = 0; i < 13; i += 1) {
+    const t = (low + high) / 2;
+    const p = 1 - t;
+    const x = 3 * p * p * t * 0.2 + 3 * p * t * t * 0.2 + t * t * t;
+
+    if (x < progress) low = t;
+    else high = t;
+  }
+
+  const t = (low + high) / 2;
+  const p = 1 - t;
+
+  return 3 * p * p * t * 0.8 + 3 * p * t * t + t * t * t;
+}
+
+export function useViewport(
+  report: Report,
+  page: PageModel,
+  inspect: boolean,
+) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<Viewport>(EMPTY_VIEWPORT);
+  const [emphasis, setEmphasis] = useState(0);
+
+  const current = useRef<Viewport>(EMPTY_VIEWPORT);
+  const previousZoom = useRef(inspect);
+  const scrollFrame = useRef<number | null>(null);
+  const animationFrame = useRef<number | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  const cancelJump = useCallback(() => {
+    if (animationFrame.current !== null) {
+      cancelAnimationFrame(animationFrame.current);
+      animationFrame.current = null;
+    }
+  }, []);
+
+  const commit = useCallback(
+    (next: Viewport) => {
+      current.current = next;
+
+      if (next.scale) {
+        positions.set(report, {
+          y: next.top / next.scale,
+          centerX: (next.left + next.pane / 2) / next.scale,
+        });
+      }
+
+      setView(next);
+    },
+    [report],
+  );
+
+  const readScroll = useCallback(() => {
+    const element = scroller.current;
+    const previous = current.current;
+
+    if (!element || !previous.scale) return;
+
+    const top = Math.max(0, element.scrollTop);
+    const left = Math.max(0, element.scrollLeft);
+
+    if (top === previous.top && left === previous.left) return;
+
+    commit({ ...previous, top, left });
+  }, [commit]);
+
+  const scheduleRead = useCallback(() => {
+    if (scrollFrame.current !== null) return;
+
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      readScroll();
+    });
+  }, [readScroll]);
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+
+    function measure() {
+      if (!element) return;
+
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+
+      if (!width || !height) return;
+
+      const previous = current.current;
+      const zoomChanged = inspect !== previousZoom.current;
+      const next = measureViewport(width, height, page.width, inspect);
+
+      if (
+        previous.width === next.width &&
+        previous.height === next.height &&
+        previous.scale === next.scale
+      ) {
+        return;
+      }
+
+      if (previous.scale !== next.scale) cancelJump();
+
+      const saved = positions.get(report);
+
+      // Resize keeps the top source coordinate. Zoom keeps the source
+      // point at the center of the existing viewport under that center.
+      const sourceY = previous.scale
+        ? (previous.top + (zoomChanged ? previous.height / 2 : 0)) /
+          previous.scale
+        : (saved?.y ?? 0);
+
+      const centerX = previous.scale
+        ? (previous.left + previous.pane / 2) / previous.scale
+        : (saved?.centerX ?? page.width / 2);
+
+      next.top = clamp(
+        sourceY * next.scale - (zoomChanged ? height / 2 : 0),
+        0,
+        page.height * next.scale - height,
+      );
+
+      next.left = clamp(
+        centerX * next.scale - next.pane / 2,
+        0,
+        page.width * next.scale - next.pane,
+      );
+
+      previousZoom.current = inspect;
+
+      // An old scroll event must not overwrite the new source anchor
+      // before React has committed the resized document geometry.
+      if (scrollFrame.current !== null) {
+        cancelAnimationFrame(scrollFrame.current);
+        scrollFrame.current = null;
+      }
+
+      commit(next);
+    }
+
+    measure();
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [cancelJump, commit, inspect, page, report]);
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const next = current.current;
+
+    if (!element || !next.scale) return;
+
+    // The document has its new physical height/width at this point.
+    // Setting scroll offsets before that commit would clamp them against
+    // the previous document, especially when entering Inspect.
+    element.scrollTop = next.top;
+    element.scrollLeft = next.left;
+
+    readScroll();
+  }, [view.width, view.height, view.scale, readScroll]);
+
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+
+    element.addEventListener("scroll", scheduleRead, { passive: true });
+    element.addEventListener("wheel", cancelJump, { passive: true });
+    element.addEventListener("touchstart", cancelJump, { passive: true });
+    element.addEventListener("pointerdown", cancelJump);
+    element.addEventListener("keydown", cancelJump);
+
+    return () => {
+      element.removeEventListener("scroll", scheduleRead);
+      element.removeEventListener("wheel", cancelJump);
+      element.removeEventListener("touchstart", cancelJump);
+      element.removeEventListener("pointerdown", cancelJump);
+      element.removeEventListener("keydown", cancelJump);
+
+      cancelJump();
+
+      if (scrollFrame.current !== null) {
+        cancelAnimationFrame(scrollFrame.current);
+        scrollFrame.current = null;
+      }
+    };
+  }, [cancelJump, scheduleRead]);
+
+  const jump = useCallback<JumpTo>(
+    (sourceY, options = {}) => {
+      const element = scroller.current;
+      const viewport = current.current;
+
+      if (!element || !viewport.scale || !Number.isFinite(sourceY)) {
+        return;
+      }
+
+      cancelJump();
+
+      const { box, align = 0.25, direct = false } = options;
+      const startTop = element.scrollTop;
+      const startLeft = element.scrollLeft;
+
+      const targetTop = clamp(
+        sourceY * viewport.scale - viewport.height * align,
+        0,
+        page.height * viewport.scale - viewport.height,
+      );
+
+      let targetLeft = startLeft;
+
+      if (box) {
+        const left = box.x * viewport.scale;
+        const right = (box.x + box.w) * viewport.scale;
+
+        if (left < startLeft || right > startLeft + viewport.pane) {
+          targetLeft = clamp(
+            ((box.x + box.w / 2) * viewport.scale) - viewport.pane / 2,
+            0,
+            page.width * viewport.scale - viewport.pane,
+          );
+        }
+      }
+
+      const distance = Math.abs(targetTop - startTop);
+      const far = distance > viewport.height * 3;
+
+      function write(top: number, left: number) {
+        if (!element) return;
+        element.scrollTop = top;
+        element.scrollLeft = left;
+        readScroll();
+      }
+
+      if (
+        direct ||
+        reduceMotion ||
+        far ||
+        (distance < 1 && Math.abs(targetLeft - startLeft) < 1)
+      ) {
+        write(targetTop, targetLeft);
+
+        if (far && !direct && !reduceMotion) {
+          setEmphasis((value) => value + 1);
+        }
+
+        return;
+      }
+
+      const began = performance.now();
+
+      function tick(now: number) {
+        const progress = clamp((now - began) / 240, 0, 1);
+        const eased = progress === 1 ? 1 : snapEase(progress);
+
+        write(
+          startTop + (targetTop - startTop) * eased,
+          startLeft + (targetLeft - startLeft) * eased,
+        );
+
+        if (progress < 1) {
+          animationFrame.current = requestAnimationFrame(tick);
+        } else {
+          animationFrame.current = null;
+        }
+      }
+
+      animationFrame.current = requestAnimationFrame(tick);
+    },
+    [cancelJump, page, readScroll, reduceMotion],
+  );
+
+  return {
+    scroller,
+    view,
+    ready: view.scale > 0,
+    jump,
+    cancelJump,
+    emphasis,
+  };
+}
+```
+
+=== FILE: web/src/components/viewer/ViewerMenu.tsx ===
+```tsx
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { cx, Icon } from "../ui";
+
+export interface ViewerMenuItem {
+  key: string;
+  label: string;
+  prefix?: ReactNode;
+  detail?: ReactNode;
+  selected?: boolean;
+  onSelect: () => void;
+}
+
+interface ViewerMenuProps {
+  label: string;
+  items: ViewerMenuItem[];
+  children?: ReactNode;
+  emptyReason?: string;
+  title?: string;
+  className?: string;
+  buttonClassName?: string;
+  placement?: "below" | "left";
+  style?: CSSProperties;
+  showChevron?: boolean;
+}
+
+export const controlFocus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export const controlButton = cx(
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-control",
+  "border border-line bg-surface px-3 text-control font-[600] text-ink",
+  "transition-colors duration-100 hover:bg-hover motion-reduce:transition-none",
+  controlFocus,
+);
+
+export default function ViewerMenu({
+  label,
+  items,
+  children,
+  emptyReason,
+  title,
+  className,
+  buttonClassName,
+  placement = "below",
+  style,
+  showChevron = true,
+}: ViewerMenuProps) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [position, setPosition] = useState<CSSProperties>({});
+  const typeahead = useRef({ text: "", time: 0 });
+  const disabled = items.length === 0;
+
+  const close = useCallback((restoreFocus = false) => {
+    setOpen(false);
+
+    if (restoreFocus) {
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  function show(last = false) {
+    if (disabled) return;
+
+    const selected = items.findIndex((item) => item.selected);
+
+    setActive(last ? items.length - 1 : Math.max(0, selected));
+    setOpen(true);
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    function place() {
+      const button = trigger.current;
+      const menu = panel.current;
+      const wrapper = root.current;
+
+      if (!button || !menu || !wrapper) return;
+
+      const anchor = button.getBoundingClientRect();
+      const bounds = wrapper.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+      const width = Math.min(360, window.innerWidth - margin * 2);
+
+      let maxHeight = Math.min(360, window.innerHeight - margin * 2);
+      let x = anchor.left;
+      let y = anchor.bottom + gap;
+
+      if (placement === "left") {
+        x = anchor.left - width - gap;
+        y = anchor.top + anchor.height / 2 - menu.scrollHeight / 2;
+      } else {
+        const below = window.innerHeight - anchor.bottom - gap - margin;
+        const above = anchor.top - gap - margin;
+
+        if (below < 160 && above > below) {
+          maxHeight = Math.min(maxHeight, above);
+          y = anchor.top - gap - Math.min(menu.scrollHeight, maxHeight);
+        } else {
+          maxHeight = Math.min(maxHeight, Math.max(120, below));
+        }
+      }
+
+      x = Math.max(margin, Math.min(x, window.innerWidth - width - margin));
+      y = Math.max(
+        margin,
+        Math.min(
+          y,
+          window.innerHeight - Math.min(menu.scrollHeight, maxHeight) - margin,
+        ),
+      );
+
+      setPosition({
+        width,
+        maxHeight,
+        left: x - bounds.left,
+        top: y - bounds.top,
+      });
+    }
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, placement]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const item = buttons.current[active];
+    const menu = panel.current;
+
+    if (!item || !menu) return;
+
+    item.focus({ preventScroll: true });
+
+    if (item.offsetTop < menu.scrollTop) {
+      menu.scrollTop = item.offsetTop;
+    } else if (
+      item.offsetTop + item.offsetHeight >
+      menu.scrollTop + menu.clientHeight
+    ) {
+      menu.scrollTop = item.offsetTop + item.offsetHeight - menu.clientHeight;
+    }
+  }, [open, active, position]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function outside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !root.current?.contains(event.target)
+      ) {
+        close();
+      }
+    }
+
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    }
+
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [close, open]);
+
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        setActive((i) => (i + 1) % items.length);
+        break;
+
+      case "ArrowUp":
+        event.preventDefault();
+        setActive((i) => (i - 1 + items.length) % items.length);
+        break;
+
+      case "Home":
+        event.preventDefault();
+        setActive(0);
+        break;
+
+      case "End":
+        event.preventDefault();
+        setActive(items.length - 1);
+        break;
+
+      case "Tab":
+        // Put the trigger back in the natural tab sequence before the
+        // browser performs its default forward/backward focus movement.
+        close(true);
+        break;
+
+      default: {
+        if (
+          event.key.length !== 1 ||
+          event.key === " " ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.altKey
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+
+        const now = performance.now();
+        const previous = typeahead.current;
+        const text =
+          (now - previous.time < 600 ? previous.text : "") +
+          event.key.toLocaleLowerCase();
+
+        typeahead.current = { text, time: now };
+
+        for (let offset = 1; offset <= items.length; offset += 1) {
+          const index = (active + offset) % items.length;
+
+          if (items[index].label.toLocaleLowerCase().startsWith(text)) {
+            setActive(index);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return (
+    <div
+      ref={root}
+      className={cx("relative min-w-0", open && "z-50", className)}
+      style={style}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          close();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-disabled={disabled || undefined}
+        aria-describedby={disabled && emptyReason ? `${id}-reason` : undefined}
+        title={disabled ? emptyReason : title}
+        className={cx(
+          buttonClassName ?? controlButton,
+          disabled && "cursor-not-allowed text-ink-3 opacity-70 hover:bg-surface",
+          open && "bg-hover",
+        )}
+        onClick={() => {
+          if (open) close();
+          else show();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            show(event.key === "ArrowUp");
+          }
+        }}
+      >
+        {children ?? label}
+        {showChevron && (
+          <Icon.chevron
+            className={cx(
+              "shrink-0 text-ink-3 transition-transform duration-100 motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        )}
+      </button>
+
+      {disabled && emptyReason && (
+        <span id={`${id}-reason`} className="sr-only">
+          {emptyReason}
+        </span>
+      )}
+
+      {open && !disabled && (
+        <div
+          ref={panel}
+          id={id}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+          className={cx(
+            "absolute z-50 overflow-y-auto overscroll-contain rounded-control",
+            "border border-line bg-surface p-1 text-ink shadow-xl shadow-canvas/35",
+          )}
+          style={position}
+        >
+          {items.map((item, index) => (
+            <button
+              key={item.key}
+              ref={(element) => {
+                buttons.current[index] = element;
+              }}
+              type="button"
+              role="menuitem"
+              tabIndex={index === active ? 0 : -1}
+              aria-current={item.selected || undefined}
+              className={cx(
+                "flex min-h-10 w-full items-start gap-3 rounded-badge px-3 py-2.5",
+                "text-left text-control font-[500] outline-none",
+                "hover:bg-hover focus-visible:bg-accent-tint",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                item.selected && "bg-accent-tint text-accent",
+              )}
+              onClick={() => {
+                close(true);
+                item.onSelect();
+              }}
+            >
+              {item.prefix !== undefined && (
+                <span className="mt-px shrink-0 tabular-nums">
+                  {item.prefix}
+                </span>
+              )}
+
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {item.label}
+              </span>
+
+              {item.detail !== undefined && (
+                <span className="shrink-0 text-annot text-ink-2 tabular-nums">
+                  {item.detail}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/ViewerControls.tsx ===
+```tsx
+import type { Fix, Report, Section } from "../../types";
+import {
+  AudienceBadge,
+  cx,
+  Icon,
+  SideLabel,
+} from "../ui";
+import {
+  clickLabel,
+  noClicksMessage,
+  type LocatedClick,
+  type LocatedFix,
+  type PageModel,
+  type Viewport,
+  PANE_GAP,
+  PANE_INSET,
+} from "./geometry";
+import ViewerMenu, {
+  controlButton,
+  controlFocus,
+} from "./ViewerMenu";
+import { OutcomeMark } from "./Annotations";
+
+interface ToolbarProps {
+  report: Report;
+  page: PageModel;
+  inspect: boolean;
+  onInspect: (inspect: boolean) => void;
+  section: Section | null;
+  selectedSection: Section | null;
+  selectedFix: Fix | null;
+  selectedClick: number | null;
+  onSection: (section: Section) => void;
+  onClearSection: () => void;
+  onClick: (click: LocatedClick) => void;
+  onFix: (fix: LocatedFix) => void;
+}
+
+export function ViewerToolbar({
+  report,
+  page,
+  inspect,
+  onInspect,
+  section,
+  selectedSection,
+  selectedFix,
+  selectedClick,
+  onSection,
+  onClearSection,
+  onClick,
+  onFix,
+}: ToolbarProps) {
+  const sectionAvailable = page.sections.length > 0;
+
+  return (
+    <div
+      role="group"
+      aria-label="Page inspection controls"
+      className={cx(
+        "flex flex-wrap items-center gap-2 border-b border-line px-3 py-2",
+        "lg:flex-nowrap lg:gap-3",
+      )}
+    >
+      <ViewerMenu
+        label="Jump to a click"
+        className="shrink-0"
+        emptyReason={noClicksMessage(report)}
+        items={page.clicks.map((click) => ({
+          key: String(click.index),
+          label: clickLabel(click),
+          selected: click.index === selectedClick,
+          prefix: <OutcomeMark outcome={click.outcome} />,
+          detail: `y ${click.bbox.y}px`,
+          onSelect: () => onClick(click),
+        }))}
+      />
+
+      <ViewerMenu
+        label="Show fixes"
+        className="shrink-0"
+        emptyReason={
+          report.fixes.length
+            ? "No specific page location was recorded for these fixes."
+            : "No fixes were reported for this store."
+        }
+        items={page.fixes.map((fix) => ({
+          key: fix.id,
+          label: fix.title,
+          selected: fix.id === selectedFix?.id,
+          prefix: (
+            <span className="font-[600] text-accent">{fix.rank}</span>
+          ),
+          onSelect: () => onFix(fix),
+        }))}
+      />
+
+      <div className="order-last flex min-w-0 basis-full items-center gap-1 lg:order-none lg:flex-1 lg:basis-auto">
+        {sectionAvailable ? (
+          <>
+            <ViewerMenu
+              label="Jump to a section"
+              title={section?.name ?? "Jump to a section"}
+              className="min-w-0 flex-1"
+              buttonClassName={cx(
+                "flex min-h-10 w-full min-w-0 items-center gap-2 rounded-control",
+                "px-3 text-control hover:bg-hover",
+                controlFocus,
+              )}
+              items={page.sections.map((entry, index) => ({
+                key: `${entry.idx}-${index}`,
+                label: entry.name,
+                selected: entry === selectedSection,
+                detail: `y ${entry.bbox.y}px`,
+                onSelect: () => onSection(entry),
+              }))}
+            >
+              <Icon.target className="shrink-0 text-ink-3" />
+
+              <span
+                className={cx(
+                  "min-w-0 flex-1 truncate text-left",
+                  section ? "font-[600] text-ink" : "font-[500] text-ink-2",
+                )}
+              >
+                {section?.name ?? "Jump to a section"}
+              </span>
+            </ViewerMenu>
+
+            {selectedSection && (
+              <button
+                type="button"
+                aria-label="Clear selected section"
+                title="Clear selected section"
+                onClick={onClearSection}
+                className={cx(
+                  "grid size-9 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-hover hover:text-ink",
+                  controlFocus,
+                )}
+              >
+                <Icon.close />
+              </button>
+            )}
+          </>
+        ) : (
+          <span className="px-3 text-annot text-ink-2">
+            Section highlighting isn’t available for this page.
+          </span>
+        )}
+      </div>
+
+      <div
+        role="group"
+        aria-label="Image scale"
+        className="ml-auto flex shrink-0 items-center rounded-control border border-line bg-canvas p-0.5"
+      >
+        {(["Fit width", "Inspect"] as const).map((label) => {
+          const active = inspect === (label === "Inspect");
+
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={active}
+              title={
+                label === "Inspect"
+                  ? "Enlarge both views and pan them together"
+                  : "Fit both views to their columns"
+              }
+              className={cx(
+                "min-h-[34px] rounded-[6px] px-3 text-control font-[600]",
+                "transition-colors duration-100 motion-reduce:transition-none",
+                controlFocus,
+                active
+                  ? "bg-accent-tint text-accent"
+                  : "text-ink-2 hover:bg-hover hover:text-ink",
+              )}
+              onClick={() => onInspect(label === "Inspect")}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface FixBarProps {
+  fix: Fix;
+  located: boolean;
+  onBack: () => void;
+  onClose: () => void;
+}
+
+export function FixBar({ fix, located, onBack, onClose }: FixBarProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-accent-tint px-4 py-2">
+      <Icon.target className="shrink-0 text-accent" />
+
+      <AudienceBadge affects={fix.affects} size="sm" />
+
+      <div className="min-w-0 flex-1 basis-48" aria-live="polite">
+        <p className="text-control font-[650] text-ink [overflow-wrap:anywhere]">
+          {fix.title}
+        </p>
+
+        {!located && (
+          <p className="mt-0.5 text-annot text-ink-2">
+            No specific page location was recorded for this fix.
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className={cx(
+          controlButton,
+          "min-h-9 border-transparent bg-transparent text-accent",
+        )}
+        onClick={onBack}
+      >
+        <Icon.arrowLeft />
+        Back to fixes
+      </button>
+
+      <button
+        type="button"
+        aria-label="Close fix inspection"
+        title="Close fix inspection"
+        className={cx(
+          "grid size-9 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-hover hover:text-ink",
+          controlFocus,
+        )}
+        onClick={onClose}
+      >
+        <Icon.close />
+      </button>
+    </div>
+  );
+}
+
+export function PaneHeadings({ view }: { view: Viewport }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_80px] border-b border-line">
+      <div
+        className="grid min-w-0 grid-cols-2"
+        style={{
+          width: view.width || undefined,
+          paddingInline: PANE_INSET,
+          columnGap: PANE_GAP,
+        }}
+      >
+        <div className="min-w-0 px-3 py-3">
+          <div className="text-pane font-[650] text-human">
+            <SideLabel side="human" />
+          </div>
+          <p className="mt-0.5 text-annot font-[450] text-ink-2">
+            Predicted gaze (Foveacast)
+          </p>
+        </div>
+
+        <div className="relative min-w-0 px-3 py-3">
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 -left-2 w-px bg-line"
+          />
+          <div className="text-pane font-[650] text-shopper">
+            <SideLabel side="agent" />
+          </div>
+          <p className="mt-0.5 text-annot font-[450] text-ink-2">
+            Browser clicks
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col items-center justify-center gap-1 border-l border-line px-1 text-compact font-[600] text-ink-2">
+        <Icon.map />
+        <span>Page map</span>
+      </div>
+    </div>
+  );
+}
+
+export function ViewerFooter() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line px-4 py-3">
+      <p className="text-annot font-[450] text-ink-2">
+        A prediction for an average viewer, not a measurement of your visitors.
+      </p>
+
+      <ul
+        aria-label="Browser click outcomes"
+        title="Boxes show where AI shoppers clicked. Colors indicate whether the runs succeeded or failed."
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 text-annot font-[500] text-ink-2"
+      >
+        <li className="flex items-center gap-2">
+          <OutcomeMark outcome="success" />
+          Successful runs
+        </li>
+        <li className="flex items-center gap-2">
+          <OutcomeMark outcome="failure" />
+          Failed runs
+        </li>
+        <li className="flex items-center gap-2">
+          <OutcomeMark outcome="mixed" />
+          Both
+        </li>
+      </ul>
+    </div>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/Annotations.tsx ===
+```tsx
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type RefObject,
+} from "react";
+import type { Box, Click } from "../../types";
+import { cx, Icon, useReducedMotion } from "../ui";
+import {
+  clamp,
+  clickLabel,
+  isVisible,
+  PANE_GAP,
+  PANE_INSET,
+  scaledBox,
+  type LocatedClick,
+  type Viewport,
+} from "./geometry";
+import { controlFocus } from "./ViewerMenu";
+
+type Outcome = Click["outcome"];
+
+export const outcomeColor: Record<Outcome, string> = {
+  success: "text-success",
+  failure: "text-failure",
+  mixed: "text-mixed",
+};
+
+export const outcomeBackground: Record<Outcome, string> = {
+  success: "bg-success",
+  failure: "bg-failure",
+  mixed: "bg-mixed",
+};
+
+const outcomeStroke: Record<Outcome, string> = {
+  success: "border-2 border-solid",
+  failure: "border-2 border-dashed",
+  mixed: "border-[4px] border-double",
+};
+
+const outcomeName: Record<Outcome, string> = {
+  success: "Successful runs",
+  failure: "Failed runs",
+  mixed: "Both successful and failed runs",
+};
+
+export function OutcomeMark({ outcome }: { outcome: Outcome }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "inline-grid size-[18px] shrink-0 place-items-center rounded-[4px] border-current bg-surface",
+        outcomeColor[outcome],
+        outcomeStroke[outcome],
+      )}
+    >
+      {outcome === "success" && <Icon.check className="size-3" />}
+      {outcome === "failure" && <Icon.close className="size-3" />}
+
+      {outcome === "mixed" && (
+        <svg
+          viewBox="0 0 12 12"
+          className="size-2.5"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M2 10 10 2M2 2h3M2 2v3M10 10H7m3 0V7"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+function useDestinationEmphasis(
+  ref: RefObject<HTMLElement>,
+  emphasis: number,
+  active: boolean,
+) {
+  const reduced = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    if (!element || !emphasis || !active || reduced || !element.animate) {
+      return;
+    }
+
+    const animation = element.animate(
+      [
+        { outline: "5px solid currentColor", outlineOffset: "3px" },
+        { outline: "0px solid transparent", outlineOffset: "3px" },
+      ],
+      { duration: 160, easing: "ease-out" },
+    );
+
+    return () => animation.cancel();
+  }, [active, emphasis, reduced, ref]);
+}
+
+interface HighlightProps {
+  box: Box;
+  scale: number;
+  kind: "human" | "agent" | "fix";
+  emphasis?: number;
+}
+
+export function Highlight({
+  box,
+  scale,
+  kind,
+  emphasis = 0,
+}: HighlightProps) {
+  const element = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const geometry = scaledBox(box, scale);
+
+  const bracket = Math.max(
+    0,
+    Math.min(18, geometry.width / 3, geometry.height / 3),
+  );
+
+  const pinned = kind === "fix";
+
+  useDestinationEmphasis(element, emphasis, true);
+
+  useLayoutEffect(() => {
+    const target = element.current;
+
+    if (!target || reduced || !target.animate) return;
+
+    const animation = target.animate(
+      [{ opacity: 0.35 }, { opacity: 1 }],
+      { duration: 90, easing: "ease-out" },
+    );
+
+    return () => animation.cancel();
+  }, [box, reduced]);
+
+  return (
+    <div
+      ref={element}
+      aria-hidden="true"
+      className={cx(
+        "pointer-events-none absolute border-current",
+        pinned ? "z-20 border-2" : "z-10 border",
+        kind === "human" && "text-human",
+        kind === "agent" && "text-shopper",
+        pinned && "text-accent",
+      )}
+      style={{
+        ...geometry,
+        backgroundColor: pinned
+          ? "color-mix(in srgb, currentColor 12%, transparent)"
+          : "color-mix(in srgb, currentColor 7%, transparent)",
+        boxShadow: pinned
+          ? "0 0 0 1px var(--color-surface), inset 0 0 0 1px var(--color-surface)"
+          : "0 0 0 1px color-mix(in srgb, var(--color-surface) 60%, transparent)",
+      }}
+    >
+      {[
+        "-left-px -top-px border-t-[3px] border-l-[3px]",
+        "-right-px -top-px border-t-[3px] border-r-[3px]",
+        "-bottom-px -left-px border-b-[3px] border-l-[3px]",
+        "-right-px -bottom-px border-r-[3px] border-b-[3px]",
+      ].map((corner) => (
+        <span
+          key={corner}
+          className={cx("absolute border-current", corner)}
+          style={{ width: bracket, height: bracket }}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface ClickAnnotationProps {
+  click: LocatedClick;
+  view: Viewport;
+  selected: boolean;
+  emphasis: number;
+  onSelect: (click: LocatedClick) => void;
+}
+
+export function ClickAnnotation({
+  click,
+  view,
+  selected,
+  emphasis,
+  onSelect,
+}: ClickAnnotationProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const geometry = scaledBox(click.bbox, view.scale);
+  const label = clickLabel(click);
+  const chipWidth = Math.max(0, Math.min(248, view.pane - 16));
+
+  const chipLeft = clamp(
+    geometry.left,
+    view.left + 4,
+    view.left + view.pane - chipWidth - 4,
+  );
+
+  const above = geometry.top >= 32;
+  const visible = isVisible(click.bbox, view);
+
+  useDestinationEmphasis(button, emphasis, selected);
+
+  return (
+    <button
+      ref={button}
+      type="button"
+      data-click-index={click.index}
+      aria-label={`${label} ×${click.n_clicks}. ${outcomeName[click.outcome]}.`}
+      aria-haspopup="dialog"
+      aria-expanded={selected}
+      title={label}
+      tabIndex={visible ? 0 : -1}
+      className={cx(
+        "group absolute cursor-pointer rounded-[4px] border-current bg-transparent",
+        "transition-shadow duration-[120ms] ease-out motion-reduce:transition-none",
+        "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+        outcomeStroke[click.outcome],
+        outcomeColor[click.outcome],
+        selected ? "z-40" : "z-30 hover:z-40 focus-visible:z-40",
+      )}
+      style={{
+        ...geometry,
+        boxShadow: selected
+          ? "0 0 0 2px var(--color-surface), 0 0 0 4px currentColor, inset 0 0 0 1px var(--color-surface)"
+          : "0 0 0 2px var(--color-surface), inset 0 0 0 1px var(--color-surface)",
+      }}
+      onClick={() => onSelect(click)}
+    >
+      <span className="absolute -inset-1.5" aria-hidden="true" />
+
+      <span
+        aria-hidden="true"
+        className={cx(
+          "absolute inline-flex w-max items-center gap-1.5 rounded-badge",
+          "border border-current bg-surface px-2 py-1 text-annot font-[600]",
+          "shadow-sm ring-1 ring-surface group-hover:ring-2 group-hover:ring-current",
+        )}
+        style={{
+          left: chipLeft - geometry.left - 2,
+          maxWidth: chipWidth,
+          ...(above
+            ? { bottom: "calc(100% + 5px)" }
+            : { top: "calc(100% + 5px)" }),
+        }}
+      >
+        <OutcomeMark outcome={click.outcome} />
+
+        <span className="min-w-0 truncate text-ink">{label}</span>
+
+        <span className="shrink-0 tabular-nums">
+          ×{click.n_clicks}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+interface ClickPopoverProps {
+  click: LocatedClick;
+  view: Viewport;
+  onClose: (restoreFocus: boolean) => void;
+  onRuns: () => void;
+}
+
+export function ClickPopover({
+  click,
+  view,
+  onClose,
+  onRuns,
+}: ClickPopoverProps) {
+  const popup = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const reduced = useReducedMotion();
+  const latestClose = useRef(onClose);
+
+  useLayoutEffect(() => {
+    latestClose.current = onClose;
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    const element = popup.current;
+    if (!element) return;
+
+    element.focus({ preventScroll: true });
+
+    if (reduced || !element.animate) return;
+
+    const animation = element.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 120, easing: "ease-out" },
+    );
+
+    return () => animation.cancel();
+  }, [click.index, reduced]);
+
+  useEffect(() => {
+    function outside(event: PointerEvent) {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+      if (popup.current?.contains(target)) return;
+      if (target.closest("[data-click-index]")) return;
+
+      latestClose.current(false);
+    }
+
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+
+      event.preventDefault();
+      latestClose.current(true);
+    }
+
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+
+  const width = Math.min(320, Math.max(1, view.pane - 16));
+  const box = scaledBox(click.bbox, view.scale);
+
+  const paneStart = PANE_INSET + view.pane + PANE_GAP;
+
+  const left = paneStart + clamp(
+    box.left - view.left + box.width / 2 - width / 2,
+    8,
+    view.pane - width - 8,
+  );
+
+  const below = box.top + box.height - view.top + 12;
+  const above = box.top - view.top - 12;
+
+  const position: CSSProperties =
+    view.height - below >= 218 || below < view.height / 2
+      ? { top: clamp(below, 8, view.height - 218) }
+      : { bottom: Math.max(8, view.height - above) };
+
+  const runs = click.runs.length;
+
+  return (
+    <div
+      ref={popup}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className={cx(
+        "absolute z-40 overflow-y-auto overscroll-contain rounded-surface",
+        "border border-line bg-surface p-4 text-ink shadow-xl shadow-canvas/45",
+        "outline-none focus-visible:ring-2 focus-visible:ring-accent",
+      )}
+      style={{
+        ...position,
+        left,
+        width,
+        maxHeight: Math.max(0, view.height - 16),
+      }}
+    >
+      <div className="flex items-start gap-2">
+        <span className="mt-1">
+          <OutcomeMark outcome={click.outcome} />
+        </span>
+
+        <h3
+          id={titleId}
+          className="min-w-0 flex-1 text-lead font-[650] [overflow-wrap:anywhere]"
+        >
+          {clickLabel(click)}
+        </h3>
+
+        <button
+          type="button"
+          aria-label="Close click details"
+          className={cx(
+            "-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-badge",
+            "text-ink-2 hover:bg-hover hover:text-ink",
+            controlFocus,
+          )}
+          onClick={() => onClose(true)}
+        >
+          <Icon.close />
+        </button>
+      </div>
+
+      <p className="mt-3 text-control font-[600] tabular-nums">
+        Observed in {runs} {runs === 1 ? "run" : "runs"}
+      </p>
+
+      <div className="mt-1 space-y-0.5 text-data font-[450] text-ink-2 tabular-nums">
+        <p>
+          {click.on_success} {click.on_success === 1 ? "click" : "clicks"} on
+          successful runs
+        </p>
+        <p>
+          {click.on_failure} {click.on_failure === 1 ? "click" : "clicks"} on
+          failed runs
+        </p>
+      </div>
+
+      <button
+        type="button"
+        className={cx(
+          "mt-4 inline-flex min-h-10 w-full items-center justify-center",
+          "rounded-control bg-accent px-3 text-control font-[600] text-on-accent",
+          "hover:opacity-90",
+          controlFocus,
+        )}
+        onClick={onRuns}
+      >
+        View matching runs
+      </button>
+    </div>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/SectionMap.tsx ===
+```tsx
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { cx, useReducedMotion } from "../ui";
+import {
+  clamp,
+  clickLabel,
+  type LocatedClick,
+  type LocatedFix,
+  type PageModel,
+  type Viewport,
+} from "./geometry";
+import { outcomeBackground, OutcomeMark } from "./Annotations";
+import ViewerMenu, { controlFocus } from "./ViewerMenu";
+import type { JumpTo } from "./useViewport";
+
+type Marker =
+  | { kind: "click"; y: number; record: LocatedClick }
+  | { kind: "fix"; y: number; record: LocatedFix };
+
+interface MarkerGroup {
+  start: number;
+  end: number;
+  markers: Marker[];
+}
+
+interface SectionMapProps {
+  page: PageModel;
+  view: Viewport;
+  scrollId: string;
+  jump: JumpTo;
+  emphasis: number;
+  onClick: (click: LocatedClick) => void;
+  onFix: (fix: LocatedFix) => void;
+}
+
+function groupMarkers(markers: Marker[], height: number, sourceHeight: number) {
+  const groups: MarkerGroup[] = [];
+
+  for (const marker of [...markers].sort((a, b) => a.y - b.y)) {
+    const y = clamp((marker.y / sourceHeight) * height, 0, height);
+    const last = groups[groups.length - 1];
+
+    if (last && y - last.end < 24) {
+      last.end = y;
+      last.markers.push(marker);
+    } else {
+      groups.push({ start: y, end: y, markers: [marker] });
+    }
+  }
+
+  return groups;
+}
+
+function markerLabel(marker: Marker) {
+  return marker.kind === "click"
+    ? clickLabel(marker.record)
+    : marker.record.title;
+}
+
+function markerKey(marker: Marker) {
+  return marker.kind === "click"
+    ? `click-${marker.record.index}`
+    : `fix-${marker.record.id}`;
+}
+
+function MarkerGlyph({ marker }: { marker: Marker }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2",
+        "ring-2 ring-surface",
+        marker.kind === "fix"
+          ? "rounded-[2px] bg-accent"
+          : cx("rounded-full", outcomeBackground[marker.record.outcome]),
+      )}
+    />
+  );
+}
+
+interface MarkerLaneProps {
+  groups: MarkerGroup[];
+  lane: "click" | "fix";
+  pageHeight: number;
+  height: number;
+  onSelect: (marker: Marker) => void;
+}
+
+function MarkerLane({
+  groups,
+  lane,
+  pageHeight,
+  height,
+  onSelect,
+}: MarkerLaneProps) {
+  return (
+    <>
+      {groups.map((group) => {
+        const first = group.markers[0];
+        const start = Math.max(0, group.start - 12);
+        const end = Math.min(height, group.end + 12);
+        const style = {
+          top: start,
+          height: Math.max(1, end - start),
+          left: lane === "fix" ? 12 : 44,
+          width: 24,
+        };
+
+        const title = group.markers.map(markerLabel).join("\n");
+
+        const glyphs = group.markers.map((marker) => (
+          <span
+            key={markerKey(marker)}
+            className="pointer-events-none absolute inset-x-0"
+            style={{
+              top: clamp(
+                (marker.y / pageHeight) * height - start,
+                0,
+                end - start,
+              ),
+            }}
+          >
+            <MarkerGlyph marker={marker} />
+          </span>
+        ));
+
+        if (group.markers.length === 1) {
+          return (
+            <button
+              key={markerKey(first)}
+              type="button"
+              title={title}
+              aria-label={
+                first.kind === "fix"
+                  ? `Show fix: ${title}`
+                  : `Inspect click: ${title}`
+              }
+              onClick={() => onSelect(first)}
+              style={style}
+              className={cx(
+                "absolute z-20 rounded-badge hover:bg-hover",
+                controlFocus,
+              )}
+            >
+              {glyphs}
+            </button>
+          );
+        }
+
+        return (
+          <ViewerMenu
+            key={markerKey(first)}
+            label={lane === "fix" ? "Choose a fix" : "Choose a click"}
+            title={title}
+            placement="left"
+            className="absolute z-20"
+            style={style}
+            showChevron={false}
+            buttonClassName={cx(
+              "relative block size-full rounded-badge hover:bg-hover",
+              controlFocus,
+            )}
+            items={group.markers.map((marker) => ({
+              key: markerKey(marker),
+              label: markerLabel(marker),
+              prefix:
+                marker.kind === "fix" ? (
+                  <span className="font-[600] text-accent">
+                    {marker.record.rank}
+                  </span>
+                ) : (
+                  <OutcomeMark outcome={marker.record.outcome} />
+                ),
+              detail: `y ${marker.record.bbox.y}px`,
+              onSelect: () => onSelect(marker),
+            }))}
+          >
+            {glyphs}
+          </ViewerMenu>
+        );
+      })}
+    </>
+  );
+}
+
+interface Drag {
+  pointerId: number;
+  offset: number;
+  start: number;
+  moved: boolean;
+}
+
+export default function SectionMap({
+  page,
+  view,
+  scrollId,
+  jump,
+  emphasis,
+  onClick,
+  onFix,
+}: SectionMapProps) {
+  const track = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const reduced = useReducedMotion();
+
+  const height = view.height;
+  const viewportHeight = view.scale ? view.height / view.scale : 0;
+  const maxSourceY = Math.max(0, page.height - viewportHeight);
+  const sourceTop = view.scale
+    ? clamp(view.top / view.scale, 0, maxSourceY)
+    : 0;
+
+  const thumbTop = (sourceTop / page.height) * height;
+  const thumbHeight = Math.min(
+    height,
+    (viewportHeight / page.height) * height,
+  );
+
+  const clickGroups = useMemo(
+    () =>
+      groupMarkers(
+        page.clicks.map((record) => ({
+          kind: "click" as const,
+          y: record.bbox.y + record.bbox.h / 2,
+          record,
+        })),
+        height,
+        page.height,
+      ),
+    [height, page],
+  );
+
+  const fixGroups = useMemo(
+    () =>
+      groupMarkers(
+        page.fixes.map((record) => ({
+          kind: "fix" as const,
+          y: record.bbox.y + record.bbox.h / 2,
+          record,
+        })),
+        height,
+        page.height,
+      ),
+    [height, page],
+  );
+
+  useLayoutEffect(() => {
+    const element = thumb.current;
+
+    if (!element || !emphasis || reduced || !element.animate) return;
+
+    const animation = element.animate(
+      [
+        { boxShadow: "0 0 0 4px var(--color-accent)" },
+        { boxShadow: "0 0 0 0px transparent" },
+      ],
+      { duration: 160, easing: "ease-out" },
+    );
+
+    return () => animation.cancel();
+  }, [emphasis, reduced]);
+
+  function getY(event: PointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+
+    return clamp(event.clientY - bounds.top, 0, bounds.height);
+  }
+
+  function scrub(y: number, offset: number) {
+    if (!height) return;
+
+    jump(((y - offset) / height) * page.height, {
+      align: 0,
+      direct: true,
+    });
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !event.isPrimary || !height) return;
+
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const y = getY(event);
+    const center = thumbTop + thumbHeight / 2;
+    const hitHeight = Math.max(32, thumbHeight);
+    const onThumb = Math.abs(y - center) <= hitHeight / 2;
+
+    drag.current = {
+      pointerId: event.pointerId,
+      offset: onThumb ? y - thumbTop : thumbHeight / 2,
+      start: y,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const operation = drag.current;
+
+    if (!operation || operation.pointerId !== event.pointerId) return;
+
+    const y = getY(event);
+
+    if (!operation.moved && Math.abs(y - operation.start) < 2) return;
+
+    operation.moved = true;
+    scrub(y, operation.offset);
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const operation = drag.current;
+
+    if (!operation || operation.pointerId !== event.pointerId) return;
+
+    const y = getY(event);
+
+    if (operation.moved) {
+      scrub(y, operation.offset);
+    } else if (height) {
+      jump((y / height) * page.height, { align: 0.5 });
+    }
+
+    drag.current = null;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!view.scale) return;
+
+    const line = 40 / view.scale;
+    let next: number;
+
+    switch (event.key) {
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = maxSourceY;
+        break;
+      case "PageUp":
+        next = sourceTop - viewportHeight;
+        break;
+      case "PageDown":
+        next = sourceTop + viewportHeight;
+        break;
+      case "ArrowUp":
+        next = sourceTop - line;
+        break;
+      case "ArrowDown":
+        next = sourceTop + line;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+
+    jump(clamp(next, 0, maxSourceY), { align: 0, direct: true });
+  }
+
+  function select(marker: Marker) {
+    if (marker.kind === "click") onClick(marker.record);
+    else onFix(marker.record);
+  }
+
+  return (
+    <aside
+      aria-label="Page map"
+      className="relative w-20 shrink-0 border-l border-line bg-surface"
+    >
+      <div
+        className="relative"
+        style={{ height: height || "100%" }}
+      >
+        <div
+          ref={track}
+          role="scrollbar"
+          tabIndex={0}
+          aria-label="Page position"
+          aria-controls={scrollId}
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(maxSourceY)}
+          aria-valuenow={Math.round(sourceTop)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+          onKeyDown={onKeyDown}
+          className={cx(
+            "absolute inset-0 cursor-crosshair touch-none select-none",
+            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+            "active:cursor-grabbing",
+          )}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3 right-3 border-x border-line bg-canvas"
+          >
+            {page.boundaries.map((y) => (
+              <span
+                key={y}
+                className="absolute inset-x-1 h-px bg-line"
+                style={{ top: `${(y / page.height) * 100}%` }}
+              />
+            ))}
+
+            <div
+              ref={thumb}
+              className="absolute -inset-x-px border border-accent bg-accent-tint"
+              style={{ top: thumbTop, height: thumbHeight }}
+            >
+              <div
+                className="absolute inset-x-0 top-1/2 -translate-y-1/2"
+                style={{ height: Math.max(32, thumbHeight) }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <MarkerLane
+          groups={fixGroups}
+          lane="fix"
+          height={height}
+          pageHeight={page.height}
+          onSelect={select}
+        />
+
+        <MarkerLane
+          groups={clickGroups}
+          lane="click"
+          height={height}
+          pageHeight={page.height}
+          onSelect={select}
+        />
+      </div>
+    </aside>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/PageLayers.tsx ===
+```tsx
+import {
+  memo,
+  useCallback,
+  useState,
+  type ReactNode,
+} from "react";
+import { assetUrl } from "../../data";
+import type { Box, Report, Section } from "../../types";
+import { cx, Skeleton } from "../ui";
+import { ClickAnnotation, Highlight } from "./Annotations";
+import {
+  hasDirectPlanNavigation,
+  hasRecordedClicks,
+  intersectsRange,
+  noClicksMessage,
+  PANE_GAP,
+  PANE_INSET,
+  sourceRange,
+  type LocatedClick,
+  type PageModel,
+  type Viewport,
+} from "./geometry";
+import { controlFocus } from "./ViewerMenu";
+
+type AssetStatus = "loading" | "ready" | "error";
+
+interface PageImageProps {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  dimmed?: boolean;
+  onStatus: (status: AssetStatus) => void;
+}
+
+const PageImage = memo(function PageImage({
+  src,
+  alt,
+  width,
+  height,
+  dimmed = false,
+  onStatus,
+}: PageImageProps) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      draggable={false}
+      decoding="async"
+      loading="eager"
+      onLoad={() => onStatus("ready")}
+      onError={() => onStatus("error")}
+      className={cx(
+        "pointer-events-none absolute inset-0 block size-full select-none",
+        dimmed && "opacity-30",
+      )}
+    />
+  );
+});
+
+interface ImageState {
+  status: AssetStatus;
+  attempt: number;
+  onStatus: (status: AssetStatus) => void;
+  retry: () => void;
+}
+
+function useImageState(): ImageState {
+  const [status, setStatus] = useState<AssetStatus>("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    setAttempt((value) => value + 1);
+  }, []);
+
+  return { status, attempt, onStatus: setStatus, retry };
+}
+
+export function usePageAssets(report: Report) {
+  const gaze = useImageState();
+  const screenshot = useImageState();
+
+  return {
+    gaze,
+    screenshot,
+    gazeAvailable: Boolean(report.images.gaze) && gaze.status !== "error",
+    screenshotAvailable:
+      Boolean(report.images.screenshot) && screenshot.status !== "error",
+  };
+}
+
+export type PageAssets = ReturnType<typeof usePageAssets>;
+
+interface PageLayersProps {
+  report: Report;
+  page: PageModel;
+  view: Viewport;
+  assets: PageAssets;
+  section: Section | null;
+  fixBox: Box | null;
+  selectedClick: number | null;
+  emphasis: number;
+  onClick: (click: LocatedClick) => void;
+}
+
+/**
+ * The only scrolling element belongs to PairedViewer.
+ *
+ * Its inner document is wider in Inspect mode. This sticky group stays
+ * horizontally registered to the viewport while both clipped image layers
+ * consume the same native scrollLeft. There are no pane scroll listeners,
+ * independent scrolling elements, or scroll-position feedback loops.
+ */
+export function PageLayers({
+  report,
+  page,
+  view,
+  assets,
+  section,
+  fixBox,
+  selectedClick,
+  emphasis,
+  onClick,
+}: PageLayersProps) {
+  const imageWidth = page.width * view.scale;
+  const imageHeight = page.height * view.scale;
+  const extraWidth = Math.max(0, imageWidth - view.pane);
+  const range = sourceRange(view, 1);
+
+  const activeSection =
+    section && intersectsRange(section.bbox, range) ? section : null;
+
+  const activeFix =
+    fixBox && intersectsRange(fixBox, range) ? fixBox : null;
+
+  const clicks = page.clicks.filter(({ bbox }) =>
+    intersectsRange(bbox, range),
+  );
+
+  const slug = report.store.slug;
+  const gazeFile = report.images.gaze;
+  const screenshotFile = report.images.screenshot;
+
+  const screenshotSource = screenshotFile
+    ? assetUrl(slug, screenshotFile)
+    : null;
+
+  const gazeSource = gazeFile ? assetUrl(slug, gazeFile) : null;
+
+  function pane(side: "human" | "agent") {
+    const human = side === "human";
+    const showGaze = human && assets.gazeAvailable && gazeSource;
+
+    return (
+      <div
+        className="relative isolate overflow-clip bg-canvas"
+        style={{ width: view.pane, height: imageHeight }}
+      >
+        <div
+          className="absolute left-0 top-0"
+          style={{
+            width: imageWidth,
+            height: imageHeight,
+            aspectRatio: `${page.width} / ${page.height}`,
+            transform: view.left
+              ? `translate3d(${-view.left}px, 0, 0)`
+              : undefined,
+          }}
+        >
+          <Skeleton className="absolute inset-0 size-full rounded-none bg-hover" />
+
+          {showGaze ? (
+            <PageImage
+              key={`gaze-${assets.gaze.attempt}`}
+              src={gazeSource}
+              alt={`Predicted gaze (Foveacast) for ${report.store.name}`}
+              width={page.width}
+              height={page.height}
+              onStatus={assets.gaze.onStatus}
+            />
+          ) : screenshotSource && assets.screenshotAvailable ? (
+            <PageImage
+              key={`page-${assets.screenshot.attempt}`}
+              src={screenshotSource}
+              alt={human ? "" : `${report.store.name} store page`}
+              width={page.width}
+              height={page.height}
+              dimmed={human}
+              onStatus={assets.screenshot.onStatus}
+            />
+          ) : null}
+
+          {activeSection && (
+            <Highlight
+              box={activeSection.bbox}
+              scale={view.scale}
+              kind={side}
+              emphasis={activeFix ? 0 : emphasis}
+            />
+          )}
+
+          {activeFix && (
+            <Highlight
+              box={activeFix}
+              scale={view.scale}
+              kind="fix"
+              emphasis={emphasis}
+            />
+          )}
+
+          {!human &&
+            clicks.map((click) => (
+              <ClickAnnotation
+                key={click.index}
+                click={click}
+                view={view}
+                selected={selectedClick === click.index}
+                emphasis={emphasis}
+                onSelect={onClick}
+              />
+            ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative"
+      style={{
+        width: view.width + extraWidth,
+        height: imageHeight,
+        minHeight: "100%",
+      }}
+    >
+      <div
+        className="sticky left-0 flex items-start"
+        style={{
+          width: view.width,
+          height: imageHeight,
+          paddingInline: PANE_INSET,
+          gap: PANE_GAP,
+        }}
+      >
+        {pane("human")}
+
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 w-px bg-line"
+          style={{ left: PANE_INSET + view.pane + PANE_GAP / 2 }}
+        />
+
+        {pane("agent")}
+      </div>
+    </div>
+  );
+}
+
+function Note({
+  children,
+  side,
+}: {
+  children: ReactNode;
+  side: "human" | "agent";
+}) {
+  return (
+    <div
+      className={cx(
+        "pointer-events-auto rounded-control border border-line bg-surface",
+        "px-4 py-3 text-annot text-ink shadow-sm shadow-canvas/30",
+        "border-l-[3px]",
+        side === "human" ? "border-l-human" : "border-l-shopper",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Retry({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "mt-2 rounded-badge text-control font-[600] text-accent hover:underline",
+        controlFocus,
+      )}
+    >
+      Try again
+    </button>
+  );
+}
+
+export function NoClicksNote({
+  report,
+  onSteps,
+}: {
+  report: Report;
+  onSteps: () => void;
+}) {
+  const recorded = hasRecordedClicks(report);
+  const direct = !recorded && hasDirectPlanNavigation(report);
+
+  return (
+    <Note side="agent">
+      <p className="text-control font-[600]">
+        {noClicksMessage(report)}
+      </p>
+
+      {direct && (
+        <p className="mt-1 text-ink-2">
+          They read the page and opened the plan page directly.
+        </p>
+      )}
+
+      {recorded && (
+        <button
+          type="button"
+          className={cx(
+            "mt-2 rounded-badge text-control font-[600] text-accent hover:underline",
+            controlFocus,
+          )}
+          onClick={onSteps}
+        >
+          View the recorded steps
+        </button>
+      )}
+    </Note>
+  );
+}
+
+interface PageNoticesProps {
+  report: Report;
+  view: Viewport;
+  page: PageModel;
+  assets: PageAssets;
+  onSteps: () => void;
+}
+
+export function PageNotices({
+  report,
+  view,
+  page,
+  assets,
+  onSteps,
+}: PageNoticesProps) {
+  const humanLoading =
+    assets.gazeAvailable && assets.gaze.status === "loading";
+
+  const pageLoading =
+    assets.screenshotAvailable && assets.screenshot.status === "loading";
+
+  return (
+    <div
+      className="pointer-events-none absolute left-0 top-0 z-20 grid grid-cols-2"
+      style={{
+        width: view.width,
+        paddingInline: PANE_INSET,
+        gap: PANE_GAP,
+      }}
+    >
+      <div className="min-w-0 space-y-2 p-3">
+        {humanLoading && (
+          <span role="status" className="sr-only">
+            Loading predicted gaze (Foveacast)…
+          </span>
+        )}
+
+        {!assets.gazeAvailable && (
+          <Note side="human">
+            <p className="text-control font-[600]">
+              Predicted gaze (Foveacast) is unavailable for this page.
+            </p>
+
+            {report.images.gaze && assets.gaze.status === "error" && (
+              <>
+                <p className="mt-1 text-ink-2">
+                  The prediction image couldn’t be loaded.
+                </p>
+                <Retry onClick={assets.gaze.retry} />
+              </>
+            )}
+          </Note>
+        )}
+      </div>
+
+      <div className="min-w-0 space-y-2 p-3">
+        {pageLoading && (
+          <span role="status" className="sr-only">
+            Loading the store page…
+          </span>
+        )}
+
+        {!assets.screenshotAvailable && (
+          <Note side="agent">
+            <p className="text-control font-[600]">
+              The store screenshot couldn’t be loaded.
+            </p>
+
+            {report.images.screenshot && (
+              <Retry onClick={assets.screenshot.retry} />
+            )}
+          </Note>
+        )}
+
+        {!page.clicks.length && (
+          <NoClicksNote report={report} onSteps={onSteps} />
+        )}
+      </div>
+    </div>
+  );
+}
+```
+
+=== FILE: web/src/components/viewer/PairedViewer.tsx ===
+```tsx
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type RefObject,
+} from "react";
+import { useApp } from "../../state";
+import type { Report, Section } from "../../types";
+import { cx, Empty, Skeleton } from "../ui";
+import {
+  createPageModel,
+  isVisible,
+  sectionAt,
+  sourcePoint,
+  type LocatedClick,
+  type LocatedFix,
+  type PageModel,
+  type Viewport,
+} from "./geometry";
+import { useViewport } from "./useViewport";
+import SectionMap from "./SectionMap";
+import { ClickPopover } from "./Annotations";
+import {
+  NoClicksNote,
+  PageLayers,
+  PageNotices,
+  usePageAssets,
+} from "./PageLayers";
+import {
+  FixBar,
+  PaneHeadings,
+  ViewerFooter,
+  ViewerToolbar,
+} from "./ViewerControls";
+
+interface ViewerProps {
+  report: Report;
+}
+
+interface InstrumentProps extends ViewerProps {
+  page: PageModel;
+}
+
+/**
+ * Measure the actual space left by the shell, screen header, controls and
+ * footer. The viewer keeps its minimum useful height on short displays.
+ */
+function useInstrumentHeight(
+  body: RefObject<HTMLDivElement>,
+  header: RefObject<HTMLDivElement>,
+  footer: RefObject<HTMLDivElement>,
+) {
+  useLayoutEffect(() => {
+    const element = body.current;
+    const heading = header.current;
+    const legend = footer.current;
+
+    if (!element || !heading || !legend) return;
+
+    let frame: number | null = null;
+
+    function measure() {
+      frame = null;
+      if (!element || !legend) return;
+
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      const available =
+        window.innerHeight - top - legend.getBoundingClientRect().height - 18;
+
+      const height = `${Math.max(480, Math.floor(available))}px`;
+
+      if (element.style.height !== height) {
+        element.style.height = height;
+      }
+    }
+
+    function schedule() {
+      if (frame === null) frame = requestAnimationFrame(measure);
+    }
+
+    measure();
+
+    const observer = new ResizeObserver(schedule);
+    observer.observe(heading);
+    observer.observe(legend);
+
+    const screen = element.parentElement?.parentElement;
+    if (screen) observer.observe(screen);
+
+    window.addEventListener("resize", schedule);
+    document.fonts?.addEventListener("loadingdone", schedule);
+
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      document.fonts?.removeEventListener("loadingdone", schedule);
+    };
+  }, [body, footer, header]);
+}
+
+function useSectionInspection(
+  scroller: RefObject<HTMLDivElement>,
+  page: PageModel,
+  view: Viewport,
+) {
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const [hovered, setHovered] = useState<Section | null>(null);
+  const [selected, setSelected] = useState<Section | null>(null);
+
+  const inspect = useCallback(() => {
+    const element = scroller.current;
+    const cursor = pointer.current;
+
+    if (!element || !cursor || !view.scale) {
+      setHovered(null);
+      return;
+    }
+
+    const bounds = element.getBoundingClientRect();
+
+    const point = sourcePoint(
+      cursor.x - bounds.left,
+      cursor.y - bounds.top,
+      view,
+      page,
+    );
+
+    const next = point
+      ? sectionAt(page.sections, point.x, point.y)
+      : null;
+
+    setHovered((previous) => (previous === next ? previous : next));
+  }, [page, scroller, view]);
+
+  // A stationary pointer can inspect a different section after scrolling.
+  useLayoutEffect(() => {
+    if (pointer.current) inspect();
+  }, [inspect]);
+
+  useEffect(() => {
+    function moved() {
+      if (pointer.current) inspect();
+    }
+
+    window.addEventListener("scroll", moved, { passive: true });
+
+    return () => window.removeEventListener("scroll", moved);
+  }, [inspect]);
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "touch") return;
+
+    pointer.current = { x: event.clientX, y: event.clientY };
+    inspect();
+  }
+
+  function onPointerLeave() {
+    pointer.current = null;
+    setHovered(null);
+  }
+
+  function select(section: Section | null) {
+    pointer.current = null;
+    setHovered(null);
+    setSelected(section);
+  }
+
+  return {
+    section: hovered ?? selected,
+    selected,
+    select,
+    onPointerMove,
+    onPointerLeave,
+  };
+}
+
+function MissingGeometry({ report }: ViewerProps) {
+  const { focus, setFocus, setFixId, setRunIds, go } = useApp();
+
+  const fix =
+    focus?.kind === "fix"
+      ? report.fixes.find((item) => item.id === focus.fixId)
+      : null;
+
+  return (
+    <section
+      aria-label="Paired page viewer"
+      className="rounded-surface border border-line bg-surface"
+    >
+      {fix && (
+        <FixBar
+          fix={fix}
+          located={false}
+          onClose={() => setFocus(null)}
+          onBack={() => {
+            setFixId(fix.id);
+            go("fixes");
+          }}
+        />
+      )}
+
+      <div className="grid min-h-[480px] grid-cols-2 divide-x divide-line">
+        <div className="p-6">
+          <Empty title="Predicted gaze (Foveacast) is unavailable for this page." />
+        </div>
+
+        <div className="space-y-4 p-6">
+          <Empty title="The store screenshot couldn’t be loaded." />
+
+          <NoClicksNote
+            report={report}
+            onSteps={() => {
+              setRunIds(null);
+              go("runs");
+            }}
+          />
+        </div>
+      </div>
+
+      <ViewerFooter />
+    </section>
+  );
+}
+
+function Instrument({ report, page }: InstrumentProps) {
+  const { focus, setFocus, setFixId, setRunIds, go } = useApp();
+
+  const scrollId = useId();
+  const instructionsId = useId();
+
+  const header = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+
+  const [inspect, setInspect] = useState(false);
+  const [openClick, setOpenClick] = useState<number | null>(null);
+
+  useInstrumentHeight(body, header, footer);
+
+  const {
+    view,
+    scroller,
+    ready,
+    jump,
+    cancelJump,
+    emphasis,
+  } = useViewport(report, page, inspect);
+
+  const inspection = useSectionInspection(scroller, page, view);
+  const assets = usePageAssets(report);
+
+  const selectedFix =
+    focus?.kind === "fix"
+      ? report.fixes.find((fix) => fix.id === focus.fixId) ?? null
+      : null;
+
+  const locatedFix = selectedFix
+    ? page.fixes.find((fix) => fix.id === selectedFix.id) ?? null
+    : null;
+
+  const selectedClick =
+    openClick === null
+      ? null
+      : page.clicks.find((click) => click.index === openClick) ?? null;
+
+  // A focus request is consumed on entry or when a new request object is
+  // supplied. Scroll and resize renders must never replay that request.
+  useLayoutEffect(() => {
+    if (!ready || !focus) return;
+
+    cancelJump();
+
+    if (focus.kind === "fix") {
+      setOpenClick(null);
+
+      const target = page.fixes.find((fix) => fix.id === focus.fixId);
+
+      if (target) {
+        jump(target.bbox.y, { box: target.bbox });
+      }
+
+      return;
+    }
+
+    if (focus.kind === "click") {
+      const target = page.clicks.find((click) => click.index === focus.index);
+
+      setOpenClick(target?.index ?? null);
+
+      if (target) {
+        jump(target.bbox.y, { box: target.bbox });
+      }
+
+      return;
+    }
+
+    setOpenClick(null);
+    jump(focus.y, { align: 0 });
+  }, [cancelJump, focus, jump, page, ready]);
+
+  const closeClick = useCallback(
+    (restoreFocus: boolean) => {
+      const index = openClick;
+
+      setOpenClick(null);
+
+      if (focus?.kind === "click") setFocus(null);
+
+      if (restoreFocus) {
+        const element = scroller.current;
+
+        const annotation =
+          index === null
+            ? null
+            : element?.querySelector<HTMLButtonElement>(
+                `[data-click-index="${index}"]`,
+              );
+
+        (annotation ?? element)?.focus({ preventScroll: true });
+      }
+    },
+    [focus, openClick, scroller, setFocus],
+  );
+
+  useEffect(() => {
+    if (openClick === null) return;
+
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+
+      event.preventDefault();
+      closeClick(true);
+    }
+
+    // Also handles a click selected during a jump, before its popover
+    // has entered the visible source range.
+    document.addEventListener("keydown", onEscape);
+
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [closeClick, openClick]);
+
+  function jumpToClick(click: LocatedClick) {
+    inspection.select(null);
+
+    if (focus?.kind === "fix") {
+      // Inspecting a click does not discard the pinned recommendation.
+      setOpenClick(click.index);
+      jump(click.bbox.y, { box: click.bbox });
+    } else {
+      setFocus({ kind: "click", index: click.index });
+    }
+  }
+
+  function selectAnnotation(click: LocatedClick) {
+    cancelJump();
+
+    if (openClick === click.index) {
+      closeClick(true);
+      return;
+    }
+
+    if (focus?.kind === "click") setFocus(null);
+
+    setOpenClick(click.index);
+  }
+
+  function jumpToFix(fix: LocatedFix) {
+    inspection.select(null);
+    setOpenClick(null);
+    setFixId(fix.id);
+    setFocus({ kind: "fix", fixId: fix.id });
+  }
+
+  function jumpToSection(section: Section) {
+    closeClick(false);
+    inspection.select(section);
+    jump(section.bbox.y, { box: section.bbox });
+  }
+
+  return (
+    <section
+      aria-label="Paired page viewer"
+      className="relative min-w-0 rounded-surface border border-line bg-surface text-ink"
+    >
+      <div ref={header}>
+        {selectedFix && (
+          <FixBar
+            fix={selectedFix}
+            located={Boolean(locatedFix)}
+            onBack={() => {
+              setFixId(selectedFix.id);
+              go("fixes");
+            }}
+            onClose={() => {
+              cancelJump();
+              setFocus(null);
+              scroller.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+
+        <ViewerToolbar
+          report={report}
+          page={page}
+          inspect={inspect}
+          onInspect={setInspect}
+          section={inspection.section}
+          selectedSection={inspection.selected}
+          selectedFix={selectedFix}
+          selectedClick={openClick}
+          onSection={jumpToSection}
+          onClearSection={() => inspection.select(null)}
+          onClick={jumpToClick}
+          onFix={jumpToFix}
+        />
+
+        <PaneHeadings view={view} />
+      </div>
+
+      <div
+        ref={body}
+        className="relative grid min-h-[480px] grid-cols-[minmax(0,1fr)_80px]"
+        style={{ height: "calc(100dvh - 360px)" }}
+      >
+        <div className="relative min-h-0 min-w-0 bg-canvas">
+          <p id={instructionsId} className="sr-only">
+            Scroll both page views together. Use Home, End, Page Up and Page
+            Down to move through the page. Use the section, click and fix
+            controls to inspect recorded locations.
+            {inspect && " Scroll horizontally to pan both enlarged views."}
+          </p>
+
+          <div
+            id={scrollId}
+            ref={scroller}
+            role="region"
+            aria-label="Predicted gaze and browser clicks"
+            aria-describedby={instructionsId}
+            tabIndex={0}
+            onPointerMove={inspection.onPointerMove}
+            onPointerLeave={inspection.onPointerLeave}
+            onPointerCancel={inspection.onPointerLeave}
+            className={cx(
+              "absolute inset-0 overflow-y-scroll overscroll-contain scroll-auto",
+              "[overflow-anchor:none] [scrollbar-width:thin]",
+              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+              inspect ? "overflow-x-auto" : "overflow-x-hidden",
+            )}
+          >
+            {ready ? (
+              <PageLayers
+                report={report}
+                page={page}
+                view={view}
+                assets={assets}
+                section={inspection.section}
+                fixBox={locatedFix?.bbox ?? null}
+                selectedClick={openClick}
+                emphasis={emphasis}
+                onClick={selectAnnotation}
+              />
+            ) : (
+              <div className="grid h-full grid-cols-2 gap-4 px-2">
+                <Skeleton className="size-full rounded-none" />
+                <Skeleton className="size-full rounded-none" />
+              </div>
+            )}
+          </div>
+
+          {ready && (
+            <PageNotices
+              report={report}
+              page={page}
+              view={view}
+              assets={assets}
+              onSteps={() => {
+                setRunIds(null);
+                go("runs");
+              }}
+            />
+          )}
+
+          {selectedClick && isVisible(selectedClick.bbox, view) && (
+            <ClickPopover
+              key={selectedClick.index}
+              click={selectedClick}
+              view={view}
+              onClose={closeClick}
+              onRuns={() => {
+                setRunIds(selectedClick.runs);
+                go("runs");
+              }}
+            />
+          )}
+        </div>
+
+        <SectionMap
+          page={page}
+          view={view}
+          scrollId={scrollId}
+          jump={jump}
+          emphasis={emphasis}
+          onClick={jumpToClick}
+          onFix={jumpToFix}
+        />
+      </div>
+
+      <div ref={footer}>
+        <ViewerFooter />
+      </div>
+    </section>
+  );
+}
+
+export default function PairedViewer({ report }: ViewerProps) {
+  const page = useMemo(() => createPageModel(report), [report]);
+
+  if (!page) return <MissingGeometry report={report} />;
+
+  return <Instrument report={report} page={page} />;
+}
+```

@@ -298,7 +298,8 @@ function Evidence({ fix }: { fix: Fix }) {
 
       {groups.map((side) => (
         <div key={side} className="space-y-2">
-          <SideLabel side={side} />
+          {/* "Humans", not "Humans (predicted)": a page structure check is not a prediction */}
+          <SideLabel side={side}>{side === "human" ? "Humans" : "AI shoppers"}</SideLabel>
           <ul className="space-y-2 text-annot font-[450] text-ink-2">
             {fix.evidence[side]?.map((text, index) => (
               <li key={`${side}:${index}`}>
@@ -500,7 +501,7 @@ function FixWorkspace({ report }: { report: Report }) {
   }, [fixId, ranked.length, selectedId, setFixId]);
 
   return (
-    <div className="shell pb-12">
+    <div className="pb-12">
       <ScreenHeader
         title="What to fix first"
         subtitle="One ranked list of changes for people and AI shoppers, with the evidence behind each."

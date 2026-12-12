@@ -149,7 +149,7 @@ function CheckoutBody({
   const [load, setLoad] = useState<WhopLoad | null>(null);
 
   const appearance = useMemo(
-    () => ({ theme: { appearance: theme } }),
+    () => ({ theme: { appearance: theme, accentColor: "iris" as const, grayColor: "slate" as const } }),
     [theme],
   );
 
