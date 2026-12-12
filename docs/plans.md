@@ -49,6 +49,40 @@ Owner: Krish. Last updated Dec 11, 2026 (night). A running record of decisions a
   - Mock all write tools in benchmark runs.
   - Respect 60 calls/min.
 
+### How the Bilt MCP works, and how we build on it
+- **The MCP today:**
+  - The agent connects to `mcp.bilt.com/mcp`, and the member signs in once (phone and code, then consent).
+  - The token *is* the identity: 15 minutes, refreshable for 5 days.
+  - The agent lists the tools and calls them, up to 60 calls a minute.
+- **What it can do:**
+  - **See:** points, Bilt Cash, the card, rent and lease, travel, offers, dining availability.
+  - **Do:** six writes only: reserve and cancel dining, book and cancel fitness (fitness can spend points), and freeze and unfreeze the card.
+  - **Pay: never.** Paying only happens through Bilt Checkout, which is separate and, in the hackathon, guest-only with test cards.
+- **How we build on it: our own MCP "gateway" in front of the Bilt MCP.**
+  - The agent connects to ours. Ours holds the member's Bilt connection, passes Bilt's tools through, and adds:
+    - store tools
+    - a checkout tool
+    - combined tools that collapse several calls into one
+    - safety rules: confirm before writes, rate limit, tokens and launch codes never reach the model
+    - a log of every call, which feeds the friction score and the gap report
+  - Shah's `mcp/src/bilt-replay.ts` (a record/replay proxy that blocks writes) is the base pattern.
+  - **Open:** how a member signs into our gateway, so it holds the right person's Bilt connection.
+
+### The vision: points at the moment of purchase (proposed)
+- When the agent is about to buy, it tells the member: *"You have 12,000 points. Apply them and this costs $X less."*
+- **What we build on top: turning points into a discount (a coupon) the store accepts.** Bilt's tools can't spend points today, so this is our layer.
+- **For the hackathon this is all dummy data.** Points balances, the conversion rate and coupons are simulated and labelled as such in the demo.
+- **The real-world version needs:**
+  - a store-funded coupon unlocked by Bilt data (balance or tier), or
+  - a Bilt points-redemption API that doesn't exist yet. That goes in the gap report.
+  - *Unverified:* that the Whop API can create promo codes.
+
+### Not only Bilt: payment and rewards options in general (decided)
+- The gateway is **provider-neutral**. Bilt is one option, and **Link** (Stripe's saved-payment checkout) is the alternative.
+- So when someone asks "is this just for Bilt?", the answer is no. Agents get a general way to see the member's payment and rewards options at checkout and pick the best one.
+- **Why it's good for the agent brain:** choosing between payment options (Bilt points vs Link vs plain card) is a real, measurable decision. We can score how agents choose, how long they hesitate, and which piece of information drove the choice.
+- *Unverified:* what Link exposes to agents. Check before building the Link side.
+
 ## 3. What "frictionless" means (proposed definition)
 
 "Frictionless" is measured, not claimed. For one task:
