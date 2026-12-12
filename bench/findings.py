@@ -187,7 +187,7 @@ def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None
     return [Finding(
         finding_id=f"agent:brain:{result.get('snapshot_id', '')}:{ref}",
         side="agent", issue=issue or _edit_issue(hero.get("edit", "")),
-        title="This line decides which plan the AI shopper picks",
+        title="An edit here changed which plan the AI shopper picked",
         detail=(f"In {model}, the edit \"{hero.get('edit', '')}\" moved its choice from {choice_l} to {dest_l} "
                 f"in {flips} of {eligible} page orders{below}; a matched control edit did not."),
         severity="critical" if verification else "warning", claim="intervention", source="brain",

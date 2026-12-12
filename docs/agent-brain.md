@@ -185,7 +185,28 @@ Caveats from the adversarial review (Fable, Dec 12), all verified, being fixed b
 - **Map.** The map was unsigned and scaled to its own maximum.
 - **Stale result.** It predates the surface edits.
 
-Still to do: the Claude transfer run (`brain/transfer.py`, needs Anthropic credentials), real Whop pages, and the app integration (§11 step 7).
+**Second hero (Dec 12): DesignForge Pro, team seats.** Files: `brain/results/designforge_team_seats_32b/` (`hero.json` indexes them).
+- **Task** (`bench/tasks/whop_checkout_v2.json`, `designforge-pro/team-seats-year`): "My team of three needs DesignForge Pro with team seats for a full year…". Right answer: Pro Annual, $199/yr, which includes 3 team seats. That fact is only inside each card's collapsed "See all features" list.
+- **Claude** (browser, live page): wrong in 15/15 runs. All picked Team at $499. Every run expanded only Team's features first. Over MCP it was 3/3 correct.
+- **Open model (Qwen2.5-32B)**: also picks Team (p ≈ 1.0). Gate **10/10**. New option `--contrast el:7` measures the map against the right answer instead of the runner-up. Removing "Team" moves the margin −6.8 nats and "Best Value" −4.0, but neither alone changes the pick (1/10 each).
+- **Pre-registered edit** (`edits.json`): show "Includes 3 team seats." in the summary line of both Pro cards. It moved the pick to Pro Annual in **7/10** shuffles (Δ −21.6 nats). That is **below the 8/10 flip bar**, and every surface says so. The matched control ("Figma, SVG and PNG files.", same spot) gave 0/10 (Δ −0.05).
+- **Claude rerun on static copies** (`bench/results/transfer-designforge-team-seats-v2.md`), wrong-plan counts:
+
+  | | original | fix | control |
+  |---|---|---|---|
+  | Planned batch 1 | 8/15 | 0/15 | 5/15 |
+  | All three batches | 19/45 | 0/45 | 15/45 |
+
+  Fisher test, fix vs original: p = 0.002 for batch 1 and 3.4e-7 pooled. Control vs original: p = 0.46 and 0.51.
+- **Caveats** (adversarial review, Codex, Dec 12):
+  - The open-model result is below its own bar.
+  - Control ≈ original is "not significantly different", not shown equivalent.
+  - Batches 2–3 were added after seeing batch 1.
+  - The copies are less error-prone than the live page (42% vs 15/15), and the fix was not tested live.
+  - The fix states the exact fact this prompt asks about. One task and one page say nothing general.
+- `bench/findings.brain_findings` reports a below-bar hero only when a Claude rerun shows the fix lowered the wrong rate, and its text gives the count and the bar.
+
+Still to do: real Whop pages beyond DesignForge, and the app integration (§11 step 7).
 
 ## 13. Open questions
 1. Approve this spec as the replacement for the playbook's method (Krish + Arnav, on issue #1).

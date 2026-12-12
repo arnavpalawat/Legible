@@ -916,7 +916,7 @@
  "fixes": [
   {
    "id": "s0:key_info_hidden",
-   "title": "This line decides which plan the AI shopper picks",
+   "title": "An edit here changed which plan the AI shopper picked",
    "fix": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
    "detail": "In Qwen/Qwen2.5-32B-Instruct, the edit \"show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)\" moved its choice from 'Choose plan' (Team) to 'Choose plan' (Pro Annual) in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a matched control edit did not.",
    "affects": "AI shoppers",
@@ -940,7 +940,7 @@
    "sources": [
     "brain"
    ],
-   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page: 42% before, 0% after the fix, 33% with a same-size control edit (45 runs each)",
+   "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page (planned first 15 runs each: 8, 0 and 5 wrong; 30 more each added after): 42% before, 0% after the fix, 33% with a same-size control edit (45 runs each)",
    "where_label": "The full asset library with a commercial-use license, month to month."
   },
   {
