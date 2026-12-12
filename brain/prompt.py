@@ -23,12 +23,34 @@ Label tokenization (verified on the Qwen2.5 tokenizer, Dec 12):
     and falls back to whole-action string scoring (§3) when single tokens run
     out.
 
-Permutations (shuffle gate, §5): a permutation reassigns the label letters
-over the clickable elements at random and shuffles the order of the
-clickable elements among the clickable slots *within each section*. Text
-blocks keep their lines and sections keep their order, so the content a
-button sits next to is unchanged while its letter and list position move.
+Layout (§3): every item belongs to its innermost section (snapshot.py).
+Sections nest by bounding-box containment (``section_parents``), so the page
+is a tree: a pricing block holds one section per plan card, an FAQ holds one
+per question. The page is rendered depth first in reading order: inside a
+section, its own items and its child sections are ordered top to bottom,
+then left to right (``reading_order``), so side-by-side cards read card by
+card. A section gets a heading only if it holds items itself; nested
+headings get one more ``#`` per level (``## Choose your plan`` then
+``### Monthly``). When the walk returns from a child to the parent's own
+items, the parent heading is repeated so no line reads as part of the
+child.
 
+Permutations (shuffle gate, §5). ``shuffled_permutation`` applies, by default:
+  1. letters: all labels are reassigned over the clickable elements at random;
+  2. clickables: inside each innermost section, the clickable elements are
+     permuted among that section's own clickable slots (a button only swaps
+     with buttons/links of the same card or FAQ item; a section with one
+     clickable keeps it in place);
+  3. sibling sections: child sections of the same parent section swap places
+     as whole blocks (Monthly card vs Annual card). Top-level sections keep
+     page order (header first, footer last).
+Invariant under every permutation: the set of rendered lines, the section
+each line is under, each element's own text next to its label, every text
+line's slot within its section, and the order of top-level sections. What
+moves: label letters, the order of clickables within one innermost section,
+and the order of sibling sections. So a button never leaves its own card,
+but the lines *around* the card can change (a card that moves first is now
+read right after the parent's intro).
 Neutralization (removal map, §6): an item's text is replaced by a baseline
 (``blank`` -> ``""``, ``placeholder`` -> ``"Button"``/``"Link"``/``"Text"``...)
 while its label, role, line and the candidate set stay unchanged.
@@ -39,9 +61,9 @@ from __future__ import annotations
 import random
 import string
 from dataclasses import dataclass, field
-from typing import Iterable, Literal
+from typing import Any, Iterable, Literal
 
-from brain.schema import Item, Snapshot
+from brain.schema import Item, Snapshot, SnapshotSection
 
 Baseline = Literal["blank", "placeholder"]
 BASELINES: tuple[Baseline, ...] = ("blank", "placeholder")
@@ -187,6 +209,203 @@ def pick_label_scheme(tokenizer, n_needed: int, alphabet: list[str] | None = Non
 
 
 # ---------------------------------------------------------------------------
+# Page layout: section tree and reading order (pure geometry, no browser)
+# ---------------------------------------------------------------------------
+
+Box = tuple[float, float, float, float]  # x, y, width, height
+
+# An item (or section) is "in" a section when that section covers at least
+# this share of the best overlap any section has with it (items) or of its
+# own area (sections). Overlap is human.capture's rule: intersection area.
+CONTAIN_FRACTION = 0.9
+LINE_CAP_PX = 48.0
+
+
+def _area(b: Box) -> float:
+    return max(b[2], 0.0) * max(b[3], 0.0)
+
+
+def _overlap(a: Box, b: Box) -> float:
+    """Intersection area, as ``human.capture.models.BoundingBox.overlap_area``."""
+    dx = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    dy = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    if dx <= 0 or dy <= 0:
+        return 0.0
+    return dx * dy
+
+
+def _size_key(s: SnapshotSection) -> tuple[float, int]:
+    # Smaller = more inner. Near-identical boxes: the later index is inner.
+    return (_area(s.bbox), -s.idx)
+
+
+def innermost_section(bbox: Box, sections: Iterable[SnapshotSection]) -> int | None:
+    """Index of the smallest section that contains *bbox*, or None.
+
+    Candidates are the sections whose overlap with the box is within
+    ``CONTAIN_FRACTION`` of the largest overlap (the section elements.py
+    would pick); the smallest of them wins. A box spilling out of a card
+    therefore stays with the outer section that really holds it.
+    """
+    scored = [(_overlap(bbox, s.bbox), s) for s in sections]
+    best = max((o for o, _ in scored), default=0.0)
+    if best <= 0:
+        return None
+    cands = [s for o, s in scored if o >= CONTAIN_FRACTION * best]
+    return min(cands, key=_size_key).idx
+
+
+def section_parents(sections: list[SnapshotSection]) -> dict[int, int | None]:
+    """Parent link per section: the smallest larger section containing it."""
+    out: dict[int, int | None] = {}
+    for s in sections:
+        a = _area(s.bbox)
+        best: SnapshotSection | None = None
+        if a > 0:
+            for t in sections:
+                if t.idx == s.idx or _size_key(t) <= _size_key(s):
+                    continue
+                if _overlap(s.bbox, t.bbox) >= CONTAIN_FRACTION * a:
+                    if best is None or _size_key(t) < _size_key(best):
+                        best = t
+        out[s.idx] = best.idx if best else None
+    return out
+
+
+def reading_order(entries: list[tuple[Box, Any]]) -> list[tuple[Box, Any]]:
+    """Sort by y then x, treating boxes on the same visual line as one row.
+
+    A box joins the current line when its top is above the vertical centre of
+    the line's first box, so a 34px button at y=15 and a 17px link at y=23 in
+    the same nav bar are ordered left to right. The centre uses at most
+    ``LINE_CAP_PX`` of the box height, so one tall block cannot swallow a
+    column.
+    """
+    rest = sorted(entries, key=lambda e: (e[0][1], e[0][0]))
+    out: list[tuple[Box, Any]] = []
+    line: list[tuple[Box, Any]] = []
+    line_mid = float("-inf")
+    for e in rest:
+        b = e[0]
+        if line and b[1] < line_mid:
+            line.append(e)
+            continue
+        out.extend(sorted(line, key=lambda x: x[0][0]))
+        line = [e]
+        line_mid = b[1] + min(b[3], LINE_CAP_PX) / 2
+    out.extend(sorted(line, key=lambda x: x[0][0]))
+    return out
+
+
+def _union(boxes: list[Box]) -> Box:
+    x1 = min(b[0] for b in boxes)
+    y1 = min(b[1] for b in boxes)
+    x2 = max(b[0] + b[2] for b in boxes)
+    y2 = max(b[1] + b[3] for b in boxes)
+    return (x1, y1, x2 - x1, y2 - y1)
+
+
+@dataclass
+class SectionNode:
+    """One section in the rendered tree. ``entries`` mixes the section's own
+    items (``Item``) and its child sections (``SectionNode``), in reading
+    order. ``idx`` None is the pseudo-section of unsectioned items."""
+
+    idx: int | None
+    entries: list[Any] = field(default_factory=list)
+    box: Box = (0.0, 0.0, 0.0, 0.0)  # union of the subtree's item boxes
+
+    @property
+    def own_items(self) -> list[Item]:
+        return [e for e in self.entries if isinstance(e, Item)]
+
+    @property
+    def children(self) -> list["SectionNode"]:
+        return [e for e in self.entries if isinstance(e, SectionNode)]
+
+
+def layout_items(
+    items: list[Item], sections: list[SnapshotSection]
+) -> list[SectionNode]:
+    """Top-level section nodes (reading order), then the unsectioned node.
+
+    Sections with no items anywhere in their subtree are dropped. An item
+    whose ``section_idx`` names no known section becomes its own top-level
+    section, as before.
+    """
+    parents = section_parents(sections)
+    for it in items:
+        if it.section_idx is not None and it.section_idx not in parents:
+            parents[it.section_idx] = None
+    own: dict[int, list[Item]] = {}
+    loose: list[Item] = []
+    for it in items:
+        if it.section_idx is None:
+            loose.append(it)
+        else:
+            own.setdefault(it.section_idx, []).append(it)
+    kids: dict[int | None, list[int]] = {}
+    for idx, par in parents.items():
+        kids.setdefault(par, []).append(idx)
+
+    def build(idx: int) -> SectionNode | None:
+        children = [n for n in (build(k) for k in kids.get(idx, [])) if n is not None]
+        mine = own.get(idx, [])
+        if not mine and not children:
+            return None
+        node = SectionNode(idx)
+        entries = [(it.bbox, it) for it in mine] + [(c.box, c) for c in children]
+        node.entries = [e for _b, e in reading_order(entries)]
+        node.box = _union([b for b, _e in entries])
+        return node
+
+    roots = [n for n in (build(k) for k in kids.get(None, [])) if n is not None]
+    out = [n for _b, n in reading_order([(n.box, n) for n in roots])]
+    if loose:
+        out.append(SectionNode(None, [e for _b, e in reading_order([(i.bbox, i) for i in loose])]))
+    return out
+
+
+def _flatten(nodes: list[SectionNode]) -> list[Item]:
+    out: list[Item] = []
+    for n in nodes:
+        for e in n.entries:
+            if isinstance(e, SectionNode):
+                out.extend(_flatten([e]))
+            else:
+                out.append(e)
+    return out
+
+
+def ordered_items(items: list[Item], sections: list[SnapshotSection]) -> list[Item]:
+    """*items* in rendered reading order: depth first over the section tree."""
+    return _flatten(layout_items(items, sections))
+
+
+def heading_paths(snapshot: Snapshot) -> dict[str, list[int]]:
+    """ref -> the headed sections an item sits under, outermost first.
+
+    A section is headed when it holds rendered items itself; wrapper
+    sections that only hold other sections get no heading line.
+    """
+    items = rendered_items(snapshot)
+    headed = {i.section_idx for i in items if i.section_idx is not None}
+    parents = section_parents(snapshot.sections)
+    out: dict[str, list[int]] = {}
+    for it in items:
+        path: list[int] = []
+        cur = it.section_idx
+        seen: set[int] = set()
+        while cur is not None and cur not in seen:
+            seen.add(cur)
+            if cur in headed:
+                path.append(cur)
+            cur = parents.get(cur)
+        out[it.ref] = path[::-1]
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Permutations
 # ---------------------------------------------------------------------------
 
@@ -205,63 +424,70 @@ class Permutation:
 
 
 def rendered_items(snapshot: Snapshot) -> list[Item]:
-    """Items shown to the model: visible ones, in reading order."""
+    """Items shown to the model: visible ones."""
     return [i for i in snapshot.items if i.visible]
 
 
-def _section_order(snapshot: Snapshot, items: list[Item]) -> list[int | None]:
-    """Section keys in display order: snapshot.sections order, then any
-    section index only items mention, then None (unsectioned) last."""
-    order: list[int | None] = [s.idx for s in snapshot.sections]
-    for it in items:
-        if it.section_idx not in order and it.section_idx is not None:
-            order.append(it.section_idx)
-    order.append(None)
-    return order
+def layout(snapshot: Snapshot) -> list[SectionNode]:
+    """The rendered section tree of *snapshot* (see module docstring)."""
+    return layout_items(rendered_items(snapshot), snapshot.sections)
 
 
-def _grouped(snapshot: Snapshot) -> list[tuple[int | None, list[Item]]]:
-    items = rendered_items(snapshot)
-    groups: list[tuple[int | None, list[Item]]] = []
-    for key in _section_order(snapshot, items):
-        members = [i for i in items if i.section_idx == key]
-        if members:
-            groups.append((key, members))
-    return groups
+def _labelled(order: list[str], snapshot: Snapshot, labels: list[str]) -> list[str]:
+    clickable_refs = {i.ref for i in snapshot.items if i.clickable}
+    clickable = [r for r in order if r in clickable_refs]
+    if len(clickable) > len(labels):
+        raise ValueError(f"{len(clickable)} clickable elements but only {len(labels)} labels")
+    return clickable
 
 
 def identity_permutation(snapshot: Snapshot, labels: list[str]) -> Permutation:
-    order = [i.ref for _, members in _grouped(snapshot) for i in members]
-    clickable = [r for r in order if _item(snapshot, r).clickable]
-    if len(clickable) > len(labels):
-        raise ValueError(f"{len(clickable)} clickable elements but only {len(labels)} labels")
+    order = [i.ref for i in _flatten(layout(snapshot))]
+    clickable = _labelled(order, snapshot, labels)
     return Permutation({r: labels[n] for n, r in enumerate(clickable)}, order, None)
 
 
-def shuffled_permutation(snapshot: Snapshot, labels: list[str], seed: int) -> Permutation:
-    rng = random.Random(seed)
-    order: list[str] = []
-    for _, members in _grouped(snapshot):
-        slots = [n for n, i in enumerate(members) if i.clickable]
-        moved = [members[n] for n in slots]
+def _shuffle_node(
+    node: SectionNode, rng: random.Random, clickables: bool, siblings: bool
+) -> SectionNode:
+    entries = list(node.entries)
+    if clickables:
+        slots = [n for n, e in enumerate(entries) if isinstance(e, Item) and e.clickable]
+        moved = [entries[n] for n in slots]
         rng.shuffle(moved)
-        out = list(members)
-        for n, it in zip(slots, moved):
-            out[n] = it
-        order.extend(i.ref for i in out)
-    clickable = [r for r in order if _item(snapshot, r).clickable]
-    if len(clickable) > len(labels):
-        raise ValueError(f"{len(clickable)} clickable elements but only {len(labels)} labels")
+        for n, e in zip(slots, moved):
+            entries[n] = e
+    if siblings and node.idx is not None:
+        slots = [n for n, e in enumerate(entries) if isinstance(e, SectionNode)]
+        moved = [entries[n] for n in slots]
+        rng.shuffle(moved)
+        for n, e in zip(slots, moved):
+            entries[n] = e
+    entries = [
+        _shuffle_node(e, rng, clickables, siblings) if isinstance(e, SectionNode) else e
+        for e in entries
+    ]
+    return SectionNode(node.idx, entries, node.box)
+
+
+def shuffled_permutation(
+    snapshot: Snapshot,
+    labels: list[str],
+    seed: int,
+    shuffle_clickables: bool = True,
+    shuffle_sections: bool = True,
+) -> Permutation:
+    """A seeded shuffle for the gate (§5). Labels are always reassigned at
+    random. ``shuffle_clickables``: permute clickables within their own
+    innermost section. ``shuffle_sections``: permute sibling sections under
+    a common parent section (not top-level sections)."""
+    rng = random.Random(seed)
+    nodes = [_shuffle_node(n, rng, shuffle_clickables, shuffle_sections) for n in layout(snapshot)]
+    order = [i.ref for i in _flatten(nodes)]
+    clickable = _labelled(order, snapshot, labels)
     pool = list(labels[: len(clickable)])
     rng.shuffle(pool)
     return Permutation(dict(zip(clickable, pool)), order, seed)
-
-
-def _item(snapshot: Snapshot, ref: str) -> Item:
-    for it in snapshot.items:
-        if it.ref == ref:
-            return it
-    raise KeyError(ref)
 
 
 # ---------------------------------------------------------------------------
@@ -306,18 +532,28 @@ def render_page(
     text_override = text_override or {}
     by_ref = {i.ref: i for i in rendered_items(snapshot)}
     names = {s.idx: s.name for s in snapshot.sections}
+    paths = heading_paths(snapshot)
     lines: list[str] = []
-    current: object = object()
+    current: list[int] | None = None
     for ref in permutation.order:
         it = by_ref[ref]
-        if it.section_idx != current:
-            current = it.section_idx
+        path = paths[ref]
+        if path != current:
             if lines:
                 lines.append("")
-            if it.section_idx is None:
+            if not path:
                 lines.append("## Other")
             else:
-                lines.append(f"## {names.get(it.section_idx, f'Section {it.section_idx}')}")
+                k = 0
+                while current and k < min(len(path), len(current)) and path[k] == current[k]:
+                    k += 1
+                # Returning from a child to its parent's own items: repeat the
+                # parent heading so these lines do not read as the child's.
+                start = k if k < len(path) else len(path) - 1
+                for depth in range(start, len(path)):
+                    idx = path[depth]
+                    lines.append("#" * (depth + 2) + " " + names.get(idx, f"Section {idx}"))
+            current = path
         text = it.text
         if ref in text_override:
             if text_override[ref] is None:

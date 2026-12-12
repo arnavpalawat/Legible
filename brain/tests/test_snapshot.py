@@ -9,16 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from brain.prompt import reading_order, section_parents
 from brain.schema import Item, Snapshot
 from brain.snapshot import (
-    _reading_order,
     _string_env,
     capture_snapshot,
     load_snapshot,
     save_snapshot,
     string_enabled,
 )
-from human.capture.models import BoundingBox
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 PAGE = FIXTURES / "plans_page.html"
@@ -92,30 +91,64 @@ def test_refs(snap: Snapshot) -> None:
 
 
 def test_sections_mapped(snap: Snapshot) -> None:
+    """Every item sits in its innermost section; parents link back out."""
     names = {s.idx: s.name for s in snap.sections}
-    assert names[_by_text(snap, "Join annual - $279/yr").section_idx] == "Pricing"
-    assert names[_by_text(snap, "Students save 50% with code STUDENT").section_idx] == "Pricing"
-    assert names[_by_text(snap, "Can I get a refund?").section_idx] == "FAQ"
-    assert names[_by_text(snap, "Careers").section_idx] == "site-footer"
+    sec = lambda text: names[_by_text(snap, text).section_idx]  # noqa: E731
+    assert sec("Join monthly - $29/mo") == "Monthly"
+    assert sec("$29/mo") == "Monthly"
+    assert sec("Join annual - $279/yr") == "Annual"
+    assert sec("Two accountability pods") == "Annual"
+    assert sec("Students save 50% with code STUDENT") == "Choose your plan"
+    assert sec("Can I get a refund?") == "Can I get a refund?"
+    assert sec("New members get a 7-day free trial on either plan.") == "Is there a free trial?"
+    assert sec("Careers") == "site-footer"
+    parents = section_parents(snap.sections)
+    by_name = {s.name: s.idx for s in snap.sections}
+    assert parents[by_name["Annual"]] == by_name["Choose your plan"]
+    assert parents[by_name["Monthly"]] == by_name["Choose your plan"]
+    assert parents[by_name["Choose your plan"]] == by_name["Pricing"]
+    assert parents[by_name["Pricing"]] is None
+
+
+MONTHLY_CARD = [
+    "Monthly", "$29/mo", "Billed every month. Cancel anytime.", "Unlimited focus rooms",
+    "One accountability pod", "Full guide library", "Join monthly - $29/mo",
+]
+ANNUAL_CARD = [
+    "Annual", "$279/yr", "Billed once a year. About $23 a month.", "Unlimited focus rooms",
+    "Two accountability pods", "Full guide library", "Join annual - $279/yr",
+]
+
+
+def _assert_card_by_card(snap: Snapshot) -> None:
+    texts = [i.text for i in snap.items]
+    start = texts.index("Choose your plan")
+    assert texts[start: start + 2 + 14 + 3] == (
+        ["Choose your plan", "Both plans include every focus room, pod and guide."]
+        + MONTHLY_CARD + ANNUAL_CARD
+        + ["Students save 50% with code STUDENT", "Compare plan features", "Gift a membership"]
+    )
 
 
 def test_reading_order(snap: Snapshot) -> None:
-    ys = [i.bbox[1] for i in snap.items]
-    # Monotone up to same-line tolerance.
-    assert all(b >= a - 48 for a, b in zip(ys, ys[1:]))
     nav = [i.text for i in snap.items if i.section_idx == 0]
     assert nav[0] == "Fernwood Study Club" and nav[-1] == "Sign in"
+    # Side-by-side plan cards read card by card, not row by row.
+    _assert_card_by_card(snap)
+    # Top-level sections stay top to bottom.
     pos = {i.text: n for n, i in enumerate(snap.items)}
-    assert pos["Choose your plan"] < pos["Join monthly - $29/mo"] < pos["Join annual - $279/yr"]
-    assert pos["Join annual - $279/yr"] < pos["Students save 50% with code STUDENT"]
+    assert pos["Sign in"] < pos["See plans"] < pos["Choose your plan"] < pos["Questions"]
+    assert pos["Questions"] < pos["Start 7-day free trial"] < pos["Careers"]
+    el_refs = [i.ref for i in snap.items if i.kind == "element"]
+    assert el_refs == [f"el:{n}" for n in range(len(el_refs))]
 
 
 def test_reading_order_groups_lines() -> None:
-    def box(x: float, y: float, h: float) -> tuple[BoundingBox, str, str]:
-        return (BoundingBox(x, y, 10, h), "element", f"{x},{y}")
+    def box(x: float, y: float, h: float) -> tuple[tuple[float, float, float, float], str]:
+        return ((x, y, 10, h), f"{x},{y}")
 
-    out = _reading_order([box(500, 15, 34), box(100, 18, 29), box(300, 23, 17), box(50, 100, 20)])
-    assert [o[2] for o in out] == ["100,18", "300,23", "500,15", "50,100"]
+    out = reading_order([box(500, 15, 34), box(100, 18, 29), box(300, 23, 17), box(50, 100, 20)])
+    assert [o[1] for o in out] == ["100,18", "300,23", "500,15", "50,100"]
 
 
 # --- JSON round trip -----------------------------------------------------------
@@ -149,7 +182,16 @@ def test_committed_fixture_loads() -> None:
         assert img.size == snap.page_size
     assert 15 <= len(snap.clickable()) <= 30
     assert any(i.text == "Students save 50% with code STUDENT" for i in snap.items)
-    assert not snap.url.startswith("file://")  # no local paths in committed JSON
+    assert snap.url == "fixture://brain/fixtures/plans_page.html"  # no local paths
+    _assert_card_by_card(snap)
+
+
+def test_saved_json_has_parent_links(snap: Snapshot, tmp_path: Path) -> None:
+    import json
+
+    data = json.loads(save_snapshot(snap, tmp_path / "s.json").read_text())
+    parents = section_parents(snap.sections)
+    assert {s["idx"]: s["parent"] for s in data["sections"]} == parents
 
 
 # --- String is opt-in ----------------------------------------------------------

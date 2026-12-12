@@ -3,8 +3,19 @@
 Reuses ``human.capture`` for the browser, sections, interactive elements and
 the screenshot, so the agent brain map lines up pixel-for-pixel with the human
 maps. Adds the one missing piece: a text-block extractor (headings,
-paragraphs, list items, price-like text, labels), mapped to ``section_idx`` by
-bounding-box overlap exactly like ``human.capture.elements``.
+paragraphs, list items, price-like text, labels).
+
+Sections nest (a pricing block holds one section per plan card). Every item,
+element or text, is assigned to its INNERMOST section: the smallest section
+holding it, by the same intersection-area overlap ``human.capture.elements``
+uses (``brain.prompt.innermost_section``). ``human.capture`` itself maps
+elements to the outer section, so element sections are re-assigned here.
+Items are stored in rendered reading order: depth first over the section
+tree, and within a section top to bottom, left to right
+(``brain.prompt.ordered_items``), so side-by-side cards read card by card.
+The parent link of each section is derived from the section boxes
+(``brain.prompt.section_parents``) and also written to the JSON as
+``parent`` for readers; loading ignores it.
 
 String (paid stealth browser) is opt-in here: it is used only when
 ``use_string=True`` or ``BRAIN_USE_STRING=1``. Otherwise ``STRING_API_KEY`` is
@@ -30,17 +41,17 @@ from typing import Any, Iterator
 
 from PIL import Image
 
+from brain.prompt import innermost_section, ordered_items, section_parents
 from brain.schema import Item, Snapshot, SnapshotSection
 from human.capture.browser import browser_context
 from human.capture.crops import capture_screenshot
-from human.capture.elements import _map_to_section, extract_interactive_elements
+from human.capture.elements import extract_interactive_elements
 from human.capture.models import BoundingBox, InteractiveElement, Section
 from human.capture.sections import extract_sections
 
 logger = logging.getLogger(__name__)
 
 TEXT_MAX_CHARS = 200
-_LINE_CAP_PX = 48.0
 STRING_OPT_IN_ENV = "BRAIN_USE_STRING"
 
 # Must match human.capture.elements._INTERACTIVE_SELECTOR, so text inside an
@@ -143,7 +154,8 @@ def _string_env(use_string: bool) -> Iterator[None]:
 
 
 async def extract_text_blocks(page: Any, sections: list[Section]) -> list[dict]:
-    """Return visible, non-empty, deduplicated text blocks with ``section_idx``.
+    """Return visible, non-empty, deduplicated text blocks with ``section_idx``
+    (the innermost section holding the block).
 
     Each dict has ``text``, ``role``, ``bbox`` (BoundingBox) and ``section_idx``.
     Blocks inside interactive elements are skipped. Exact duplicates (same text
@@ -153,6 +165,7 @@ async def extract_text_blocks(page: Any, sections: list[Section]) -> list[dict]:
     raw = await page.evaluate(
         _TEXT_BLOCKS_JS, {"interactive": _INTERACTIVE_SELECTOR, "maxChars": TEXT_MAX_CHARS}
     )
+    snap_sections = _snapshot_sections(sections)
     seen: set[tuple[str, int, int]] = set()
     blocks: list[dict] = []
     for b in raw:
@@ -166,7 +179,7 @@ async def extract_text_blocks(page: Any, sections: list[Section]) -> list[dict]:
                 "text": b["text"],
                 "role": b["role"],
                 "bbox": bbox,
-                "section_idx": _map_to_section(bbox, sections),
+                "section_idx": innermost_section(_box(bbox), snap_sections),
             }
         )
     logger.info("Extracted %d text blocks.", len(blocks))
@@ -190,79 +203,71 @@ def _bbox_tuple(b: BoundingBox) -> tuple[float, float, float, float]:
     return (round(b.x, 2), round(b.y, 2), round(b.width, 2), round(b.height, 2))
 
 
-def _reading_order(boxes: list[tuple[BoundingBox, str, Any]]) -> list[tuple[BoundingBox, str, Any]]:
-    """Sort by y then x, treating boxes on the same visual line as one row.
+def _box(b: BoundingBox) -> tuple[float, float, float, float]:
+    return (b.x, b.y, b.width, b.height)
 
-    A box joins the current line when its top is above the vertical centre of
-    the line's first box, so a 34px button at y=15 and a 17px link at y=23 in
-    the same nav bar are ordered left to right.
-    """
-    rest = sorted(boxes, key=lambda b: (b[0].y, b[0].x))
-    out: list[tuple[BoundingBox, str, Any]] = []
-    line: list[tuple[BoundingBox, str, Any]] = []
-    line_mid = float("-inf")
-    for entry in rest:
-        b = entry[0]
-        if line and b.y < line_mid:
-            line.append(entry)
-            continue
-        out.extend(sorted(line, key=lambda e: e[0].x))
-        line = [entry]
-        # Cap so one tall block (a long paragraph) cannot swallow a column.
-        line_mid = b.y + min(b.height, _LINE_CAP_PX) / 2
-    out.extend(sorted(line, key=lambda e: e[0].x))
-    return out
+
+def _snapshot_sections(sections: list[Section]) -> list[SnapshotSection]:
+    return [SnapshotSection(idx=s.index, name=s.name, bbox=_bbox_tuple(s.bbox)) for s in sections]
 
 
 def build_items(
-    elements: list[InteractiveElement], text_blocks: list[dict]
+    elements: list[InteractiveElement],
+    text_blocks: list[dict],
+    sections: list[SnapshotSection] | None = None,
 ) -> list[Item]:
     """Merge elements and text blocks into reading order and assign refs.
 
-    Reading order: sort by y, then x. Elements get ``el:N`` and text blocks
-    ``text:S:N`` (S = section_idx or ``x`` if unmatched, N = block number within
-    that section), both numbered in reading order, 0-based.
+    With ``sections``, every item is (re)assigned to its innermost section
+    and ordered depth first over the section tree (module docstring);
+    without, the given ``section_idx`` values are kept. Elements get
+    ``el:N`` and text blocks ``text:S:N`` (S = section_idx or ``x`` if
+    unmatched, N = block number within that section), both numbered in
+    reading order, 0-based.
     """
-    pending: list[tuple[BoundingBox, str, Any]] = []
-    for el in elements:
-        pending.append((el.bbox, "element", el))
-    for tb in text_blocks:
-        pending.append((tb["bbox"], "text", tb))
-    ordered = [(kind, obj) for _b, kind, obj in _reading_order(pending)]
+    staged: list[Item] = []  # temporary refs until the order is known
+    for n, el in enumerate(elements):
+        sec = innermost_section(_box(el.bbox), sections) if sections is not None else el.section_idx
+        text = el.text if el.text else (el.href or "")
+        staged.append(
+            Item(
+                ref=f"_el{n}",
+                kind="element",
+                role=_element_role(el),
+                text=" ".join(text.split())[:TEXT_MAX_CHARS],
+                bbox=_bbox_tuple(el.bbox),
+                section_idx=sec,
+                clickable=True,
+            )
+        )
+    for n, tb in enumerate(text_blocks):
+        sec = innermost_section(_box(tb["bbox"]), sections) if sections is not None else tb["section_idx"]
+        staged.append(
+            Item(
+                ref=f"_tx{n}",
+                kind="text",
+                role=tb["role"],
+                text=tb["text"],
+                bbox=_bbox_tuple(tb["bbox"]),
+                section_idx=sec,
+                clickable=False,
+            )
+        )
+    ordered = ordered_items(staged, sections or [])
 
     items: list[Item] = []
     el_n = 0
     text_n: dict[str, int] = {}
-    for kind, obj in ordered:
-        if kind == "element":
-            text = obj.text if obj.text else (obj.href or "")
-            items.append(
-                Item(
-                    ref=f"el:{el_n}",
-                    kind="element",
-                    role=_element_role(obj),
-                    text=" ".join(text.split())[:TEXT_MAX_CHARS],
-                    bbox=_bbox_tuple(obj.bbox),
-                    section_idx=obj.section_idx,
-                    clickable=True,
-                )
-            )
+    for it in ordered:
+        if it.kind == "element":
+            it.ref = f"el:{el_n}"
             el_n += 1
         else:
-            s = "x" if obj["section_idx"] is None else str(obj["section_idx"])
+            s = "x" if it.section_idx is None else str(it.section_idx)
             n = text_n.get(s, 0)
             text_n[s] = n + 1
-            items.append(
-                Item(
-                    ref=f"text:{s}:{n}",
-                    kind="text",
-                    role=obj["role"],
-                    text=obj["text"],
-                    bbox=_bbox_tuple(obj["bbox"]),
-                    section_idx=obj["section_idx"],
-                    clickable=False,
-                )
-            )
+            it.ref = f"text:{s}:{n}"
+        items.append(it)
     return items
 
 
@@ -298,16 +303,14 @@ async def capture_snapshot(
     with Image.open(shot) as img:
         page_size = (int(img.width), int(img.height))
 
+    snap_sections = _snapshot_sections(sections)
     snap = Snapshot(
         snapshot_id=snapshot_id,
         url=url,
         screenshot_path=str(shot),
         page_size=page_size,
-        sections=[
-            SnapshotSection(idx=s.index, name=s.name, bbox=_bbox_tuple(s.bbox))
-            for s in sections
-        ],
-        items=build_items(elements, text_blocks),
+        sections=snap_sections,
+        items=build_items(elements, text_blocks, snap_sections),
     )
     logger.info(
         "Snapshot %s: %d sections, %d items (%d clickable).",
@@ -330,6 +333,9 @@ def save_snapshot(snap: Snapshot, path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = asdict(snap)
+    parents = section_parents(snap.sections)
+    for sec in data["sections"]:
+        sec["parent"] = parents.get(sec["idx"])  # informational; load derives it
     shot = Path(snap.screenshot_path)
     try:
         data["screenshot_path"] = str(shot.resolve().relative_to(path.parent.resolve()))

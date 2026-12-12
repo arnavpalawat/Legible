@@ -15,7 +15,8 @@
         0,
         1280,
         65
-      ]
+      ],
+      "parent": null
     },
     {
       "idx": 1,
@@ -25,7 +26,8 @@
         65,
         1280,
         365.47
-      ]
+      ],
+      "parent": null
     },
     {
       "idx": 2,
@@ -35,7 +37,8 @@
         137,
         1040,
         221.47
-      ]
+      ],
+      "parent": 1
     },
     {
       "idx": 3,
@@ -45,7 +48,8 @@
         430.47,
         1280,
         639.78
-      ]
+      ],
+      "parent": null
     },
     {
       "idx": 4,
@@ -55,7 +59,8 @@
         486.47,
         1040,
         513.78
-      ]
+      ],
+      "parent": 3
     },
     {
       "idx": 5,
@@ -65,7 +70,8 @@
         593.16,
         360,
         327.05
-      ]
+      ],
+      "parent": 4
     },
     {
       "idx": 6,
@@ -75,7 +81,8 @@
         593.16,
         360,
         327.05
-      ]
+      ],
+      "parent": 4
     },
     {
       "idx": 7,
@@ -85,7 +92,8 @@
         1070.25,
         1280,
         492.92
-      ]
+      ],
+      "parent": null
     },
     {
       "idx": 8,
@@ -95,7 +103,8 @@
         1126.25,
         1040,
         380.92
-      ]
+      ],
+      "parent": 7
     },
     {
       "idx": 9,
@@ -105,7 +114,8 @@
         1177.75,
         720,
         110.02
-      ]
+      ],
+      "parent": 10
     },
     {
       "idx": 10,
@@ -115,7 +125,8 @@
         1177.75,
         720,
         283.67
-      ]
+      ],
+      "parent": 8
     },
     {
       "idx": 11,
@@ -125,7 +136,8 @@
         1287.77,
         720,
         86.83
-      ]
+      ],
+      "parent": 10
     },
     {
       "idx": 12,
@@ -135,7 +147,8 @@
         1374.59,
         720,
         86.83
-      ]
+      ],
+      "parent": 10
     },
     {
       "idx": 13,
@@ -145,7 +158,8 @@
         1563.17,
         1280,
         242.88
-      ]
+      ],
+      "parent": null
     },
     {
       "idx": 14,
@@ -155,7 +169,8 @@
         1619.17,
         1040,
         130.88
-      ]
+      ],
+      "parent": 13
     },
     {
       "idx": 15,
@@ -165,7 +180,8 @@
         1806.05,
         1280,
         84.3
-      ]
+      ],
+      "parent": null
     }
   ],
   "items": [
@@ -260,7 +276,7 @@
       "visible": true
     },
     {
-      "ref": "text:1:0",
+      "ref": "text:2:0",
       "kind": "text",
       "role": "heading",
       "text": "Study with people who show up",
@@ -270,12 +286,12 @@
         605.89,
         48
       ],
-      "section_idx": 1,
+      "section_idx": 2,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:1:1",
+      "ref": "text:2:1",
       "kind": "text",
       "role": "text",
       "text": "Live focus rooms, weekly accountability pods and a library of exam-prep guides written by tutors. Join over 12,000 students who study together every night.",
@@ -285,7 +301,7 @@
         617.14,
         73.19
       ],
-      "section_idx": 1,
+      "section_idx": 2,
       "clickable": false,
       "visible": true
     },
@@ -300,7 +316,7 @@
         118.38,
         49.19
       ],
-      "section_idx": 1,
+      "section_idx": 2,
       "clickable": true,
       "visible": true
     },
@@ -315,12 +331,12 @@
         215.48,
         49.19
       ],
-      "section_idx": 1,
+      "section_idx": 2,
       "clickable": true,
       "visible": true
     },
     {
-      "ref": "text:3:0",
+      "ref": "text:4:0",
       "kind": "text",
       "role": "heading",
       "text": "Choose your plan",
@@ -330,12 +346,12 @@
         251.14,
         36
       ],
-      "section_idx": 3,
+      "section_idx": 4,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:1",
+      "ref": "text:4:1",
       "kind": "text",
       "role": "text",
       "text": "Both plans include every focus room, pod and guide.",
@@ -345,12 +361,12 @@
         378.48,
         18
       ],
-      "section_idx": 3,
+      "section_idx": 4,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:2",
+      "ref": "text:5:0",
       "kind": "text",
       "role": "heading",
       "text": "Monthly",
@@ -360,27 +376,12 @@
         84.33,
         26
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:3",
-      "kind": "text",
-      "role": "heading",
-      "text": "Annual",
-      "bbox": [
-        681,
-        624.16,
-        72.52,
-        26
-      ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:4",
+      "ref": "text:5:1",
       "kind": "text",
       "role": "price",
       "text": "$29/mo",
@@ -390,27 +391,12 @@
         120.91,
         40
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:5",
-      "kind": "text",
-      "role": "price",
-      "text": "$279/yr",
-      "bbox": [
-        681,
-        666.05,
-        119.11,
-        40
-      ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:6",
+      "ref": "text:5:2",
       "kind": "text",
       "role": "text",
       "text": "Billed every month. Cancel anytime.",
@@ -420,27 +406,12 @@
         224.58,
         16
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:7",
-      "kind": "text",
-      "role": "price",
-      "text": "Billed once a year. About $23 a month.",
-      "bbox": [
-        681,
-        715.34,
-        241.98,
-        16
-      ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:8",
+      "ref": "text:5:3",
       "kind": "text",
       "role": "listitem",
       "text": "Unlimited focus rooms",
@@ -450,27 +421,12 @@
         161.23,
         18
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:9",
-      "kind": "text",
-      "role": "listitem",
-      "text": "Unlimited focus rooms",
-      "bbox": [
-        701,
-        751.64,
-        161.23,
-        18
-      ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:10",
+      "ref": "text:5:4",
       "kind": "text",
       "role": "listitem",
       "text": "One accountability pod",
@@ -480,27 +436,12 @@
         166.28,
         18
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:3:11",
-      "kind": "text",
-      "role": "listitem",
-      "text": "Two accountability pods",
-      "bbox": [
-        701,
-        778.83,
-        173.36,
-        18
-      ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:12",
+      "ref": "text:5:5",
       "kind": "text",
       "role": "listitem",
       "text": "Full guide library",
@@ -510,22 +451,7 @@
         117.64,
         18
       ],
-      "section_idx": 3,
-      "clickable": false,
-      "visible": true
-    },
-    {
-      "ref": "text:3:13",
-      "kind": "text",
-      "role": "listitem",
-      "text": "Full guide library",
-      "bbox": [
-        701,
-        806.02,
-        117.64,
-        18
-      ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": false,
       "visible": true
     },
@@ -540,8 +466,98 @@
         302,
         42
       ],
-      "section_idx": 3,
+      "section_idx": 5,
       "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:6:0",
+      "kind": "text",
+      "role": "heading",
+      "text": "Annual",
+      "bbox": [
+        681,
+        624.16,
+        72.52,
+        26
+      ],
+      "section_idx": 6,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:6:1",
+      "kind": "text",
+      "role": "price",
+      "text": "$279/yr",
+      "bbox": [
+        681,
+        666.05,
+        119.11,
+        40
+      ],
+      "section_idx": 6,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:6:2",
+      "kind": "text",
+      "role": "price",
+      "text": "Billed once a year. About $23 a month.",
+      "bbox": [
+        681,
+        715.34,
+        241.98,
+        16
+      ],
+      "section_idx": 6,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:6:3",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Unlimited focus rooms",
+      "bbox": [
+        701,
+        751.64,
+        161.23,
+        18
+      ],
+      "section_idx": 6,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:6:4",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Two accountability pods",
+      "bbox": [
+        701,
+        778.83,
+        173.36,
+        18
+      ],
+      "section_idx": 6,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:6:5",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Full guide library",
+      "bbox": [
+        701,
+        806.02,
+        117.64,
+        18
+      ],
+      "section_idx": 6,
+      "clickable": false,
       "visible": true
     },
     {
@@ -555,12 +571,12 @@
         302,
         42
       ],
-      "section_idx": 3,
+      "section_idx": 6,
       "clickable": true,
       "visible": true
     },
     {
-      "ref": "text:3:14",
+      "ref": "text:4:2",
       "kind": "text",
       "role": "text",
       "text": "Students save 50% with code STUDENT",
@@ -570,7 +586,7 @@
         273.66,
         17
       ],
-      "section_idx": 3,
+      "section_idx": 4,
       "clickable": false,
       "visible": true
     },
@@ -585,7 +601,7 @@
         142.64,
         16
       ],
-      "section_idx": 3,
+      "section_idx": 4,
       "clickable": true,
       "visible": true
     },
@@ -600,12 +616,12 @@
         115.67,
         16
       ],
-      "section_idx": 3,
+      "section_idx": 4,
       "clickable": true,
       "visible": true
     },
     {
-      "ref": "text:7:0",
+      "ref": "text:8:0",
       "kind": "text",
       "role": "heading",
       "text": "Questions",
@@ -615,12 +631,12 @@
         145,
         36
       ],
-      "section_idx": 7,
+      "section_idx": 8,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:1",
+      "ref": "text:9:0",
       "kind": "text",
       "role": "heading",
       "text": "Can I get a refund?",
@@ -630,12 +646,12 @@
         153.98,
         21
       ],
-      "section_idx": 7,
+      "section_idx": 9,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:2",
+      "ref": "text:9:1",
       "kind": "text",
       "role": "text",
       "text": "Monthly plans can be cancelled anytime but are not refunded. Annual plans are fully refundable within 14 days of purchase.",
@@ -645,12 +661,12 @@
         678.75,
         41.19
       ],
-      "section_idx": 7,
+      "section_idx": 9,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:3",
+      "ref": "text:11:0",
       "kind": "text",
       "role": "heading",
       "text": "Can I switch plans later?",
@@ -660,12 +676,12 @@
         199.23,
         21
       ],
-      "section_idx": 7,
+      "section_idx": 11,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:4",
+      "ref": "text:11:1",
       "kind": "text",
       "role": "text",
       "text": "Yes. Switching from monthly to annual credits your current month.",
@@ -675,12 +691,12 @@
         471.56,
         18
       ],
-      "section_idx": 7,
+      "section_idx": 11,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:5",
+      "ref": "text:12:0",
       "kind": "text",
       "role": "heading",
       "text": "Is there a free trial?",
@@ -690,12 +706,12 @@
         156.77,
         21
       ],
-      "section_idx": 7,
+      "section_idx": 12,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:7:6",
+      "ref": "text:12:1",
       "kind": "text",
       "role": "text",
       "text": "New members get a 7-day free trial on either plan.",
@@ -705,7 +721,7 @@
         358.3,
         18
       ],
-      "section_idx": 7,
+      "section_idx": 12,
       "clickable": false,
       "visible": true
     },
@@ -720,7 +736,7 @@
         175.05,
         17
       ],
-      "section_idx": 7,
+      "section_idx": 8,
       "clickable": true,
       "visible": true
     },
@@ -735,12 +751,12 @@
         109.48,
         17
       ],
-      "section_idx": 7,
+      "section_idx": 8,
       "clickable": true,
       "visible": true
     },
     {
-      "ref": "text:13:0",
+      "ref": "text:14:0",
       "kind": "text",
       "role": "heading",
       "text": "Ready for your first session?",
@@ -750,12 +766,12 @@
         354.88,
         31
       ],
-      "section_idx": 13,
+      "section_idx": 14,
       "clickable": false,
       "visible": true
     },
     {
-      "ref": "text:13:1",
+      "ref": "text:14:1",
       "kind": "text",
       "role": "text",
       "text": "Rooms open every evening at 6pm in your time zone.",
@@ -765,7 +781,7 @@
         380.55,
         18
       ],
-      "section_idx": 13,
+      "section_idx": 14,
       "clickable": false,
       "visible": true
     },
@@ -780,7 +796,7 @@
         194.28,
         42
       ],
-      "section_idx": 13,
+      "section_idx": 14,
       "clickable": true,
       "visible": true
     },
