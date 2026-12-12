@@ -83,7 +83,9 @@ export function registerPromoTools(server: McpServer, store: PromoStore, whop: W
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      return fail(`Whop didn't create the code (${res.status}): ${body.error?.message ?? "no detail"}. Use create_checkout_link for the normal price.`);
+      // Whop's message helps (e.g. a missing scope), but the key is scrubbed in case it is ever echoed.
+      const detail = (body.error?.message ?? "no detail").split(apiKey).join("[redacted]").slice(0, 200);
+      return fail(`Whop didn't create the code (${res.status}): ${detail}. Use create_checkout_link for the normal price.`);
     }
     minted++;
     return json({

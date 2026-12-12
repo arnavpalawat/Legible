@@ -16,7 +16,7 @@ function fakeBilt(opts: { createStatus?: number; launchCodeExpiresAt?: string } 
     const u = String(url);
     if (u.endsWith("/token")) return Response.json({ access_token: "tok", expires_in: 900 });
     if (u.endsWith("/checkout-sessions") && init.method === "POST") {
-      if (opts.createStatus) return Response.json({ error: { code: "CUSTOMER_NOT_FOUND", message: "nope" } }, { status: opts.createStatus });
+      if (opts.createStatus) return Response.json({ error: { code: "CUSTOMER_NOT_FOUND", message: `nope launchCode=lc_leak ${SECRET}` } }, { status: opts.createStatus });
       posts.push({ idem: (init.headers as Record<string, string>)["Idempotency-Key"], body: JSON.parse(String(init.body)) });
       return Response.json({ data: {
         sessionId: "sess_1", status: "OPEN", launchCode: `lc_${posts.length}`,
@@ -94,7 +94,8 @@ test("bad carts and Bilt errors come back as tool errors", async () => {
 
   const broken = await gateway(createCheckoutTools({ provider: fakeBilt({ createStatus: 404 }).provider, baseUrl: "http://x" }));
   const r = await broken.callTool({ name: "start_bilt_checkout", arguments: { items: [{ item_id: "pan", quantity: 1 }] } });
-  assert.ok(r.isError); assert.match(text(r), /^\[CUSTOMER_NOT_FOUND\]/);
+  assert.ok(r.isError); assert.match(text(r), /^\[CUSTOMER_NOT_FOUND\] \(HTTP 404\)/);
+  assert.ok(!text(r).includes("lc_leak") && !text(r).includes(SECRET), "upstream error text never reaches the model");
 });
 
 test("mock checkout (benchmark runs) makes no Bilt call and its link says so", async () => {

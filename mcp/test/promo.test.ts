@@ -108,4 +108,10 @@ test("refuses other stores' plans, non-dollar plans, tiny values; surfaces Whop 
   const r = await call(d, { plan_id: "plan_1", points: 800 });
   assert.ok(r.isError); assert.match(r.text, /\(401\): missing scope promo_code:create/);
   assert.ok(!r.text.includes(KEY));
+
+  // Even if Whop echoed the key in its error, it is scrubbed.
+  const echo = (async () => Response.json({ error: { message: `bad token Bearer ${KEY}` } }, { status: 401 })) as typeof fetch;
+  const e = await connect("acme", { stores: new Set(["acme"]), apiKey: KEY, fetchImpl: echo });
+  const er = await call(e, { plan_id: "plan_1", points: 800 });
+  assert.ok(!er.text.includes(KEY)); assert.match(er.text, /\[redacted\]/);
 });

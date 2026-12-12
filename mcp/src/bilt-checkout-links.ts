@@ -107,8 +107,9 @@ export function createCheckoutTools(opts: {
           note: "Give this link to the member. They review and pay on Bilt's checkout page themselves; nothing has been paid yet. The link opens on this computer only.",
         });
       } catch (err) {
-        const code = err instanceof BiltCheckoutError ? `[${err.code}] ` : "";
-        return fail(`${code}Bilt Checkout didn't open a session: ${(err as Error).message}`);
+        // Code and status only: upstream error text never reaches the model, in case it ever carries a credential.
+        const detail = err instanceof BiltCheckoutError ? `[${err.code}] (HTTP ${err.status}) ` : "";
+        return fail(`${detail}Bilt Checkout didn't open a session. Tell the member checkout isn't available right now.`);
       }
     },
   };
