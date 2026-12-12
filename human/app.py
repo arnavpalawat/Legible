@@ -104,20 +104,29 @@ def _run_capture(url: str, out_dir: Path):
     return asyncio.run(_capture(url, out_dir))
 
 
-def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path):
+def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_path,
+                        saliency_results=None):
     """Run Layer 3: TRIBE inference + composites + consumer behavior.
 
     Two-tier fallback:
       1. Modal GPU (tribe_predict on H100)
-      2. Synthetic brain data
+      2. Synthetic brain data (saliency-conditioned or random)
+
+    When *saliency_results* are provided and TRIBE is unavailable, uses
+    saliency-conditioned composites (SYNTHETIC_CALIBRATED) instead of
+    random noise (SYNTHETIC_RANDOM).
     """
-    from human.config import TribePrediction, FSAVERAGE5_TOTAL_VERTICES
+    from human.config import TribePrediction, FSAVERAGE5_TOTAL_VERTICES, DataQuality, DataQualityInfo
     from human.analysis.composites import extract_composites, compute_section_means, log_composite_snr
     from human.analysis.confidence import compute_scroll_speeds, estimate_timestep_confidence
     from human.analysis.section_mapper import map_timesteps_to_sections
     from human.analysis.weak_moments import detect_weak_moments
     from human.analysis.consumer_behavior import analyze_consumer_behavior
     from human.inference.modal_tribe import predict_via_modal
+    from human.analysis.synthetic_brain import (
+        generate_saliency_conditioned_composites,
+        generate_random_fallback,
+    )
 
     atlas, masks = _get_atlas()
     used_real_tribe = False
@@ -136,33 +145,93 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
     # --- Tier 2: Synthetic fallback ---
     if preds is None:
         T = max(10, len(scroll_log) // 10) if scroll_log else 15
-        rng = np.random.default_rng(hash(str(sections)[:50]) % 2**32)
-        vertices = rng.standard_normal((T, FSAVERAGE5_TOTAL_VERTICES)).astype(np.float32)
-        timestamps = np.arange(T, dtype=np.float32) + 5.0
-        preds = TribePrediction(vertices=vertices, timestamps=timestamps)
+        seed = hash(str(sections)[:50]) % 2**32
 
-        if masks is None:
-            masks = {}
+        if saliency_results:
+            # Saliency-conditioned composites (SYNTHETIC_CALIBRATED).
+            timeseries = generate_saliency_conditioned_composites(
+                saliency_results, sections, T, seed=seed,
+            )
+            brain_quality = DataQuality.SYNTHETIC_CALIBRATED
+            logger.info("Using saliency-conditioned synthetic brain composites")
+        else:
+            # Random fallback (SYNTHETIC_RANDOM).
+            timeseries = generate_random_fallback(T, seed=seed)
+            brain_quality = DataQuality.SYNTHETIC_RANDOM
+            logger.info("Using random synthetic brain composites")
+
+        # Build a minimal TribePrediction for section assignment.
+        timestamps = np.asarray(timeseries.timestamps, dtype=np.float32)
+        preds = TribePrediction(
+            vertices=np.zeros((T, FSAVERAGE5_TOTAL_VERTICES), dtype=np.float32),
+            timestamps=timestamps,
+        )
+        masks = masks or {}
+        if not masks:
+            rng = np.random.default_rng(seed)
             for name in ('attention', 'engagement', 'reward', 'decision'):
                 m = np.zeros(FSAVERAGE5_TOTAL_VERTICES, dtype=np.bool_)
                 m[rng.choice(FSAVERAGE5_TOTAL_VERTICES, 500, replace=False)] = True
                 masks[name] = m
 
+        section_assignments = map_timesteps_to_sections(preds, scroll_log, sections)
+
+        # Compute per-timestep confidence from scroll speed.
+        scroll_speeds = compute_scroll_speeds(scroll_log, timestamps)
+        confidence = estimate_timestep_confidence(scroll_speeds)
+
+        section_means = compute_section_means(timeseries, section_assignments, confidence=confidence)
+        weak_moments = detect_weak_moments(
+            timeseries, section_assignments, confidence=confidence,
+            data_quality=brain_quality,
+        )
+
+        snr_ratios = log_composite_snr(timeseries, section_assignments)
+
+        report = analyze_consumer_behavior(
+            timeseries, section_means, sections, elements, weak_moments,
+        )
+
+        quality_info = DataQualityInfo(
+            gaze=DataQuality.REAL_MODEL,
+            brain=brain_quality,
+            scroll=DataQuality.REAL_MODEL,
+        )
+
+        return {
+            "timeseries": timeseries,
+            "section_assignments": section_assignments,
+            "section_means": section_means,
+            "weak_moments": weak_moments,
+            "report": report,
+            "real_tribe": False,
+            "preds": preds,
+            "masks": masks,
+            "snr_ratios": snr_ratios,
+            "confidence": confidence,
+            "quality_info": quality_info,
+        }
+
+    # Real TRIBE path.
     timeseries = extract_composites(preds, masks)
     section_assignments = map_timesteps_to_sections(preds, scroll_log, sections)
 
-    # Compute per-timestep confidence from scroll speed.
     scroll_speeds = compute_scroll_speeds(scroll_log, np.asarray(preds.timestamps, dtype=np.float32))
     confidence = estimate_timestep_confidence(scroll_speeds)
 
     section_means = compute_section_means(timeseries, section_assignments, confidence=confidence)
     weak_moments = detect_weak_moments(timeseries, section_assignments, confidence=confidence)
 
-    # Log per-composite SNR.
     snr_ratios = log_composite_snr(timeseries, section_assignments)
 
     report = analyze_consumer_behavior(
         timeseries, section_means, sections, elements, weak_moments,
+    )
+
+    quality_info = DataQualityInfo(
+        gaze=DataQuality.REAL_MODEL,
+        brain=DataQuality.REAL_MODEL,
+        scroll=DataQuality.REAL_MODEL,
     )
 
     return {
@@ -176,6 +245,7 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
         "masks": masks,
         "snr_ratios": snr_ratios,
         "confidence": confidence,
+        "quality_info": quality_info,
     }
 
 
@@ -250,7 +320,8 @@ if analyze and url:
     # LAYER 3 — TRIBE v2 brain composites + consumer behavior
     # =====================================================================
     with st.status("Layer 3: Brain composites + consumer behavior...", expanded=True) as status:
-        tribe_data = _run_tribe_pipeline(work_dir, sections, elements, scroll_log, ss_path)
+        tribe_data = _run_tribe_pipeline(work_dir, sections, elements, scroll_log, ss_path,
+                                         saliency_results=saliency_results)
         report = tribe_data["report"]
         if tribe_data["real_tribe"]:
             source = "remote H200" if tribe_data.get("preds") is None else "local GPU"
@@ -283,6 +354,7 @@ if analyze and url:
             scroll_behaviors=scroll_behaviors,
             weak_moments=tribe_data["weak_moments"],
             section_means=tribe_data["section_means"],
+            quality_info=tribe_data.get("quality_info"),
         )
         status.update(
             label=f"Layer 5 complete — Human Score: {compilation.human_score:.0f}/100",
@@ -328,6 +400,7 @@ if analyze and url:
             gpu_available=gpu_available,
             tribe_real=tribe_data.get("real_tribe", False),
             store=capture_result.whop_store,
+            quality_info=tribe_data.get("quality_info"),
         )
         write_scan_result(scan_result, report_dir / "scan_result.json")
 
