@@ -1,10 +1,13 @@
 """Run the agent brain on a Modal GPU (docs/agent-brain.md §11 step 5).
 
     modal run brain/modal_app.py --snapshot brain/fixtures/plans_snapshot.json \
-        --task "Buy the cheapest way to get a year of access" --out out/brain_7b
+        --task "Buy the cheapest way to get a year of access" --out out/brain_32b \
+        [--ablate-task "Buy a plan"] [--k 5]
 
 Uploads brain/ and human/, runs `python -m brain.run` on the GPU, and copies
-result.json and the PNGs back to --out. Model weights are cached in a Modal
+everything it wrote back to --out: result.json, effect_map.png, the
+screenshot (result.json's ``screenshot`` is relative to it) and log.txt
+(stdout + stderr of the run, written even if the run fails). Model weights are cached in a Modal
 volume so only the first run downloads them. Billed per second; the container
 exits when the run ends.
 """
@@ -17,8 +20,9 @@ from pathlib import Path
 import modal
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = "Qwen/Qwen2.5-7B-Instruct"
-GPU = "L40S"
+MODEL = "Qwen/Qwen2.5-32B-Instruct"
+GPU = "H100"
+BATCH_SIZE = 4
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -33,7 +37,8 @@ app = modal.App("agent-brain", image=image)
 
 @app.function(gpu=GPU, volumes={"/cache": cache}, timeout=60 * 60)
 def run_brain(
-    snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int, batch_size: int = 16
+    snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int,
+    batch_size: int = BATCH_SIZE, ablate_task: str = "",
 ) -> dict[str, bytes]:
     import json
     import os
@@ -50,16 +55,20 @@ def run_brain(
         "--model", model, "--k", str(k), "--pairs", str(pairs),
         "--device", "cuda", "--dtype", "bfloat16", "--batch-size", str(batch_size), "--out", str(work / "out"),
     ]
+    if ablate_task:
+        cmd += ["--ablate-task", ablate_task]
     proc = subprocess.run(cmd, cwd="/root/repo", env={**os.environ, "PYTHONPATH": "/root/repo"},
                           capture_output=True, text=True)
-    (work / "out" / "log.txt").write_text(proc.stdout + proc.stderr)
+    (work / "out" / "log.txt").write_text(
+        f"$ {' '.join(cmd)}\nexit {proc.returncode}\n\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}"
+    )
     cache.commit()
     return {p.name: p.read_bytes() for p in (work / "out").iterdir() if p.is_file()}
 
 
 @app.local_entrypoint()
 def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pairs: int = 4,
-         gpu: str = GPU, batch_size: int = 16):
+         gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = ""):
     """--task takes several tasks separated by " | "; each runs in its own container, in parallel."""
     import json
 
@@ -70,7 +79,7 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
         shot = snap_path.parent / shot
     tasks = [t.strip() for t in task.split(" | ") if t.strip()]
     fn = run_brain.with_options(gpu=gpu)
-    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size) for t in tasks]
+    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task) for t in tasks]
     for n, (t, files) in enumerate(zip(tasks, fn.starmap(args))):
         out_dir = Path(out) / (f"task{n}" if len(tasks) > 1 else "")
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -78,3 +87,5 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
         for name, data in files.items():
             (out_dir / name).write_bytes(data)
         print(f"[{n}] {t}\n    -> {out_dir}: {sorted(files)}")
+        if "result.json" not in files:
+            print(f"    run failed; see {out_dir / 'log.txt'}")
