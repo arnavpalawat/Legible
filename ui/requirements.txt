@@ -1,0 +1,3 @@
+# Combined store report: streamlit run ui/report.py -- --dir ui/fixtures/glowup
+streamlit>=1.50
+Pillow>=10.1
