@@ -328,32 +328,30 @@ function ProofSection({ proof }: { proof: Proof }) {
 
 /* ---------- 4. Does it help my human visitors too? ---------- */
 
-function PeopleProof({ report, fix }: { report: Report; fix: Fix }) {
-  const human = fix.evidence.human ?? [];
-  const rule = human.find((l) => /^Page structure check:/i.test(l));
-  const count = rule?.match(/\((\d+) interactive elements?\)/)?.[1];
+/** Two separate findings on the same pricing section, each with its own evidence. Not merged into one problem. */
+function SideBySide({ report, proof }: { report: Report; proof: Proof }) {
+  const { go, setFixId } = useApp();
+  // the people-side finding about comparing plans, if the scan made one
+  const people = report.fixes.find((f) => f.affects === "Humans" && f.id.endsWith(":plans_hard_to_compare"));
+  const count = people?.evidence.human?.join(" ").match(/\((\d+) interactive elements?\)/)?.[1];
   const pricing = report.sections.find((s) => /pricing/i.test(s.name));
+  const shown = report.bench.tasks.find((t) => t.task === proof.task && t.channel === "browser");
+  const p = proof.planned;
+  const open = (id: string) => {
+    setFixId(id);
+    go("fixes");
+  };
   return (
-    <section aria-labelledby="people-title" className="shell mt-28">
-      <div className="grid items-center gap-10 lg:grid-cols-12">
+    <section aria-labelledby="sides-title" className="shell mt-28">
+      <div className="grid items-end gap-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Step n={4}>does it help people too?</Step>
-          <h2 id="people-title" className="mt-4 text-h2 font-[600] text-fg">
-            People see the seat count without opening anything.
+          <h2 id="sides-title" className="mt-4 text-h2 font-[600] text-fg">
+            Your pricing section, flagged for people and for AI shoppers.
           </h2>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <AffectsChip affects={fix.affects} />
-          </div>
-          {rule && (
-            <p className="mt-5 max-w-[46ch] text-body text-fg-2">
-              On the people side, our page structure check flagged the section that holds your plans, which spans most of
-              the page{count ? `: ${count} buttons and links in one section` : ""}. Many options in one place can make a
-              choice harder. <span className="text-fg">That is a rule of thumb, not a measurement of your visitors.</span>
-            </p>
-          )}
-          <p className="mt-3 max-w-[46ch] text-body text-fg-2">
-            The fix is plain text on the card, so a person comparing plans can read the seat count without opening “See
-            all features”. We haven’t tested it with people.
+          <p className="mt-5 max-w-[46ch] text-body text-fg-2">
+            Two separate findings, each with its own evidence. The seat-count fix was tested on AI shoppers only; we
+            haven’t tested it with people.
           </p>
         </div>
         {pricing && report.images.gaze && (
@@ -362,15 +360,69 @@ function PeopleProof({ report, fix }: { report: Report; fix: Fix }) {
               report={report}
               box={pricing.bbox}
               gaze
-              tone="human"
-              label={`Predicted gaze (Foveacast) over the plans on the ${report.store.name} page`}
+              tone="fg"
+              label={`The pricing section of the ${report.store.name} page, with predicted gaze (Foveacast)`}
             />
             <Caption className="mt-3">
-              predicted gaze (Foveacast) over your plans, first {report.images.gaze_window ?? "3s"}. a model prediction
-              for an average viewer, not eye-tracking.
+              your pricing section, with predicted gaze (Foveacast) for the first {report.images.gaze_window ?? "3s"}: a
+              model prediction for an average viewer, not eye-tracking.
             </Caption>
           </figure>
         )}
+      </div>
+
+      <div className="mt-12 grid gap-10 border-t border-line pt-10 md:grid-cols-2 md:gap-12">
+        {people && (
+        <article aria-labelledby="side-people">
+          <AffectsChip affects="Humans" />
+          <h3 id="side-people" className="mt-4 text-h3 font-[600] text-fg">
+            People are predicted to find the pricing section hard to compare.
+          </h3>
+          <p className="mt-4 max-w-[48ch] text-body text-fg-2">
+            A page structure rule counted {count ? `${count} buttons and links` : "many interactive elements"} in one
+            section of the page (it spans most of the page, the plans included). Many options in one place can make a
+            choice harder.{" "}
+            Predicted gaze (Foveacast) is shown above for the same section.{" "}
+            <span className="text-fg">A rule plus a model prediction, not a measurement of your visitors.</span>
+          </p>
+          <p className="mt-4 font-mono text-mono text-fg-3">evidence: page structure rule + predicted gaze (Foveacast)</p>
+          <button
+            type="button"
+            onClick={() => open(people.id)}
+            className="mt-5 text-ui text-fg underline decoration-line-2 underline-offset-4 hover:decoration-fg"
+          >
+            See this fix
+          </button>
+        </article>
+        )}
+
+        <article aria-labelledby="side-agent">
+          <AffectsChip affects="AI shoppers" />
+          <h3 id="side-agent" className="mt-4 text-h3 font-[600] text-fg">
+            AI shoppers picked the wrong plan because the seat count was hidden.
+          </h3>
+          <p className="mt-4 max-w-[48ch] text-body text-fg-2">
+            {shown && (
+              <>
+                In the {n(shown.outcomes.length, "recorded live run", "recorded live runs")} that plan was{" "}
+                {proof.picked_plan} at {proof.picked_price}.{" "}
+              </>
+            )}
+            Showing the seat count took wrong picks from{" "}
+            <span className="text-fg">
+              {p.original}/{p.runs} to {p.fix}/{p.runs}
+            </span>{" "}
+            on static copies of your page; a same-size control edit left {p.control}/{p.runs}.
+          </p>
+          <p className="mt-4 font-mono text-mono text-fg-3">evidence: measured in reruns, {proof.model}</p>
+          <button
+            type="button"
+            onClick={() => open(proof.fix_id)}
+            className="mt-5 text-ui text-fg underline decoration-line-2 underline-offset-4 hover:decoration-fg"
+          >
+            See this fix
+          </button>
+        </article>
       </div>
     </section>
   );
@@ -600,7 +652,7 @@ export default function Overview() {
         <>
           <ChangeProof report={report} proof={proof} />
           <ProofSection proof={proof} />
-          <PeopleProof report={report} fix={top} />
+          <SideBySide report={report} proof={proof} />
         </>
       ) : (
         top && (
