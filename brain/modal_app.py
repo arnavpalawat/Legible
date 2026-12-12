@@ -38,7 +38,7 @@ app = modal.App("agent-brain", image=image)
 @app.function(gpu=GPU, volumes={"/cache": cache}, timeout=60 * 60)
 def run_brain(
     snapshot_json: str, screenshot: bytes, task: str, model: str, k: int, pairs: int,
-    batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto",
+    batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto", diagnose: int = 0, check_prefix: bool = False,
 ) -> dict[str, bytes]:
     import json
     import os
@@ -58,6 +58,10 @@ def run_brain(
     ]
     if ablate_task:
         cmd += ["--ablate-task", ablate_task]
+    if diagnose:
+        cmd += ["--diagnose", str(diagnose)]
+    if check_prefix:
+        cmd += ["--check-prefix"]
     import time
 
     t0 = time.time()
@@ -78,7 +82,8 @@ def run_brain(
 
 @app.local_entrypoint()
 def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pairs: int = 4,
-         gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto"):
+         gpu: str = GPU, batch_size: int = BATCH_SIZE, ablate_task: str = "", scope: str = "auto",
+         diagnose: int = 0, check_prefix: bool = False):
     """--task takes several tasks separated by " | "; each runs in its own container, in parallel."""
     import json
 
@@ -89,7 +94,7 @@ def main(snapshot: str, task: str, out: str, model: str = MODEL, k: int = 5, pai
         shot = snap_path.parent / shot
     tasks = [t.strip() for t in task.split(" | ") if t.strip()]
     fn = run_brain.with_options(gpu=gpu)
-    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope) for t in tasks]
+    args = [(snap_path.read_text(), shot.read_bytes(), t, model, k, pairs, batch_size, ablate_task, scope, diagnose, check_prefix) for t in tasks]
     for n, (t, files) in enumerate(zip(tasks, fn.starmap(args))):
         out_dir = Path(out) / (f"task{n}" if len(tasks) > 1 else "")
         out_dir.mkdir(parents=True, exist_ok=True)

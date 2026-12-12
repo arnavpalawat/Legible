@@ -332,6 +332,77 @@ def write_outputs(
     return path
 
 
+def diagnose(scorer: Scorer, snapshot: Snapshot, task: str, steps: int = 8, top: int = 8, log=print) -> list[dict]:
+    """Where does the next-action mass go? Greedy-decode ``steps`` tokens from
+    the unedited prompt (no forced prefix) and log the top tokens at each step.
+    For checking a low valid_mass; not part of the result."""
+    import torch
+
+    from brain.prompt import prompt_text, render
+
+    r = render(snapshot, task, scorer.identity(snapshot))
+    ids = scorer.tokenizer(prompt_text(scorer.tokenizer, r, ""), add_special_tokens=False)["input_ids"]
+    out = []
+    for _ in range(steps):
+        lp = scorer._forward_ids([ids], [len(ids) - 1])[0]
+        p, t = torch.topk(lp.exp(), top)
+        row = [(scorer.tokenizer.decode([int(i)]), float(x)) for x, i in zip(p, t)]
+        log("  " + "  ".join(f"{tok!r}:{x:.3f}" for tok, x in row))
+        out.append({"top": row})
+        ids = ids + [int(t[0])]
+    log("greedy: " + repr(scorer.tokenizer.decode(ids[-steps:])))
+    return out
+
+
+def check_prefix(scorer: Scorer, snapshot: Snapshot, task: str, log=print,
+                 backends: tuple[str, ...] = ("", "efficient", "math", "cudnn")) -> dict:
+    """Score a few renderings of the real page with the shared-prefix path
+    under each SDPA kernel in ``backends`` ("" = PyTorch's default) and with
+    the reference (``exact_heads``: each job's own prompt as a plain causal
+    forward; only the label tokens use the mask), and log the largest
+    |difference| in top-5 candidate log-prob and in log valid_mass."""
+    import math
+
+    from brain.gate import make_shuffles
+    from brain.removal import select_scope
+    from brain.scorer import Job
+
+    p = make_shuffles(scorer, snapshot, 1)[0]
+    saved = (scorer.prefix_cache, scorer.attn_backend)
+    scorer.attn_backend = None
+    base = scorer.score(snapshot, task)
+    sc = select_scope(snapshot, task, base.choice, base.runner_up, "local", 0)
+    near = [r for r in sc.tested if r != base.choice][:2]
+    jobs = [Job(snapshot, task), Job(snapshot, task, p)] + [
+        Job(snapshot, task, p, neutralize=[r], baseline="blank") for r in near]
+    rows = []
+    try:
+        scorer.prefix_cache, scorer.exact_heads = True, True
+        ref = scorer.score_many(jobs)  # each job's own head, plain causal forward
+        scorer.exact_heads = False
+        for be in backends:
+            scorer.attn_backend = be or None
+            try:
+                got = scorer.score_many(jobs)
+            except Exception as e:  # a pinned kernel may not support the mask
+                log(json.dumps({"backend": be or "default", "error": repr(e)[:300]}))
+                continue
+            for j, a, b in zip(jobs, got, ref):
+                la = {c.ref: c.logp for c in a.candidates}
+                row = {
+                    "backend": be or "default",
+                    "job": f"perm={'id' if j.permutation is None else j.permutation.seed} neutralize={j.neutralize}",
+                    "valid_mass": [a.valid_mass, b.valid_mass], "margin": [a.margin, b.margin],
+                    "max_abs_dlogp_top5": max(abs(c.logp - la[c.ref]) for c in b.candidates[:5]),
+                    "abs_dlog_valid_mass": abs(math.log(a.valid_mass) - math.log(b.valid_mass)),
+                }
+                log(json.dumps(row))
+                rows.append(row)
+    finally:
+        (scorer.prefix_cache, scorer.attn_backend), scorer.exact_heads = saved, False
+    return {"rows": rows}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Agent brain: explain one decision on a frozen snapshot.")
     ap.add_argument("--snapshot", required=True)
@@ -356,6 +427,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-prefix-cache", action="store_true",
                     help="score every rendering with a full forward (reference path; slow on long pages)")
     ap.add_argument("--pack-tokens", type=int, default=3072, help="query tokens per packed forward")
+    ap.add_argument("--attn-backend", default=None,
+                    help="pin the SDPA kernel: efficient, math, flash, cudnn (comma list); default PyTorch's choice")
+    ap.add_argument("--diagnose", type=int, default=0,
+                    help="only greedy-decode this many tokens from the unedited prompt and log the top tokens")
+    ap.add_argument("--check-prefix", action="store_true",
+                    help="only compare shared-prefix vs reference scoring on this page and exit")
     ap.add_argument("--device", default=None)
     ap.add_argument("--dtype", default="float32", choices=["float32", "bfloat16", "float16"])
     ap.add_argument("--batch-size", type=int, default=8)
@@ -364,8 +441,15 @@ def main(argv: list[str] | None = None) -> int:
 
     snapshot = load(a.snapshot)
     scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size,
-                    prefix_cache=not a.no_prefix_cache, pack_tokens=a.pack_tokens)
+                    prefix_cache=not a.no_prefix_cache, pack_tokens=a.pack_tokens,
+                    attn_backend=a.attn_backend)
     print(f"model {a.model} on {scorer.device}; label scheme {scorer.scheme_for(snapshot).mode}")
+    if a.check_prefix:
+        check_prefix(scorer, snapshot, a.task)
+        return 0
+    if a.diagnose:
+        diagnose(scorer, snapshot, a.task, a.diagnose)
+        return 0
     result, extras = explain(
         scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass,
         threshold_nats=a.noise_nats, ablate_task=a.ablate_task, scope=a.scope, scope_max_all=a.scope_max_all,
