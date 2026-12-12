@@ -477,8 +477,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--compare", type=Path, default=COMPARE)
     ap.add_argument("--task-file", type=Path, default=TASK_FILE)
     a = ap.parse_args(argv)
-    global TASK_FILE
-    TASK_FILE = a.task_file
+    globals()["TASK_FILE"] = a.task_file
     compare = json.loads(a.compare.read_text())
     runs_all = _bench_runs(a.browser_bench, a.mcp_bench)
     if runs_all is None:

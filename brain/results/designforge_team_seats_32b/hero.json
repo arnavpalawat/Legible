@@ -1,0 +1,22 @@
+{
+ "store": "designforge-pro",
+ "page": "https://designforge-pro.whop.site/",
+ "bench_task": "designforge-pro/team-seats-year",
+ "result": "result.json",
+ "snapshot": "snapshot.json",
+ "expected_choice": "el:7",
+ "expected_choice_note": "el:7 = 'Choose plan' on the Pro Annual card ($199/yr, includes 3 team seats): the task's right answer",
+ "verification": {
+  "metric": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page",
+  "before": 0.5,
+  "after": 0.0,
+  "control": 0.367,
+  "n": 30
+ },
+ "verification_counts": {
+  "original": "15/30 wrong",
+  "fix": "0/30 wrong",
+  "control": "11/30 wrong",
+  "source": "bench/results/transfer-designforge-team-seats-v2.md"
+ }
+}
