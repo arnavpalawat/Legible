@@ -40,7 +40,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
-from urllib.parse import urljoin, urldefrag
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 from bench.harness import SHOPPER_RULES, mcp_server_config
 from bench.schema import RunResult, Step, Task
@@ -68,8 +68,11 @@ BROWSER_TOOLS = (
 )
 ALLOWED_TOOLS = [PREFIX + t for t in BROWSER_TOOLS]
 
-# Steps where the shopper chose something on the page.
+# Steps where the shopper chose something on the page. A browser_navigate is
+# one too when its URL is a link on the page it was on (``build_steps``): the
+# shopper read the href off a snapshot or find result and opened it directly.
 CHOICE_TOOLS = {"browser_click", "browser_select_option"}
+NAVIGATE = "browser_navigate"
 
 # The shared shopper rules (same words as the MCP channel) + the browser part.
 SYSTEM_PROMPT = SHOPPER_RULES + """
@@ -130,7 +133,9 @@ def extract_calls(events: Iterable[dict]) -> list[Call]:
     calls: list[Call] = []
     by_id: dict[str, Call] = {}
     for ev in events:
-        msg = ev.get("message") or {}
+        msg = ev.get("message")
+        if not isinstance(msg, dict):  # e.g. a permission-denial system event carries a str
+            continue
         content = msg.get("content")
         if not isinstance(content, list):
             continue
@@ -158,7 +163,11 @@ _REF_RE = re.compile(r"\[ref=([^\]]+)\]")
 _URL_LINE_RE = re.compile(r'^\s*- /url: "?(?P<url>[^"]*)"?\s*$')
 _PAGE_URL_RE = re.compile(r"^- Page URL: (\S+)", re.M)
 _SNAPSHOT_FILE_RE = re.compile(r"\[Snapshot\]\(([^)]+\.ya?ml)\)")
+# YAML single-quotes a line whose text has a colon: - 'link "Next: Plans" [ref=e1780]':
+_QUOTED_LINE_RE = re.compile(r"^(?P<head>\s*- )'(?P<body>.*)'(?P<colon>:?)\s*$")
+_FIND_SPLIT_RE = re.compile(r"^-{4,}\s*$", re.M)
 HEADING_ROLES = {"heading"}
+CARD_ROLES = {"article"}  # a card even when its heading was not in view (a find match elides it)
 
 
 @dataclass
@@ -184,13 +193,19 @@ class AriaIndex:
     def __init__(self) -> None:
         self.nodes: dict[str, AriaNode] = {}
 
-    def update(self, yaml_text: str) -> int:
+    def update(self, yaml_text: str, merge: bool = False) -> int:
+        """Index the refs in one aria tree. ``merge``: the tree is a partial
+        view (a browser_find match), so a ref seen before keeps its known
+        children and URL and gains the new ones, instead of being replaced."""
         stack: list[AriaNode] = []
         added = 0
         order = len(self.nodes)
         last: AriaNode | None = None
         fresh: dict[str, AriaNode] = {}
         for line in yaml_text.splitlines():
+            q = _QUOTED_LINE_RE.match(line)
+            if q:
+                line = q.group("head") + q.group("body").replace("''", "'") + q.group("colon")
             m_url = _URL_LINE_RE.match(line)
             if m_url and last is not None:
                 last.url = m_url.group("url")
@@ -227,8 +242,22 @@ class AriaIndex:
             fresh[node.ref] = node
             last = node
             added += 1
+        if merge:
+            for ref, node in fresh.items():
+                old = self.nodes.get(ref)
+                if old is None:
+                    continue
+                node.children = old.children + [c for c in node.children if c not in old.children]
+                node.url = node.url or old.url
+                node.parent = node.parent or old.parent
+                node.order = old.order
         self.nodes.update(fresh)
         return added
+
+    def update_find(self, result: str) -> int:
+        """Index a browser_find result: match subtrees separated by ``----``
+        lines, each rooted at the page root, with elided siblings (``...``)."""
+        return sum(self.update(block, merge=True) for block in _FIND_SPLIT_RE.split(result))
 
     def descendants(self, ref: str) -> list[AriaNode]:
         out: list[AriaNode] = []
@@ -243,33 +272,54 @@ class AriaIndex:
         return out
 
     def context(self, ref: str, max_items: int = 20) -> list[str]:
-        """Texts of the nearest enclosing block that has a heading (a plan
-        card), excluding the node itself. Used to tell identical buttons apart."""
+        """Texts of the nearest enclosing block that has a heading or is an
+        article (a plan card), excluding the node itself. Used to tell
+        identical buttons apart."""
         node = self.nodes.get(ref)
         while node is not None and node.parent is not None:
             parent = self.nodes.get(node.parent)
             if parent is None:
                 break
             desc = self.descendants(parent.ref)
-            if any(d.role in HEADING_ROLES for d in desc):
+            if parent.role in CARD_ROLES or any(d.role in HEADING_ROLES for d in desc):
                 texts = [d.label for d in desc if d.ref != ref and d.label]
                 return texts[:max_items]
             node = parent
         return []
 
     def find_link(self, url: str, base: str) -> AriaNode | None:
-        want = _norm_url(urljoin(base, url)) if base else _norm_url(url)
-        best = None
-        for n in self.nodes.values():
-            if n.url and _norm_url(urljoin(base, n.url) if base else n.url) == want:
-                if best is None or n.order > best.order:
-                    best = n
-        return best
+        """The link whose href is *url* (relative hrefs resolved against
+        *base*; fragment and trailing slash ignored). An exact match wins;
+        else one that differs only in the query string (Whop adds tracking
+        params such as ?_swuid=...). Newest wins among equals."""
+        def absu(u: str) -> str:
+            return urljoin(base, u) if base else u
+
+        want = absu(url)
+        for norm in (_norm_url, _norm_url_noquery):
+            best = None
+            for n in self.nodes.values():
+                if n.url and norm(absu(n.url)) == norm(want):
+                    if best is None or n.order > best.order:
+                        best = n
+            if best is not None:
+                return best
+        return None
 
 
 def _norm_url(u: str) -> str:
     u = urldefrag(u.strip())[0]
     return u.rstrip("/").lower()
+
+
+def _norm_url_noquery(u: str) -> str:
+    p = urlsplit(u.strip())
+    return (p.scheme + "://" + p.netloc + p.path).rstrip("/").lower()
+
+
+def _page_key(u: str) -> str:
+    """One aria index per page: refs belong to the page they were read on."""
+    return _norm_url_noquery(u) if u else ""
 
 
 def _same_page(a: str, b: str) -> bool:
@@ -302,7 +352,11 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
     """Turn tool calls into Steps (+ metas), tracking the page URL and the
     refs the agent could see. ``snapshot_dir`` is the Playwright MCP
     ``--output-dir``, used to read snapshot files a result links to."""
-    aria = AriaIndex()
+    pages: dict[str, AriaIndex] = {}  # page key -> refs the agent read on that page
+
+    def aria_for(page: str) -> AriaIndex:
+        return pages.setdefault(_page_key(page), AriaIndex())
+
     steps: list[Step] = []
     metas: list[StepMeta] = []
     url = ""
@@ -312,6 +366,7 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
         before = url
         meta = StepMeta(n=n, tool=tool, page_url=before)
         clicked = ""
+        aria = aria_for(before)
 
         if tool in CHOICE_TOOLS:
             ref = str(c.input.get("target") or c.input.get("ref") or "")
@@ -328,7 +383,7 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
                 vals = c.input.get("values") or []
                 clicked = f"{clicked} = {', '.join(map(str, vals))}".strip()
             meta.decision = bool(before)
-        elif tool == "browser_navigate":
+        elif tool == NAVIGATE:
             target = str(c.input.get("url", ""))
             meta.href = target
             if before and not _same_page(before, target):
@@ -343,8 +398,11 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
         m = _PAGE_URL_RE.search(c.result)
         if m:
             url = m.group(1)
+        aria = aria_for(url)
         for block in re.findall(r"```yaml\n(.*?)```", c.result, re.S):
             aria.update(block)
+        if tool == "browser_find" and not c.is_error:
+            aria.update_find(c.result)
         if snapshot_dir is not None:
             for rel in _SNAPSHOT_FILE_RE.findall(c.result):
                 p = Path(snapshot_dir) / Path(rel).name
