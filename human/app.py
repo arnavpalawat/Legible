@@ -287,44 +287,32 @@ if analyze and url:
     # =====================================================================
     # FULL DIAGNOSIS (Layers 2 + 3 combined)
     # =====================================================================
-    with st.status("Generating full diagnosis...", expanded=True) as status:
-        from human.analysis.recommendations import diagnose_page_v2
-        diagnosis = diagnose_page_v2(
-            url, sections, elements, saliency_results,
-            tribe_timeseries=tribe_data["timeseries"],
-            tribe_section_means=tribe_data["section_means"],
-            tribe_section_assignments=tribe_data["section_assignments"],
-            tribe_report=report,
-            tribe_real=tribe_data["real_tribe"],
-        )
-        status.update(
-            label=f"Diagnosis complete — Grade: {diagnosis.grade}",
-            state="complete",
-        )
+    # Diagnosis/recommendation layer removed — raw data output only.
 
     # =====================================================================
     # LAYER 6 — Outputs & exports
     # =====================================================================
-    with st.status("Layer 6: Generating reports and exports...", expanded=True) as status:
-        # Claude fix enrichment
+    with st.status("Layer 6: Generating scan result and visualizations...", expanded=True) as status:
+        # Unified scan result JSON — all layer data, no interpretation
+        from human.output.scan_result import build_scan_result, write_scan_result
+        from human.visualization.report import build_artifact_manifest
+
         try:
-            from human.suggest.claude_fix import enrich_with_claude_diagnoses, generate_page_summary
-            compilation = enrich_with_claude_diagnoses(compilation)
-            compilation.behavior_summary = generate_page_summary(compilation)
-        except Exception as e:
-            logger.info("Claude enrichment skipped: %s", e)
+            import torch as _torch
+            gpu_available = _torch.cuda.is_available()
+        except ImportError:
+            gpu_available = False
 
-        # JSON exports
-        from human.visualization.report import export_json, export_composites_json, build_artifact_manifest
-        json_files = export_json(compilation, report_dir)
-
-        if tribe_data.get("timeseries"):
-            export_composites_json(
-                tribe_data["timeseries"],
-                tribe_data.get("section_means", {}),
-                sections,
-                report_dir,
-            )
+        scan_result = build_scan_result(
+            capture=capture_result,
+            saliency_results=saliency_results,
+            tribe_data=tribe_data,
+            scroll_behaviors=scroll_behaviors,
+            compilation=compilation,
+            gpu_available=gpu_available,
+            tribe_real=tribe_data.get("real_tribe", False),
+        )
+        write_scan_result(scan_result, report_dir / "scan_result.json")
 
         # Full-page overlay
         from human.visualization.page_overlay import compose_fullpage_heatmap, save_fullpage_overlay
@@ -356,7 +344,7 @@ if analyze and url:
         # Manifest
         build_artifact_manifest(report_dir)
 
-        status.update(label="Layer 6 complete — all artifacts exported", state="complete")
+        status.update(label="Layer 6 complete — scan result exported", state="complete")
 
     # =====================================================================
     # RESULTS
@@ -365,36 +353,22 @@ if analyze and url:
     st.divider()
 
     # --- Top-line scores ---
-    c1, c2, c3, c4, c5 = st.columns(5)
+    c1, c2, c3, c4 = st.columns(4)
     with c1:
         color = "🟢" if compilation.human_score >= 65 else "🟡" if compilation.human_score >= 40 else "🔴"
         st.metric("Human Score", f"{color} {compilation.human_score:.0f}/100")
     with c2:
-        st.metric("Grade", diagnosis.grade)
-    with c3:
         st.metric("Appeal", f"{compilation.appeal_score:.0f}/100")
-    with c4:
+    with c3:
         st.metric("Flow", f"{compilation.flow_score:.0f}/100")
-    with c5:
-        buy_color = "🟢" if report.overall_buying_readiness >= 60 else "🟡" if report.overall_buying_readiness >= 35 else "🔴"
-        st.metric("Buying Readiness", f"{buy_color} {report.overall_buying_readiness:.0f}/100")
-
-    st.info(compilation.behavior_summary)
+    with c4:
+        st.metric("Weak Sections", f"{compilation.n_weak_sections}/{compilation.n_sections}")
 
     if not tribe_data["real_tribe"]:
         st.caption(
-            "Brain data is synthetic (no GPU detected). Consumer behavior signals are "
-            "demonstrative. Run on an H200 for real TRIBE v2 inference."
+            "Brain data is synthetic (no GPU detected). "
+            "Run on an H200 for real TRIBE v2 inference."
         )
-
-    # --- Category Scores (Layer 2) ---
-    if diagnosis.scores:
-        st.subheader("Gaze Score Breakdown")
-        score_cols = st.columns(len(diagnosis.scores))
-        for i, (cat, val) in enumerate(diagnosis.scores.items()):
-            with score_cols[i]:
-                icon = "🟢" if val >= 70 else "🟡" if val >= 45 else "🔴"
-                st.metric(cat, f"{icon} {val:.0f}")
 
     st.divider()
 
@@ -470,67 +444,39 @@ if analyze and url:
     st.divider()
 
     # =====================================================================
-    # CONSUMER BEHAVIOR (Layer 3)
+    # BRAIN COMPOSITES (Layer 3 — raw data)
     # =====================================================================
 
-    st.header("🧠 Consumer Behavior Analysis")
-    st.markdown(f"**Dominant emotion:** {report.dominant_emotion.replace('_', ' ').title()}")
-    st.markdown(f"**Journey:** {report.journey_narrative}")
+    st.header("Brain Composites per Section")
 
-    for sp in report.sections:
-        signal_colors = {
-            "desire": "🟢", "trust": "🟢", "urgency": "🟢", "curiosity": "🔵",
-            "friction": "🔴", "boredom": "🔴", "cognitive_overload": "🔴", "skepticism": "🟡",
-        }
-        icon = signal_colors.get(sp.primary_signal, "⚪")
+    if tribe_data.get("section_means"):
+        brain_data = []
+        for idx, composites in sorted(tribe_data["section_means"].items()):
+            sec_name = next(
+                (s.name for s in sections if s.index == idx),
+                f"Section {idx}",
+            )
+            brain_data.append({
+                "Section": sec_name,
+                "Attention (z)": f"{composites.get('attention', 0):.2f}",
+                "Engagement (z)": f"{composites.get('engagement', 0):.2f}",
+                "Reward (z)": f"{composites.get('reward', 0):.2f}",
+                "Decision (z)": f"{composites.get('decision', 0):.2f}",
+            })
+        st.dataframe(brain_data, use_container_width=True, hide_index=True)
 
-        with st.expander(
-            f"{icon} **{sp.section_name}** — {sp.primary_signal.replace('_', ' ').title()} "
-            f"({sp.signal_strength:.0%}) · {sp.emotion.replace('_', ' ')}",
-            expanded=(sp.buying_impact == "negative"),
-        ):
-            col_a, col_b, col_c, col_d = st.columns(4)
-            with col_a:
-                st.metric("Attention", f"{sp.composites.get('attention', 0):.2f}σ")
-            with col_b:
-                st.metric("Engagement", f"{sp.composites.get('engagement', 0):.2f}σ")
-            with col_c:
-                st.metric("Reward", f"{sp.composites.get('reward', 0):.2f}σ")
-            with col_d:
-                st.metric("Decision", f"{sp.composites.get('decision', 0):.2f}σ")
-
-            st.markdown(f"**Interpretation:** {sp.interpretation}")
-            st.markdown(f"**Recommendation:** {sp.recommendation}")
-
-            if sp.element_attributions:
-                st.markdown("**Element attributions:**")
-                for ea in sp.element_attributions:
-                    val_icon = {"positive": "🟢", "negative": "🔴", "neutral": "⚪"}.get(ea.valence, "⚪")
-                    st.markdown(
-                        f"- {val_icon} `{ea.element_type}` **\"{ea.element_text[:50]}\"** "
-                        f"→ {ea.attributed_signal} ({ea.valence})"
-                    )
-                    st.caption(ea.explanation)
-
-    # Weak moments
-    if tribe_data["weak_moments"]:
-        st.subheader("Brain Dead Zones")
+    # Weak moments (raw patterns, no interpretation)
+    if tribe_data.get("weak_moments"):
+        st.subheader("Weak Moments")
         for wm in tribe_data["weak_moments"]:
             sec_name = next(
                 (s.name for s in sections if s.index == wm.section_idx),
                 f"Section {wm.section_idx}",
             ) if wm.section_idx is not None else "Unknown"
-            st.error(
-                f"**{wm.pattern.replace('_', ' ').title()}** "
-                f"({wm.start_s:.1f}s – {wm.end_s:.1f}s) in *{sec_name}*\n\n"
-                f"{wm.diagnosis}"
+            st.warning(
+                f"**{wm.pattern}** "
+                f"({wm.start_s:.1f}s – {wm.end_s:.1f}s) in *{sec_name}*"
             )
-
-    # Top recommendations
-    if report.top_recommendations:
-        st.subheader("Top Actions")
-        for i, rec in enumerate(report.top_recommendations, 1):
-            st.markdown(f"{i}. {rec}")
 
     st.divider()
 
@@ -554,52 +500,6 @@ if analyze and url:
         st.caption("Each polygon = one section. Larger = more brain activation. Lopsided = imbalanced response.")
 
     st.divider()
-
-    # =====================================================================
-    # DETECTIONS & RECOMMENDATIONS
-    # =====================================================================
-
-    st.header("Detections & Recommendations")
-
-    if diagnosis.recommendations:
-        categories = {}
-        for rec in diagnosis.recommendations:
-            cat = rec.category or "general"
-            categories.setdefault(cat, []).append(rec)
-
-        cat_labels = {
-            "structure": "Page Structure",
-            "visual_hierarchy": "Visual Hierarchy",
-            "engagement": "Engagement",
-            "layout": "Layout & Balance",
-            "first_impression": "First Impression",
-            "cta": "CTA Visibility",
-            "flow": "Content Flow",
-            "trust": "Trust & Credibility",
-            "decision": "Decision & Deliberation",
-            "attention": "Attention Networks",
-            "reward": "Reward & Value",
-            "general": "General",
-        }
-
-        for cat, cat_recs in categories.items():
-            st.subheader(cat_labels.get(cat, cat))
-            for rec in cat_recs:
-                if rec.severity == "critical":
-                    icon = "🔴"
-                elif rec.severity == "warning":
-                    icon = "🟡"
-                else:
-                    icon = "🔵"
-
-                with st.expander(
-                    f"{icon} **{rec.title}**",
-                    expanded=(rec.severity == "critical"),
-                ):
-                    st.write(rec.description)
-                    st.caption(f"`{rec.metric}`")
-    else:
-        st.success("No issues found — page looks great!")
 
     st.divider()
 
@@ -684,40 +584,17 @@ if analyze and url:
     # JSON EXPORT & DOWNLOAD
     # =====================================================================
 
-    st.header("Export Report")
+    st.header("Export Data")
 
-    # Read report files for download
-    page_report_path = report_dir / "page_report.json"
-    if page_report_path.exists():
-        col_d1, col_d2, col_d3 = st.columns(3)
-        with col_d1:
-            st.download_button(
-                "Download Full Report (JSON)",
-                data=page_report_path.read_text(),
-                file_name="legible_page_report.json",
-                mime="application/json",
-                use_container_width=True,
-            )
-        with col_d2:
-            cta_path = report_dir / "cta_report.json"
-            if cta_path.exists():
-                st.download_button(
-                    "Download CTA Report",
-                    data=cta_path.read_text(),
-                    file_name="legible_cta_report.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
-        with col_d3:
-            wm_path = report_dir / "weak_moments.json"
-            if wm_path.exists():
-                st.download_button(
-                    "Download Weak Moments",
-                    data=wm_path.read_text(),
-                    file_name="legible_weak_moments.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
+    scan_result_path = report_dir / "scan_result.json"
+    if scan_result_path.exists():
+        st.download_button(
+            "Download Scan Result (JSON)",
+            data=scan_result_path.read_text(),
+            file_name="legible_scan_result.json",
+            mime="application/json",
+            use_container_width=True,
+        )
 
     # Artifact manifest
     manifest_path = report_dir / "artifacts.json"
