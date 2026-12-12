@@ -110,8 +110,8 @@ Logged per page view by `site/tracker.js` (definitions are the code):
   side; *inconclusive* otherwise, including any n below the minimum. A matched primary still
   has about a 5% chance of being noise; the three secondaries share a 5% family-wise rate.
 - **Sensitivity (exploratory):** H1 on desktop-width visitors only (window width >= 1024 px),
-  and H1 without page views from an IP that loaded the page more than 3 times in 10 minutes
-  (the collector stores that count, never the IP).
+  and H1 without page views whose IP had loaded the page more than 3 times in the previous
+  10 minutes, or whose count is unknown (the collector stores that count, never the IP).
 - **Stopping rule:** analyse once, after the budget is spent or the ad is stopped. An earlier
   look must use `--interim` and is reported as interim; no verdict stands on it.
 

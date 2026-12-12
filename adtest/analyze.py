@@ -224,6 +224,13 @@ def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None)
                        f"{inp['site_build_id']} (events are matched on the latter)")
         if sha256_bytes(canonical_json(m.get("files", {}))) != inp["site_manifest_sha256"]:
             dev.append("site manifest differs from the pre-registered one")
+        from adtest.site.build import hash_tree
+
+        files, actual = m.get("files", {}), hash_tree(site_dir)
+        bad = sorted(k for k in set(actual) | set(files) if actual.get(k) != files.get(k))
+        if bad:
+            dev.append(f"site files differ from the manifest: {', '.join(bad[:5])}"
+                       + (f" and {len(bad) - 5} more" if len(bad) > 5 else ""))
     return rep
 
 
@@ -262,8 +269,14 @@ def analyze(pred: dict, events: list[dict], *, interim: bool = False, not_before
     flow["bounced_under_min_active"] = {v: len(groups[v]) - len(dwell[v]) for v in groups}
     desktop = {v: [ev for ev in evs if ev["vw"] >= 1024] for v, evs in dwell.items()}
     busy = plan["busy_ip_loads_10min"]
-    quiet = {v: [ev for ev in evs if (ev.get("ip_loads_10min") or 0) <= busy] for v, evs in dwell.items()}
-    flow["busy_ip_page_views"] = {v: len(dwell[v]) - len(quiet[v]) for v in dwell}
+    # unknown counts (collector restarted) are treated as busy: this analysis keeps only
+    # page views known to come from a quiet source
+    quiet = {v: [ev for ev in evs if ev.get("ip_loads_10min") is not None and ev["ip_loads_10min"] <= busy]
+             for v, evs in dwell.items()}
+    flow["busy_ip_page_views"] = {v: sum(1 for ev in dwell[v] if (ev.get("ip_loads_10min") or 0) > busy)
+                                  for v in dwell}
+    flow["unknown_ip_count_page_views"] = {v: sum(1 for ev in dwell[v] if ev.get("ip_loads_10min") is None)
+                                           for v in dwell}
     pw = pred["predictions"]["primary_window"]
     nmin_pool, nmin_var = plan["min_n"]["pooled_rank"], plan["min_n"]["per_variant_rank"]
 
@@ -308,7 +321,18 @@ def analyze(pred: dict, events: list[dict], *, interim: bool = False, not_before
                 if any(ev["doc_h"] for ev in evs) else None) for v, evs in groups.items()},
     }
     res["claims"] = claims(res)
+    if res["deviations"]:
+        _label_verdicts(res)
     return res
+
+
+def _label_verdicts(node) -> None:
+    """Prefix every verdict in the results, so no table or JSON field quotes one bare."""
+    if isinstance(node, dict):
+        if isinstance(node.get("verdict"), str):
+            node["verdict"] = "NOT AS PRE-REGISTERED: " + node["verdict"]
+        for v in node.values():
+            _label_verdicts(v)
 
 
 def claims(res: dict) -> list[str]:
@@ -407,7 +431,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m adtest.analyze", description=__doc__.split("\n\n")[0])
     ap.add_argument("--predictions", default="adtest/prereg/predictions.json")
     ap.add_argument("--events", default="adtest/data/events.jsonl")
-    ap.add_argument("--expect-sha256", help="the hash that was posted (required with --no-witness)")
+    ap.add_argument("--expect-sha256",
+                    help="hash to check against; required with --no-witness, where nothing proves it was "
+                         "posted (hence a deviation)")
     ap.add_argument("--witness", default="arnavpalawat/eeg-peri#1",
                     help="GitHub issue whose comments must contain the hash (default: %(default)s)")
     ap.add_argument("--no-witness", action="store_true", help="offline: skip the GitHub check (a deviation)")

@@ -189,11 +189,35 @@ def test_busy_ip_sensitivity_drops_heavy_sources(tmp_path):
     pred, *_ = make_prereg(tmp_path)
     rng = random.Random(4)
     evs = [event(v, follows_model(v, rng), rng=rng) for v in "ab" for _ in range(10)]
+    for ev in evs:
+        ev["ip_loads_10min"] = 0
     for ev in evs[:3]:
         ev["ip_loads_10min"] = 50
+    evs[3]["ip_loads_10min"] = None  # unknown (collector restarted): not counted as quiet
     res = _run(pred, evs)
     assert sum(res["flow"]["busy_ip_page_views"].values()) == 3
-    assert res["sensitivity_without_busy_ips"]["n"] == res["H1_primary"]["n"] - 3
+    assert sum(res["flow"]["unknown_ip_count_page_views"].values()) == 1
+    assert res["sensitivity_without_busy_ips"]["n"] == res["H1_primary"]["n"] - 4
+
+
+def test_deviations_label_every_verdict(tmp_path):
+    pred, *_ = make_prereg(tmp_path)
+    rng = random.Random(5)
+    evs = [event(v, follows_model(v, rng), rng=rng) for v in "ab" for _ in range(40)]
+    res = analyze.analyze(pred, evs, deviations=["spec changed"])
+    assert res["H1_primary"]["verdict"] == "NOT AS PRE-REGISTERED: matched"
+    assert res["H4_hero_shop_click"]["verdict"].startswith("NOT AS PRE-REGISTERED: ")
+    assert all(r["verdict"].startswith("NOT AS") for r in res["H2_other_windows"].values())
+    assert res["claims"][0].startswith("NOT AS PRE-REGISTERED")
+
+
+def test_edited_site_file_is_a_deviation_even_with_the_manifest_intact(tmp_path):
+    pred, out, sha = make_prereg(tmp_path)
+    site = tmp_path / "site"
+    target = next(p for p in sorted(site.rglob("*")) if p.is_file() and p.name != "manifest.json")
+    target.write_bytes(target.read_bytes() + b"<!-- edited -->")
+    devs = analyze.integrity(pred, out.read_bytes(), sha, site)["deviations"]
+    assert any(d.startswith("site files differ from the manifest") for d in devs)
 
 
 def test_interim_is_labelled(tmp_path):

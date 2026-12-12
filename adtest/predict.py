@@ -68,7 +68,8 @@ PLAN = {
     "power": {"alpha": 0.05, "power": 0.8},
     "busy_ip_loads_10min": 3,
     "sensitivity": ["desktop-width visitors only (window width >= 1024 px)",
-                    "without page views from an IP that loaded the page more than 3 times in 10 minutes"],
+                    "without page views whose IP had loaded the page more than 3 times in the previous 10 minutes, "
+                    "or whose count is unknown (collector restarted)"],
     "verdicts": {
         "matched": "n >= the minimum and the CI (95% primary, 98.33% each secondary) lies entirely on the "
                    "predicted side of 0",

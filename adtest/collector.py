@@ -44,6 +44,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -83,6 +84,11 @@ _HEX = set("0123456789abcdef")
 # ---------------------------------------------------------------------------
 # Pure core (unit-tested without Modal)
 # ---------------------------------------------------------------------------
+
+
+def _opted_out(headers: dict[str, str]) -> bool:
+    """Global Privacy Control or Do Not Track."""
+    return headers.get("sec-gpc", "").strip() == "1" or headers.get("dnt", "").strip() == "1"
 
 
 @dataclass
@@ -280,10 +286,11 @@ class Collector:
 
     def page(self, route: str, query: str, headers: dict[str, str], client_ip: str) -> Response:
         ipk = self.ip_key(client_ip)
+        prior_loads = self.page_rate.count(ipk)  # earlier loads from this IP in the window
         if not self.page_rate.allow(ipk):
             return Response(429, b"slow down", [("content-type", "text/plain"), ("retry-after", "60")])
         # Global Privacy Control / Do Not Track: no cookie, nothing collected (the page still works)
-        opted_out = headers.get("sec-gpc", "").strip() == "1" or headers.get("dnt", "").strip() == "1"
+        opted_out = _opted_out(headers)
         forced_v = (parse_qs(query).get("v") or [""])[0]
         forced = forced_v in VARIANTS
         set_cookie = None
@@ -297,15 +304,16 @@ class Collector:
             if not opted_out:
                 set_cookie = (f"{COOKIE}={self.cookie_value(vid, variant)}; Max-Age={COOKIE_MAX_AGE}; "
                               "Path=/; HttpOnly; Secure; SameSite=Lax")
-        if opted_out and got:
+        if opted_out and re.search(rf"(?:^|;\s*){COOKIE}=", headers.get("cookie", "")):
             set_cookie = f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"  # forget it
         pv, iat = secrets.token_hex(8), int(self.clock())
         with self.lock:
             # page loads from this IP in the last 10 minutes (a count, not an identifier):
             # attached to this page view's events so the analysis can drop busy sources
-            if len(self.pv_ip_loads) > 100_000:
-                self.pv_ip_loads.clear()
-            self.pv_ip_loads[pv] = self.page_rate.count(ipk)
+            if not opted_out:
+                while len(self.pv_ip_loads) >= 100_000:  # oldest first (dicts keep insertion order)
+                    self.pv_ip_loads.pop(next(iter(self.pv_ip_loads)))
+                self.pv_ip_loads[pv] = prior_loads
         cfg = {"collect": bool(self.is_collecting()) and not opted_out, "endpoint": "/_t/e",
                "privacy": "/_t/privacy",
                "vid": vid, "pv": pv, "variant": variant, "forced": forced, "iat": iat,
@@ -330,8 +338,11 @@ class Collector:
         # Browsers always send Origin on POST. Requiring it stops casual cross-site and
         # header-less posts; it is not a defence against a scripted client (see README).
         origin, host = headers.get("origin", ""), headers.get("host", "")
-        if not origin or origin.split("://", 1)[-1] != host:
+        local = host.split(":")[0] in ("127.0.0.1", "localhost")  # the Modal check serves plain http
+        if not host or origin not in ({f"https://{host}"} | ({f"http://{host}"} if local else set())):
             return Response(403, b"cross-origin", [("content-type", "text/plain")])
+        if _opted_out(headers):
+            return drop
         if headers.get("sec-fetch-site") not in (None, "same-origin"):
             return Response(403, b"cross-site", [("content-type", "text/plain")])
         if len(body) > MAX_BODY:
@@ -364,7 +375,8 @@ class Collector:
             self.last_seq[ev["pv"]] = (ev["seq"], now)
             rec = {k: v for k, v in ev.items() if k != "sig"}
             rec["received"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
-            rec["ip_loads_10min"] = self.pv_ip_loads.get(ev["pv"])  # None after a restart
+            # None if unknown (after a restart); the analysis counts unknown as busy
+            rec["ip_loads_10min"] = self.pv_ip_loads.get(ev["pv"])
             self.store.append(rec)
         return drop
 

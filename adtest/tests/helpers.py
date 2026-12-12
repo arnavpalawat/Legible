@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 from datetime import datetime, timezone
@@ -58,8 +59,11 @@ def make_prereg(tmp: Path, tribe_real: bool = False, now: datetime | None = None
         (tmp / "scans" / v / "scan_result.json").write_text(json.dumps(make_scan(v, tribe_real)))
     (tmp / "spec.json").write_text(json.dumps(SPEC))
     site = tmp / "site"
-    site.mkdir(exist_ok=True)
-    (site / "manifest.json").write_text(json.dumps({"build_id": "0123456789abcdef", "files": {"a/index.html": "x"}}))
+    (site / "a").mkdir(parents=True, exist_ok=True)
+    page = b"<!DOCTYPE html><p>a</p>"
+    (site / "a" / "index.html").write_bytes(page)
+    (site / "manifest.json").write_text(json.dumps({"build_id": "0123456789abcdef",
+                                                    "files": {"a/index.html": hashlib.sha256(page).hexdigest()}}))
     (tmp / "PREREGISTRATION.md").write_text("# prereg\n")
     pred = build_predictions(tmp / "scans" / "a" / "scan_result.json", tmp / "scans" / "b" / "scan_result.json",
                              tmp / "spec.json", site, tmp / "PREREGISTRATION.md",

@@ -225,7 +225,27 @@ def test_busy_ip_count_is_recorded_not_the_ip(env):
     clock.t += 6
     assert post(col, event_for(cfg, col), ip="5.6.7.8").status == 204
     [rec] = store.records()
-    assert rec["ip_loads_10min"] == 4 and "5.6.7.8" not in json.dumps(rec)
+    assert rec["ip_loads_10min"] == 3 and "5.6.7.8" not in json.dumps(rec)  # earlier loads only
+
+
+def test_opted_out_events_are_dropped_and_forced_opt_out_clears_cookie(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    assert post(col, event_for(cfg, col), **{"sec-gpc": "1"}).status == 204
+    assert post(col, event_for(cfg, col, seq=2, t_ms=5600), dnt="1").status == 204
+    assert store.records() == []
+    r = col.handle("GET", "/", "v=a", {"host": HOST, "cookie": "adt=garbage", "sec-gpc": "1"}, b"", "1.2.3.4")
+    assert "Max-Age=0" in dict(r.headers)["set-cookie"]
+
+
+def test_origin_must_match_scheme_and_host(env):
+    col, store, clock, _ = env
+    cfg = config_of(get(col))
+    clock.t += 6
+    assert post(col, event_for(cfg, col), origin=HOST).status == 403
+    assert post(col, event_for(cfg, col), origin=f"http://{HOST}").status == 403
+    assert post(col, event_for(cfg, col)).status == 204
 
 
 def test_claimed_time_cannot_exceed_elapsed_time(env):
