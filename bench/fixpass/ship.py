@@ -35,6 +35,8 @@ def apply(task_id: str) -> dict:
     if not decision["accepted"]:
         raise SystemExit(f"{task_id}: the confirm did not accept the fix; not shipping")
     fx = confirm.load_fix(task_id)
+    if decision.get("fix_sha256") != confirm.fix_sha(fx):
+        raise SystemExit(f"{task_id}: the fix file is not the fix the confirm accepted; not shipping")
     whop = whop_ship.Whop()
     store = whop_ship._read("store.json", {})
     applied = whop_ship.apply_fix(fx["fix"], dry_run=False, whop=whop, label=task_id)

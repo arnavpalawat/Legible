@@ -50,3 +50,24 @@ def test_prompt_words_spread_over_fields_are_caught():
 def test_ports_are_shuffled_per_task_and_stable():
     a, b = confirm.ports("x/one"), confirm.ports("x/one")
     assert a == b and sorted(a.values()) == [8001, 8002, 8003]
+
+
+def test_runs_are_bound_to_the_fix_they_measured(tmp_path, monkeypatch):
+    """Codex review: a rewritten fix must not inherit the old fix's runs."""
+    import pytest
+    monkeypatch.setattr(confirm, "OUT", tmp_path)
+    a = {"fix": [{"find": "x", "replace": "x y"}], "control": [{"find": "x", "replace": "x z"}]}
+    b = {"fix": [{"find": "x", "replace": "x w"}], "control": a["control"]}
+    with pytest.raises(SystemExit):
+        confirm._bind_runs("s/t", a, create=False)  # no marker: unbound runs are not analysed
+    confirm._bind_runs("s/t", a, create=True)
+    confirm._bind_runs("s/t", a, create=False)
+    with pytest.raises(SystemExit):
+        confirm._bind_runs("s/t", b, create=True)
+
+
+def test_control_may_not_use_the_failure_familys_words():
+    guard = confirm._with_family_guard({"fact_family": "seats"}, None)
+    assert guard.control([{"find": "A.", "replace": "A. Built for small teams."}])
+    assert guard.control([{"find": "A.", "replace": "A. Figma, SVG and PNG files."}]) == []
+    assert guard([{"find": "A.", "replace": "A. Includes 3 team seats."}]) == []  # the fix may

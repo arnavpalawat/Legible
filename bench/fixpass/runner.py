@@ -84,8 +84,9 @@ def grade_plan_title(task: dict, res: RunResult, titles: list[str], product_titl
     """Success iff the final PLAN line names exactly the expected plan title and no other plan."""
     line = plan_line(res.final_answer)
     named = chosen_titles(line, titles, product_titles) if line else []
-    if res.error in ("timeout", "max_turns"):  # cut off: whatever it wrote last is not a finished checkout
-        res.success, res.failure = False, {"timeout": "timeout", "max_turns": "lost"}[res.error]
+    if res.error:  # cut off or crashed: whatever it wrote last is not a finished checkout
+        res.success = False
+        res.failure = {"timeout": "timeout", "max_turns": "lost"}.get(res.error, "tool_error")
         return res
     if named and not any(CHECKOUT_CLICK.search(s.clicked_text or "") for s in res.steps):
         # It named a plan but never opened Whop's checkout dialog ("Get access" / "Continue"): no checkout.
@@ -172,9 +173,10 @@ def cart_from_results(results: list[str], colors: list[str]) -> dict:
 
 
 def grade_cart(task: dict, res: RunResult, cart: dict) -> RunResult:
-    """Success iff the shopper finished and the last cart shown is exactly the expected cart."""
-    if res.error in ("timeout", "max_turns"):
-        res.success, res.failure = False, {"timeout": "timeout", "max_turns": "lost"}[res.error]
+    """Success iff the shopper finished without error and the last cart shown is exactly the expected cart."""
+    if res.error:  # cut off or crashed (Codex review): whatever the cart held, the run did not finish
+        res.success = False
+        res.failure = {"timeout": "timeout", "max_turns": "lost"}.get(res.error, "tool_error")
         return res
     want = sorted((x["pack"], x["color"], x["qty"]) for x in task["cart"]["lines"])
     got = sorted((x["pack"], x["color"], x["qty"]) for x in cart["lines"])

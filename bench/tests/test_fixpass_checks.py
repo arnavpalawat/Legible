@@ -106,6 +106,19 @@ def test_cart_store_unit_facts_belong_to_their_pack():
     ok = check_patch([{"find": "Full desk.", "replace": "Full desk. Fits cables up to 8 mm."}], catalog=cat, page_html=html)
     bad = check_patch([{"find": "Starter.", "replace": "Starter. Fits cables up to 8 mm."}], catalog=cat, page_html=html)
     assert ok == [] and any("8 mm for Clip Set" in p for p in bad), (ok, bad)
+    singular = check_patch([{"find": "Starter.", "replace": "Starter. Includes 12 clip."}], catalog=cat, page_html=html)
+    assert any("12 clip for Clip Set" in p for p in singular), singular  # Codex review: 'clip' is 'clips'
+
+
+def test_label_shared_by_two_products_is_ambiguous():
+    cat = {"products": [{"id": "p1", "title": "A"}, {"id": "p2", "title": "B"}],
+           "plans": [{"plan_id": "x", "product_id": "p1", "product_title": "A", "plan_title": "Basic",
+                      "description": "Includes 12 clips.", "price": 10.0},
+                     {"plan_id": "y", "product_id": "p2", "product_title": "B", "plan_title": "Basic",
+                      "description": "Includes 24 clips.", "price": 20.0}]}
+    html = "<h3>Basic</h3><p>Includes 12 clips.</p><p>Buy</p><h3>Basic</h3><p>Includes 24 clips.</p>"
+    probs = check_patch([{"find": "Buy", "replace": "Includes 24 clips. Buy"}], catalog=cat, page_html=html)
+    assert any("names more than one plan" in p for p in probs), probs
 
 
 def test_control_with_its_own_fact_rejected():

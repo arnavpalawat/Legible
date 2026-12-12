@@ -363,6 +363,8 @@ def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list
         if extra_check is not None:  # e.g. on a Whop-hosted page, every find must sit in an editable Whop field
             fp += extra_check(fix) if isinstance(fix, list) and not fp else []
             cp += extra_check(control) if isinstance(control, list) and not cp else []
+            ctl_check = getattr(extra_check, "control", None)
+            cp += ctl_check(control) if ctl_check and isinstance(control, list) and not cp else []
         out.update(fix=fix, control=control, diagnosis=str(ans.get("diagnosis") or ""),
                    why_visible_and_useful_to_people=str(ans.get("why_visible_and_useful_to_people") or ""),
                    checks={"fix": fp, "control": cp})

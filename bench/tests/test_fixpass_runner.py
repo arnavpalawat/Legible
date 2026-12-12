@@ -127,6 +127,9 @@ def test_cart_failure_classes():
     assert g([("Studio Kit", "Sand", 1)], 1) == "wrong_quantity"
     assert g([("Studio Kit", "Sand", 2)], 2, straps=True) == "extra_items"
     assert runner.grade_cart(CART_TASK, _res("PLAN: x"), runner.cart_from_results([], COLORS)).failure == "gave_up"
+    crashed = runner.grade_cart(CART_TASK, _res("PLAN: x", error="cli: RuntimeError: browser died"),
+                                runner.cart_from_results([_drawer("+", [("Studio Kit", "Sand", 2)], 2)], COLORS))
+    assert not crashed.success and crashed.failure == "tool_error"  # Codex review: any error is not a success
     assert runner.grade_cart(CART_TASK, _res("PLAN: x", error="max_turns"),
                              runner.cart_from_results([_drawer("+", [("Studio Kit", "Sand", 2)], 2)], COLORS)
                              ).failure == "lost"

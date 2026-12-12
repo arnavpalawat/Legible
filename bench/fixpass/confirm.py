@@ -192,6 +192,38 @@ _FIELD_WHERE = {("product", "headline"): "product headline (shown at the top of 
                 ("plan", "metadata.custom_cta"): "plan button label"}
 
 
+# Words that carry each failure family's decision fact. The control may use none of them (Codex review: a control
+# that adds a competing decision fact of the same kind is a second fix, not a placebo). The fix may.
+FAMILY_TERMS = {
+    "seats": {"seat", "seats", "team", "teams", "people", "person", "members", "users", "individual"},
+    "billing_period": {"month", "monthly", "months", "year", "yearly", "years", "annual", "annually", "billed",
+                       "billing", "save", "saves", "upfront"},
+    "price": {"price", "priced", "cheap", "cheapest", "cost", "costs", "save", "lowest", "free"},
+    "license": {"license", "licence", "commercial", "personal", "use"},
+    "unit_count": {"clip", "clips", "cable", "cables", "enough", "pack", "packs"},
+    "spec": {"mm", "fit", "fits", "thick", "thickness", "size", "wide", "cable", "cables"},
+    "included_item": {"includes", "included", "label", "labels", "card", "plate", "plates", "box"},
+    "quantity": {"clip", "clips", "pack", "packs", "set", "sets", "kit", "kits", "bulk"},
+}
+
+
+def _with_family_guard(task: dict, extra):
+    terms = FAMILY_TERMS.get(task.get("fact_family", ""), set())
+
+    def check(edits: list, *, role: str = "") -> list[str]:
+        return extra(edits) if extra else []
+
+    def check_control(edits: list) -> list[str]:
+        added = " ".join(checks.added_text(e["find"], e["replace"]) for e in edits if isinstance(e, dict)
+                         and isinstance(e.get("find"), str) and isinstance(e.get("replace"), str)).lower()
+        bad = sorted(set(re.findall(r"[a-z]+", added)) & terms)
+        return [f"control uses {bad}, words of the failure's own kind of fact; a control must be about something "
+                "else"] if bad else []
+
+    check.control = check_control  # type: ignore[attr-defined]
+    return check
+
+
 def whop_edit_rules(task: dict):
     """On our Whop-hosted page only the store's own fields can change (the fix is applied through the Whop API):
     (prompt text listing those fields, a check that every edit maps onto exactly one of them). ("", None) for
@@ -235,6 +267,7 @@ def write(task_id: str) -> dict:
     outline = checks.visible_text(html)
     assert_no_prompt_words(task["prompt"], {"traces": traces, "failure_class": fc}, outline, cat)
     constraints, extra = whop_edit_rules(task)
+    extra = _with_family_guard(task, extra)
     res = writer.write_fix(store=task["store"], failure_class=fc, page_outline=outline, traces=traces, catalog=cat,
                            page_html=html, forbidden_text=task["prompt"], constraints=constraints, extra_check=extra)
     for arm in ("fix", "control"):  # static_site wants the count across the HTML and its JS bundles
@@ -254,6 +287,28 @@ def write(task_id: str) -> dict:
 
 def load_fix(task_id: str) -> dict:
     return json.loads((FIX_DIR / f"{slug(task_id)}.json").read_text())
+
+
+def fix_sha(fx: dict) -> str:
+    """Identity of a fix + control (what a confirm run measured)."""
+    return hashlib.sha256(json.dumps([fx["fix"], fx["control"]], sort_keys=True).encode()).hexdigest()
+
+
+def _bind_runs(task_id: str, fx: dict, *, create: bool) -> None:
+    """Codex review: confirm rows resume by (task, model, repeat), so a rewritten fix could inherit the old fix's
+    runs. The run directory records the fix it measured; a different fix is refused."""
+    out = OUT / "confirm" / slug(task_id)
+    marker = out / "fix.sha256"
+    want = fix_sha(fx)
+    if marker.exists():
+        if marker.read_text().strip() != want:
+            raise SystemExit(f"[confirm] {out} holds runs of a different fix ({marker.read_text().strip()[:12]}); "
+                             f"move it away before confirming fix {want[:12]}")
+    elif create:
+        out.mkdir(parents=True, exist_ok=True)
+        marker.write_text(want + "\n")
+    else:
+        raise SystemExit(f"[confirm] {out} has no fix.sha256: these runs are not bound to a fix")
 
 
 def live_rate(task_id: str) -> tuple[int, int]:
@@ -360,6 +415,7 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
     task, fx = task_by_id(task_id), load_fix(task_id)
     if not fx["accepted"]:
         raise SystemExit(f"[confirm] the fix for {task_id} did not pass the code checks; nothing to confirm")
+    _bind_runs(task_id, fx, create=True)
     urls, files, _ = _site(task, fx)
     out = OUT / "confirm" / slug(task_id)
     titles, ptitles = screen.plan_titles(), screen.product_titles()
@@ -427,12 +483,14 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
 
 def analyze(task_id: str) -> dict:
     task = task_by_id(task_id)
+    _bind_runs(task_id, load_fix(task_id), create=False)
     out = OUT / "confirm" / slug(task_id)
     rows = {k: screen.regrade(runner.load_rows(out / k / "runs.jsonl"), all_tasks())
             for k in ("main", "regression", "model2")}
     d = decide(rows["main"], rows["regression"], rows["model2"], live_rate(task_id),
                [t["task_id"] for t in other_tasks(task)])
     d["task_id"] = task_id
+    d["fix_sha256"] = fix_sha(load_fix(task_id))
     wrong = Counter((r.get("arm"), (r.get("plan_line") or r.get("checkout") or "")[:50]) for r in rows["main"]
                     if not r["success"])
     r = lambda kn: stats.rate(*kn)

@@ -114,6 +114,10 @@ def ship(task: dict, fix: dict | None = None) -> dict:
     from bench.fixpass import ship as S  # noqa: PLC0415 (imports the Whop client only when shipping)
 
     CF.register([task])
+    if fix is not None and "patch" in fix:  # Codex review: never ship something other than what was confirmed
+        on_disk = CF.load_fix(task["task_id"])
+        if on_disk["fix"] != fix["patch"] or on_disk["control"] != fix["control"]:
+            raise ValueError("the fix passed in differs from the confirmed fix file; not shipping")
     state = S.apply(task["task_id"])
     rows = SC.regrade(S.rerun(task["task_id"]), [task] + CF.other_tasks(task))
     report = S.report(task["task_id"])
