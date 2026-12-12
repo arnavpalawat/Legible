@@ -129,7 +129,7 @@ def _edit_issue(edit: str) -> str:
     e = edit.lower()
     if e.startswith("remove"):
         return "attention_hierarchy"  # a line pulls the choice away from the right option
-    if "·" in edit or e.startswith("surface"):
+    if "·" in edit or e.startswith(("surface", "show ")):
         return "key_info_hidden"  # a fact on the page, brought next to the button, changes the choice
     return "cta_unclear"  # a relabel
 
