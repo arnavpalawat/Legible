@@ -1,0 +1,68 @@
+{
+  "page_url": "https://glowup-fitness.whop.site/",
+  "generated_at": "2026-12-12T07:13:33+00:00",
+  "suggestions": [
+    {
+      "suggestion_id": "s0:checkout_friction",
+      "issue": "checkout_friction",
+      "title": "AI shoppers take the long way to checkout",
+      "fix": "Cut the steps between choosing a plan and the checkout link.",
+      "affects": [
+        "agent"
+      ],
+      "severity": "info",
+      "priority": 30,
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": ""
+      },
+      "why": {
+        "agent": [
+          "AI shopper (claude-sonnet-5-5) via the store MCP took 2.3x the shortest path on successful runs"
+        ]
+      },
+      "finding_ids": [
+        "agent:friction:glowup-fitness/progressive-program:mcp:claude-sonnet-5-5"
+      ],
+      "verified": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "agent:friction:glowup-fitness/progressive-program:mcp:claude-sonnet-5-5",
+      "side": "agent",
+      "issue": "checkout_friction",
+      "title": "AI shoppers take the long way to checkout",
+      "detail": "Successful runs took a median 2.3x the shortest path.",
+      "severity": "info",
+      "claim": "behavior",
+      "source": "bench",
+      "anchor": {
+        "page_url": "https://glowup-fitness.whop.site/",
+        "bbox": null,
+        "section_name": "",
+        "element_text": ""
+      },
+      "evidence": {
+        "task_id": "glowup-fitness/progressive-program",
+        "channel": "mcp",
+        "model": "claude-sonnet-5-5",
+        "runs": 2,
+        "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+        "expected": "plan_bR5Q7boMUp7Ob",
+        "friction": 2.3333333333333335,
+        "turns": [
+          7,
+          7
+        ],
+        "shortest": 3
+      },
+      "summary": "AI shopper (claude-sonnet-5-5) via the store MCP took 2.3x the shortest path on successful runs",
+      "fix": "",
+      "confidence": 0.2
+    }
+  ],
+  "schema_version": "1.0"
+}
