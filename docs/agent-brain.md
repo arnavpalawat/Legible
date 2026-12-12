@@ -162,6 +162,22 @@ Heatmap PNG: cool palette, same size and crop as the human section heatmaps.
 | No label/position control | Shuffle gate before any explanation | Small models follow ID and position priors |
 | 30-step trajectories with `generate()` | One frozen decision first; runs later | Ships a demo in hours, not days |
 
+## 14. Build notes (Dec 12): what changed while building, for approval
+
+Built in `brain/` on branch `brain/build`. Each change below came from a measured result, not a preference.
+
+| Spec said | Built | Why (measured) |
+|---|---|---|
+| Force `click(`, read the next token over single-token IDs | Force `click`, read the merged `(X` token, and also count `[X` as the same label | Qwen's tokenizer merges `(` with the letter (`click` + `(A` + `)`). Forcing `click(` left ~1e-7 of the mass on valid IDs. The 7B then answered `click[J]` 93% of the time (it copies the page's `[J]` notation): valid mass 0.03 → 1.00 once both spellings count. |
+| 7B on a GPU | 32B (Qwen2.5-32B-Instruct, H100 on Modal) for the demo; 7B kept for quick screens | The 7B failed the shuffle gate on every ambiguous task (0–3/5). The 32B passed it on 5 of 6 tasks and produced the hero. |
+| Hero = removal edit | Removal edits plus **surface edits**: show a fact already on the page next to a button | Surface edits are the product's real fix shape. Only the page's own words, visible to everyone, never hidden text. |
+| Choice/runner-up as letters in the JSON | Refs (`el:9`) | Letters change across shuffles. |
+| — | `valid_mass < 0.8` → not explained (scores and gate written, no map) | Matches §4. |
+
+**First hero (fictional Fernwood page, 32B):** task "Join Fernwood Study Club. You want to be able to get your money back if it is not for you." The 32B picks "Start 7-day free trial" (lead 4.5 nats over "Join monthly", gate 4/5). Removing the FAQ line "New members get a 7-day free trial on either plan." flips it to "Join monthly" in ≥4/5 shuffles (Δ −13.75 nats, rank 2); the control edit does not flip. Store lesson: without the trial line, the refund-minded agent picks the plan that is **not** refundable. It does not use the refund FAQ. Files: `brain/results/plans_32b_refund/`.
+
+Still to do: the Claude transfer run (`brain/transfer.py`, needs Anthropic credentials), real Whop pages, and the app integration (§11 step 7).
+
 ## 13. Open questions
 1. Approve this spec as the replacement for the playbook's method (Krish + Arnav, on issue #1).
 2. Who owns the benchmark runner?
