@@ -1,10 +1,17 @@
 """Agent brain map rendering (docs/agent-brain.md §6, §10).
 
-Paints each item's removal effect (|mean delta_margin| for one baseline) onto
-its bounding box over the snapshot screenshot. The **cool** palette (dark navy
--> blue -> cyan -> near-white) mirrors the warm LUT in
-``human/visualization/heatmap.py`` and uses the same full-image alpha blend,
-so the agent brain map and the human saliency map read as a pair.
+The default map is ``render_signed_effect_map`` (spec §6: signed): each
+item's removal effect in nats is painted on its bounding box, blue where the
+text supports the choice and amber where it works against it, on an absolute
+scale that saturates at ``cap_nats`` (default 8), so maps from different
+pages and models are comparable. Items below the noise threshold are left
+uncolored, and a legend strip (hue meaning + nats scale) is appended below.
+
+``render_effect_map`` is the older unsigned view (|effect| / page max, cool
+palette: dark navy -> blue -> cyan -> near-white, mirroring the warm LUT in
+``human/visualization/heatmap.py``). It is kept for side-by-side styling with
+the human saliency map but is not the default: page-max normalization hides
+the scale and drops the sign.
 
 Label it "effect of each element's text on the choice, drawn at its location".
 It is not "what the agent saw".
@@ -14,10 +21,11 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Mapping
 
 import numpy as np
 from numpy.typing import NDArray
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from brain.schema import ItemEffect, SectionEffect, Snapshot
 
@@ -258,48 +266,135 @@ def render_effect_map(
     return str(out)
 
 
+def _font(size: int):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
+
+
+def _blend_colour(t: float, alpha: float, floor: float, bg: tuple[int, int, int] = (255, 255, 255)) -> tuple:
+    """Colour the map gives a signed, capped value t in [-1, 1] over a ``bg`` pixel."""
+    lut = _DIVERGING_LUT[int(np.clip((t + 1.0) * 127.5, 0, 255))].astype(np.float32)
+    a = alpha * max(abs(t), floor) if t != 0 else 0.0
+    c = np.asarray(bg, dtype=np.float32) * (1 - a) + lut * a
+    return tuple(int(x) for x in np.clip(c, 0, 255))
+
+
+def legend_strip(
+    width: int,
+    cap_nats: float,
+    alpha: float,
+    floor: float,
+    choice_label: str | None = None,
+    threshold_nats: float | None = None,
+    k: int | None = None,
+) -> Image.Image:
+    """A white strip: title, a -cap..+cap colour bar with tick labels in nats,
+    and what each hue means. Same colours as the map (blended over white)."""
+    fs = int(np.clip(width / 90, 10, 22))
+    font, small = _font(fs), _font(max(9, int(fs * 0.85)))
+    pad = fs // 2
+    bar_h = fs
+    height = pad + fs + pad + bar_h + pad // 2 + fs + pad + fs + pad + fs + pad
+    img = Image.new("RGB", (width, height), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    y = pad
+    title = "Effect of each element's text on the choice, drawn at its location (nats"
+    title += f", mean of blank/placeholder removal over {k} label shuffles)" if k else ")"
+    draw.text((pad, y), title, fill=(20, 20, 20), font=font)
+    y += fs + pad
+    x0, x1 = pad, max(pad + 10, min(width - pad, pad + int(width * 0.6)))
+    for x in range(x0, x1):
+        t = (x - x0) / max(1, (x1 - x0 - 1)) * 2 - 1
+        draw.line([(x, y), (x, y + bar_h)], fill=_blend_colour(t, alpha, floor))
+    draw.rectangle([x0, y, x1 - 1, y + bar_h], outline=(120, 120, 120))
+    y_lab = y + bar_h + pad // 2
+    for frac in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        x = x0 + (frac + 1) / 2 * (x1 - x0 - 1)
+        v = frac * cap_nats
+        txt = ("<= " if frac == -1 else ">= " if frac == 1 else "") + (f"{v:+g}" if v else "0")
+        tw = draw.textlength(txt, font=small)
+        draw.line([(x, y + bar_h), (x, y + bar_h + pad // 2)], fill=(80, 80, 80))
+        draw.text((min(max(0, x - tw / 2), width - tw), y_lab), txt, fill=(40, 40, 40), font=small)
+    y = y_lab + fs + pad
+    who = f"'{choice_label}'" if choice_label else "the choice"
+    if len(who) > 50:
+        who = who[:48] + "…'"
+    draw.text((pad, y), f"Blue: the text supports {who} (removing it cuts its lead).  "
+              "Amber: the text works against it.", fill=(20, 20, 20), font=small)
+    y += fs + pad // 2
+    noise = (f"Uncolored: below noise (|effect| <= max({threshold_nats:g} nats, 2 x std err))"
+             if threshold_nats is not None else "Uncolored: below noise")
+    draw.text((pad, y), noise + ".  Navy box: the choice (own text not colored).  Pink box: runner-up.",
+              fill=(20, 20, 20), font=small)
+    return img
+
+
 def render_signed_effect_map(
     snapshot: Snapshot,
     effects: list[ItemEffect],
-    baseline: str,
+    baseline: str | None,
     out_path: str | Path,
     alpha: float = 0.65,
     chosen_ref: str | None = None,
     runner_up_ref: str | None = None,
     include_own_label: bool = True,
+    cap_nats: float = 8.0,
+    signal: Mapping[str, bool] | None = None,
+    threshold_nats: float = 1.0,
+    legend: bool = True,
+    choice_label: str | None = None,
+    k: int | None = None,
+    floor: float = 0.2,
 ) -> str:
-    """Diverging variant: sign kept. Negative delta (removing the text cut the
-    choice's lead, i.e. it supported the choice) is blue; positive is amber.
+    """The default agent brain map: sign kept, absolute nats scale.
 
-    Per-pixel alpha scales with |effect|, so untouched areas show the original
-    screenshot. Returns the output path as a string.
+    Negative delta (removing the text cut the choice's lead, i.e. it supported
+    the choice) is blue; positive (it worked against the choice) is amber.
+    ``baseline=None`` uses the mean over baselines (the headline effect).
+    Colour and opacity scale with min(|delta| / cap_nats, 1), so 8 nats looks
+    the same on every page, with opacity floored at ``floor`` for items that
+    are shown. Items are shown only if ``signal[ref]`` is True; without a
+    ``signal`` mapping, only if |delta| > ``threshold_nats``. Everything else
+    keeps the original screenshot pixels. With ``legend`` a strip explaining
+    hue and scale is appended below the page (page pixels keep their
+    coordinates). Returns the output path as a string.
     """
-    _check_baseline(effects, baseline)
+    if baseline is not None:
+        _check_baseline(effects, baseline)
     base = _load_base(snapshot)
     w, h = snapshot.page_size
     signed = np.zeros((h, w), dtype=np.float32)
+    mag = np.zeros((h, w), dtype=np.float32)
     used = [e for e in effects if include_own_label or not e.own_label]
-    vals = [effect_value(e, baseline) for e in used]
-    vmax = max((abs(v) for v in vals), default=0.0)
-    if vmax > 0:
-        mag = np.zeros((h, w), dtype=np.float32)
-        for e, v in zip(used, vals):
-            box = _clip_box(e.bbox, w, h)
-            if box is None or v == 0:
-                continue
-            x1, y1, x2, y2 = box
-            region = mag[y1:y2, x1:x2]
-            stronger = abs(v) / vmax > region
-            region[stronger] = abs(v) / vmax
-            signed[y1:y2, x1:x2][stronger] = v / vmax
-            mag[y1:y2, x1:x2] = region
+    for e in used:
+        v = effect_value(e, baseline)
+        shown = signal.get(e.ref, False) if signal is not None else abs(v) > threshold_nats
+        if not shown or v == 0:
+            continue
+        box = _clip_box(e.bbox, w, h)
+        if box is None:
+            continue
+        x1, y1, x2, y2 = box
+        t = float(np.clip(v / cap_nats, -1.0, 1.0))
+        region = mag[y1:y2, x1:x2]
+        stronger = abs(t) > region
+        signed[y1:y2, x1:x2][stronger] = t
+        region[stronger] = abs(t)
     idx = np.clip((signed + 1.0) * 127.5, 0, 255).astype(np.uint8)
     coloured = _DIVERGING_LUT[idx].astype(np.float32)
-    a = (np.abs(signed) * alpha)[..., None]
+    a = np.where(mag > 0, np.maximum(mag, floor), 0.0)[..., None] * alpha
     out_arr = np.asarray(base, dtype=np.float32) * (1 - a) + coloured * a
     img = Image.fromarray(np.clip(out_arr, 0, 255).astype(np.uint8))
     # The signed map keeps the light screenshot, so outline the choice in navy.
     _outline(img, snapshot, effects, chosen_ref, runner_up_ref, chosen_colour=(16, 38, 110))
+    if legend:
+        strip = legend_strip(w, cap_nats, alpha, floor, choice_label, threshold_nats, k)
+        full = Image.new("RGB", (w, h + strip.height), (255, 255, 255))
+        full.paste(img, (0, 0))
+        full.paste(strip, (0, h))
+        img = full
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     img.save(out)

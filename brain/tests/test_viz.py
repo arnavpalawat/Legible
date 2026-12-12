@@ -150,10 +150,63 @@ def test_render_clips_out_of_bounds_boxes(snap: Snapshot, tmp_path: Path) -> Non
 
 
 def test_render_signed_effect_map(snap: Snapshot, effects: list[ItemEffect], tmp_path: Path) -> None:
-    out = render_signed_effect_map(snap, effects, "blank", tmp_path / "signed.png")
+    signal = {"text:1:0": True, "el:1": False}
+    out = render_signed_effect_map(snap, effects, "blank", tmp_path / "signed.png", signal=signal, legend=False)
     img = np.asarray(Image.open(out).convert("RGB")).astype(int)
-    neg = img[80, 50]  # note: delta -0.9 -> blue
-    pos = img[20, 80]  # annual: delta +0.1 -> amber, faint
+    assert img.shape == (H, W, 3)
+    neg = img[80, 50]  # note: delta -0.9, signal -> blue
     assert neg[2] > neg[0]
-    assert pos[0] >= pos[2]
+    assert tuple(img[20, 80]) == (200, 200, 200)  # annual: not signal -> uncolored
     assert tuple(img[50, 150]) == (200, 200, 200)  # untouched pixels unchanged
+
+
+def test_signed_map_positive_is_amber(snap: Snapshot, tmp_path: Path) -> None:
+    eff = [_eff(snap.items[1], 3.0, 3.0)]
+    out = render_signed_effect_map(snap, eff, None, tmp_path / "pos.png", legend=False)
+    px = np.asarray(Image.open(out).convert("RGB")).astype(int)[20, 80]
+    assert px[0] > px[2]
+
+
+def test_signed_map_absolute_scale(snap: Snapshot, tmp_path: Path) -> None:
+    """A -4 nat item looks the same whatever else is on the page (no page-max normalization)."""
+    a, b, note, _ = snap.items
+    alone = [_eff(note, -4.0, -4.0)]
+    with_big = alone + [_eff(a, -20.0, -20.0)]
+    p1 = render_signed_effect_map(snap, alone, None, tmp_path / "1.png", legend=False, cap_nats=8)
+    p2 = render_signed_effect_map(snap, with_big, None, tmp_path / "2.png", legend=False, cap_nats=8)
+    i1 = np.asarray(Image.open(p1).convert("RGB")).astype(int)
+    i2 = np.asarray(Image.open(p2).convert("RGB")).astype(int)
+    assert tuple(i1[80, 50]) == tuple(i2[80, 50])
+    # saturation: -20 and -8 paint the same colour
+    p3 = render_signed_effect_map(snap, [_eff(a, -8.0, -8.0)], None, tmp_path / "3.png", legend=False)
+    i3 = np.asarray(Image.open(p3).convert("RGB")).astype(int)
+    assert tuple(i2[20, 30]) == tuple(i3[20, 30])
+    assert tuple(i1[80, 50]) != (200, 200, 200)
+
+
+def test_signed_map_threshold_without_signal(snap: Snapshot, tmp_path: Path) -> None:
+    eff = [_eff(snap.items[2], -0.9, -0.9), _eff(snap.items[1], -1.5, -1.5)]
+    out = render_signed_effect_map(snap, eff, None, tmp_path / "t.png", legend=False, threshold_nats=1.0)
+    img = np.asarray(Image.open(out).convert("RGB")).astype(int)
+    assert tuple(img[80, 50]) == (200, 200, 200)  # |-0.9| <= 1 nat: uncolored
+    assert tuple(img[20, 80]) != (200, 200, 200)
+
+
+def test_signed_map_mean_over_baselines(snap: Snapshot, tmp_path: Path) -> None:
+    eff = [_eff(snap.items[2], -3.0, 1.0)]  # mean -1.0 -> not above 1 nat
+    out = render_signed_effect_map(snap, eff, None, tmp_path / "m.png", legend=False, threshold_nats=1.0)
+    assert tuple(np.asarray(Image.open(out).convert("RGB")).astype(int)[80, 50]) == (200, 200, 200)
+    out = render_signed_effect_map(snap, eff, "blank", tmp_path / "b.png", legend=False, threshold_nats=1.0)
+    px = np.asarray(Image.open(out).convert("RGB")).astype(int)[80, 50]
+    assert px[2] > px[0]  # blank baseline alone (-3) is shown, blue
+
+
+def test_signed_map_legend_strip(snap: Snapshot, effects: list[ItemEffect], tmp_path: Path) -> None:
+    out = render_signed_effect_map(snap, effects, None, tmp_path / "l.png", choice_label="Monthly", k=5)
+    img = Image.open(out)
+    assert img.size[0] == W and img.size[1] > H  # strip appended below; page pixels keep coordinates
+    strip = np.asarray(img.convert("RGB")).astype(int)[H:]
+    assert (strip.sum(axis=2) < 300).any()  # text drawn
+    blue = (strip[..., 2] - strip[..., 0] > 60).any()
+    amber = (strip[..., 0] - strip[..., 2] > 60).any()
+    assert blue and amber  # the colour bar shows both hues
