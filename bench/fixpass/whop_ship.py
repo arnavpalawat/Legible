@@ -21,6 +21,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import secrets
 import sys
 import urllib.error
@@ -87,6 +88,38 @@ STORE_SPEC = {
                          "month. Includes 3 team seats.")},
     ],
 }
+
+
+LEGIBLE_PLAN = "plan_HMWGCXGFB4syP"  # the real Legible Monthly plan: never touched here
+_PROTECTED = {LEGIBLE_PRODUCT, LEGIBLE_PLAN}
+_SAFE_PATH = re.compile(r"/[a-z_]+(?:/[A-Za-z0-9_]+)?(?:/[a-z_]+)?")
+# (method, resource, path parts) the fix pass may send. Activation and money endpoints are absent.
+_ALLOWED_WRITES = {("POST", "products", 1), ("PATCH", "products", 2), ("DELETE", "products", 2),
+                   ("POST", "variants", 1), ("PATCH", "variants", 2), ("DELETE", "variants", 2),
+                   ("POST", "experiments", 1)}
+
+
+def _mentions(obj, ids: set[str]) -> bool:
+    """True if any string anywhere in a JSON-like body is (or contains) one of *ids*."""
+    if isinstance(obj, dict):
+        return any(_mentions(k, ids) or _mentions(v, ids) for k, v in obj.items())
+    if isinstance(obj, (list, tuple)):
+        return any(_mentions(x, ids) for x in obj)
+    return isinstance(obj, str) and any(i in urllib.parse.unquote(obj) for i in ids)
+
+
+def _resources(obj) -> list[tuple[str, str]]:
+    """Every {"object": ..., "id": ...} pair in an experiment body."""
+    out = []
+    if isinstance(obj, dict):
+        if isinstance(obj.get("object"), str) and isinstance(obj.get("id"), str):
+            out.append((obj["object"], obj["id"]))
+        for v in obj.values():
+            out += _resources(v)
+    elif isinstance(obj, list):
+        for x in obj:
+            out += _resources(x)
+    return out
 
 
 class WhopError(Exception):
@@ -207,7 +240,24 @@ class Whop:
         ours); updates and deletes must target a resource Whop says is ours."""
         if self.company_id != OUR_COMPANY:
             raise GuardError(f"refusing to write: key company {self.company_id!r} is not {OUR_COMPANY}")
+        # Canonical path only: no encoding tricks, no query, no dot segments (Codex review).
+        if not _SAFE_PATH.fullmatch(path) or urllib.parse.unquote(path) != path:
+            raise GuardError(f"refusing {method} {path!r}: not a plain /resource[/id] path")
         parts = path.strip("/").split("/")
+        # Strict allowlist of the writes the fix pass needs.
+        shape = (method, parts[0], len(parts))
+        if shape not in _ALLOWED_WRITES:
+            raise GuardError(f"refusing {method} {path}: not one of the allowed writes")
+        if _mentions(body, _PROTECTED) or any(p in _PROTECTED for p in parts):
+            raise GuardError("refusing to touch the real Legible product or its plan")
+        if parts[0] == "variants" and len(parts) == 2:
+            v = self.get(f"/variants/{parts[1]}")
+            if (v.get("product") or {}).get("id") == LEGIBLE_PRODUCT:
+                raise GuardError("refusing to touch a plan of the real Legible product")
+        if parts[0] == "experiments" and method == "POST":  # every resource an experiment binds must be ours
+            for obj, oid in _resources(body):
+                if self.owner_of(f"/{'variants' if obj == 'plan' else 'products'}/{oid}") != OUR_COMPANY:
+                    raise GuardError(f"refusing an experiment on {obj} {oid}: not ours")
         if method == "POST" and len(parts) == 1:  # a create
             body = body or {}
             if parts[0] == "variants":

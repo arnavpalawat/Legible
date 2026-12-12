@@ -354,3 +354,30 @@ def test_variant_products_refuse_bad_edit_before_creating(whop, fake, ours):
     assert fake.writes() == []
     with pytest.raises(ws.GuardError):
         ws.make_variant_products("prod_X", {"v": []}, whop=whop, ours_dir=ours)
+
+
+def test_guard_refuses_encoded_paths_and_protected_ids_in_bodies(whop, fake):
+    """Codex review: an encoded id, an unlisted endpoint, or a body naming the real Legible product."""
+    fake.products[ws.LEGIBLE_PRODUCT] = {"id": ws.LEGIBLE_PRODUCT, "account": {"id": OURS}}
+    for path in ("/products/prod%5FgTDIOu9f9701J", "/products/../products/prod_T", "/products/prod_T?x=1",
+                 "/memberships/mem_1", "/experiments/expt_1/end"):
+        with pytest.raises(ws.GuardError):
+            whop.write("PATCH", path, {"headline": "x"})
+    body = ws.experiment_body(ws.LEGIBLE_PRODUCT, kind="beforeafter", related_object="product")
+    with pytest.raises(ws.GuardError):
+        whop.write("POST", "/experiments", body)
+    with pytest.raises(ws.GuardError):
+        whop.write("POST", "/variants", {"product_id": "prod_T", "title": "x",
+                                         "metadata": {"copy_of": ws.LEGIBLE_PLAN}})
+    fake.variants["plan_L"] = {"id": "plan_L", "product": {"id": ws.LEGIBLE_PRODUCT}, "account": {"id": OURS}}
+    with pytest.raises(ws.GuardError):
+        whop.write("PATCH", "/variants/plan_L", {"title": "x"})
+    other = ws.experiment_body("prod_X", kind="beforeafter", related_object="product")
+    with pytest.raises(ws.GuardError):
+        whop.write("POST", "/experiments", other)
+    assert fake.writes() == []
+
+
+def test_guard_allows_experiment_on_our_product(whop, fake):
+    body = ws.experiment_body("prod_T", kind="beforeafter", related_object="product")
+    assert whop.write("POST", "/experiments", body)["status"] == "draft"
