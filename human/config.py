@@ -236,3 +236,52 @@ class ScrollBehavior:
     entry_time_sec: float
     exit_time_sec: float
     signals: list[str] = field(default_factory=list)  # ScrollSignal tags
+
+
+# ---------------------------------------------------------------------------
+# Behavior compilation (Phase 5)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SectionScores:
+    """Composite scores for a single page section."""
+
+    gaze_score: float  # 0-100 from Foveacast saliency
+    brain_score: float  # 0-100 from TRIBE composites
+    scroll_score: float  # 0-100 from scroll behavior
+    overall_score: float  # weighted combination
+    is_weak: bool  # overall < 40
+
+
+@dataclass
+class UnifiedSectionProfile:
+    """Merged behavior profile for one page section (Phase 5 output)."""
+
+    section_idx: int
+    section_name: str
+    section_bbox: dict  # {"top_px": int, "bottom_px": int}
+
+    gaze: dict  # saliency values, CTA detection, appeal/clarity
+    brain: dict  # composite z-scores, signal, emotion, weak moments
+    scroll: dict  # dwell, speed, pauses, revisits, signals
+
+    scores: SectionScores
+    diagnosis: str  # 1-2 sentence merged diagnosis
+    fix_hints: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PageBehaviorCompilation:
+    """Full compiled behavior report for a page (Phase 5 output)."""
+
+    url: str
+    appeal_score: float  # 0-100 first-impression quality
+    flow_score: float  # 0-100 how well page flows
+    human_score: float  # 0.4 * appeal + 0.6 * flow
+    n_sections: int
+    n_weak_sections: int
+    worst_section: str
+    best_section: str
+    behavior_summary: str
+    section_profiles: list[UnifiedSectionProfile] = field(default_factory=list)
