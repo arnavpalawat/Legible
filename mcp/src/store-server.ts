@@ -21,6 +21,25 @@ const plan = (v: Variant) => ({
   access_days: v.expiration_days,
   description: v.description,
 });
+// The same fields inside a product, which already names itself.
+const planInProduct = (v: Variant) => {
+  const { product_id: _, ...rest } = plan(v);
+  return rest;
+};
+
+// Lowercase words, punctuation dropped: "CodeMentor Elite's" -> ["codementor", "elite"].
+const wordsOf = (text: string | null | undefined) => (text ?? "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+// How the server is meant to be used, sent to the agent at connect time (MCP `instructions`).
+// Store-agnostic: the same two-call flow holds for any Whop store.
+export const instructions = (storeKey: string) =>
+  `This is the store "${storeKey}" on Whop. You can read its catalog and get checkout links; you cannot pay.\n` +
+  "Shopping flow: call search_products once with no query. It returns the store's name and description and every " +
+  "product with all of its buyable plans (plan_id, price, billing period, trial, description), so you can compare " +
+  "prices and pick a plan from that one result. Then call create_checkout_link with the chosen plan_id and give " +
+  "the person the link; they open it and pay themselves.\n" +
+  "list_plans and get_plan return the same plan fields that search_products already includes. get_policies adds " +
+  "only the refund policy; get_reviews adds customer reviews. Call them only when the person asks about those.";
 
 export interface Store { company: Company; products: Product[] }
 
@@ -72,9 +91,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
     return v && v.account?.id === company.id ? v : undefined;
   }
   const noProduct = (id: string) => fail(`No product ${id} in this store. Call search_products to see product IDs.`);
-  const noPlan = (id: string) => fail(`No plan ${id} in this store. Call list_plans to see plan IDs.`);
+  const noPlan = (id: string) => fail(`No plan ${id} in this store. Call search_products to see every plan ID.`);
 
-  const server = new McpServer({ name: `whop-store-${ref.key}`, version: "0.1.0" });
+  const server = new McpServer({ name: `whop-store-${ref.key}`, version: "0.2.0" }, { instructions: instructions(ref.key) });
 
   // Every tool registered below is wrapped to write one log line per call (see log.ts).
   const register = server.registerTool.bind(server);
@@ -105,28 +124,60 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
     }) as never)) as typeof server.registerTool;
 
   server.registerTool("search_products", {
-    title: "Search products",
-    description: "List this store's products, optionally filtered by a search query. Returns product IDs for the other tools. " +
+    title: "Browse the store: products with plans and prices",
+    description: "Start here. One call returns this store's name and description and its products, each with every " +
+      "buyable plan: plan_id, price, billing period, trial and description. That is enough to compare prices and " +
+      "choose a plan; then call create_checkout_link with its plan_id. Omit query to see the whole store (best for " +
+      "small stores and for 'cheapest' or 'best' questions). A query matches words in product titles and " +
+      "descriptions; if nothing matches, every product is returned with a note. " +
       "Products with buyable_online: false have no public plan; send the person to the product page instead.",
     inputSchema: {
-      query: z.string().optional().describe("Words to match in the title or description; omit to list all"),
-      limit: z.number().int().min(1).max(50).optional().describe("Most results to return (default 20)"),
+      query: z.string().optional().describe("Words to match in product titles or descriptions; omit to list every product"),
+      limit: z.number().int().min(1).max(50).optional().describe("Most products to return (default 20)"),
     },
     annotations: { readOnlyHint: true },
   }, async ({ query, limit = 20 }) => {
     const { company, products } = await load();
-    const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = products.filter((p) => {
-      const text = `${p.title} ${p.headline ?? ""} ${p.description ?? ""}`.toLowerCase();
-      return words.every((w) => text.includes(w));
-    });
+    const text = (p: Product) => wordsOf(`${p.title} ${p.headline ?? ""} ${p.description ?? ""}`).join(" ");
+    const every = (ws: string[]) => products.filter((p) => ws.every((w) => text(p).includes(w)));
+    const some = (ws: string[]) => products.filter((p) => ws.some((w) => text(p).includes(w)));
+    // Every product is the store's own, so the store's name narrows nothing ("CodeMentor Elite plans").
+    const storeWords = new Set(wordsOf(company.title));
+    const asked = wordsOf(query);
+    const words = asked.filter((w) => !storeWords.has(w));
+    // Widen until something matches, and say so: all words, then without the store's name, then any word, then all.
+    let hits = every(asked);
+    let note: string | undefined;
+    if (!hits.length && asked.length) {
+      if (words.length && (hits = every(words)).length) {
+        note = `Ignored the store's own name in "${query}".`;
+      } else if (words.length && (hits = some(words)).length) {
+        note = `No product matched every word of "${query}"; showing products that match any of them.`;
+      } else {
+        hits = products;
+        note = words.length ? `No product matched "${query}"; showing every product in the store.`
+          : `"${query}" is the store's own name; showing every product in the store.`;
+      }
+    }
+    const shown = hits.slice(0, limit);
+    if (hits.length > limit) note = [note, `Showing ${limit} of ${hits.length}. Narrow the query or raise limit to see others.`].filter(Boolean).join(" ");
+    // Plans inline, so comparing prices takes one call, not one list_plans call per product. A product whose plans
+    // can't be read right now (e.g. Whop rate limiting) gets plans: null, and the rest of the store still comes back.
+    const plans = await Promise.all(shown.map((p) =>
+      p.default_variant ? whop.variants(p.id).catch(() => null) : Promise.resolve([])));
+    if (plans.includes(null)) {
+      note = [note, "Plans marked null could not be read just now; call list_plans for those products."].filter(Boolean).join(" ");
+    }
     return json({
+      store: company.title,
+      about: company.description,
       total_matches: hits.length,
-      ...(hits.length > limit ? { note: `Showing ${limit} of ${hits.length}. Narrow the query to see others.` } : {}),
-      products: hits.slice(0, limit).map((p) => ({
+      ...(note ? { note } : {}),
+      products: shown.map((p, i) => ({
         product_id: p.id, title: p.title, headline: p.headline,
-        description: p.description?.slice(0, 400) ?? null,
-        buyable_online: p.default_variant !== null,
+        description: p.description?.slice(0, 1000) ?? null,
+        buyable_online: plans[i] ? plans[i].length > 0 : p.default_variant !== null,
+        plans: plans[i]?.map(planInProduct) ?? null,
         url: productUrl(company.route, p.route),
         rating: p.published_reviews_count ? p.average_review_rating : null,
         reviews: p.published_reviews_count, members: p.member_count,
@@ -136,7 +187,8 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
 
   server.registerTool("list_plans", {
     title: "List plans",
-    description: "List the buyable plans (prices, billing period, trial) for one product.",
+    description: "The buyable plans (price, billing period, trial) of one product. search_products already includes " +
+      "these for every product, so this is only needed to refresh one product's plans.",
     inputSchema: { product_id: z.string().describe("Product ID from search_products, prefixed prod_") },
     annotations: { readOnlyHint: true },
   }, async ({ product_id }) => {
@@ -151,8 +203,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
 
   server.registerTool("get_plan", {
     title: "Get plan",
-    description: "Full detail for one plan.",
-    inputSchema: { plan_id: z.string().describe("Plan ID from list_plans, prefixed plan_") },
+    description: "One plan by plan_id. Same fields as the plans in search_products and list_plans; use it only for " +
+      "a plan_id you got somewhere else, such as a link.",
+    inputSchema: { plan_id: z.string().describe("Plan ID from search_products or list_plans, prefixed plan_") },
     annotations: { readOnlyHint: true },
   }, async ({ plan_id }) => {
     const v = await ownPlan(plan_id);
@@ -178,8 +231,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
   });
 
   server.registerTool("get_policies", {
-    title: "Get store info and policies",
-    description: "The store's own description and what each product includes, as written by the creator.",
+    title: "Get refund policy",
+    description: "The store's refund policy, if it has published one, with the store and product descriptions. " +
+      "Not needed to choose or buy a plan: search_products already has the descriptions, plans and prices.",
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async () => {
@@ -197,8 +251,9 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
 
   server.registerTool("create_checkout_link", {
     title: "Create checkout link",
-    description: "Get a checkout link for a plan. A person opens the link and pays; this tool never charges anyone.",
-    inputSchema: { plan_id: z.string().describe("Plan ID from list_plans") },
+    description: "Get the checkout link for a plan, usually right after search_products. A person opens the link and " +
+      "pays; this tool never charges anyone.",
+    inputSchema: { plan_id: z.string().describe("Plan ID from search_products (or list_plans), prefixed plan_") },
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, async ({ plan_id }) => {
     const v = await ownPlan(plan_id);

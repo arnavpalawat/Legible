@@ -20,13 +20,14 @@ The server needs **no Whop API key**: it uses Whop's public products, variants, 
 
 | Tool | Source |
 |---|---|
-| `search_products(query?)` | `GET /products?account_id=` |
+| `search_products(query?)` | `GET /products?account_id=`, plus `GET /variants?product_ids=` per product shown. One call is the store overview: name, about text, and every product with its plans and prices. A query that matches nothing widens (store name ignored, then any word, then every product) and says so in `note` |
 | `list_plans(product_id)` | `GET /variants?product_ids=` (`/plans` is deprecated) |
 | `get_plan(plan_id)` | `GET /variants/{id}` |
 | `get_reviews(product_id)` | `GET /reviews?product_id=` |
 | `get_policies()` | Company and product descriptions. There is no refund-policy source yet |
 | `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
 
+- **Shortest flow, any store:** `search_products()` → `create_checkout_link(plan_id)`. The server's MCP `instructions` say so at connect time, and the tool descriptions point the same way. `list_plans`, `get_plan` and `get_policies` stay for agents that need them, but nothing in a purchase requires them.
 - Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
 - `/mcp/<store>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
 - **Per-call log:** send `x-run-id: <id>` (or `?run_id=<id>`) and every tool call writes one JSON line: `{ts, run_id, store, tool, args, result_bytes, latency_ms, error}`. On Netlify it goes to the function log as `MCPLOG {json}` (filter on the prefix). Locally, `npm run dev` prints the same lines and, if `MCP_LOG_FILE` is set, appends them to that JSONL file. Only the run id is taken from headers, and args are store queries and Whop ids.

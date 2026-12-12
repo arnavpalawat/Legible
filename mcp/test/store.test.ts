@@ -16,6 +16,8 @@ const routes: Record<string, unknown> = {
   "/products?account_id=biz_acme": { data: [
     { id: "prod_1", title: "Course", route: "c", headline: "Learn fast", description: "Video lessons", member_count: 5,
       average_review_rating: 4.5, published_reviews_count: 2, default_variant: { id: "plan_1" } },
+    { id: "prod_2", title: "Coaching", route: "k", headline: null, description: "One-on-one calls, by application",
+      member_count: 0, average_review_rating: 0, published_reviews_count: 0, default_variant: null },
   ] },
   "/variants?product_ids=prod_1": { data: [variant("plan_1", "biz_acme")] },
   "/variants/plan_1": variant("plan_1", "biz_acme"),
@@ -30,10 +32,10 @@ const fakeFetch = (async (input: string | URL) => {
 }) as typeof fetch;
 const whop = createWhop(fakeFetch, undefined);
 
-async function connect(slug: string) {
+async function connect(slug: string, whopClient = whop) {
   const client = new Client({ name: "test", version: "0" });
   const transport = new StreamableHTTPClientTransport(new URL(`http://test/mcp/${slug}`), {
-    fetch: ((url: string | URL, init?: RequestInit) => handle(new Request(url, init), whop)) as typeof fetch,
+    fetch: ((url: string | URL, init?: RequestInit) => handle(new Request(url, init), whopClient)) as typeof fetch,
   });
   await client.connect(transport);
   return client;
@@ -53,7 +55,6 @@ test("lists the six tools", async () => {
 test("search, plans, reviews and policies return store data", async () => {
   const client = await connect("acme");
   assert.equal((await call(client, "search_products", { query: "video" })).data.products[0].product_id, "prod_1");
-  assert.equal((await call(client, "search_products", { query: "nothing-matches" })).data.total_matches, 0);
   const plans = (await call(client, "list_plans", { product_id: "prod_1" })).data;
   assert.equal(plans[0].plan_id, "plan_1");
   assert.equal(plans[0].trial_days, 7);
@@ -77,4 +78,63 @@ test("unknown store errors at the tool, bad paths 404, agents.md renders", async
   const md = await (await handle(new Request("http://test/mcp/acme/agents.md"), whop)).text();
   assert.match(md, /claude mcp add --transport http whop-acme http:\/\/test\/mcp\/acme/);
   assert.equal((await handle(new Request("http://test/mcp/nostore/agents.md"), whop)).status, 404);
+});
+
+test("one search_products call is the whole store: about text, products, plans and prices", async () => {
+  const client = await connect("acme");
+  const store = (await call(client, "search_products")).data;
+  assert.equal(store.store, "Acme");
+  assert.equal(store.about, "We teach things.");
+  assert.equal(store.total_matches, 2);
+  const [course, coaching] = store.products;
+  assert.deepEqual(course.plans.map((p: { plan_id: string; price: string; trial_days: number }) =>
+    [p.plan_id, p.price, p.trial_days]), [["plan_1", "$10.00 / month", 7]]);
+  assert.equal(course.buyable_online, true);
+  assert.deepEqual(coaching.plans, []);
+  assert.equal(coaching.buyable_online, false);
+});
+
+test("search widens instead of returning nothing, and says so", async () => {
+  const client = await connect("acme");
+  const search = async (query: string) => (await call(client, "search_products", { query })).data;
+  const ids = (r: { products: { product_id: string }[] }) => r.products.map((p) => p.product_id);
+  // Exact match: no note.
+  const video = await search("video");
+  assert.deepEqual(ids(video), ["prod_1"]);
+  assert.equal(video.note, undefined);
+  // The store's own name narrows nothing.
+  const named = await search("Acme");
+  assert.equal(named.total_matches, 2);
+  assert.match(named.note, /store's own name/);
+  const namedPlus = await search("Acme coaching");
+  assert.deepEqual(ids(namedPlus), ["prod_2"]);
+  assert.match(namedPlus.note, /Ignored the store's own name/);
+  // Any word, then everything.
+  const loose = await search("video yoga");
+  assert.deepEqual(ids(loose), ["prod_1"]);
+  assert.match(loose.note, /any of them/);
+  const none = await search("nothing-matches");
+  assert.equal(none.total_matches, 2);
+  assert.match(none.note, /showing every product/);
+});
+
+test("a product whose plans can't be read still lists, with plans: null and a note", async () => {
+  delete routes["/variants?product_ids=prod_1"];
+  try {
+    const client = await connect("acme", createWhop(fakeFetch, undefined)); // fresh client: no cached plans
+    const store = (await call(client, "search_products")).data;
+    assert.equal(store.products[0].plans, null);
+    assert.equal(store.products[0].buyable_online, true);
+    assert.match(store.note, /call list_plans/);
+  } finally {
+    routes["/variants?product_ids=prod_1"] = { data: [variant("plan_1", "biz_acme")] };
+  }
+});
+
+test("the server tells agents the two-call flow at connect time", async () => {
+  const client = await connect("acme");
+  const text = client.getInstructions() ?? "";
+  assert.match(text, /search_products/);
+  assert.match(text, /create_checkout_link/);
+  assert.match(text, /cannot pay/);
 });
