@@ -60,6 +60,7 @@ def build_scan_result(
     tribe_real: bool = False,
     store: Any = None,
     quality_info: DataQualityInfo | None = None,
+    landscape: dict | None = None,
 ) -> dict:
     """Build the unified scan result dict.
 
@@ -83,7 +84,7 @@ def build_scan_result(
     store:
         Optional WhopStore instance to include in results.
     """
-    return {
+    result = {
         "meta": _build_meta(capture.url, gpu_available, tribe_real, quality_info),
         "store": _build_store(store),
         "capture": _build_capture(capture),
@@ -92,6 +93,9 @@ def build_scan_result(
         "scroll": _build_scroll(scroll_behaviors),
         "scores": _build_scores(compilation),
     }
+    if landscape is not None:
+        result["competitive_landscape"] = landscape
+    return result
 
 
 def write_scan_result(result: dict, output_path: Path) -> Path:
