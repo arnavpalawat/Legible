@@ -22,12 +22,39 @@ export function rankFixes(fixes: Fix[]): Fix[] {
     .map((x) => x.f);
 }
 
+/**
+ * The fix's title in plain words for a store owner. Titles from the scanners can be technical (a TRIBE finding
+ * names cortical regions); those get a plain headline here, and the original title stays one click deeper
+ * (Fixes > Evidence and details). This only rewords; it adds no claim the finding doesn't make.
+ */
+export function plainTitle(f: Pick<Fix, "title">): string {
+  const t = f.title.trim();
+  if (/^Predicted activity:/i.test(t)) {
+    // TRIBE: "<regions> active, <regions> near baseline". Say which kind of response is predicted to be flat.
+    const flat = t.match(/,\s*(.+?)\s+near baseline/i)?.[1] ?? "";
+    if (/orbitofrontal|vmPFC/i.test(flat)) return "Predicted to catch the eye more than it makes people weigh the offer";
+    if (/fronto-parietal/i.test(flat)) return "Predicted to get little focused attention";
+    return "Predicted brain response is flat across most of the page";
+  }
+  if (/^small (tap|touch) targets?$/i.test(t)) return "Some buttons and links are too small to tap easily";
+  if (/^many interactive elements in one section$/i.test(t)) return "Too many choices in one place";
+  return t;
+}
+
 export const CLAIM_LABEL: Record<string, string> = {
   behavior: "Measured in benchmark runs",
   prediction: "Model prediction (Foveacast)",
   heuristic: "Page structure rule",
   intervention: "Tested by editing the page",
 };
+
+/** The strongest claim's label, naming the model that made a prediction (TRIBE or Foveacast). */
+export function claimLabel(f: Fix): string {
+  const c = strongestClaim(f);
+  if (c === "prediction" && f.sources.includes("tribe") && !f.sources.includes("foveacast"))
+    return "Model prediction (TRIBE)";
+  return CLAIM_LABEL[c] ?? c;
+}
 
 export function strongestClaim(f: Fix): string {
   return [...f.claims].sort((a, b) => (CLAIM[b] ?? 0) - (CLAIM[a] ?? 0))[0] ?? "";

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import TribeChart from "../components/TribeChart";
 import { assetUrl } from "../data";
-import { clickStep, pagePx, rankFixes } from "../lib";
+import { clickStep, pagePx, plainTitle, rankFixes } from "../lib";
 import { useApp } from "../state";
 import type { Box, Report } from "../types";
 import { cx, ScreenTitle } from "../components/ui";
@@ -27,7 +27,7 @@ function useRegions(report: Report): Region[] {
         id: `fix:${f.id}`,
         kind: "fix",
         tag: `fix ${i + 1}`,
-        label: f.title,
+        label: plainTitle(f),
         box: f.bbox,
         tone: f.affects === "Humans" ? "human" : f.affects === "AI shoppers" ? "agent" : "fg",
       });

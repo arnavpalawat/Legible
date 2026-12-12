@@ -1,4 +1,4 @@
-import { actionFor, CLAIM_LABEL, evidenceLines, strongestClaim } from "../lib";
+import { actionFor, claimLabel, evidenceLines, strongestClaim } from "../lib";
 import type { Fix, Report } from "../types";
 import Crop, { StepsDiagram, TapTargetDiagram } from "./Crop";
 import { cx } from "./ui";
@@ -42,12 +42,15 @@ export function EvidenceSource({ fix }: { fix: Fix }) {
   const side = fix.evidence.agent?.length ? "agent" : "human";
   return (
     <span className={cx("font-mono text-mono", claim === "heuristic" ? "text-fg-3" : side === "agent" ? "text-agent" : "text-human")}>
-      {CLAIM_LABEL[claim] ?? claim}
+      {claimLabel(fix)}
     </span>
   );
 }
 
 export function evidenceSentence(fix: Fix): string {
+  // TRIBE findings name cortical regions; the owner gets what kind of evidence it is, the regions stay in details
+  if (/^Predicted activity:/i.test(fix.title))
+    return "A model prediction of brain-region activity (TRIBE) for an average viewer, not a measurement of your visitors.";
   const sentences = fix.detail.match(/[^.!?]+(?:\.\d+[^.!?]*)*[.!?]+/g)?.map((x) => x.trim()) ?? [];
   const claim = strongestClaim(fix);
   const own =
