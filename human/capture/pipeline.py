@@ -80,8 +80,12 @@ async def capture_page(
     crops = generate_section_crops(screenshot_path, sections, crops_dir)
 
     # 7. Whop enrichment (if store_id provided)
+    whop_store = None
     if store_id:
-        elements = await enrich_from_whop(elements, store_id)
+        from human.capture.whop_client import fetch_store
+        whop_store = await fetch_store(store_id)
+        if whop_store:
+            elements = enrich_from_whop(elements, whop_store)
 
     # 8. d1 classification
     elements = await classify_elements(elements, crops, sections)
@@ -98,6 +102,7 @@ async def capture_page(
         elements=elements,
         crops=crops,
         d1_section_analyses=d1_analyses,
+        whop_store=whop_store,
     )
 
     logger.info(

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,12 @@ class InteractiveElement:
     source: Literal["detected", "whop_funnel", "d1_classified"] = "detected"
     importance_prob: float = 0.0  # 0-1
     conversion_score: int = 0  # 1-5 (0 means unscored)
+    # Whop API metadata (populated by whop_enrich when store data is available)
+    whop_product_id: str | None = None
+    whop_plan_id: str | None = None
+    whop_price: str | None = None  # e.g. "$99/mo"
+    whop_trial_days: int | None = None
+    whop_member_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,3 +129,4 @@ class CaptureResult:
     elements: list[InteractiveElement] = field(default_factory=list)
     crops: list[SectionCrop] = field(default_factory=list)
     d1_section_analyses: list[D1SectionAnalysis] = field(default_factory=list)
+    whop_store: Any = None  # WhopStore from whop_client, or None
