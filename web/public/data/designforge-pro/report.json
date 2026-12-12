@@ -1,0 +1,1873 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "designforge-pro",
+  "name": "DesignForge Pro",
+  "url": "https://designforge-pro.whop.site/",
+  "host": "designforge-pro.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 22817,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 106
+   }
+  },
+  {
+   "idx": 1,
+   "name": "top",
+   "bbox": {
+    "x": 0,
+    "y": 106,
+    "w": 1280,
+    "h": 1026.28125
+   }
+  },
+  {
+   "idx": 2,
+   "name": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 106,
+    "w": 1280,
+    "h": 22710.90625
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Every template, planner and asset you need, forged for your tools.",
+   "bbox": {
+    "x": 32,
+    "y": 138,
+    "w": 1216,
+    "h": 926.28125
+   }
+  },
+  {
+   "idx": 4,
+   "name": "demo",
+   "bbox": {
+    "x": 0,
+    "y": 1132.28125,
+    "w": 980,
+    "h": 1439.0625
+   }
+  },
+  {
+   "idx": 5,
+   "name": "A looping tour of how a template moves from shelf to export.",
+   "bbox": {
+    "x": 32,
+    "y": 1212.28125,
+    "w": 708.75,
+    "h": 331.3125
+   }
+  },
+  {
+   "idx": 6,
+   "name": "features",
+   "bbox": {
+    "x": 0,
+    "y": 2571.34375,
+    "w": 980,
+    "h": 2155.875
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Built like a system, packaged like a gift.",
+   "bbox": {
+    "x": 32,
+    "y": 2651.34375,
+    "w": 722.25,
+    "h": 270.125
+   }
+  },
+  {
+   "idx": 8,
+   "name": "Section 8",
+   "bbox": {
+    "x": 32,
+    "y": 2961.46875,
+    "w": 448,
+    "h": 417.625
+   }
+  },
+  {
+   "idx": 9,
+   "name": "Section 9",
+   "bbox": {
+    "x": 500,
+    "y": 2961.46875,
+    "w": 448,
+    "h": 417.625
+   }
+  },
+  {
+   "idx": 10,
+   "name": "Section 10",
+   "bbox": {
+    "x": 32,
+    "y": 3399.09375,
+    "w": 448,
+    "h": 417.625
+   }
+  },
+  {
+   "idx": 11,
+   "name": "Section 11",
+   "bbox": {
+    "x": 500,
+    "y": 3399.09375,
+    "w": 448,
+    "h": 417.625
+   }
+  },
+  {
+   "idx": 12,
+   "name": "Section 12",
+   "bbox": {
+    "x": 32,
+    "y": 3836.71875,
+    "w": 448,
+    "h": 393.25
+   }
+  },
+  {
+   "idx": 13,
+   "name": "Section 13",
+   "bbox": {
+    "x": 500,
+    "y": 3836.71875,
+    "w": 448,
+    "h": 393.25
+   }
+  },
+  {
+   "idx": 14,
+   "name": "Section 14",
+   "bbox": {
+    "x": 32,
+    "y": 4249.96875,
+    "w": 448,
+    "h": 393.25
+   }
+  },
+  {
+   "idx": 15,
+   "name": "Section 15",
+   "bbox": {
+    "x": 500,
+    "y": 4249.96875,
+    "w": 448,
+    "h": 393.25
+   }
+  },
+  {
+   "idx": 16,
+   "name": "faq",
+   "bbox": {
+    "x": 0,
+    "y": 4727.21875,
+    "w": 980,
+    "h": 1348.875
+   }
+  },
+  {
+   "idx": 17,
+   "name": "Questions, answered plainly.",
+   "bbox": {
+    "x": 32,
+    "y": 4807.21875,
+    "w": 624.5,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 18,
+   "name": "perspectives",
+   "bbox": {
+    "x": 0,
+    "y": 6076.09375,
+    "w": 980,
+    "h": 1762.3125
+   }
+  },
+  {
+   "idx": 19,
+   "name": "Perspectives from the DesignForge Pro editorial desk.",
+   "bbox": {
+    "x": 32,
+    "y": 6156.09375,
+    "w": 692.390625,
+    "h": 331.3125
+   }
+  },
+  {
+   "idx": 20,
+   "name": "Section 20",
+   "bbox": {
+    "x": 32,
+    "y": 6527.40625,
+    "w": 214,
+    "h": 637.25
+   }
+  },
+  {
+   "idx": 21,
+   "name": "Section 21",
+   "bbox": {
+    "x": 266,
+    "y": 6527.40625,
+    "w": 214,
+    "h": 637.25
+   }
+  },
+  {
+   "idx": 22,
+   "name": "Section 22",
+   "bbox": {
+    "x": 500,
+    "y": 6527.40625,
+    "w": 214,
+    "h": 637.25
+   }
+  },
+  {
+   "idx": 23,
+   "name": "Section 23",
+   "bbox": {
+    "x": 734,
+    "y": 6527.40625,
+    "w": 214,
+    "h": 637.25
+   }
+  },
+  {
+   "idx": 24,
+   "name": "Section 24",
+   "bbox": {
+    "x": 32,
+    "y": 7184.65625,
+    "w": 214,
+    "h": 569.75
+   }
+  },
+  {
+   "idx": 25,
+   "name": "Section 25",
+   "bbox": {
+    "x": 266,
+    "y": 7184.65625,
+    "w": 214,
+    "h": 569.75
+   }
+  },
+  {
+   "idx": 26,
+   "name": "Section 26",
+   "bbox": {
+    "x": 500,
+    "y": 7184.65625,
+    "w": 214,
+    "h": 569.75
+   }
+  },
+  {
+   "idx": 27,
+   "name": "Section 27",
+   "bbox": {
+    "x": 734,
+    "y": 7184.65625,
+    "w": 214,
+    "h": 569.75
+   }
+  },
+  {
+   "idx": 28,
+   "name": "formats",
+   "bbox": {
+    "x": 0,
+    "y": 7838.40625,
+    "w": 980,
+    "h": 1422.125
+   }
+  },
+  {
+   "idx": 29,
+   "name": "Formats our assets are built for.",
+   "bbox": {
+    "x": 32,
+    "y": 7918.40625,
+    "w": 707.046875,
+    "h": 270.125
+   }
+  },
+  {
+   "idx": 30,
+   "name": "journal",
+   "bbox": {
+    "x": 0,
+    "y": 9260.53125,
+    "w": 980,
+    "h": 1596.375
+   }
+  },
+  {
+   "idx": 31,
+   "name": "From the journal: notes on template craft.",
+   "bbox": {
+    "x": 32,
+    "y": 9340.53125,
+    "w": 620.875,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 32,
+   "name": "Section 32",
+   "bbox": {
+    "x": 32,
+    "y": 9621.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 33,
+   "name": "Section 33",
+   "bbox": {
+    "x": 344,
+    "y": 9621.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 34,
+   "name": "Section 34",
+   "bbox": {
+    "x": 656,
+    "y": 9621.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 35,
+   "name": "Choosing a column grid for a weekly planner spread",
+   "bbox": {
+    "x": 34,
+    "y": 9767.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 36,
+   "name": "Building a five-swatch palette that survives a rebrand",
+   "bbox": {
+    "x": 346,
+    "y": 9767.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 37,
+   "name": "Pairing a loud display face with a quiet body face",
+   "bbox": {
+    "x": 658,
+    "y": 9767.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 38,
+   "name": "Section 38",
+   "bbox": {
+    "x": 32,
+    "y": 10011.90625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 39,
+   "name": "Section 39",
+   "bbox": {
+    "x": 344,
+    "y": 10011.90625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 40,
+   "name": "Section 40",
+   "bbox": {
+    "x": 656,
+    "y": 10011.90625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 41,
+   "name": "What changes when a Figma layout becomes a Canva template",
+   "bbox": {
+    "x": 34,
+    "y": 10157.90625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 42,
+   "name": "Designing tap targets for digital planners on tablets",
+   "bbox": {
+    "x": 346,
+    "y": 10157.90625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 43,
+   "name": "Keeping stroke weights consistent across an icon set",
+   "bbox": {
+    "x": 658,
+    "y": 10157.90625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 44,
+   "name": "Section 44",
+   "bbox": {
+    "x": 32,
+    "y": 10402.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 45,
+   "name": "Section 45",
+   "bbox": {
+    "x": 344,
+    "y": 10402.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 46,
+   "name": "Section 46",
+   "bbox": {
+    "x": 656,
+    "y": 10402.40625,
+    "w": 292,
+    "h": 370.5
+   }
+  },
+  {
+   "idx": 47,
+   "name": "Organizing a mockup file so the swap area is obvious",
+   "bbox": {
+    "x": 34,
+    "y": 10548.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 48,
+   "name": "Naming files so an unzipped pack explains itself",
+   "bbox": {
+    "x": 346,
+    "y": 10548.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 49,
+   "name": "Bleed, margins and binding space for printable planners",
+   "bbox": {
+    "x": 658,
+    "y": 10548.40625,
+    "w": 288,
+    "h": 222.5
+   }
+  },
+  {
+   "idx": 50,
+   "name": "newsletter",
+   "bbox": {
+    "x": 0,
+    "y": 10856.90625,
+    "w": 980,
+    "h": 920
+   }
+  },
+  {
+   "idx": 51,
+   "name": "Get the DesignForge Pro newsletter.",
+   "bbox": {
+    "x": 32,
+    "y": 10936.90625,
+    "w": 670.484375,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 52,
+   "name": "social",
+   "bbox": {
+    "x": 0,
+    "y": 11776.90625,
+    "w": 980,
+    "h": 1784.125
+   }
+  },
+  {
+   "idx": 53,
+   "name": "What we post about, at a glance.",
+   "bbox": {
+    "x": 32,
+    "y": 11856.90625,
+    "w": 690.953125,
+    "h": 270.125
+   }
+  },
+  {
+   "idx": 54,
+   "name": "Section 54",
+   "bbox": {
+    "x": 32,
+    "y": 12167.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 55,
+   "name": "Section 55",
+   "bbox": {
+    "x": 296,
+    "y": 12167.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 56,
+   "name": "Section 56",
+   "bbox": {
+    "x": 32,
+    "y": 12504.03125,
+    "w": 248,
+    "h": 299
+   }
+  },
+  {
+   "idx": 57,
+   "name": "Section 57",
+   "bbox": {
+    "x": 296,
+    "y": 12504.03125,
+    "w": 248,
+    "h": 299
+   }
+  },
+  {
+   "idx": 58,
+   "name": "Section 58",
+   "bbox": {
+    "x": 32,
+    "y": 12819.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 59,
+   "name": "Section 59",
+   "bbox": {
+    "x": 296,
+    "y": 12819.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 60,
+   "name": "Section 60",
+   "bbox": {
+    "x": 32,
+    "y": 13156.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 61,
+   "name": "Section 61",
+   "bbox": {
+    "x": 296,
+    "y": 13156.03125,
+    "w": 248,
+    "h": 321
+   }
+  },
+  {
+   "idx": 62,
+   "name": "workflow",
+   "bbox": {
+    "x": 0,
+    "y": 13561.03125,
+    "w": 980,
+    "h": 1217.625
+   }
+  },
+  {
+   "idx": 63,
+   "name": "The roles every asset passes through.",
+   "bbox": {
+    "x": 32,
+    "y": 13641.03125,
+    "w": 657.71875,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 64,
+   "name": "Template Designer",
+   "bbox": {
+    "x": 32,
+    "y": 13921.90625,
+    "w": 214,
+    "h": 392.375
+   }
+  },
+  {
+   "idx": 65,
+   "name": "Layout Review",
+   "bbox": {
+    "x": 266,
+    "y": 13921.90625,
+    "w": 214,
+    "h": 392.375
+   }
+  },
+  {
+   "idx": 66,
+   "name": "QA Pass",
+   "bbox": {
+    "x": 500,
+    "y": 13921.90625,
+    "w": 214,
+    "h": 392.375
+   }
+  },
+  {
+   "idx": 67,
+   "name": "Format Conversion",
+   "bbox": {
+    "x": 734,
+    "y": 13921.90625,
+    "w": 214,
+    "h": 392.375
+   }
+  },
+  {
+   "idx": 68,
+   "name": "Packaging",
+   "bbox": {
+    "x": 32,
+    "y": 14334.28125,
+    "w": 214,
+    "h": 360.375
+   }
+  },
+  {
+   "idx": 69,
+   "name": "Documentation",
+   "bbox": {
+    "x": 266,
+    "y": 14334.28125,
+    "w": 214,
+    "h": 360.375
+   }
+  },
+  {
+   "idx": 70,
+   "name": "Release Desk",
+   "bbox": {
+    "x": 500,
+    "y": 14334.28125,
+    "w": 214,
+    "h": 360.375
+   }
+  },
+  {
+   "idx": 71,
+   "name": "Support Inbox",
+   "bbox": {
+    "x": 734,
+    "y": 14334.28125,
+    "w": 214,
+    "h": 360.375
+   }
+  },
+  {
+   "idx": 72,
+   "name": "roadmap",
+   "bbox": {
+    "x": 0,
+    "y": 14778.65625,
+    "w": 980,
+    "h": 1032.875
+   }
+  },
+  {
+   "idx": 73,
+   "name": "Where the catalog is heading.",
+   "bbox": {
+    "x": 32,
+    "y": 14858.65625,
+    "w": 664.921875,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 74,
+   "name": "changelog",
+   "bbox": {
+    "x": 0,
+    "y": 15811.53125,
+    "w": 980,
+    "h": 1140.875
+   }
+  },
+  {
+   "idx": 75,
+   "name": "What has changed lately.",
+   "bbox": {
+    "x": 32,
+    "y": 15891.53125,
+    "w": 644.15625,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 76,
+   "name": "compare",
+   "bbox": {
+    "x": 0,
+    "y": 16952.40625,
+    "w": 980,
+    "h": 1504.875
+   }
+  },
+  {
+   "idx": 77,
+   "name": "Four access tiers, side by side.",
+   "bbox": {
+    "x": 32,
+    "y": 17032.40625,
+    "w": 603.171875,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 78,
+   "name": "stats",
+   "bbox": {
+    "x": 0,
+    "y": 18457.28125,
+    "w": 980,
+    "h": 1175.375
+   }
+  },
+  {
+   "idx": 79,
+   "name": "The numbers, kept honest.",
+   "bbox": {
+    "x": 32,
+    "y": 18537.28125,
+    "w": 620.71875,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 80,
+   "name": "gallery",
+   "bbox": {
+    "x": 0,
+    "y": 19632.65625,
+    "w": 980,
+    "h": 1806.875
+   }
+  },
+  {
+   "idx": 81,
+   "name": "A wall of asset categories.",
+   "bbox": {
+    "x": 32,
+    "y": 19712.65625,
+    "w": 662.765625,
+    "h": 240.875
+   }
+  },
+  {
+   "idx": 82,
+   "name": "buy",
+   "bbox": {
+    "x": 0,
+    "y": 21443.53125,
+    "w": 1280,
+    "h": 1373.375
+   }
+  },
+  {
+   "idx": 83,
+   "name": "Pick your tier and start forging.",
+   "bbox": {
+    "x": 32,
+    "y": 21523.53125,
+    "w": 1216,
+    "h": 1293.375
+   }
+  },
+  {
+   "idx": 84,
+   "name": "Section 84",
+   "bbox": {
+    "x": 32,
+    "y": 21828.90625,
+    "w": 289,
+    "h": 428
+   }
+  },
+  {
+   "idx": 85,
+   "name": "Section 85",
+   "bbox": {
+    "x": 341,
+    "y": 21828.90625,
+    "w": 289,
+    "h": 428
+   }
+  },
+  {
+   "idx": 86,
+   "name": "Section 86",
+   "bbox": {
+    "x": 650,
+    "y": 21828.90625,
+    "w": 289,
+    "h": 428
+   }
+  },
+  {
+   "idx": 87,
+   "name": "Section 87",
+   "bbox": {
+    "x": 959,
+    "y": 21828.90625,
+    "w": 289,
+    "h": 428
+   }
+  },
+  {
+   "idx": 88,
+   "name": "Section 88",
+   "bbox": {
+    "x": 32,
+    "y": 22484.90625,
+    "w": 1216,
+    "h": 332
+   }
+  },
+  {
+   "idx": 89,
+   "name": "Footer",
+   "bbox": {
+    "x": 513,
+    "y": 22528.90625,
+    "w": 735,
+    "h": 188
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "scanned_at": "2026-12-12T07:41:16.333394+00:00",
+  "tribe": null,
+  "n_findings": 5
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 12,
+   "runs": 12
+  },
+  "clicks": [
+   {
+    "text": "Get Free Tier",
+    "bbox": {
+     "x": 60,
+     "y": 22172.91,
+     "w": 233,
+     "h": 56
+    },
+    "n_clicks": 2,
+    "on_success": 2,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 84,
+    "runs": [
+     "designforge-pro/free-tier:browser:claude-sonnet-5-5:r0",
+     "designforge-pro/free-tier:browser:claude-sonnet-5-5:r1"
+    ]
+   },
+   {
+    "text": "Get Team",
+    "bbox": {
+     "x": 987,
+     "y": 22172.91,
+     "w": 233,
+     "h": 56
+    },
+    "n_clicks": 2,
+    "on_success": 2,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 87,
+    "runs": [
+     "designforge-pro/team:browser:claude-sonnet-5-5:r0",
+     "designforge-pro/team:browser:claude-sonnet-5-5:r1"
+    ]
+   },
+   {
+    "text": "Get Pro Annual",
+    "bbox": {
+     "x": 678,
+     "y": 22172.91,
+     "w": 233,
+     "h": 56
+    },
+    "n_clicks": 1,
+    "on_success": 1,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 86,
+    "runs": [
+     "designforge-pro/annual-solo:browser:claude-sonnet-5-5:r0"
+    ]
+   }
+  ],
+  "click_steps": 0,
+  "runs": [
+   {
+    "id": "designforge-pro/annual-solo:browser:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/annual-solo",
+    "task": "annual-solo",
+    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 108718,
+    "seconds": 15.86,
+    "cost_usd": 0.07585589999999999,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-annual-dc",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/pro-annual-dc/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/annual-solo:browser:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/annual-solo",
+    "task": "annual-solo",
+    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 5,
+    "tokens": 55859,
+    "seconds": 11.25,
+    "cost_usd": 0.0405576,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/pro-annual-dc",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/free-tier:browser:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/free-tier",
+    "task": "free-tier",
+    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 88482,
+    "seconds": 17.19,
+    "cost_usd": 0.0489383,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/free-tier-41",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/free-tier-41/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/free-tier:browser:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/free-tier",
+    "task": "free-tier",
+    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 91547,
+    "seconds": 17.35,
+    "cost_usd": 0.05442520000000001,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/free-tier-41",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/free-tier-41/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team:browser:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team",
+    "task": "team",
+    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 107077,
+    "seconds": 15.51,
+    "cost_usd": 0.0741276,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/team-bd/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team:browser:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team",
+    "task": "team",
+    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 108000,
+    "seconds": 15.19,
+    "cost_usd": 0.0742502,
+    "shortest": 3,
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_evaluate",
+      "label": "Run script",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://designforge-pro.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/designforge-pro-2627/team-bd/"
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/annual-solo:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/annual-solo",
+    "task": "annual-solo",
+    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11844,
+    "seconds": 9.67,
+    "cost_usd": 0.013310700000000002,
+    "shortest": 4,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/team",
+    "task": "team",
+    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11748,
+    "seconds": 6.37,
+    "cost_usd": 0.0130974,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/annual-solo:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/annual-solo",
+    "task": "annual-solo",
+    "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11828,
+    "seconds": 7.01,
+    "cost_usd": 0.013388900000000002,
+    "shortest": 4,
+    "checkout": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/free-tier:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/free-tier",
+    "task": "free-tier",
+    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11680,
+    "seconds": 6.09,
+    "cost_usd": 0.0123958,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/free-tier:mcp:claude-sonnet-5-5:r0",
+    "task_id": "designforge-pro/free-tier",
+    "task": "free-tier",
+    "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11679,
+    "seconds": 6.8,
+    "cost_usd": 0.0123858,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "designforge-pro/team:mcp:claude-sonnet-5-5:r1",
+    "task_id": "designforge-pro/team",
+    "task": "team",
+    "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11757,
+    "seconds": 8.61,
+    "cost_usd": 0.0130842,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 2
+ },
+ "bench": {
+  "browser": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 6.0,
+   "mean_tokens": 93280,
+   "median_seconds": 15.68,
+   "cost_usd": 0.3682,
+   "median_friction": 2.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "mean_tokens": 11756,
+   "median_seconds": 6.9,
+   "cost_usd": 0.0777,
+   "median_friction": 0.67,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "annual-solo",
+    "channel": "browser",
+    "expected": "plan_4j2r1JE4B2UdI $199/yr",
+    "turns": [
+     6,
+     5
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "annual-solo",
+    "channel": "mcp",
+    "expected": "plan_4j2r1JE4B2UdI $199/yr",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 4
+   },
+   {
+    "task": "free-tier",
+    "channel": "browser",
+    "expected": "plan_vnXVefgzkHs6R Free",
+    "turns": [
+     6,
+     6
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "free-tier",
+    "channel": "mcp",
+    "expected": "plan_vnXVefgzkHs6R Free",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "team",
+    "channel": "browser",
+    "expected": "plan_Ke1ZU7n8vsWwx $499/yr",
+    "turns": [
+     6,
+     6
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "team",
+    "channel": "mcp",
+    "expected": "plan_Ke1ZU7n8vsWwx $499/yr",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s3:plans_hard_to_compare",
+   "title": "Many interactive elements in one section",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "The page structure check counted 76 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 42,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 106,
+    "w": 1280,
+    "h": 22710.90625
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Many interactive elements in one section (76 interactive elements)",
+     "Page structure check: Many pricing elements in one section (8 pricing-related elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
+  },
+  {
+   "id": "s1:other",
+   "title": "Small tap targets",
+   "fix": "",
+   "detail": "1 interactive element has a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small tap targets (1 undersized element)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": ""
+  },
+  {
+   "id": "s2:plans_hard_to_compare",
+   "title": "Many interactive elements in one section",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "The page structure check counted 10 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 106
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Many interactive elements in one section (10 interactive elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "Top of the page"
+  },
+  {
+   "id": "s0:checkout_friction",
+   "title": "AI shoppers take the long way to checkout",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
+   "detail": "Successful runs took a median 2.0x the shortest path.",
+   "affects": "AI shoppers",
+   "severity": "info",
+   "priority": 32,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "agent": [
+     "Observed in 2 runs: AI shopper (claude-sonnet-5-5) via the browser took 2.0x the shortest path on successful runs (task: free-tier)",
+     "Observed in 2 runs: AI shopper (claude-sonnet-5-5) via the browser took 2.0x the shortest path on successful runs (task: team)"
+    ]
+   },
+   "claims": [
+    "behavior"
+   ],
+   "sources": [
+    "bench"
+   ],
+   "verified": null,
+   "where_label": ""
+  },
+  {
+   "id": "s4:key_info_hidden",
+   "title": "Image section without text",
+   "fix": "Move the fact people need to decide into visible text near the choice, not behind a toggle or below the fold.",
+   "detail": "The page structure check found no text elements in the 'gallery' image section. Add the product name, price or a short description there.",
+   "affects": "Humans",
+   "severity": "info",
+   "priority": 20,
+   "where": "gallery",
+   "bbox": {
+    "x": 0,
+    "y": 19632.65625,
+    "w": 980,
+    "h": 1806.875
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Image section without text (0 text elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "'gallery' section, 86% down the page"
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+   "task": "annual-solo",
+   "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+   "runs": 2,
+   "successes": 2
+  },
+  {
+   "link": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
+   "task": "team",
+   "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+   "runs": 2,
+   "successes": 2
+  },
+  {
+   "link": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+   "task": "free-tier",
+   "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+   "runs": 2,
+   "successes": 2
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}
