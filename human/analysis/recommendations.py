@@ -445,7 +445,7 @@ def diagnose_page(
 
     cta_score = 100.0
 
-    ctas = [e for e in elements if e.conversion_score >= 4]
+    ctas = [e for e in elements if e.conversion_score >= 4.0]
     join_buttons = [
         e for e in elements
         if any(kw in e.text.lower() for kw in ("join", "buy", "subscribe", "get started", "sign up", "add to cart"))
