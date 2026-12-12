@@ -19,7 +19,7 @@
 |---|---|---|---|
 | 1 | **Human benchmarking** | Predicts how people experience a store: a UI **saliency** model for where the eye goes, and Meta's **TRIBE v2** for when engagement rises or drops. Scores **appeal** (first impression) and **flow** (landing → checkout), with weak moments mapped to page sections | Grand Prize, UI/UX |
 | 2 | **Agentic benchmarking** | A **swarm of hundreds of agents on String browsers** shops the store, across a grid of persona × model × channel × task. We analyze them as a crowd: success, turns, tokens and time; an agent funnel; click heatmaps; failure types. The Qwen **"agent brain"** with removal tests explains why | String, Grand Prize, Bilt (as the gap report) |
-| 3 | **Agent MCP** | Makes a store usable by agents directly. One-click MCP server for any Whop store (catalog, plans, policies, checkout link). On Bilt: an agentic shopping assistant built on the Bilt Member MCP + Checkout | Whop, Bilt |
+| 3 | **Agent MCP** | Makes a store usable by agents directly. One-click MCP server for any Whop store (catalog, plans, policies, checkout link). On Bilt: **pay with Bilt** in the same per-store MCP (`checkout_with_bilt`, `bilt_checkout_status`; Bilt Checkout staging) | Whop, Bilt |
 
 **How they connect:**
 - **Deliverable 3 is a channel inside deliverable 2.** The benchmark compares agents over MCP with agents in a browser, so the MCP's value shows up as a number.
@@ -34,7 +34,7 @@
 **Platforms:**
 - **Whop** is the flagship, with the deepest integration (the Whop rubric gives 8/25 to API depth).
 - **Shopify** is a comparison point, since its stores already ship MCP.
-- **Bilt** uses its own Member MCP + Checkout; see `docs/bilt-track.md`.
+- **Bilt** is built into Legible: pay-with-Bilt tools in the store MCP, a Bilt benchmark channel, and the gap report (`docs/bilt-gaps.md`). See `docs/bilt-track.md`.
 
 "WhopBench" below means the Whop slice of the general benchmark.
 
@@ -55,7 +55,7 @@
 | Track | Prize | Judges | Our angle |
 |---|---|---|---|
 | Grand Prize | $3,500 for 1st; top performers get Bilt interviews | EEG + a guest judge | The whole product; the video decides it |
-| **Bilt Track** | $1,500 for 1st | Bilt's CTO + engineers | Build a working slice of a Bilt product that doesn't exist yet, using the **Bilt Member MCP** (production) and **Bilt Checkout** (staging). Judged on: a real member problem, working end to end, and whether Bilt would build it. Bonus for naming what the MCP/Checkout is missing. Our plan: an agentic shopping assistant plus the benchmark as proof and as the gap report. See `docs/bilt-track.md` |
+| **Bilt Track** | $1,500 for 1st | Bilt's CTO + engineers | Build a working slice of a Bilt product that doesn't exist yet, using the **Bilt Member MCP** (production) and **Bilt Checkout** (staging). Judged on: a real member problem, working end to end, and whether Bilt would build it. Bonus for naming what the MCP/Checkout is missing. Our build: pay with Bilt inside Legible's per-store MCP, a benchmark of AI shoppers paying with Bilt (proof), and `docs/bilt-gaps.md` (bonus). The standalone concierge was dropped on Dec 12. See `docs/bilt-track.md` |
 | **Best Use of Whop** | $1,000 / $750 / $250; Whop interview for 1st | Whop university team | Anchor track. Rubric out of 25: API integration 8, execution 6, problem/user 5, monetization 3, demo 3 |
 | Forward Deployed (Peri) | Top 3 meet hiring teams at Peri's partners (Cognition, Magic, Ephemeral, etc.) | Not listed | Must consult a **real business** during the event. Submit the business name, the person's name and role, and evidence |
 | Best UI/UX (Vert) | $600 / $400; interview with Vert | Vert co-founder + CTO | A polished dashboard. Replaced the Consumer App track; no retention-loop rule |
@@ -226,7 +226,7 @@ This profile feeds the fix loop (§3.7) and the dashboard (Screens 2, 4, 5).
 
 - **Safety rule (decision):** agents get a checkout **link**. A person completes the payment. No agent-initiated charges.
 - **Also generated:** an `agents.md` / `llms.txt` describing the store for agents, plus install snippets for Claude, ChatGPT and Cursor.
-- **Bilt:** Bilt already provides its own Member MCP. We don't generate one for Bilt. Instead we **benchmark agents using it** and build a member-facing agent on top of it (see `docs/bilt-track.md`).
+- **Bilt:** Bilt already provides its own Member MCP. We don't generate one for Bilt. Instead we **benchmark agents using it** (record-and-replay, never live) next to our store MCP's pay-with-Bilt tools (see `docs/bilt-track.md`, `docs/bilt-gaps.md`).
 
 ### 3.7 The fix loop (shared by deliverables 1 and 2)
 - **Inputs:** the weak moments and sections (human), the high-hesitation and wrong-turn steps plus the elements that drove them (agent), and the cancellation reasons (Whop).
@@ -401,7 +401,10 @@ Legible is sold on Whop from **Krish's own Whop company, Momentum Labs** (`biz_f
   - Funnel, memberships, cohorts, products, plans, reviews and checkout configurations.
   - Webhooks, notifications and in-app purchase.
   - "We gave Whop what Shopify gave its merchants: agent-ready stores."
-- **Bilt:** the agentic shopping assistant runs end to end: Member MCP context → cart → Bilt Checkout, with dining booked only after the member confirms. The benchmark across models produces the "what's missing from MCP/Checkout" report for the bonus.
+- **Bilt:** pay with Bilt in the store MCP + benchmark + gaps.
+  - **Live:** an AI shopper picks the plan, `checkout_with_bilt` opens a real Bilt Checkout **staging** session (price from Whop, launch code never shown to the model), and `bilt_checkout_status` says paid only on `COMPLETED`. The agent never pays.
+  - **Proof:** `bench/tasks/whop_bilt_v1.json`, claude-sonnet-5-5, n=12: 12/12 succeeded in the 3-call shortest path. The Member MCP was replayed, never live.
+  - **Bonus:** `docs/bilt-gaps.md`. Agents can read Bilt Cash and points but nothing can spend them; member sign-in is localhost-only so a hosted MCP can't link the member to Checkout; subscriptions fit only the first payment; one merchant per Checkout client; links expire in about 30 minutes; and Bilt's 71-tool list costs more tokens than the shopping (188.5k vs 21.3k per run in the control).
 - **Grand Prize / EEG:** the two-brains idea, honestly framed.
 - **Forward Deployed:** the real creator's problem, what we found and what changed.
 - **String:** agents and recordings run through the stealth browser, including pages that block normal bots.
@@ -480,5 +483,5 @@ Legible is sold on Whop from **Krish's own Whop company, Momentum Labs** (`biz_f
 - Shopify WebMCP benchmark write-up: https://letsdatascience.com/news/shopify-details-lessons-from-shipping-webmcp-tools-to-storef-2575e6b4
 - Agent readiness of 122 Shopify stores: https://www.searchenginejournal.com/your-store-is-agent-ready-by-default-we-tested-122-shopify-stores/
 - Bilt Member MCP docs: https://mcp.bilt.com/docs
-- Bilt Hackathon Track Guide (PDF from organizers, Dec 11; contains a secret, not committed)
+- Bilt Hackathon Track Guide (PDF from organizers, Dec 11): the redacted copy is `docs/source/bilt-hackathon-track-guide.pdf`. The original contains a secret and is not committed.
 - bilt.me MCP tools (unrelated company): https://bilt.me/docs/api-reference/overview
