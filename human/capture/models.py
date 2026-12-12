@@ -57,6 +57,7 @@ class Section:
     name: str
     bbox: BoundingBox
     index: int  # vertical order, 0-based
+    section_type: str = "default"  # heuristic type: hero, pricing, cta, etc.
 
 
 @dataclass
