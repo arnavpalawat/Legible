@@ -1,33 +1,51 @@
 // Web-standard request handler: /mcp/<store> (Streamable HTTP) and /mcp/<store>/agents.md.
+// <store> is a whop.com route, a <sub>.whop.site host, or a biz_ company id (see resolve.ts).
 // Used by both the Netlify function and the local dev server.
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createStoreServer } from "./store-server.ts";
+import { createStoreServer, loadStore } from "./store-server.ts";
 import { agentsMd } from "./agents-md.ts";
 import { createWhop, type Whop } from "./whop.ts";
+import { createResolver, parseStoreRef, StoreNotFound, type Resolver } from "./resolve.ts";
+import { runIdFrom, type LogSink } from "./log.ts";
 
-const ROUTE = /^\/mcp\/([a-z0-9][a-z0-9_-]{0,63})(\/agents\.md|\/llms\.txt)?\/?$/i;
+const PATH = /^\/mcp\/([^/]{1,100})(\/agents\.md|\/llms\.txt)?\/?$/;
+const USAGE = "Use /mcp/<whop-route> (whop.com/<route>), /mcp/<sub>.whop.site, or /mcp/biz_<company-id>.";
 
-// One client per process, so its cache is shared by every request a warm instance serves.
+// One client and resolver per process, so their caches are shared by every request a warm instance serves.
 const sharedWhop = createWhop();
+const resolvers = new WeakMap<Whop, Resolver>();
+function resolverFor(whop: Whop) {
+  let r = resolvers.get(whop);
+  if (!r) resolvers.set(whop, (r = createResolver(whop)));
+  return r;
+}
 
-export async function handle(req: Request, whop: Whop = sharedWhop): Promise<Response> {
+export interface HandleOptions {
+  /** Where per-call log lines go; default `MCPLOG {json}` on stdout (the Netlify function log). */
+  log?: LogSink;
+}
+
+export async function handle(req: Request, whop: Whop = sharedWhop, { log }: HandleOptions = {}): Promise<Response> {
   const url = new URL(req.url);
-  const m = ROUTE.exec(url.pathname);
-  if (!m) return new Response("Not found. Use /mcp/<whop-store-slug>", { status: 404 });
-  const slug = m[1].toLowerCase();
+  const m = PATH.exec(url.pathname);
+  const ref = m && parseStoreRef(m[1]);
+  if (!m || !ref) return new Response(`Not found. ${USAGE}`, { status: 404 });
+  const resolver = resolverFor(whop);
+  const base = `${url.origin}/mcp`;
 
   if (m[2]) {
     try {
-      const company = await whop.company(slug);
-      const endpoint = `${url.origin}/mcp/${slug}`;
-      return new Response(agentsMd(company, endpoint), { headers: { "content-type": "text/markdown; charset=utf-8" } });
-    } catch {
-      return new Response(`No Whop store "${slug}"`, { status: 404 });
+      const { company } = await loadStore(ref, whop, resolver, base);
+      return new Response(agentsMd(company, `${base}/${ref.key}`, `${base}/${company.route}`),
+        { headers: { "content-type": "text/markdown; charset=utf-8" } });
+    } catch (e) {
+      if (e instanceof StoreNotFound) return new Response(e.message, { status: 404 });
+      return new Response(`Couldn't load the store: ${e instanceof Error ? e.message : e}`, { status: 502 });
     }
   }
 
   // Stateless: a fresh server and transport per request, so it runs in serverless functions.
-  const server = createStoreServer(slug, whop);
+  const server = createStoreServer(ref, whop, { resolver, base, runId: runIdFrom(req, url), log });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);
