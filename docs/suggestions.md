@@ -1,0 +1,118 @@
+# One suggestion layer (human + agent)
+
+**Status:** v1 built on branch `suggest/layer`. The agent side is wired in; the human side's adapter is Arnav's to write.
+
+## The idea
+
+Each side finds problems with its own data and its own code. The only shared code is `suggest/`, which:
+
+1. takes **findings** from both sides,
+2. merges findings about the **same spot on the page** and the **same issue** into **one suggestion**,
+3. tags each suggestion with who it affects: `human`, `agent` or both,
+4. keeps each side's evidence separate under `why`, so the UI can always show what came from people-models and what came from agents.
+
+```
+human pipeline (Foveacast, TRIBE, D1)  -> human adapter (human/, Arnav) -> Finding[] --+
+                                                                                       +-> suggest.merge -> Suggestion[] -> UI
+agent pipeline (WhopBench, brain)      -> bench/findings.py (Krish)     -> Finding[] --+
+```
+
+`human/suggest/` (currently empty) and the separate recommendation lists go away. The UI reads one `SuggestionReport` per page.
+
+## Finding (what each side emits)
+
+Defined in `suggest/schema.py`.
+
+| field | meaning |
+|---|---|
+| `finding_id` | stable, side-prefixed, e.g. `human:foveacast.banner_blindness:3` |
+| `side` | `human` or `agent` |
+| `issue` | one of the shared issue types below; merging only joins the same type |
+| `title`, `detail` | the side's own words |
+| `severity` | `critical`, `warning` or `info` |
+| `claim` | `prediction` (Foveacast/TRIBE, a model of people), `behavior` (what an agent did), or `intervention` (we changed the page and measured) |
+| `source` | `foveacast`, `tribe`, `d1_rule`, `bench`, `brain`, ... |
+| `anchor` | `page_url`, plus optional `bbox` [x, y, width, height] in **page CSS px**, `section_name`, `element_text` |
+| `summary` | the one line the UI shows as this side's evidence |
+| `fix` | this side's concrete fix, if it has one (must be visible to human visitors) |
+| `evidence` | side-specific numbers for drill-down; `evidence.verification` = a before/after rerun |
+| `confidence` | 0-1 |
+
+## Shared issue types
+
+| issue | human detections that map to it (suggested) | agent signals that map to it |
+|---|---|---|
+| `cta_unclear` | foveacast.delayed_cta_discovery, foveacast.competing_focal_points, foveacast.microcopy_blindness, tribe.post_cta_hesitation, tribe.decision_conflict | wrong plan after clicking a label shared by several plans; brain relabel edit (a brain edit is a `fix` only if it moved the open model to the right option) |
+| `plans_hard_to_compare` | d1_rule.pricing_confusion, d1_rule.choice_overload, d1_rule.product_variant_confusion, tribe.cognitive_overload_spike, tribe.anchoring_failure | wrong plan otherwise (browser or MCP) |
+| `price_unclear` | foveacast.price_cta_path_fragmentation, tribe.price_pain | (set by hand when the wrong plan was a billing-period mix-up) |
+| `key_info_hidden` | cross_model.info_present_but_invisible, tribe_cross.info_invisible_brain_confirmed, foveacast.banner_blindness, foveacast.scroll_decay, foveacast.mobile_fold_misallocation | lost / gave up / timed out; brain "surface a fact" edit |
+| `trust_missing` | foveacast.trust_signal_invisibility, foveacast.social_proof_burial, d1_rule.missing_trust_near_cta, tribe.trust_deficit | — |
+| `checkout_friction` | d1_rule.checkout_friction, foveacast.navigation_trap | successful runs at 2x or more the shortest path |
+| `attention_hierarchy` | foveacast.fz_pattern_violation, foveacast.hero_image_dominance, tribe.attention_exhaustion, tribe.visual_expectation_violation, cross_model.dark_pattern_impact, tribe.fake_urgency | brain "remove a line" edit (a line pulls the choice away) |
+| `agent_access` | — | store tools missing or erroring |
+| `other` | everything else (emotional_flatline, dmn_intrusion, optimal_page_length, ...) | — |
+
+The human column is a suggestion; the human side owns its mapping.
+
+## Merge rules (`suggest/merge.py`)
+
+Two findings join when they're on the same page (scheme, `www`, trailing slash and query ignored; ports kept), have the same `issue`, and point at the same spot:
+- the same `element_text`, or
+- boxes overlapping (IoU at least 0.2), or
+- one box's center inside the other (a button inside a section). This joins two groups only when each is the other's only such neighbour, so one section can't bridge two different buttons into one suggestion.
+
+A page-level finding (no box, no element) joins the single located group of its issue on that page; if there are several, it stays its own suggestion.
+
+Per suggestion:
+- **title:** a neutral headline when both sides hit it, else the strongest finding's title.
+- **fix:** from the strongest finding that has one. Strength is `intervention` > `behavior` > `prediction`, then severity. Otherwise a default for the issue.
+- **anchor:** the most specific one (element text, then the smallest box).
+- **priority (0-100):**
+  - 20 × max severity
+  - +20 if both sides hit it
+  - +10 if any evidence is measured (behavior or intervention)
+  - up to +10 for more findings
+  - +10 if a before/after check shows the fix worked and a control edit was also run and did less than half as well
+
+## SuggestionReport (what the UI reads)
+
+```json
+{
+  "schema_version": "1.0",
+  "page_url": "https://glowup-fitness.whop.site/",
+  "generated_at": "2026-12-12T06:30:00+00:00",
+  "suggestions": [{
+    "suggestion_id": "s0:cta_unclear",
+    "issue": "cta_unclear",
+    "title": "The next step isn't clear",
+    "fix": "relabel 'Buy Now' to 'Buy Starter'",
+    "affects": ["human", "agent"],
+    "severity": "critical",
+    "priority": 100,
+    "anchor": {"page_url": "...", "bbox": [400, 150, 300, 40], "section_name": "", "element_text": "Buy Now"},
+    "why": {
+      "human": ["Predicted gaze splits between four identical buttons"],
+      "agent": ["Claude (sonnet) via the browser picked the wrong plan in 6 of 10 runs",
+                "Open model (Qwen2.5-32B): this edit changed its pick in 9 of 10 page orders; a same-size control edit didn't"]
+    },
+    "finding_ids": ["..."],
+    "verified": {"metric": "wrong-plan rate", "before": 0.6, "after": 0.1, "control": 0.6, "n": 10}
+  }],
+  "findings": ["every input finding, for drill-down"]
+}
+```
+
+## Wording rules for the UI (project-context §7)
+
+- `prediction` evidence is a model's prediction about people. Never call it eye-tracking or mind reading.
+- `behavior` is what an agent did in runs. That holds for any model, Claude included.
+- `intervention` from the brain is about the **open model** (Qwen). Claude claims come only from behavior or reruns.
+
+## Who does what
+
+- **Agent side (Krish):**
+  - `bench/findings.py`: `bench_findings(runs, tasks)` and `brain_findings(result, snapshot, verification=...)`.
+  - `suggest/` itself.
+- **Human side (Arnav):**
+  - An adapter from `UxDetection` to `Finding`: map `detection_id` to `issue`, section bbox to `anchor.bbox`, and add `claim="prediction"`.
+  - Remove `human/suggest/` and the old recommendation list from the UI.

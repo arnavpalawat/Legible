@@ -129,7 +129,11 @@ class Scorer:
         enc = [self.tokenizer(t, add_special_tokens=False)["input_ids"] for t in texts]
         return self._forward_ids(enc, [len(e) - 1 for e in enc])
 
-    def _forward_ids(self, enc: list[list[int]], positions: list[int] | None = None, full: bool = False):
+    def _forward_ids(self, enc: list[list[int]], positions: list[int] | None = None,
+                     spans: list[list[int]] | None = None):
+        """Right-padded batch forward. Projects to the vocabulary ONLY at the positions asked for
+        (``positions``: one per row -> tensor [B, V]; ``spans``: a list per row -> list of [n_k, V]),
+        so a long page never materializes [B, L, V] logits (that OOMs an H100 at ~20k tokens)."""
         import torch
 
         pad = self.tokenizer.pad_token_id
@@ -142,14 +146,16 @@ class Scorer:
             ids[n, : len(e)] = torch.tensor(e)
             mask[n, : len(e)] = 1
         t0 = time.perf_counter()
+        head = self.model.get_output_embeddings()
         with torch.inference_mode():
-            logits = self.model(input_ids=ids.to(self.device), attention_mask=mask.to(self.device)).logits
-            if full:
-                res = torch.log_softmax(logits.float(), dim=-1).cpu()
+            hidden = self.model.base_model(input_ids=ids.to(self.device),
+                                           attention_mask=mask.to(self.device)).last_hidden_state
+            if spans is not None:
+                res = [torch.log_softmax(head(hidden[k, ps]).float(), dim=-1).cpu() for k, ps in enumerate(spans)]
             else:
-                rows = torch.arange(len(enc), device=logits.device)
-                pos = torch.tensor(positions, device=logits.device)
-                res = torch.log_softmax(logits[rows, pos].float(), dim=-1).cpu()
+                rows = torch.arange(len(enc), device=hidden.device)
+                pos = torch.tensor(positions, device=hidden.device)
+                res = torch.log_softmax(head(hidden[rows, pos]).float(), dim=-1).cpu()
         if self.device.type == "mps":
             torch.mps.synchronize()
         self.forward_times.append((len(enc), time.perf_counter() - t0))
@@ -183,11 +189,11 @@ class Scorer:
         raw: dict[str, float] = {}
         for b in range(0, len(enc), self.batch_size):
             chunk = enc[b : b + self.batch_size]
-            lp = self._forward_ids(chunk, full=True)
+            spans = [list(range(starts[b + k] - 1, len(ids) - 1)) for k, ids in enumerate(chunk)]
+            lps = self._forward_ids(chunk, spans=spans)
             for k, ids in enumerate(chunk):
                 st = starts[b + k]
-                total = sum(float(lp[k, p - 1, ids[p]]) for p in range(st, len(ids)))
-                raw[labels[b + k]] = total
+                raw[labels[b + k]] = sum(float(lps[k][i, ids[st + i]]) for i in range(len(ids) - st))
         return _scored(r, raw)
 
 
