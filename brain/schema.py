@@ -33,6 +33,7 @@ class SnapshotSection:
     idx: int
     name: str
     bbox: tuple[float, float, float, float]
+    parent: int | None = None  # enclosing section idx (e.g. a plan card's pricing section)
 
 
 @dataclass
