@@ -694,5 +694,24 @@ def test_explain_scope_contrast_and_edits_together(tmp_path):
     roles = [e["role"] for e in extras["hero_edits"]]
     assert roles[:2] == ["hero", "control"] and all(r not in ("hero", "control") for r in roles[2:])
     assert "timing" in extras and "hero" in extras["timing"]
+    from brain.scorer import margin_between
+
+    gate = shuffle_gate(sc, s, TASK, k=5)
+    for rec, s0 in zip(extras["shuffles"], gate.shuffled):  # unedited margin is over the contrast ref too
+        assert rec["unedited_margin"] == pytest.approx(margin_between(s0, "el:2", "el:4"))
     write_outputs(result, extras, s, tmp_path / "out", log=lambda *_: None)
     assert (tmp_path / "out" / "result.json").exists()
+
+
+def test_scoped_edit_on_untested_item_does_not_claim_a_rank():
+    """--scope local + --edits on an item outside the scope: rank 0 means untested, and the text says so."""
+    from brain.run import explain
+
+    s = make_snapshot()
+    edits = {"hero": {"description": "reword the footer", "edited_text": "",
+                      "edits": [{"find": "Copyright 2026 Example Inc.", "replace": "Copyright Example"}]}}
+    result, extras = explain(FakeScorer(), s, TASK, k=5, scope="local", edits=edits, log=lambda *_: None)
+    assert "text:2:0" in extras["scope"]["untested"]
+    assert result.hero is not None and result.hero.rank == 0
+    texts = " ".join(r.description for r in result.recommendations)
+    assert "rank 0" not in texts and "ranks 0" not in texts

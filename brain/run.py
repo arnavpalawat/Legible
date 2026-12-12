@@ -103,13 +103,14 @@ def load(path: str | Path) -> Snapshot:
 CAP_NATS = 8.0  # the signed map saturates here
 
 
-def _shuffle_records(gate, hero_edit, control_edit) -> list[dict]:
+def _shuffle_records(gate, hero_edit, control_edit, contrast: str | None = None) -> list[dict]:
     """Per-shuffle audit: unedited scoring plus the hero and control edits.
     ``unedited_margin`` is logp(choice) - logp(runner_up) for the unshuffled
-    choice and runner-up (by ref) under that shuffle."""
+    choice and runner-up (by ref) under that shuffle; with ``contrast``, the
+    margin is over that ref instead, matching the edited margins."""
     from brain.scorer import margin_between
 
-    c, ru = gate.base.choice, gate.base.runner_up
+    c, ru = gate.base.choice, contrast or gate.base.runner_up
     out = []
     for n, (p, s0) in enumerate(zip(gate.permutations, gate.shuffled)):
         rec = {
@@ -241,7 +242,7 @@ def explain(
         "low_valid_mass_shuffles": low_vm,
         "pairwise": [],
         "hero_edits": [],
-        "shuffles": _shuffle_records(gate, None, None),
+        "shuffles": _shuffle_records(gate, None, None, contrast),
     }
     rmap = hero = None
     tried: list = []
@@ -292,7 +293,7 @@ def explain(
         result.hero = hero
         extras["hero_edits"] = [e.summary() for e in tried]
         h, c = edit_by_role(tried, "hero"), edit_by_role(tried, "control")
-        extras["shuffles"] = _shuffle_records(gate, h, c)
+        extras["shuffles"] = _shuffle_records(gate, h, c, contrast)
         if hero and h:
             extras["hero_audit"] = {
                 "flips": h.flips, "eligible": h.eligible, "k": h.k,
@@ -374,8 +375,8 @@ def write_outputs(
     try:
         render_signed_effect_map(
             snapshot, result.elements, None, png,
-            chosen_ref=result.choice, runner_up_ref=result.runner_up, include_own_label=False,
-            cap_nats=cap_nats, signal=signal, legend=True,
+            chosen_ref=result.choice, runner_up_ref=extras.get("contrast") or result.runner_up,
+            include_own_label=False, cap_nats=cap_nats, signal=signal, legend=True,
             choice_label=labels.get(result.choice, result.choice),
             threshold_nats=extras.get("noise_threshold_nats", NOISE_NATS),
             k=result.shuffle_gate.k if result.shuffle_gate else None,
@@ -390,7 +391,8 @@ def write_outputs(
             try:
                 render_effect_map(
                     snapshot, result.elements, baseline, png,
-                    chosen_ref=result.choice, runner_up_ref=result.runner_up, include_own_label=False,
+                    chosen_ref=result.choice, runner_up_ref=extras.get("contrast") or result.runner_up,
+                    include_own_label=False,
                 )
                 log(f"wrote {png}")
             except Exception as e:

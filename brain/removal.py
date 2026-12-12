@@ -1019,7 +1019,8 @@ def build_recommendations(
                     f"({h.flips} of {h.k} overall)")
         else:
             held = f"it held in at least {required(K)} of {K} label shuffles"
-        rank_txt = (f"the edited item ranks {hero.rank} of {n} in the removal map")
+        rank_txt = (f"the edited item ranks {hero.rank} of {n} in the removal map" if hero.rank
+                    else "the edited item was not tested in the removal map (outside its scope)")
         if hero.flipped:
             if h is not None and h.new_choice_counts:
                 dest = ", ".join(f"{label(r)} in {k}" for r, k in h.new_choice_counts.items())
