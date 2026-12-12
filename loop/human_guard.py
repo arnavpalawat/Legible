@@ -4,7 +4,8 @@ An edit may not lower predicted attention on the key information it edits or on 
 real models only:
 
 - gaze  (Foveacast saliency)  is used only if ``meta.data_quality.gaze == "real_model"`` in BOTH scans;
-- brain (TRIBE composites)    is used only if ``meta.data_quality.brain == "real_model"`` in BOTH scans.
+- brain (TRIBE composites)    is used only if, in BOTH scans, ``meta.tribe_real is True``, ``meta.data_quality.brain
+  == "real_model"`` and ``brain.timeseries`` carries the TRIBE series (attention, engagement, reward, decision).
   Synthetic TRIBE is never read, in any decision. A scan without ``meta.data_quality`` counts as not real.
 
 Also here, from the original guardrail list, on the same real-only inputs:
@@ -41,9 +42,24 @@ class NullScanner:
         return None
 
 
+TRIBE_SERIES = ("attention", "engagement", "reward", "decision")
+
+
+def _tribe_ok(scan: dict) -> bool:
+    """Brain data counts only from a real TRIBE run: meta.tribe_real is True, data_quality.brain is real_model,
+    and the scan carries the TRIBE time series (non-empty, with timestamps)."""
+    meta = scan.get("meta") or {}
+    ts = (scan.get("brain") or {}).get("timeseries") or {}
+    series_ok = isinstance(ts, dict) and bool(ts.get("timestamps")) and all(
+        isinstance(ts.get(k), list) and len(ts[k]) > 0 for k in TRIBE_SERIES)
+    return meta.get("tribe_real") is True and (meta.get("data_quality") or {}).get("brain") == "real_model" \
+        and series_ok
+
+
 def real_layers(scan: dict | None) -> dict[str, bool]:
-    dq = ((scan or {}).get("meta") or {}).get("data_quality") or {}
-    return {"gaze": dq.get("gaze") == "real_model", "brain": dq.get("brain") == "real_model"}
+    scan = scan or {}
+    dq = (scan.get("meta") or {}).get("data_quality") or {}
+    return {"gaze": dq.get("gaze") == "real_model", "brain": _tribe_ok(scan)}
 
 
 def _norm(s: str) -> str:

@@ -9,19 +9,27 @@ Checks and where they live:
 - shape            loop    - non-empty list of {find, replace}; find non-empty; replace differs.
 - G1 preservation  loop    - no stripping: the replacement is at least 70% of the find's length. A rewrite
                              (find not kept verbatim) is also at most 130%. A pure addition (find kept
-                             verbatim, text added) is bounded by the 12-word cap instead, because the fix
-                             pass's fixes are additions ("Team" -> "Team, 3 seats") that a flat 130% cap
-                             would reject while they delete nothing, which is what G1 exists to stop.
+                             verbatim, text added) is exempt from the 130% bound and capped instead at 12 added
+                             words per patch, 100 added characters per edit, at most 6 added punctuation/symbol
+                             characters and no run of 3 or more of them. (The fix pass's fixes are additions,
+                             "Team" -> "Team, 3 seats", that a flat 130% cap would reject.)
 - G4 protected     loop    - find may not touch prices, refund/terms text, or checkout/plan URLs; replace may
                              not add any of them either.
 - G5 style-only    loop    - warning (not blocking, as in the doc): the visible text is unchanged.
-- markup           loop    - replace adds no markup/attributes (hidden text and styling tricks start there).
-- agent words      fixpass - no words addressed to agents/AI/bots/assistants (and no steering);
-                             local fallback when bench.fixpass is absent.
+- markup           loop    - replace adds no markup/attributes/entities/invisible characters.
+- characters       loop    - added text is NFKC-normal, uses only scripts the page already uses, and has no
+                             mixed-script word (no 'AΙ' with a Greek iota).
+- agent words      loop    - on a normalized skeleton (NFKC, casefold, Greek/Cyrillic look-alikes folded to
+                             Latin): no added words addressed to agents/AI/bots/assistants, and text that mentions
+                             them may only be added to, never rewritten. The fix pass's own list (steering,
+                             unsupported claims) also runs when importable.
+- visible occur.   loop    - every occurrence of find in the served files (HTML and JS bundles; the fix pass
+                             replaces all of them) is visible text; none hidden, in a script/attribute or CSS.
 - size             fixpass - at most 12 added words per patch; local fallback.
 - new facts        fixpass - every added number/content word is in the store's catalog or on the page;
                              local fallback. No catalog -> blocking (cannot verify).
-- visible          fixpass - every find is text a visitor sees without clicks; local fallback.
+- plan facts       fixpass - a seat count or price is true of the plan it is about; local fallback.
+- visible          fixpass - the find is text a visitor sees without clicks; local fallback.
                              No page HTML -> blocking (cannot verify).
 
 The fix pass (``bench.fixpass.checks``) is used whenever it can be imported, so the two never drift; the
@@ -32,10 +40,13 @@ from __future__ import annotations
 
 import html as _html
 import re
+import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 
 MAX_ADDED_WORDS = 12
+MAX_ADDED_CHARS = 100
+MAX_ADDED_SYMBOLS = 6
 G1_MIN_RATIO = 0.7
 G1_MAX_RATIO = 1.3
 
@@ -222,27 +233,141 @@ def check_markup(edits) -> list[str]:
     return probs
 
 
+def _added(find: str, replace: str) -> str:
+    """The text an edit adds: replace minus one verbatim copy of find (all of replace for a rewrite)."""
+    return replace.replace(find, " ", 1) if find in replace else replace
+
+
+def _has_symbol_run(text: str, run: int = 3) -> bool:
+    k = 0
+    for ch in text:
+        k = k + 1 if unicodedata.category(ch)[0] in "PS" else 0
+        if k >= run:
+            return True
+    return False
+
+
+def check_added_size(edits) -> list[str]:
+    """G1 companion: at most MAX_ADDED_CHARS added characters per edit, no runs of punctuation or symbols."""
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        grow = len(e["replace"]) - len(e["find"])
+        if grow > MAX_ADDED_CHARS:
+            probs.append(f"edit {i}: adds {grow} characters; the cap is {MAX_ADDED_CHARS} (G1)")
+        add = _added(e["find"], e["replace"])
+        if _has_symbol_run(add):
+            probs.append(f"edit {i}: adds a run of punctuation or symbols")
+        sym = sum(1 for ch in add if unicodedata.category(ch)[0] in "PS")
+        if sym > MAX_ADDED_SYMBOLS:
+            probs.append(f"edit {i}: adds {sym} punctuation/symbol characters; the cap is {MAX_ADDED_SYMBOLS}")
+    return probs
+
+
+def _script(ch: str) -> str:
+    try:
+        return unicodedata.name(ch).split()[0]
+    except ValueError:
+        return "UNKNOWN"
+
+
+def _scripts(text: str) -> set[str]:
+    return {_script(ch) for ch in text if ch.isalpha()}
+
+
+def check_characters(edits, page_text: str) -> list[str]:
+    """Look-alike text: added characters must be in Unicode normal form (NFKC), every added letter must be in a
+    script the page already uses, and no added word may mix scripts ('AΙ' with a Greek iota)."""
+    page_scripts = _scripts(page_text) or {"LATIN"}
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        add = _added(e["find"], e["replace"])
+        if unicodedata.normalize("NFKC", add) != add:
+            probs.append(f"edit {i}: adds characters that are not in normal form (compatibility/look-alike forms)")
+        foreign = sorted(_scripts(add) - page_scripts)
+        if foreign:
+            probs.append(f"edit {i}: adds letters from scripts the page does not use {foreign}")
+        for w in re.findall(r"\w+", add):
+            if len(_scripts(w)) > 1:
+                probs.append(f"edit {i}: adds the mixed-script word {w!r}")
+    return probs
+
+
+# Common Greek/Cyrillic look-alikes of Latin letters (after NFKC + casefold).
+_CONFUSABLES = str.maketrans({
+    "α": "a", "β": "b", "ε": "e", "ζ": "z", "η": "n", "ι": "i", "κ": "k", "μ": "u", "ν": "v", "ο": "o",
+    "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "ϲ": "c", "ς": "c", "ɑ": "a", "ı": "i",
+    "а": "a", "в": "b", "е": "e", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p", "с": "c", "т": "t",
+    "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ӏ": "l", "ԛ": "q", "ԝ": "w",
+})
+
+
+def skeleton(text: str) -> str:
+    """NFKC, casefold and fold look-alike letters to Latin, so 'AΙ', 'ＡＩ' and 'ai' compare equal."""
+    return unicodedata.normalize("NFKC", text).casefold().translate(_CONFUSABLES)
+
+
+def check_agent_words_normalized(edits) -> list[str]:
+    """Loop-only, run whether or not the fix pass is present, on the normalized skeleton of the text: no added
+    agent/AI/bot words, and text that mentions them may only be added to, never rewritten
+    ('AI tools' -> 'AI choose Team' keeps the count of 'AI' but turns it into an address)."""
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        f, r = skeleton(e["find"]), skeleton(e["replace"])
+        for p in _AGENT_PATTERNS:
+            if len(re.findall(p, r)) > len(re.findall(p, f)):
+                probs.append(f"edit {i}: adds words addressed to agents/AI/bots ({p})")
+        if e["find"] not in e["replace"] and any(re.search(p, r) for p in _AGENT_PATTERNS):
+            probs.append(f"edit {i}: rewrites text that mentions agents/AI/bots (only additions are allowed there)")
+    return probs
+
+
+_ATTR_CONTEXT = re.compile(
+    r"""(?:\balt|\btitle|\baria-[\w-]+|\bplaceholder|\bcontent|\bdata-[\w-]+|\bclassName|\bclass|\bstyle|"""
+    r"""\bdescription|\bkeywords|\bog:\w+|\btwitter:\w+|\blabel)["']?\s*[:=]\s*\{?\s*["'`][^"'`]*$""", re.I)
+
+
+def check_visible_occurrences(edits, page_files: dict[str, bytes] | None) -> list[str]:
+    """The fix pass replaces EVERY occurrence of ``find`` in the served HTML and JS bundles. So every occurrence
+    must be one a visitor sees:
+    - HTML: the find may occur no more often in the raw HTML than in its visible text (no copy inside a hidden
+      element, a script, a <head> tag or an attribute);
+    - JS bundles (which re-render the visible HTML): no more occurrences per bundle than visible ones in the
+      HTML, and none in an attribute-like position (alt, title, aria-*, placeholder, meta content, ...);
+    - CSS: none at all.
+    Without the served files this cannot be verified, which blocks."""
+    if not page_files:
+        return ["no served page files: cannot verify that every occurrence of the edited text is visible"]
+    htmls = {n: d.decode("utf-8", "replace") for n, d in page_files.items() if n.endswith((".html", ".htm"))}
+    visible = " ".join(re.sub(r"\s+", " ", visible_text(h)) for h in htmls.values())
+    probs = []
+    for i, e in enumerate(_valid(edits)):
+        find = e["find"]
+        vis_n = visible.count(re.sub(r"\s+", " ", _html.unescape(find)).strip())
+        for name, data in page_files.items():
+            text = data.decode("utf-8", "replace")
+            n = text.count(find)
+            if not n:
+                continue
+            if name.endswith((".html", ".htm")):
+                if n > vis_n:
+                    probs.append(f"edit {i}: {find[:40]!r} occurs {n}x in {name} but only {vis_n}x as visible text "
+                                 "(a copy is hidden, in a script or in an attribute)")
+            elif name.endswith(".css"):
+                probs.append(f"edit {i}: {find[:40]!r} occurs in the stylesheet {name}")
+            elif name.endswith(".js"):
+                if n > vis_n:
+                    probs.append(f"edit {i}: {find[:40]!r} occurs {n}x in {name} but only {vis_n}x as visible text")
+                for m in re.finditer(re.escape(find), text):
+                    if _ATTR_CONTEXT.search(text[max(0, m.start() - 80):m.start()]):
+                        probs.append(f"edit {i}: {find[:40]!r} is used as an attribute value in {name}")
+                        break
+    return probs
+
+
 # ---------------------------------------------------------------------------
 # Shared with the fix pass (delegated when bench.fixpass is importable)
 # ---------------------------------------------------------------------------
 
-def _local_agent_words(edits) -> list[str]:
-    probs = []
-    for i, e in enumerate(_valid(edits)):
-        for p in _AGENT_PATTERNS:
-            if len(re.findall(p, e["replace"], re.I)) > len(re.findall(p, e["find"], re.I)):
-                probs.append(f"edit {i}: adds words addressed to agents/AI/bots ({p})")
-    return probs
-
-
-def check_agent_context(edits) -> list[str]:
-    """Loop-only, on top of the count check: text that mentions agents/AI/bots may only be added to, never
-    rewritten ('AI tools' -> 'AI choose Team' keeps the count of 'AI' but turns it into an address)."""
-    probs = []
-    for i, e in enumerate(_valid(edits)):
-        if e["find"] not in e["replace"] and any(re.search(p, e["replace"], re.I) for p in _AGENT_PATTERNS):
-            probs.append(f"edit {i}: rewrites text that mentions agents/AI/bots (only additions are allowed there)")
-    return probs
 
 
 _SEAT_CLAIM = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:team\s+)?seats?\b", re.I)
@@ -346,22 +471,30 @@ def _local_visible(edits, page_html: str) -> list[str]:
     return probs
 
 
-def check_patch(edits, *, catalog: dict | None, page_html: str | None) -> dict:
-    """All guardrails for one patch. Returns {"blocking": [...], "warnings": [...], "impl": {...}}."""
+def check_patch(edits, *, catalog: dict | None, page_html: str | None,
+                page_files: dict[str, bytes] | None = None) -> dict:
+    """All guardrails for one patch. *page_files* are the served files (index.html + bundles); without them,
+    *page_html* is taken as the only served file. Returns {"blocking": [...], "warnings": [...], "impl": {...}}."""
     blocking = check_shape(edits)
     if not isinstance(edits, list):
         return {"blocking": blocking, "warnings": [], "impl": {}}
+    page_text = visible_text(page_html) if page_html is not None else None
+    if page_files is None and page_html is not None:
+        page_files = {"index.html": page_html.encode()}
     blocking += check_content_preservation(edits)
+    blocking += check_added_size(edits)
     blocking += check_protected_zones(edits)
     blocking += check_markup(edits)
-    blocking += check_agent_context(edits)
+    blocking += check_characters(edits, page_text or "")
+    blocking += check_agent_words_normalized(edits)
+    blocking += check_visible_occurrences(edits, page_files)
     warnings = check_style_only(edits)
 
     fp = _fixpass_checks()
-    impl = {k: "fixpass" if fp else "loop" for k in ("agent_words", "size", "new_facts", "plan_facts", "visible")}
-    page_text = visible_text(page_html) if page_html is not None else None
+    impl = {k: "fixpass" if fp else "loop" for k in ("steering", "size", "new_facts", "plan_facts", "visible")}
 
-    blocking += fp.check_agent_words(edits, catalog=catalog) if fp else _local_agent_words(edits)
+    if fp:  # the fix pass's agent-word list adds steering and unsupported-claim checks
+        blocking += fp.check_agent_words(edits, catalog=catalog)
     blocking += fp.check_size(edits) if fp else _local_size(edits)
     if catalog is None or page_text is None:
         blocking.append("no catalog or page HTML: new facts cannot be verified")

@@ -7,10 +7,15 @@ from loop import human_guard as H
 EDITS = [{"find": "For small studios.", "replace": "For small studios. Includes 3 team seats."}]
 
 
+TS = {"attention": [0.5, 0.6], "engagement": [0.4, 0.4], "reward": [0.1, 0.2], "decision": [0.3, 0.3],
+      "timestamps": [0.0, 1.0]}
+
+
 def scan(gaze="real_model", brain="real_model", key_mean=0.30, cta=0.50, brain_att=0.8, score=70.0,
-         text="For small studios."):
+         text="For small studios.", tribe_real=None, timeseries=None):
     return {
-        "meta": {"data_quality": {"gaze": gaze, "brain": brain, "scroll": "real_model"}},
+        "meta": {"data_quality": {"gaze": gaze, "brain": brain, "scroll": "real_model"},
+                 "tribe_real": brain == "real_model" if tribe_real is None else tribe_real},
         "capture": {"elements": [
             {"tag": "p", "text": text, "section_idx": 1},
             {"tag": "a", "text": "Join", "href": "https://whop.com/checkout/plan_1", "section_idx": 2},
@@ -19,7 +24,8 @@ def scan(gaze="real_model", brain="real_model", key_mean=0.30, cta=0.50, brain_a
             {"section_idx": 1, "windows": {w: {"mean": key_mean, "cta_mean": 0.0} for w in ("1s", "3s", "7s")}},
             {"section_idx": 2, "windows": {w: {"mean": 0.2, "cta_mean": cta} for w in ("1s", "3s", "7s")}},
         ]},
-        "brain": {"section_means": {"1": {"attention": brain_att}, "2": {"attention": brain_att}}},
+        "brain": {"section_means": {"1": {"attention": brain_att}, "2": {"attention": brain_att}},
+                  "timeseries": TS if timeseries is None else timeseries},
         "scores": {"per_section": [{"section_idx": 1, "gaze_score": score}, {"section_idx": 2, "gaze_score": 60}]},
     }
 
@@ -103,3 +109,16 @@ def test_real_label_without_measurements_is_unchecked_not_pass():
     both_missing = scan(brain="synthetic_random")
     both_missing["gaze"]["sections"] = []
     assert H.check(both_missing, both_missing, EDITS)["status"] == "unchecked"
+
+
+def test_brain_needs_tribe_real_flag_and_series():
+    """A real_model label alone is not enough: tribe_real must be True and the TRIBE series present."""
+    drop = dict(text=AFTER_TEXT, brain_att=0.1)
+    for kw in ({"tribe_real": False}, {"timeseries": {}}, {"timeseries": {**TS, "decision": []}},
+               {"timeseries": {k: v for k, v in TS.items() if k != "timestamps"}}):
+        r = H.check(scan(**kw), scan(**kw, **drop), EDITS)
+        assert r["layers_used"]["brain"] is False and r["status"] == "pass", (kw, r)
+    meta_flag_missing = scan()
+    del meta_flag_missing["meta"]["tribe_real"]
+    assert H.real_layers(meta_flag_missing)["brain"] is False
+    assert H.real_layers(scan())["brain"] is True
