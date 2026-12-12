@@ -11,23 +11,34 @@
 
 ## 0. TL;DR
 
-**Framing (decision, Dec 11):** Legible is **a benchmarking tool for how well people and AI agents can shop online stores** ("Lighthouse for agentic commerce"; Lighthouse is Google's site-scoring tool). Platforms plug in as adapters:
-- **Whop** is the flagship adapter, with the deepest integration (for the Whop track).
+**Legible** is **a benchmarking tool for how well people and AI agents can shop online stores** ("Lighthouse for agentic commerce"; Lighthouse is Google's site-scoring tool). Stores now have two kinds of visitors. Legible measures how both of them experience a store, explains *why* each one gets stuck, and fixes it for both.
+
+### The three deliverables (decision, Dec 11)
+
+| # | Deliverable | What it does | Main tracks |
+|---|---|---|---|
+| 1 | **Human benchmarking** | Predicts how people experience a store: a UI **saliency** model for where the eye goes, and Meta's **TRIBE v2** for when engagement rises or drops. Scores **appeal** (first impression) and **flow** (landing → checkout), with weak moments mapped to page sections | Grand Prize, UI/UX |
+| 2 | **Agentic benchmarking** | A **swarm of hundreds of agents on String browsers** shops the store, across a grid of persona × model × channel × task. We analyze them as a crowd: success, turns, tokens and time; an agent funnel; click heatmaps; failure types. The Qwen **"agent brain"** with removal tests explains why | String, Grand Prize, Bilt (as the gap report) |
+| 3 | **Agent MCP** | Makes a store usable by agents directly. One-click MCP server for any Whop store (catalog, plans, policies, checkout link). On Bilt: an agentic shopping assistant built on the Bilt Member MCP + Checkout | Whop, Bilt |
+
+**How they connect:**
+- **Deliverable 3 is a channel inside deliverable 2.** The benchmark compares agents over MCP with agents in a browser, so the MCP's value shows up as a number.
+- **Whop data feeds all three.** The funnel and cancellations pick the pages to test. The catalog generates tasks with known answers and fills in the MCP's tools.
+- **The fix loop is how we show improvement.** Readable page edits are re-scored on 1 and 2. It isn't a separate deliverable.
+
+**Priority if something has to give:**
+1. Deliverable 3, which carries the Whop and Bilt tracks.
+2. Deliverable 2, the most original idea and the best use of String.
+3. Deliverable 1, which can be pre-computed for the demo.
+
+**Platforms:**
+- **Whop** is the flagship, with the deepest integration (the Whop rubric gives 8/25 to API depth).
 - **Shopify** is a comparison point, since its stores already ship MCP.
-- **Bilt** is covered by the Bilt Member MCP + Bilt Checkout; see `docs/bilt-track.md`.
+- **Bilt** uses its own Member MCP + Checkout; see `docs/bilt-track.md`.
 
-The rest of this file was written with Whop as the first platform. Read "WhopBench" as the Whop slice of the general benchmark.
+"WhopBench" below means the Whop slice of the general benchmark.
 
-Online stores now have two kinds of visitors: **people** and **AI agents** that shop for people. **Legible** shows a Whop creator how both of them experience their store, explains *why* each one gets stuck, and fixes it.
-
-- **Human side:** Meta's **TRIBE v2** predicts how an average viewer's brain responds to the page over time, and a **UI saliency model** predicts where their eyes go. Together they score **appeal** (first impression) and **flow** (moving from landing page to checkout).
-- **Agent side:**
-  - One click turns the store into an **MCP server** that agents can call.
-  - **WhopBench** measures how well agents shop the store over MCP versus a browser. Metrics: success, **turns**, tokens and time.
-  - An open-weight model (**Qwen**) acts as the shopper while we read its internals, the "agent brain", to see which page elements drove each decision.
-- **The loop for both visitors:** model the visitor → find where they struggle → explain why → rewrite the page in readable ways → score it again.
-
-**Pitch line:** "Your store has two kinds of visitors now. We show you how both of them see it, and fix it for both."
+**Pitch line:** "Your store has two kinds of visitors now. We show you how both of them see it, and fix it for both." Swarm version: "We sent 240 AI shoppers into your store. Here's where they got lost, and why."
 
 ---
 
@@ -67,9 +78,11 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 
 ---
 
-## 3. The product: five modules
+## 3. The product: three deliverables
 
-### 3.1 Whop data layer (the "where")
+Section 3.1 is the shared data layer. Sections 3.2–3.6 are the three deliverables. Section 3.7 is the fix loop that re-scores them.
+
+### 3.1 Shared: Whop data layer (the "where")
 - **Funnel:** where buyers drop off, from `GET /stats/time_series/funnel` (`stats:read`).
   - Takes ordered `steps` (2–10) and a `conversion_window`.
   - Event types include `page_view` (including Whop store views) and `checkout_start`.
@@ -79,7 +92,7 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 - **Store catalog:** `GET /products`, `GET /plans`, `GET /reviews`, `GET /experiences` (paths verified in the spec; permission scopes not yet checked).
 - **Output:** the pages and steps to analyze first, plus the cancellation reasons, which are used as context for rewrites.
 
-### 3.2 Human visitor: appeal + flow
+### 3.2 Deliverable 1: human benchmarking (appeal + flow)
 - **Appeal (first impression):**
   - Inputs: a screenshot and a 5–10 s video of the landing page.
   - **Saliency** gives a heatmap of where the eye goes in the first seconds.
@@ -99,24 +112,7 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
 - **Important correction:** TRIBE does **not** tell you where someone looks. Gaze comes from the saliency model; TRIBE gives *when* engagement rises or falls. Never claim TRIBE is eye-tracking.
 - **Saliency model:** a model trained on UI and webpage screenshots, e.g. one trained on the UEyes dataset. **The specific model hasn't been chosen or verified yet.**
 
-### 3.3 Agent visitor, part A: one-click store MCP ("make my store agent-ready")
-- The creator clicks once and gets a hosted **MCP server** for their store at `https://<our-domain>/mcp/<store-slug>` (Streamable HTTP).
-- **Tools:** generated from the Whop API, read-only except checkout links.
-
-| Tool | Returns | Whop source |
-|---|---|---|
-| `search_products(query)` | Matching products with short descriptions | `GET /products` |
-| `list_plans(product_id)` | Plans, prices, billing period, trial | `GET /plans` |
-| `get_plan(plan_id)` | Full plan detail | `GET /plans/{id}` |
-| `get_reviews(product_id)` | Ratings and review text | `GET /reviews` |
-| `get_policies()` | Refund policy, FAQ, what's included | Store page content (scraped and confirmed by the creator) |
-| `create_checkout_link(plan_id)` | A `purchase_url` | `POST /checkout_configurations` |
-
-- **Safety rule (decision):** agents get a checkout **link**. A person completes the payment. No agent-initiated charges.
-- **Also generated:** an `agents.md` / `llms.txt` describing the store for agents, plus install snippets for Claude, ChatGPT and Cursor.
-- **Bilt:** Bilt already provides its own Member MCP. We don't generate one for Bilt. Instead we **benchmark agents using it** and build a member-facing agent on top of it (see `docs/bilt-track.md`).
-
-### 3.4 Agent visitor, part B: WhopBench (benchmarking agents on the store)
+### 3.3 Deliverable 2a: the benchmark design (tasks, channels, models, metrics)
 - **Idea:** replicate Shopify's comparison of MCP and browser automation, for any Whop store.
 - **Tasks are generated automatically from the store's own API data**, so the correct answers are known and grading is automatic. Examples:
   - "Find the cheapest plan that includes [feature]." The answer is known from `/plans`.
@@ -135,7 +131,34 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
   - Also: the step where the agent first went wrong, and the turns taken versus the shortest known path.
 - **Agent score** = success rate × efficiency, where efficiency is the shortest-path turns divided by the median actual turns. The weights are a team decision still to be made.
 
-### 3.5 Agent visitor, part C: the "agent brain" (why the agent decided)
+### 3.4 Deliverable 2b: the agent swarm on String
+- **Idea:** run **hundreds of browser agents** at once on String's stealth browser, each with its own goal and model, and analyze their behavior as a crowd, the way you'd analyze real visitors.
+- **The grid:**
+  - **Tasks:** generated from the catalog, with known answers.
+  - **Personas:** budget, urgency, experience and phrasing, e.g. "a skeptical student with $20".
+  - **Models:** Claude, GPT, Gemini, Qwen.
+  - **Channels:** MCP, browser reading the DOM, browser reading screenshots.
+  - **Seeds:** repeats of each combination.
+  - Example: 6 tasks × 5 personas × 4 models × 2 browser channels = **240 agents**, plus MCP runs for comparison.
+- **Running it:**
+  - Each agent gets its own String session (Playwright over CDP) and runs a loop: look at the page → choose an action → act.
+  - **Logged per step:** URL, screenshot, action, target element, the agent's stated reason, tokens and time.
+  - Runs from a job queue on workers (Modal, Fly or a VM) with a cap on how many run at once. Netlify background functions time out too soon for this.
+- **Crowd analysis (the output):**
+  - **Agent funnel:** a Sankey diagram of page transitions across all agents, shown next to Whop's human funnel.
+  - **Where agents get stuck:** dead ends, loops (e.g. plans ↔ FAQ), abandonment, and steps where agents hesitate or disagree.
+  - **Click heatmap:** where agents click on each page, drawn over the screenshot. It mirrors the human saliency map.
+  - **Failure types:** an LLM labels each failed run (e.g. "missed the annual toggle", "never found the refund policy"), and we count each type.
+  - **Model and channel gaps:** which models fail where; MCP vs. browser turns.
+  - **Before/after:** re-run the whole swarm after fixes (e.g. "31% success → 78%").
+- **Constraints (decision):**
+  - **Consent and analytics:** run only on stores whose owner agreed, the Whop sandbox, or our own copy of a store. Our agents' visits would otherwise pollute the creator's funnel data, so tag or exclude our traffic. Cap the request rate. No bot floods on live third-party sites.
+  - **Bilt:** never swarm bilt.com. It uses real member accounts and a 60 calls/min limit. Bilt benchmarking uses mocked or record-and-replay MCP calls.
+  - **String:** the trial credit (about $1–5) won't cover hundreds of sessions, and the concurrency limit is **unverified**. Ask String's team for event credits and limits.
+  - **LLM cost:** hundreds of runs × about 20 turns adds up to tens of millions of tokens. Use prompt caching, run most of the crowd on self-hosted Qwen (vLLM), and use the closed models for a smaller sample. Check pricing before running at full scale.
+  - **Agents never pay:** runs stop at the checkout link.
+
+### 3.5 Deliverable 2c: the "agent brain" (why the agent decided)
 - **Idea:** TRIBE models a human brain reading the page. We model an **agent's** "brain" reading the same page, using an open-weight model whose internals we can inspect.
 - **Setup:**
   - Qwen, a 7–8B instruct model, acts as the browsing agent.
@@ -157,7 +180,24 @@ Online stores now have two kinds of visitors: **people** and **AI agents** that 
   - Confirm with WhopBench behavior across closed models.
   - **Claim:** "fixes found through the open model also cut turns for Claude and GPT," shown with before/after benchmark numbers.
 
-### 3.6 The fix loop (shared by both visitors)
+### 3.6 Deliverable 3: agent MCP ("make my store agent-ready")
+- The creator clicks once and gets a hosted **MCP server** for their store at `https://<our-domain>/mcp/<store-slug>` (Streamable HTTP).
+- **Tools:** generated from the Whop API, read-only except checkout links.
+
+| Tool | Returns | Whop source |
+|---|---|---|
+| `search_products(query)` | Matching products with short descriptions | `GET /products` |
+| `list_plans(product_id)` | Plans, prices, billing period, trial | `GET /plans` |
+| `get_plan(plan_id)` | Full plan detail | `GET /plans/{id}` |
+| `get_reviews(product_id)` | Ratings and review text | `GET /reviews` |
+| `get_policies()` | Refund policy, FAQ, what's included | Store page content (scraped and confirmed by the creator) |
+| `create_checkout_link(plan_id)` | A `purchase_url` | `POST /checkout_configurations` |
+
+- **Safety rule (decision):** agents get a checkout **link**. A person completes the payment. No agent-initiated charges.
+- **Also generated:** an `agents.md` / `llms.txt` describing the store for agents, plus install snippets for Claude, ChatGPT and Cursor.
+- **Bilt:** Bilt already provides its own Member MCP. We don't generate one for Bilt. Instead we **benchmark agents using it** and build a member-facing agent on top of it (see `docs/bilt-track.md`).
+
+### 3.7 The fix loop (shared by deliverables 1 and 2)
 - **Inputs:** the weak moments and sections (human), the high-hesitation and wrong-turn steps plus the elements that drove them (agent), and the cancellation reasons (Whop).
 - **An LLM proposes *readable* edits.** Examples:
   - clearer labels
@@ -181,7 +221,7 @@ The app runs **inside the creator's Whop dashboard** as an iframe app. Whop send
 |---|---|
 | **1. Overview** | Two headline scores side by side, **Human** and **Agent**, each 0–100 with a trend. The Whop funnel with the biggest drop highlighted. Top cancellation reasons. A "Scan my store" button |
 | **2. Human view** | Landing screenshot with a saliency heatmap overlay. The journey video playing in sync with a TRIBE engagement timeline. A small brain surface showing the active regions at the current second. Weak moments listed with the page section they map to |
-| **3. Agent view** | A WhopBench table (task × model × channel: success, turns, tokens, time) with **MCP vs. browser** comparisons. Run replay: step-by-step screenshots, the agent's action, its reasoning, the **agent-brain heatmap** and a hesitation chart. A "Prove it" button that runs the removal test and shows whether the decision flips |
+| **3. Agent view** | A WhopBench table (task × model × channel: success, turns, tokens, time) with **MCP vs. browser** comparisons. **Swarm view:** the agent funnel (Sankey), click heatmaps and failure-type counts across hundreds of agents. Run replay: step-by-step screenshots, the agent's action, its reasoning, the **agent-brain heatmap** and a hesitation chart. A "Prove it" button that runs the removal test and shows whether the decision flips |
 | **4. Side by side** | The same page with the human saliency heatmap on the left and the agent attribution heatmap on the right. **This is the signature visual for the demo** |
 | **5. Fix** | Suggested edits as a checklist, each tagged as helping Human, Agent or both. Preview of the rewritten page. Before/after on both scores and on benchmark turns |
 | **6. Agent-ready** | One click generates the store's MCP server: endpoint URL, tool list, a live test console, install snippets for Claude, ChatGPT and Cursor, and the `agents.md`. Analytics on which agents call which tools |
@@ -219,7 +259,7 @@ flowchart TB
 
     subgraph Orchestrator["Orchestrator (agent + tools)"]
         ORC["Scan + fix agent"]
-        BENCH["WhopBench runner"]
+        BENCH["Benchmark + agent swarm runner<br/>(queue + workers)"]
     end
 
     STR["String stealth browser<br/>CDP over wss"]
@@ -309,7 +349,7 @@ flowchart TB
 |---|---|---|
 | 0:00–0:20 | **Problem.** "Whop tells you *where* buyers leave, not *why*. And more and more of your buyers aren't people at all." | A real creator's funnel with the drop highlighted; then an agent trying to shop the store and failing |
 | 0:20–0:50 | **Human visitor.** "We predict how an average viewer's brain responds to your page, and where their eyes go." | Saliency overlay; TRIBE timeline dipping at the pricing block |
-| 0:50–1:30 | **Agent visitor.** "One click makes your store agent-ready. Then we benchmark it: MCP vs. browser, across Claude, GPT and Qwen." | Agent-ready screen; WhopBench table with turns dropping from browser to MCP |
+| 0:50–1:30 | **Agent visitor.** "We sent 240 AI shoppers into your store. Here's where they got lost. One click makes your store agent-ready, and the same swarm over MCP finishes in a fraction of the turns." | Agent-ready screen; WhopBench table with turns dropping from browser to MCP |
 | 1:30–2:05 | **Agent brain.** "We look inside an open model as it shops, to see *why* it chose that button, then prove it by removing the element." | Side by side: human heatmap and agent heatmap; removal test flips the decision |
 | 2:05–2:40 | **Fix.** "Readable fixes that help both visitors. Same loop, re-scored." | Before/after: Human +X, Agent turns −Y across all models |
 | 2:40–3:00 | **Real creator + business.** "Built with [creator], [result]. $19/mo on Whop." | Creator quote or screenshot (Forward Deployed evidence); pricing |
