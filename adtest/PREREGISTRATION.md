@@ -50,7 +50,56 @@ with a price, on the first screen. B does that with one element and no layout ch
 
 ## 3. Predictions *(page-specific; numbers from `prereg/predictions.json`)*
 
-PREDICTIONS_TABLE
+From the scans of the pages as served (`scans/a`, `scans/b`: `/?v=a` and `/?v=b` through the
+real collector, with the notice, Foveacast + real TRIBE on Modal, 1280x800):
+
+Predicted gaze per section (mean Foveacast saliency of the section's own crop), and whether
+gaze reaches the section's primary call to action:
+
+| section | top px (A / B) | A 1s / 3s / 7s | B 1s / 3s / 7s | CTA reached A (1s/3s/7s) | CTA reached B |
+|---|---|---|---|---|---|
+| hero | 155.0 / 155.0 | 0.061 / 0.088 / 0.068 | 0.062 / 0.090 / 0.077 | n/n/n | n/n/y |
+| before_after | 811.0 / 811.0 | 0.069 / 0.042 / 0.082 | 0.069 / 0.042 / 0.082 | n/n/n | n/n/n |
+| packs | 1277.8 / 1277.8 | 0.072 / 0.076 / 0.099 | 0.072 / 0.076 / 0.099 | n/n/y | n/n/y |
+| compare | 2103.3 / 2103.3 | 0.050 / 0.044 / 0.065 | 0.050 / 0.044 / 0.065 | n/n/n | n/n/n |
+| guide | 2362.3 / 2362.3 | 0.030 / 0.043 / 0.058 | 0.030 / 0.043 / 0.058 | n/n/n | n/n/n |
+| footer | 2569.8 / 2569.8 | 0.052 / 0.073 / 0.101 | 0.052 / 0.073 / 0.101 | y/y/y | y/y/y |
+
+Predicted section rankings (most time first):
+
+- **A** gaze 7s (primary): footer > packs > before_after > hero > compare > guide
+  - gaze 1s: packs > before_after > hero > footer > compare > guide
+  - gaze 3s: hero > packs > footer > compare > guide > before_after
+  - position only (reference): hero > before_after > packs > compare > guide > footer
+  - TRIBE attention (exploratory): compare > hero > packs > before_after
+  - TRIBE decision (exploratory): compare > hero > before_after > packs
+  - TRIBE engagement (exploratory): hero > before_after > packs > compare
+  - TRIBE reward (exploratory): hero > before_after > compare > packs
+- **B** gaze 7s (primary): footer > packs > before_after > hero > compare > guide
+  - gaze 1s: packs > before_after > hero > footer > compare > guide
+  - gaze 3s: hero > packs > footer > compare > guide > before_after
+  - position only (reference): hero > before_after > packs > compare > guide > footer
+  - TRIBE attention (exploratory): compare > hero > packs > before_after
+  - TRIBE decision (exploratory): compare > hero > before_after > packs
+  - TRIBE engagement (exploratory): hero > before_after > packs > compare
+  - TRIBE reward (exploratory): hero > before_after > compare > packs
+
+A vs B:
+
+- **H4 hero link clicks, B > A** (min n 141 per arm). Model backs the direction: **yes**. Foveacast predicts gaze reaches B's hero CTA and not A's, so more B visitors should use it. Gaze predicts looking, not clicking: this tests the fix, with visibility as the mechanism.
+- **H5 packs on screen >= 1 s, B > A** (min n 93 per arm). B points to the packs from the first screen and shows a price there.
+- **H6 add to cart:** descriptive only (would need 749 per arm).
+- **TRIBE, which page is stronger:** attention: not predicted: composites in scan_result.json are z-scored within each page, so the two pages' levels are not comparable (no brain.page_raw_means); decision: not predicted: composites in scan_result.json are z-scored within each page, so the two pages' levels are not comparable (no brain.page_raw_means); engagement: not predicted: composites in scan_result.json are z-scored within each page, so the two pages' levels are not comparable (no brain.page_raw_means); reward: not predicted: composites in scan_result.json are z-scored within each page, so the two pages' levels are not comparable (no brain.page_raw_means)
+
+Notes, written before any traffic:
+
+- B's hero call to action is predicted to be reached by gaze at 7 s (mean saliency over it
+  0.187 vs 0.027 for A's "Shop kits" link), so H4's direction is backed by the model.
+- The 7 s ranking puts the footer first and the hero fourth. Crop-normalised scores favour
+  small, dense sections like the footer, and position favours the hero; H1b exists to tell
+  the two apart. We pre-register the ranking as the model gives it, not as we'd like it.
+- TRIBE section means exist for 4 of the 6 sections, so its rankings have 4 entries and are
+  exploratory only.
 
 ## 4. Hypotheses
 
