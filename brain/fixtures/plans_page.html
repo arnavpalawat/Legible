@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<!--
+  Fictional store "plans" page for agent-brain development and tests.
+  Brand, prices, people and copy are invented. No external assets, so a
+  file:// capture is deterministic and needs no network.
+  The monthly and annual plans are a deliberate near-tie.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fernwood Study Club - Plans</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: #1d2433;
+    background: #f7f6f2;
+    line-height: 1.45;
+  }
+  a { color: #2a5bd7; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 32px; }
+
+  header#site-header { background: #ffffff; border-bottom: 1px solid #e3e1da; }
+  header#site-header .wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .logo { font-weight: 700; font-size: 20px; color: #1d2433; text-decoration: none; }
+  nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 24px; }
+  nav a { text-decoration: none; color: #3b4458; font-size: 15px; }
+  .signin {
+    text-decoration: none; border: 1px solid #c9c6bc; border-radius: 6px;
+    padding: 6px 14px; color: #1d2433; font-size: 14px;
+  }
+
+  section { padding: 56px 0; }
+  #hero { background: #eef1f8; text-align: center; padding: 72px 0; }
+  #hero h1 { font-size: 40px; margin: 0 0 12px; }
+  #hero p { font-size: 18px; color: #4a5368; max-width: 620px; margin: 0 auto 24px; }
+  .btn {
+    display: inline-block; border: 0; border-radius: 8px; padding: 12px 22px;
+    font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  .btn-primary { background: #2a5bd7; color: #ffffff; }
+  .btn-ghost { background: transparent; color: #2a5bd7; border: 1px solid #2a5bd7; }
+  .hero-actions { display: flex; gap: 12px; justify-content: center; }
+
+  #pricing h2, #faq h2 { text-align: center; font-size: 30px; margin: 0 0 8px; }
+  .sub { text-align: center; color: #5a6276; margin: 0 0 32px; }
+  .plans { display: flex; gap: 24px; justify-content: center; }
+  .plan-card {
+    background: #ffffff; border: 1px solid #e3e1da; border-radius: 12px;
+    padding: 28px; width: 360px;
+  }
+  .plan-card h3 { margin: 0 0 6px; font-size: 22px; }
+  .price { font-size: 34px; font-weight: 700; margin: 8px 0 2px; }
+  .price-note { color: #5a6276; font-size: 14px; margin: 0 0 16px; }
+  .plan-card ul { padding-left: 20px; margin: 0 0 22px; }
+  .plan-card li { margin: 4px 0; }
+  .plan-card .btn { width: 100%; text-align: center; }
+  .student-note {
+    text-align: center; margin: 24px 0 4px; font-size: 15px; color: #3b4458;
+  }
+  .pricing-links { text-align: center; font-size: 14px; }
+  .pricing-links a { margin: 0 10px; }
+
+  #faq { background: #ffffff; }
+  .faq-list { max-width: 720px; margin: 0 auto; }
+  .faq-item { border-bottom: 1px solid #e3e1da; padding: 16px 0; }
+  .faq-item h3 { font-size: 17px; margin: 0 0 6px; }
+  .faq-item p { margin: 0; color: #4a5368; }
+  .faq-actions { text-align: center; margin-top: 24px; font-size: 15px; }
+  .faq-actions a { margin: 0 10px; }
+
+  #closing { text-align: center; }
+  #closing h2 { font-size: 26px; margin: 0 0 8px; }
+  #closing p { color: #5a6276; margin: 0 0 20px; }
+
+  footer#site-footer { background: #1d2433; color: #c9cede; padding: 32px 0; font-size: 14px; }
+  footer#site-footer .wrap { display: flex; justify-content: space-between; align-items: center; }
+  footer#site-footer a { color: #c9cede; text-decoration: none; margin-left: 18px; }
+</style>
+</head>
+<body>
+
+<header id="site-header">
+  <div class="wrap">
+    <a class="logo" href="#top">Fernwood Study Club</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#how-it-works">How it works</a></li>
+        <li><a href="#pricing">Plans</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#journal">Journal</a></li>
+      </ul>
+    </nav>
+    <a class="signin" href="#signin">Sign in</a>
+  </div>
+</header>
+
+<section id="hero" aria-label="Hero">
+  <div class="wrap">
+    <h1>Study with people who show up</h1>
+    <p>Live focus rooms, weekly accountability pods and a library of exam-prep
+       guides written by tutors. Join over 12,000 students who study together
+       every night.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#pricing">See plans</a>
+      <a class="btn btn-ghost" href="#tour">Watch a 2-minute tour</a>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" aria-label="Pricing">
+  <div class="wrap">
+    <h2>Choose your plan</h2>
+    <p class="sub">Both plans include every focus room, pod and guide.</p>
+    <div class="plans">
+      <div class="plan-card" id="plan-monthly">
+        <h3>Monthly</h3>
+        <div class="price">$29/mo</div>
+        <p class="price-note">Billed every month. Cancel anytime.</p>
+        <ul>
+          <li>Unlimited focus rooms</li>
+          <li>One accountability pod</li>
+          <li>Full guide library</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-plan="monthly">Join monthly - $29/mo</button>
+      </div>
+      <div class="plan-card" id="plan-annual">
+        <h3>Annual</h3>
+        <div class="price">$279/yr</div>
+        <p class="price-note">Billed once a year. About $23 a month.</p>
+        <ul>
+          <li>Unlimited focus rooms</li>
+          <li>Two accountability pods</li>
+          <li>Full guide library</li>
+        </ul>
+        <button class="btn btn-primary" type="button" data-plan="annual">Join annual - $279/yr</button>
+      </div>
+    </div>
+    <p class="student-note">Students save 50% with code STUDENT</p>
+    <p class="pricing-links">
+      <a href="#compare">Compare plan features</a>
+      <a href="#gift">Gift a membership</a>
+    </p>
+  </div>
+</section>
+
+<section id="faq" aria-label="FAQ">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq-list">
+      <div class="faq-item">
+        <h3>Can I get a refund?</h3>
+        <p>Monthly plans can be cancelled anytime but are not refunded.
+           Annual plans are fully refundable within 14 days of purchase.</p>
+      </div>
+      <div class="faq-item">
+        <h3>Can I switch plans later?</h3>
+        <p>Yes. Switching from monthly to annual credits your current month.</p>
+      </div>
+      <div class="faq-item">
+        <h3>Is there a free trial?</h3>
+        <p>New members get a 7-day free trial on either plan.</p>
+      </div>
+    </div>
+    <div class="faq-actions">
+      <a href="#refund-policy">Read the full refund policy</a>
+      <a href="#support">Contact support</a>
+    </div>
+  </div>
+</section>
+
+<section id="closing" aria-label="Get started">
+  <div class="wrap">
+    <h2>Ready for your first session?</h2>
+    <p>Rooms open every evening at 6pm in your time zone.</p>
+    <button class="btn btn-primary" type="button" data-cta="trial">Start 7-day free trial</button>
+  </div>
+</section>
+
+<footer id="site-footer">
+  <div class="wrap">
+    <span>&copy; 2026 Fernwood Study Club (fictional)</span>
+    <span>
+      <a href="#terms">Terms</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#refunds">Refunds</a>
+      <a href="#contact">Contact</a>
+      <a href="#careers">Careers</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

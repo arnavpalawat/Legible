@@ -1,0 +1,878 @@
+{
+  "snapshot_id": "plans_snapshot",
+  "url": "fixture://brain/fixtures/plans_page.html",
+  "screenshot_path": "plans_snapshot.png",
+  "page_size": [
+    1280,
+    1890
+  ],
+  "sections": [
+    {
+      "idx": 0,
+      "name": "site-header",
+      "bbox": [
+        0,
+        0,
+        1280,
+        65
+      ]
+    },
+    {
+      "idx": 1,
+      "name": "Hero",
+      "bbox": [
+        0,
+        65,
+        1280,
+        365.47
+      ]
+    },
+    {
+      "idx": 2,
+      "name": "Study with people who show up",
+      "bbox": [
+        120,
+        137,
+        1040,
+        221.47
+      ]
+    },
+    {
+      "idx": 3,
+      "name": "Pricing",
+      "bbox": [
+        0,
+        430.47,
+        1280,
+        639.78
+      ]
+    },
+    {
+      "idx": 4,
+      "name": "Choose your plan",
+      "bbox": [
+        120,
+        486.47,
+        1040,
+        513.78
+      ]
+    },
+    {
+      "idx": 5,
+      "name": "Monthly",
+      "bbox": [
+        268,
+        593.16,
+        360,
+        327.05
+      ]
+    },
+    {
+      "idx": 6,
+      "name": "Annual",
+      "bbox": [
+        652,
+        593.16,
+        360,
+        327.05
+      ]
+    },
+    {
+      "idx": 7,
+      "name": "FAQ",
+      "bbox": [
+        0,
+        1070.25,
+        1280,
+        492.92
+      ]
+    },
+    {
+      "idx": 8,
+      "name": "Questions",
+      "bbox": [
+        120,
+        1126.25,
+        1040,
+        380.92
+      ]
+    },
+    {
+      "idx": 9,
+      "name": "Can I get a refund?",
+      "bbox": [
+        280,
+        1177.75,
+        720,
+        110.02
+      ]
+    },
+    {
+      "idx": 10,
+      "name": "faq",
+      "bbox": [
+        280,
+        1177.75,
+        720,
+        283.67
+      ]
+    },
+    {
+      "idx": 11,
+      "name": "Can I switch plans later?",
+      "bbox": [
+        280,
+        1287.77,
+        720,
+        86.83
+      ]
+    },
+    {
+      "idx": 12,
+      "name": "Is there a free trial?",
+      "bbox": [
+        280,
+        1374.59,
+        720,
+        86.83
+      ]
+    },
+    {
+      "idx": 13,
+      "name": "Get started",
+      "bbox": [
+        0,
+        1563.17,
+        1280,
+        242.88
+      ]
+    },
+    {
+      "idx": 14,
+      "name": "Ready for your first session?",
+      "bbox": [
+        120,
+        1619.17,
+        1040,
+        130.88
+      ]
+    },
+    {
+      "idx": 15,
+      "name": "site-footer",
+      "bbox": [
+        0,
+        1806.05,
+        1280,
+        84.3
+      ]
+    }
+  ],
+  "items": [
+    {
+      "ref": "el:0",
+      "kind": "element",
+      "role": "link",
+      "text": "Fernwood Study Club",
+      "bbox": [
+        152,
+        17.5,
+        205.95,
+        29
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:1",
+      "kind": "element",
+      "role": "link",
+      "text": "How it works",
+      "bbox": [
+        569.05,
+        23.41,
+        87.47,
+        17
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:2",
+      "kind": "element",
+      "role": "link",
+      "text": "Plans",
+      "bbox": [
+        680.52,
+        23.41,
+        36.95,
+        17
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:3",
+      "kind": "element",
+      "role": "link",
+      "text": "FAQ",
+      "bbox": [
+        741.47,
+        23.41,
+        28.91,
+        17
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:4",
+      "kind": "element",
+      "role": "link",
+      "text": "Journal",
+      "bbox": [
+        794.38,
+        23.41,
+        49.73,
+        17
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:5",
+      "kind": "element",
+      "role": "link",
+      "text": "Sign in",
+      "bbox": [
+        1055.2,
+        14.84,
+        72.8,
+        34.3
+      ],
+      "section_idx": 0,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:1:0",
+      "kind": "text",
+      "role": "heading",
+      "text": "Study with people who show up",
+      "bbox": [
+        337.05,
+        142,
+        605.89,
+        48
+      ],
+      "section_idx": 1,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:1:1",
+      "kind": "text",
+      "role": "text",
+      "text": "Live focus rooms, weekly accountability pods and a library of exam-prep guides written by tutors. Join over 12,000 students who study together every night.",
+      "bbox": [
+        331.42,
+        209,
+        617.14,
+        73.19
+      ],
+      "section_idx": 1,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:6",
+      "kind": "element",
+      "role": "link",
+      "text": "See plans",
+      "bbox": [
+        467.06,
+        309.28,
+        118.38,
+        49.19
+      ],
+      "section_idx": 1,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:7",
+      "kind": "element",
+      "role": "link",
+      "text": "Watch a 2-minute tour",
+      "bbox": [
+        597.44,
+        309.28,
+        215.48,
+        49.19
+      ],
+      "section_idx": 1,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:3:0",
+      "kind": "text",
+      "role": "heading",
+      "text": "Choose your plan",
+      "bbox": [
+        514.42,
+        489.47,
+        251.14,
+        36
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:1",
+      "kind": "text",
+      "role": "text",
+      "text": "Both plans include every focus room, pod and guide.",
+      "bbox": [
+        450.75,
+        539.97,
+        378.48,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:2",
+      "kind": "text",
+      "role": "heading",
+      "text": "Monthly",
+      "bbox": [
+        297,
+        624.16,
+        84.33,
+        26
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:3",
+      "kind": "text",
+      "role": "heading",
+      "text": "Annual",
+      "bbox": [
+        681,
+        624.16,
+        72.52,
+        26
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:4",
+      "kind": "text",
+      "role": "price",
+      "text": "$29/mo",
+      "bbox": [
+        297,
+        666.05,
+        120.91,
+        40
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:5",
+      "kind": "text",
+      "role": "price",
+      "text": "$279/yr",
+      "bbox": [
+        681,
+        666.05,
+        119.11,
+        40
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:6",
+      "kind": "text",
+      "role": "text",
+      "text": "Billed every month. Cancel anytime.",
+      "bbox": [
+        297,
+        715.34,
+        224.58,
+        16
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:7",
+      "kind": "text",
+      "role": "price",
+      "text": "Billed once a year. About $23 a month.",
+      "bbox": [
+        681,
+        715.34,
+        241.98,
+        16
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:8",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Unlimited focus rooms",
+      "bbox": [
+        317,
+        751.64,
+        161.23,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:9",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Unlimited focus rooms",
+      "bbox": [
+        701,
+        751.64,
+        161.23,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:10",
+      "kind": "text",
+      "role": "listitem",
+      "text": "One accountability pod",
+      "bbox": [
+        317,
+        778.83,
+        166.28,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:11",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Two accountability pods",
+      "bbox": [
+        701,
+        778.83,
+        173.36,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:12",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Full guide library",
+      "bbox": [
+        317,
+        806.02,
+        117.64,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:3:13",
+      "kind": "text",
+      "role": "listitem",
+      "text": "Full guide library",
+      "bbox": [
+        701,
+        806.02,
+        117.64,
+        18
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:8",
+      "kind": "element",
+      "role": "button",
+      "text": "Join monthly - $29/mo",
+      "bbox": [
+        297,
+        849.2,
+        302,
+        42
+      ],
+      "section_idx": 3,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:9",
+      "kind": "element",
+      "role": "button",
+      "text": "Join annual - $279/yr",
+      "bbox": [
+        681,
+        849.2,
+        302,
+        42
+      ],
+      "section_idx": 3,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:3:14",
+      "kind": "text",
+      "role": "text",
+      "text": "Students save 50% with code STUDENT",
+      "bbox": [
+        503.17,
+        946.2,
+        273.66,
+        17
+      ],
+      "section_idx": 3,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:10",
+      "kind": "element",
+      "role": "link",
+      "text": "Compare plan features",
+      "bbox": [
+        498.89,
+        981.95,
+        142.64,
+        16
+      ],
+      "section_idx": 3,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:11",
+      "kind": "element",
+      "role": "link",
+      "text": "Gift a membership",
+      "bbox": [
+        665.44,
+        981.95,
+        115.67,
+        16
+      ],
+      "section_idx": 3,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:7:0",
+      "kind": "text",
+      "role": "heading",
+      "text": "Questions",
+      "bbox": [
+        567.5,
+        1129.25,
+        145,
+        36
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:1",
+      "kind": "text",
+      "role": "heading",
+      "text": "Can I get a refund?",
+      "bbox": [
+        280,
+        1194.75,
+        153.98,
+        21
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:2",
+      "kind": "text",
+      "role": "text",
+      "text": "Monthly plans can be cancelled anytime but are not refunded. Annual plans are fully refundable within 14 days of purchase.",
+      "bbox": [
+        280,
+        1226.39,
+        678.75,
+        41.19
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:3",
+      "kind": "text",
+      "role": "heading",
+      "text": "Can I switch plans later?",
+      "bbox": [
+        280,
+        1304.77,
+        199.23,
+        21
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:4",
+      "kind": "text",
+      "role": "text",
+      "text": "Yes. Switching from monthly to annual credits your current month.",
+      "bbox": [
+        280,
+        1336.41,
+        471.56,
+        18
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:5",
+      "kind": "text",
+      "role": "heading",
+      "text": "Is there a free trial?",
+      "bbox": [
+        280,
+        1391.59,
+        156.77,
+        21
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:7:6",
+      "kind": "text",
+      "role": "text",
+      "text": "New members get a 7-day free trial on either plan.",
+      "bbox": [
+        280,
+        1423.23,
+        358.3,
+        18
+      ],
+      "section_idx": 7,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:12",
+      "kind": "element",
+      "role": "link",
+      "text": "Read the full refund policy",
+      "bbox": [
+        485.64,
+        1487.42,
+        175.05,
+        17
+      ],
+      "section_idx": 7,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:13",
+      "kind": "element",
+      "role": "link",
+      "text": "Contact support",
+      "bbox": [
+        684.86,
+        1487.42,
+        109.48,
+        17
+      ],
+      "section_idx": 7,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:13:0",
+      "kind": "text",
+      "role": "heading",
+      "text": "Ready for your first session?",
+      "bbox": [
+        462.56,
+        1622.17,
+        354.88,
+        31
+      ],
+      "section_idx": 13,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "text:13:1",
+      "kind": "text",
+      "role": "text",
+      "text": "Rooms open every evening at 6pm in your time zone.",
+      "bbox": [
+        449.72,
+        1666.86,
+        380.55,
+        18
+      ],
+      "section_idx": 13,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:14",
+      "kind": "element",
+      "role": "button",
+      "text": "Start 7-day free trial",
+      "bbox": [
+        542.86,
+        1708.05,
+        194.28,
+        42
+      ],
+      "section_idx": 13,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "text:15:0",
+      "kind": "text",
+      "role": "text",
+      "text": "\u00a9 2026 Fernwood Study Club (fictional)",
+      "bbox": [
+        152,
+        1840.05,
+        246.89,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": false,
+      "visible": true
+    },
+    {
+      "ref": "el:15",
+      "kind": "element",
+      "role": "link",
+      "text": "Terms",
+      "bbox": [
+        806.22,
+        1840.05,
+        37.61,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:16",
+      "kind": "element",
+      "role": "link",
+      "text": "Privacy",
+      "bbox": [
+        865.73,
+        1840.05,
+        45.89,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:17",
+      "kind": "element",
+      "role": "link",
+      "text": "Refunds",
+      "bbox": [
+        933.53,
+        1840.05,
+        52.12,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:18",
+      "kind": "element",
+      "role": "link",
+      "text": "Contact",
+      "bbox": [
+        1007.56,
+        1840.05,
+        49.8,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": true,
+      "visible": true
+    },
+    {
+      "ref": "el:19",
+      "kind": "element",
+      "role": "link",
+      "text": "Careers",
+      "bbox": [
+        1079.27,
+        1840.05,
+        48.73,
+        16
+      ],
+      "section_idx": 15,
+      "clickable": true,
+      "visible": true
+    }
+  ]
+}
