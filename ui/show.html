@@ -82,12 +82,21 @@
   .endpoint { width: 100%; max-width: 760px; }
   .ready .lede { color: var(--text2); }
   #live { min-height: 20px; margin-bottom: 32px; }
-  .nodata #fixes, .nodata #ready { display: none; }
-  footer a { color: var(--text2); } footer p + p { margin-top: 8px; }
-  .endpoint { display: block; margin: 48px 0 16px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
-              font: clamp(14px, 1.6vw, 22px)/1.4 var(--mono); overflow-wrap: anywhere; min-height: 2.8em; }
-  .endpoint::after { content: ""; display: inline-block; width: .55em; height: 1.1em; margin-left: 2px; background: var(--accent); vertical-align: -.2em; }
-  .endpoint.done::after { display: none; }
+  [hidden] { display: none !important; }  /* sections set their own display, which would otherwise win over hidden */
+  .nodata #fixes, .nodata #ready, .scanresult #fixes { display: none; }
+  .scanmode #top, .scanmode #story, .scanmode #fixes, .scanmode #ready, .scanmode footer { display: none; }
+  footer a, #scan a { color: var(--text2); } footer p + p { margin-top: 8px; }
+  /* The store's address: the part after /mcp/ is a text field, so a visitor can put their own store in. */
+  .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin: 48px 0 16px; padding: 12px 12px 12px 24px; border: 1px solid var(--line); border-radius: 12px;
+              background: var(--card); font: 15px/24px var(--mono); text-align: left; transition: border-color 200ms var(--ease); }
+  .endpoint:focus-within { border-color: rgb(237 237 237 / .28); }
+  .endpoint label { color: var(--muted); }
+  .endpoint input { flex: 1 1 14ch; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+  .endpoint button { height: 40px; margin-left: 12px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #141415; font: 500 14px/20px system-ui, sans-serif; cursor: pointer; }
+  .endpoint button:active { transform: scale(.98); }
+  .endpoint button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  #scanstage { font: 15px/24px var(--mono); color: var(--text2); }
+  #scanstage b { color: var(--accent); font-weight: 400; }
   .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 10px; background: var(--text); color: var(--bg);
          font-weight: 500; text-decoration: none; transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
   .btn:hover { background: #fff; }
@@ -96,6 +105,7 @@
 
   @media (max-width: 880px) {
     .step { margin-right: 0; align-content: end; }
+    .endpoint { padding-left: 16px; font-size: 13px; } .endpoint button { margin-left: 0; width: 100%; }
     .xv-tag { right: auto; left: 0; width: 44%; text-align: left; white-space: normal; }
     .xv-tag b { font-size: 14px; line-height: 18px; }
     .xv-tag i { display: block; }
@@ -138,9 +148,19 @@
 <section class="ready reveal" id="ready">
   <h2>Make your store agent-ready</h2>
   <p class="lede fade">Give AI shoppers your store's own MCP server. They come back with a checkout link. Agents never pay.</p>
-  <code class="endpoint" id="endpoint" aria-label="Your store's MCP address"></code>
+  <form class="endpoint fade" id="try">
+    <label for="store" id="pre"></label><input id="store" name="store" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="live">
+    <button id="scanbtn" hidden>Scan this store</button>
+  </form>
   <p class="small fade" id="live" aria-live="polite"></p>
   <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
+</section>
+
+<section class="step" id="scan" hidden>
+  <p class="label" id="scanlabel">Scanning</p>
+  <h2 id="scanhost"></h2>
+  <p id="scanstage" aria-live="polite"></p>
+  <p class="small" id="scannote"></p>
 </section>
 
 <footer class="small" id="foot"></footer>
@@ -151,25 +171,32 @@
   // ?store=<slug> picks the store; otherwise the first one that has brain-model data.
   const get = async path => { const r = await fetch('data/' + path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
   const median = list => { const a = [...list].sort((x, y) => x - y), m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
-  function fromReport(R, stores) {
-    const t = R.human?.tribe, name = R.store.name;  // tribe is only present when the brain model ran on real data for this scan
+  function brainStory(name, t) {  // the series the scan scene plays, and one sentence each for its highest and lowest point
     const regions = (t?.regions || []).filter(r => r.values.length === t.seconds.length);
     const series = regions.length ? { seconds: t.seconds, ...Object.fromEntries(regions.map(r => [r.name, r.values])) } : null;
-    const story = [];  // one sentence per step, each marked predicted or observed, and what the network shows meanwhile
-    if (series) {
-      const points = regions.flatMap(r => r.values.map((v, i) => ({ v, i, name: r.name })));
-      for (const [word, sign] of [['highest', 1], ['lowest', -1]]) {
-        const at = points.reduce((a, b) => (b.v - a.v) * sign > 0 ? b : a), region = at.name.split(' (')[0];
-        story.push({ kind: `${name} · predicted by the brain model`, lit: { [at.name]: sign },
-                     text: `${region[0].toUpperCase()}${region.slice(1)} activity is predicted ${word} ${t.seconds[at.i]} seconds into the scroll.` });
-      }
-    }
-    const sum = R.agent?.summary, turns = median((R.agent?.runs || []).map(r => r.turns).filter(Number.isFinite));
-    if (sum?.runs) story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
-                                text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
-    return { slug: R.store.slug, name, series, stimulus: t?.stimulus || '', story, fixes: R.fixes || [], stores,
-             mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+    const points = regions.flatMap(r => r.values.map((v, i) => ({ v, i, name: r.name })));
+    return { series, stimulus: t?.stimulus || '', story: !series ? [] : [['highest', 1], ['lowest', -1]].map(([word, sign]) => {
+      const at = points.reduce((a, b) => (b.v - a.v) * sign > 0 ? b : a), region = at.name.split(' (')[0];
+      return { kind: `${name} · predicted by the brain model`, lit: { [at.name]: sign },
+               text: `${region[0].toUpperCase()}${region.slice(1)} activity is predicted ${word} ${t.seconds[at.i]} seconds into the scroll.` };
+    }) };
   }
+  function fromReport(R, stores) {
+    const name = R.store.name, brain = brainStory(name, R.human?.tribe);  // tribe is only present when the brain model ran on real data for this scan
+    const sum = R.agent?.summary, turns = median((R.agent?.runs || []).map(r => r.turns).filter(Number.isFinite));
+    if (sum?.runs) brain.story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
+                                      text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
+    return { ...brain, slug: R.store.slug, name, fixes: R.fixes || [], stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+  }
+  // What a visitor may type in the box: yourstore.whop.site, whop.com/yourstore, or the bare whop.com route.
+  function storeOf(raw) {
+    const [host, route] = raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').split('/');
+    if (/^[a-z0-9-]+\.whop\.site$/.test(host)) return { key: host, url: `https://${host}/` };
+    const name = host === 'whop.com' ? route : route === undefined ? host : '';
+    return /^[a-z0-9-]+$/.test(name || '') ? { key: name, url: `https://whop.com/${name}/` } : null;
+  }
+  const params = new URLSearchParams(location.search), scanId = params.get('scan');
+  let TRY = null, job = null;  // the scan service's address, when one is deployed, and the scan this page was opened for
   let D;
   try {
     const { stores } = await get('index.json');
@@ -178,6 +205,18 @@
     const R = reports.find(r => r.store.slug === want) || reports.find(r => r.human?.tribe) || reports[0];
     if (!R) throw new Error('no store report');
     D = fromReport(R, stores.filter(st => reports.some(r => r.store.slug === st.slug)));
+    TRY = await get('try.json').catch(() => null);
+    if (scanId === 'preview') { job = { status: 'preview', host: 'yourstore.whop.site' }; document.body.classList.add('scanmode'); }  // the scanning screen on its own, to look at
+    else if (scanId && TRY?.api) {
+      job = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => ({ status: 'failed' }));
+      const res = job.status === 'done' && job.result;
+      if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
+        const brain = brainStory(res.host, res.tribe);
+        if (!brain.series) brain.story = [{ kind: `${res.host} · no result`, text: 'The brain model did not run for this scan, so there is nothing to show.' }];
+        D = { ...D, ...brain, slug: null, name: res.host, fixes: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
+        document.body.classList.add('scanresult');
+      } else document.body.classList.add('scanmode');
+    }
   } catch (err) {
     console.error(err);
     document.body.classList.add('nodata');
@@ -202,23 +241,66 @@
                             (D.stimulus ? ` Its input was thin: ${D.stimulus}.` : '')
                           : 'No brain-model result is shown for this store: the model did not run on real data for its scan, so the brain stays uncoloured.') +
       ' The brain is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.' +
-      ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.'),
+      (job ? ' This scan covers the people side only: AI shoppers were not run on this store and no fixes are listed.'
+           : ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.')),
     D.stores.length > 1 ? el('p', {}, 'Stores: ', ...D.stores.flatMap((st, i) => [i ? ' · ' : '', st.slug === D.slug ? st.name : el('a', { href: '?store=' + encodeURIComponent(st.slug) }, st.name)])) : '');
 
   // --- Agent-ready ---
   if (D.checkout) { $('buy').textContent = `Get Legible for your store${D.price ? ', ' + D.price : ''} on Whop`; $('buy').href = D.checkout; } else $('buy').remove();
-  // One live call to this store's MCP endpoint on the backend, made when the closing screen comes into view. It only
-  // answers where the page is served by that backend (same origin); anywhere else the line stays empty.
-  const askBackend = () => fetch(new URL(D.mcp_url).pathname, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+  // The box holds this store's MCP address with the store part editable. Changing it asks that store's endpoint on the
+  // backend (it only answers where the page is served by the backend, same origin). With a scan service deployed, the
+  // button starts a real scan of the typed store and this page reopens as that scan.
+  const say = text => { $('live').textContent = text; };
+  const mcpBase = D.mcp_url ? D.mcp_url.replace(/[^/]*$/, '') : '';
+  const askBackend = key => fetch(new URL(mcpBase).pathname + key, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_products', arguments: {} } }) })
-    .then(r => r.json()).then(j => { const got = JSON.parse(j.result.content[0].text); $('live').textContent = `Answering now: ${got.store}, ${got.total_matches} products listed`; })
-    .catch(() => {});
-  function typeOut(node, text) {
-    if (calm) { node.textContent = text; return node.classList.add('done'); }
-    let i = 0;
-    (function tick() {
-      node.textContent = text.slice(0, ++i);
-      if (i < text.length) setTimeout(tick, 22); else setTimeout(() => node.classList.add('done'), 1200);
+    .then(r => r.json()).then(j => { const got = JSON.parse(j.result.content[0].text); say(`Answering now: ${got.store}, ${got.total_matches} products listed`); })
+    .catch(() => say(''));
+  if (D.mcp_url) {
+    $('pre').textContent = mcpBase;
+    $('store').value = D.mcp_url.slice(mcpBase.length);
+    $('scanbtn').hidden = !TRY?.api;
+    $('store').addEventListener('change', () => { const st = storeOf($('store').value); st ? askBackend(st.key) : say('Type a Whop store: yourstore.whop.site or whop.com/yourstore'); });
+    $('try').addEventListener('submit', async e => {
+      e.preventDefault();
+      const st = storeOf($('store').value);
+      if (!st) return say('Type a Whop store: yourstore.whop.site or whop.com/yourstore');
+      if (!TRY?.api) return askBackend(st.key);
+      const known = D.stores.find(x => x.host === st.key);  // already scanned: open its stored report, no new scan
+      if (known) return void (location.search = '?store=' + encodeURIComponent(known.slug));
+      say('Starting the scan');
+      const r = await fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: st.url }) }).catch(() => null);
+      const j = r && await r.json().catch(() => null);
+      if (!r?.ok || !j?.id) return say(typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.');
+      location.search = '?scan=' + encodeURIComponent(j.id);
+    });
+  } else $('try').remove();
+
+  // --- Scanning: this page was opened for a scan that is still running. Ask every few seconds; reopen when it is done. ---
+  const SCAN = document.body.classList.contains('scanmode');
+  if (SCAN) {
+    const STAGE = { capture: 'Capturing the page and predicting gaze', brain: 'Running the brain model on the scroll', finish: 'Writing up the result' };
+    const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    const show = j => {
+      $('scanhost').textContent = j.host || 'This scan';
+      if (j.status === 'preview') $('scanstage').textContent = 'A preview of the scanning screen. No scan is running.';
+      else if (j.status === 'running') {
+        $('scanstage').replaceChildren(el('b', {}, clock(j.elapsed || 0)), ' · ' + (STAGE[j.stage] || 'Running'));
+        $('scannote').textContent = 'A scan takes several minutes. You can leave: this address reopens it.';
+      } else {
+        $('scanlabel').textContent = 'Scan stopped';
+        $('scanstage').textContent = typeof j.detail === 'string' ? j.detail : j.error || 'This scan could not be found or did not finish.';
+        $('scannote').replaceChildren(el('a', { href: location.pathname }, 'Back to the report'));
+      }
+    };
+    $('scan').hidden = false; show(job);
+    if (job.status === 'running') (function poll() {
+      setTimeout(async () => {
+        const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => null);
+        if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(scanId)}&play=1`);
+        if (j) show(j);
+        if (!j || j.status === 'running') poll();
+      }, 5000);
     })();
   }
 
@@ -232,7 +314,7 @@
   const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
   // The region groups, in label order top to bottom. Each shows the series whose name starts with its key.
   const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
-  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0, heat: [0, 0, 0, 0] };  // the scene, set from the scroll by scene()
+  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0, heat: [0, 0, 0, 0], scan: 0 };  // the scene, set from the scroll by scene()
   xv.classList.toggle('still', !D.series);
 
   // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
@@ -362,10 +444,13 @@
     const pose = { x: wide ? .6 - .16 * mid : .5, y: wide ? .43 + .04 * mid : .4, k: 1, morph: 0, dim: 1, turn: -.3 * S.run, f0: 0, f1: 0, f2: 0, f3: 0,
                    q: D.series ? smooth(clamp((p - .1) / .3)) : 0, live: D.series ? smooth(clamp((p - .26) / .12)) : 0 };
     for (const [node, to] of POSES) {  // a step takes over as its top edge climbs the screen
+      if (!node.offsetParent) continue;  // a hidden step has no place on the page
       const u = smooth(clamp((H * .9 - node.getBoundingClientRect().top) / (H * .7)));
       const goal = { y: .5, q: 0, live: 0, f0: 0, f1: 0, f2: 0, f3: 0, ...to, ...(wide ? {} : node.id === 'ready' ? { x: .5, k: .9, dim: .22 } : { x: .5, y: .3, k: .9 }) };
       if (u) for (const key in goal) pose[key] += (goal[key] - pose[key]) * u;
     }
+    if (SCAN) Object.assign(pose, { x: wide ? .66 : .5, y: wide ? .5 : .3, k: wide ? .7 : .62, morph: 0, dim: 1, turn: .25, q: 0, live: 0 });
+    S.scan = SCAN ? 1 : 0;
     Object.assign(S, { q: pose.q, live: pose.live, morph: pose.morph, dim: pose.dim, turn: pose.turn, cx: W * pose.x, cy: H * pose.y });
     S.s = Math.min(W * (wide ? .24 : .4), H * (wide ? .36 : .22)) * (1 - .2 * S.q) * pose.k;
     $('hero').style.cssText = `opacity: ${1 - out}; transform: translateY(${-32 * out}px); visibility: ${out < 1 ? 'visible' : 'hidden'}`;
@@ -392,18 +477,24 @@
       float x1 = p.x * uRot.x + p.z * uRot.y, z1 = p.z * uRot.x - p.x * uRot.y, z2 = p.y * uRot.w + z1 * uRot.z, k = 4.2 / max(1., 4.2 - z2);
       vec2 at = (uCentre + vec2(x1, -(p.y * uRot.z - z1 * uRot.w)) * uScale * k) / uRes * 2. - 1.;
       gl_Position = vec4(at.x, -at.y, 0., 1.); return vec2(k, z2); }`;
-  const POINTS = `attribute vec3 aBrain, aNet, aFrom, aOff, aMeta; uniform float uQ, uMorph, uAge; uniform vec3 uTint[5]; ${VIEW}
+  // While a scan runs (uScan.x), the brain is cut into slices along its length and a plane of light (at uScan.y, moving
+  // in direction uScan.z) passes through them: points on the plane flare, the ones it has just passed glow and fade.
+  const POINTS = `attribute vec3 aBrain, aNet, aFrom, aOff, aMeta; uniform float uQ, uMorph, uAge, uSlab; uniform vec3 uTint[5], uScan; ${VIEW}
     void main() {
       float e = 1. - pow(1. - clamp((uAge - aMeta.y * .9) / 1.6, 0., 1.), 4.);  // points fall into place on load
       float m = clamp(uMorph * 1.6 - aMeta.y * .6, 0., 1.); m = m * m * (3. - 2. * m);
-      vec2 v = view(mix(mix(aFrom, aBrain + aOff * uQ, e), aNet, m));
-      gl_PointSize = aMeta.z * v.x * uPoint;
-      vCol = vec4(uTint[int(aMeta.x + .5)], (.3 + .7 * clamp((v.y + 1.1) / 2.2, 0., 1.)) * uAlpha); }`;
+      vec3 b = aBrain + aOff * uQ; b.x += floor(aBrain.x / uSlab + .5) * .16 * uScan.x;
+      vec3 p = mix(mix(aFrom, b, e), aNet, m); vec2 v = view(p);
+      float d = (p.x - uScan.y) * uScan.z, hit = exp(-d * d * 60.), glow = uScan.x * max(hit, d < 0. ? exp(d * 1.5) * .9 : 0.);
+      gl_PointSize = aMeta.z * v.x * uPoint * (1. + 1.4 * hit * uScan.x);
+      vCol = vec4(mix(uTint[int(aMeta.x + .5)], vec3(1., .54, .24), glow), (.3 + .7 * clamp((v.y + 1.1) / 2.2, 0., 1.)) * uAlpha * mix(1., .3 + 1.5 * glow, uScan.x)); }`;
   const SPARKS = `attribute vec3 aPos; attribute vec4 aCol; ${VIEW}
     void main() { vec2 v = view(aPos); gl_PointSize = 2.6 * v.x * uPoint; vCol = vec4(aCol.rgb, aCol.a * uAlpha); }`;
   const INK = `precision mediump float; varying vec4 vCol; uniform float uRound;
     void main() { float a = 1.; if (uRound > .5) a = smoothstep(1., .3, length(gl_PointCoord - .5) * 2.); gl_FragColor = vec4(vCol.rgb, vCol.a * a); }`;
-  let dots, glints, pointBuf, sparkBuf, lists = [];
+  let dots, glints, pointBuf, sparkBuf, ringBuf, lists = [];
+  const reach = [0, 1, 2].map(j => pts.reduce((m, q) => Math.max(m, Math.abs(q[j])), 0));  // how far the brain goes along each axis
+  const ring = new Float32Array(64 * 14);  // the scanner: a hoop around the plane of light
   const at = (pr, name) => pr[name] ??= gl.getUniformLocation(pr, name);
   const set = (pr, name, ...v) => gl['uniform' + v.length + 'f'](at(pr, name), ...v);
   function feed(pr, buf, stride, skip, fields) {
@@ -425,7 +516,7 @@
     pts.forEach((p, i) => data.set([p[0], p[1], p[2], NT[i * 3], NT[i * 3 + 1], NT[i * 3 + 2], ...[0, 1, 2].map(j => p[j] * (1.6 + rand()) + rand() - .5),
                                      ...groups[p[4]].off, p[3] + 1, waitOf[i], .9 + rand()], i * 15));
     pointBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pointBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    sparkBuf = gl.createBuffer();
+    sparkBuf = gl.createBuffer(); ringBuf = gl.createBuffer();
     lists = [within, across, sheets].map(pairs => {
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pairs), gl.STATIC_DRAW);
       return [buf, pairs.length];
@@ -465,7 +556,8 @@
       }
       gl.useProgram(dots);
       feed(dots, pointBuf, 15, 0, [['aBrain', 3], ['aNet', 3], ['aFrom', 3], ['aOff', 3], ['aMeta', 3]]);
-      set(dots, 'uQ', S.q); set(dots, 'uMorph', S.morph); set(dots, 'uAge', age);
+      const sweep = calm ? 0 : Math.sin(t * .8), plane = sweep * (reach[0] + .9), dir = calm || Math.cos(t * .8) >= 0 ? 1 : -1;
+      set(dots, 'uQ', S.q); set(dots, 'uMorph', S.morph); set(dots, 'uAge', age); set(dots, 'uSlab', reach[0] / 4.5); set(dots, 'uScan', S.scan, plane, dir);
       gl.uniform3fv(at(dots, 'uTint'), new Float32Array(tint.flat().map(v => v / 255)));
       set(dots, 'uRound', 0);
       [.2 * (1 - S.morph), .2 * (1 - S.morph) * (1 - .75 * S.q), .13 * S.morph].forEach((alpha, n) => {  // links inside a piece, between pieces, and the sheets'
@@ -474,7 +566,15 @@
       });
       set(dots, 'uRound', 1); set(dots, 'uAlpha', .9 * S.dim); gl.drawArrays(gl.POINTS, 0, N);
 
-      if (!calm && age > 2.6) {
+      if (S.scan > .01) {
+        for (let n = 0; n < 64; n++) for (let end = 0; end < 2; end++) {
+          const a = (n + end) / 64 * 6.2832;
+          ring.set([plane, Math.cos(a) * reach[1] * 1.25, Math.sin(a) * reach[2] * 1.25, 1, .54, .24, .55], (n * 2 + end) * 7);
+        }
+        gl.useProgram(glints); gl.bindBuffer(gl.ARRAY_BUFFER, ringBuf); gl.bufferData(gl.ARRAY_BUFFER, ring, gl.DYNAMIC_DRAW);
+        set(glints, 'uAlpha', S.scan); feed(glints, ringBuf, 7, 0, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 0); gl.drawArrays(gl.LINES, 0, 128);
+      }
+      if (!calm && age > 2.6 && S.scan < .5) {  // the signals stop while the scanner runs
         pulses.forEach((pl, n) => {
           if (pl.t >= 1) hop(pl); else pl.t += dt * pl.speed;
           const u = Math.min(1, pl.t), v = Math.max(0, u - .45), c = (S.morph > .5 ? HOT : spark(regOf[pl.a])).map(x => x / 255);
@@ -537,18 +637,28 @@
     });
   }
   addEventListener('scroll', onScroll, { passive: true });
+  if (params.get('play') && D.series && !calm) {
+    history.replaceState(null, '', '?scan=' + encodeURIComponent(scanId));  // a reload or a shared link does not replay
+    let mine = true; const t0 = performance.now();
+    for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, () => { mine = false; }, { once: true, passive: true });
+    requestAnimationFrame(function roll(now) {
+      const u = clamp((now - t0 - 2600) / 11000);
+      scrollTo({ top: (xv.offsetHeight - innerHeight) * .94 * u, behavior: 'instant' });
+      if (mine && u < 1) requestAnimationFrame(roll);
+    });
+  }
   addEventListener('resize', () => { fit(); onScroll(); });
   fit(); onScroll();
 
   // --- Reveals: headings split into words; each block animates once when it scrolls into view ---
-  document.querySelectorAll('h2').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
+  document.querySelectorAll('h2:not(#scanhost)').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
     [el('span', { className: 'w', style: `--i: ${i}` }, el('span', {}, word)), ' '])));
-  document.querySelectorAll('.head .label, .ready > .label, .endpoint').forEach((n, i) => { n.classList.add('fade'); n.style.setProperty('--d', i % 5 + 1); });
+  document.querySelectorAll('.head .label, .ready > .label').forEach((n, i) => { n.classList.add('fade'); n.style.setProperty('--d', i % 5 + 1); });
   const io = new IntersectionObserver(entries => entries.forEach(e => {
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     e.target.classList.add('in');
-    if (e.target.id === 'ready' && D.mcp_url) { setTimeout(() => typeOut($('endpoint'), D.mcp_url), calm ? 0 : 900); askBackend(); }
+    if (e.target.id === 'ready' && D.mcp_url) askBackend($('store').value);
   }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(n => io.observe(n));
 
