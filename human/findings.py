@@ -41,6 +41,8 @@ REGION_SHORT: dict[str, str] = {
     "decision": "lateral prefrontal/cingulate (dlPFC, ACC)",
 }
 _KEY_ALIAS = {"att": "attention", "eng": "engagement", "rew": "reward", "dec": "decision"}
+_KEY_LABEL = {"att_exhaust": "first section with low fronto-parietal", "gaze_decay": "first section with low gaze",
+              "wasted": "key content after it"}
 
 # TRIBE detection -> the activity pattern it checks, in region terms. {attention} etc. are filled from REGION_SHORT.
 TRIBE_PATTERN: dict[str, str] = {
@@ -70,6 +72,8 @@ TRIBE_PATTERN: dict[str, str] = {
 
 def _region_key(key: str) -> str:
     """'first_third_att' -> 'first third fronto-parietal (FEF, IPS, TPJ)'; non-composite keys pass through."""
+    if key in _KEY_LABEL:
+        return _KEY_LABEL[key]
     parts = key.split("_")
     if not any(_KEY_ALIAS.get(p, p) in REGION_SHORT for p in parts):
         return key
@@ -88,8 +92,8 @@ def tribe_wording(detection_id: str, metric: str, section_name: str = "") -> tup
     pattern = pattern.format(**REGION_SHORT)
     title = f"Predicted activity: {pattern}"
     where = f" in section '{section_name}'" if section_name else ""
-    detail = (f"TRIBE predicts {pattern} for an average viewer{where}. This is the model's predicted activity of "
-              "these cortical regions, not a measured emotion, intention or decision.")
+    detail = (f"Model prediction for an average viewer{where}: {pattern}. TRIBE predicts activity of these "
+              "cortical regions; it does not measure emotion, intention or decision.")
     return title, detail, tribe_metric(metric)
 
 

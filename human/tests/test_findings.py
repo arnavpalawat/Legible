@@ -95,7 +95,7 @@ def test_tribe_findings_name_regions_not_emotions():
     for f in fs:
         text = " ".join([f.title, f.detail, f.summary, str(f.evidence["metric"])]).lower()
         assert f.title.startswith("Predicted activity: "), f.title
-        assert not [w for w in banned if w in text.replace("not a measured emotion", "")], text
+        assert not [w for w in banned if w in text.replace("does not measure emotion", "")], text
     assert "visual cortex (V1-V4, MT)" in fs[0].title
     assert "orbitofrontal" in fs[1].summary and "Programs" in fs[1].detail
     # every TRIBE detection id in the detection modules has a region-worded pattern
