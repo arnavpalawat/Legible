@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import random
+from pathlib import Path
 
 from adtest import analyze
 from adtest.tests.helpers import event, follows_model, make_prereg, random_dwell
@@ -24,7 +25,7 @@ def test_model_following_visitors_match(tmp_path):
     assert res["H1_primary"]["estimate"] > 0.7
     # here gaze order (hero, packs, middle, footer) differs from position order, and visitors follow gaze
     assert res["H1b_beats_position"]["verdict"] == "matched"
-    assert any("more time on the sections Foveacast predicted" in c for c in res["claims"])
+    assert any("got more time on screen" in c and "not gaze" in c for c in res["claims"])
 
 
 def test_noise_is_not_called_a_match(tmp_path):
@@ -108,17 +109,44 @@ def test_cli_refuses_tampered_predictions(tmp_path, capsys):
     rng = random.Random(7)
     events.write_text("\n".join(json.dumps(event("a", follows_model("a", rng), rng=rng)) for _ in range(5)) + "\nnot json\n")
     args = ["--predictions", str(out), "--events", str(events), "--site", str(tmp_path / "site"),
-            "--out", str(tmp_path / "analysis")]
-    assert analyze.main(args + ["--expect-sha256", sha]) == 0
+            "--out", str(tmp_path / "analysis"), "--no-witness"]
+    assert analyze.main(args + ["--expect-sha256", sha]) == 3  # offline is a deviation: refused by default
+    assert analyze.main(args + ["--expect-sha256", sha, "--allow-deviation"]) == 0
     rep = json.loads((tmp_path / "analysis.json").read_text())
+    assert rep["claims"][0].startswith("NOT AS PRE-REGISTERED")
     assert rep["flow"]["unparseable_lines"] == 1
     assert rep["integrity"]["matches_posted_hash"]
+    assert "public witness not checked (--no-witness)" in rep["integrity"]["deviations"]
+    assert analyze.main(args) == 2  # offline needs the posted hash
     # a silent edit to the predictions after posting the hash
     d = json.loads(out.read_text())
     d["predictions"]["primary_window"] = "1s"
     out.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n")
     assert analyze.main(args + ["--expect-sha256", sha]) == 2
     assert "REFUSED" in capsys.readouterr().err
+
+
+def test_witness_on_github_is_required_and_sets_the_start(tmp_path, monkeypatch, capsys):
+    pred, out, sha = make_prereg(tmp_path)
+    rng = random.Random(9)
+    early = event("a", follows_model("a", rng), received="2026-12-13T09:00:00Z", rng=rng)
+    late = event("b", follows_model("b", rng), received="2026-12-13T12:05:00Z", rng=rng)
+    events = tmp_path / "events.jsonl"
+    events.write_text(json.dumps(early) + "\n" + json.dumps(late) + "\n")
+    args = ["--predictions", str(out), "--events", str(events), "--site", str(tmp_path / "site"),
+            "--out", str(tmp_path / "analysis")]
+    monkeypatch.setattr(analyze, "gh_comments", lambda repo, issue: [
+        {"body": "unrelated", "created_at": "2026-12-12T00:00:00Z", "updated_at": "2026-12-12T00:00:00Z"}])
+    assert analyze.main(args) == 2
+    assert "never posted" in capsys.readouterr().err
+    monkeypatch.setattr(analyze, "gh_comments", lambda repo, issue: [
+        {"body": f"[krish-agent] adtest prereg sha256 {sha}", "created_at": "2026-12-13T10:00:00Z",
+         "updated_at": "2026-12-13T10:00:00Z", "html_url": "u", "user": {"login": "k"}}])
+    assert analyze.main(args) == 0
+    rep = json.loads((tmp_path / "analysis.json").read_text())
+    assert rep["integrity"]["witness"]["created_at"] == "2026-12-13T10:00:00Z"
+    # traffic before the public witness doesn't count, even if after the file's own timestamp
+    assert rep["flow"]["before_prereg"] == 1 and rep["flow"]["included"] == {"a": 0, "b": 1}
 
 
 def test_code_and_scan_changes_are_flagged(tmp_path):
@@ -128,6 +156,44 @@ def test_code_and_scan_changes_are_flagged(tmp_path):
     rep = analyze.integrity(pred, out.read_bytes(), sha, tmp_path / "site")
     assert any("adtest/stats.py" in d for d in rep["deviations"])
     assert any("scan_a" in d for d in rep["deviations"])
+
+
+def test_missing_or_changed_spec_prereg_and_scans_are_deviations(tmp_path):
+    pred, out, sha = make_prereg(tmp_path)
+    assert analyze.integrity(pred, out.read_bytes(), sha, tmp_path / "site")["deviations"] == []
+    Path(pred["inputs"]["spec_path"]).write_text("{}")
+    Path(pred["inputs"]["preregistration_md_path"]).unlink()
+    Path(pred["inputs"]["scan_b"]["path"]).unlink()
+    devs = analyze.integrity(pred, out.read_bytes(), sha, tmp_path / "site")["deviations"]
+    assert any(d.startswith("spec changed") for d in devs)
+    assert any(d.startswith("PREREGISTRATION.md missing") for d in devs)
+    assert any(d.startswith("scan_b missing") for d in devs)
+    assert any("site build missing" in d for d in analyze.integrity(pred, out.read_bytes(), sha, None)["deviations"])
+
+
+def test_only_primary_and_secondaries_get_verdicts(tmp_path):
+    pred, *_ = make_prereg(tmp_path)
+    rng = random.Random(3)
+    evs = [event(v, follows_model(v, rng), rng=rng) for v in "ab" for _ in range(40)]
+    res = _run(pred, evs)
+    assert res["H1_primary"]["ci_level"] == 0.95
+    assert abs(res["H1b_beats_position"]["ci_level"] - (1 - 0.05 / 3)) < 1e-6
+    assert abs(res["H4_hero_shop_click"]["ci_level"] - (1 - 0.05 / 3)) < 1e-6
+    for r in [*res["H1c_per_variant"].values(), *res["H2_other_windows"].values(),
+              res["sensitivity_desktop_only"], res["sensitivity_without_busy_ips"]]:
+        assert r["verdict"] == analyze.EXPLORATORY
+    assert res["H6_add_to_cart"]["verdict"].startswith("descriptive")
+
+
+def test_busy_ip_sensitivity_drops_heavy_sources(tmp_path):
+    pred, *_ = make_prereg(tmp_path)
+    rng = random.Random(4)
+    evs = [event(v, follows_model(v, rng), rng=rng) for v in "ab" for _ in range(10)]
+    for ev in evs[:3]:
+        ev["ip_loads_10min"] = 50
+    res = _run(pred, evs)
+    assert sum(res["flow"]["busy_ip_page_views"].values()) == 3
+    assert res["sensitivity_without_busy_ips"]["n"] == res["H1_primary"]["n"] - 3
 
 
 def test_interim_is_labelled(tmp_path):

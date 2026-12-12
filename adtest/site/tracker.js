@@ -1,4 +1,4 @@
-/* Ad test logger. Anonymous, first-party, no fingerprinting.
+/* Ad test logger. Pseudonymous (a random id), first-party, no fingerprinting.
  *
  * What it sends (only to this site's own /_t/e): the server-issued random visitor id
  * and page-view id, the variant, active time, time each page section was in view,
@@ -35,7 +35,7 @@
       "font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15)";
     var msg = document.createElement("span");
     msg.textContent = active
-      ? "Design study: this page measures scroll and clicks anonymously (a random ID, no personal data). "
+      ? "Design study: this page records scroll and clicks under a random ID. No name, email or IP address is stored. "
       : "Design study page. Your browser asked not to be measured, so nothing is recorded. ";
     var more = document.createElement("a");
     more.href = C.privacy || "/_t/privacy";

@@ -202,7 +202,30 @@ def test_cross_origin_and_cross_site_rejected(env):
     clock.t += 6
     assert post(col, event_for(cfg, col), origin="https://evil.example").status == 403
     assert post(col, event_for(cfg, col), **{"sec-fetch-site": "cross-site"}).status == 403
+    assert post(col, event_for(cfg, col), origin=None).status == 403  # browsers always send Origin on POST
     assert store.records() == []
+
+
+def test_gpc_and_dnt_get_no_cookie_and_no_collection(env):
+    col, store, *_ = env
+    for h in ({"sec-gpc": "1"}, {"dnt": "1"}):
+        r = col.handle("GET", "/", "", {"host": HOST, **h}, b"", "1.2.3.4")
+        assert r.status == 200 and "set-cookie" not in dict(r.headers)
+        assert config_of(r)["collect"] is False
+    # an existing cookie is cleared, and the visitor keeps their variant for this page
+    cookie = dict(get(col).headers)["set-cookie"].split(";")[0]
+    r = col.handle("GET", "/", "", {"host": HOST, "cookie": cookie, "sec-gpc": "1"}, b"", "1.2.3.4")
+    assert "Max-Age=0" in dict(r.headers)["set-cookie"] and config_of(r)["collect"] is False
+
+
+def test_busy_ip_count_is_recorded_not_the_ip(env):
+    col, store, clock, _ = env
+    for _ in range(4):
+        cfg = config_of(get(col, ip="5.6.7.8"))
+    clock.t += 6
+    assert post(col, event_for(cfg, col), ip="5.6.7.8").status == 204
+    [rec] = store.records()
+    assert rec["ip_loads_10min"] == 4 and "5.6.7.8" not in json.dumps(rec)
 
 
 def test_claimed_time_cannot_exceed_elapsed_time(env):

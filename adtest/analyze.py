@@ -1,16 +1,23 @@
 """Compare real visitors with the pre-registered predictions, honestly at small n.
 
     .venv/bin/modal run adtest/collector.py::export --out adtest/data/events.jsonl
-    .venv/bin/python -m adtest.analyze --events adtest/data/events.jsonl \
-        --expect-sha256 <the hash posted on GitHub before the ad ran>
+    .venv/bin/python -m adtest.analyze --events adtest/data/events.jsonl
 
-Refuses to run if predictions.json doesn't hash to the posted value. Flags (but still
-runs) when the analysis code, scans or site differ from what was pre-registered, so a
-change after the fact is visible in the report rather than silent.
+Refuses to run unless the sha256 of predictions.json was posted on GitHub issue #1 (the
+server-timestamped witness; traffic before that comment doesn't count). Refuses, too, when
+any pre-registered input (analysis code, scans, spec, PREREGISTRATION.md, site build) is
+missing or changed, unless ``--allow-deviation`` is given; then every claim is labelled
+"NOT AS PRE-REGISTERED".
 
-Everything the analysis does (inclusion rules, minimum n, bootstrap settings, verdict
-rules) is read from predictions.json's ``plan``, not from flags, so it can't be tuned
+Everything the analysis does (inclusion rules, minimum n, alpha levels, bootstrap settings,
+verdict rules) is read from predictions.json's ``plan``, not from flags, so it can't be tuned
 after seeing the data.
+
+Verdict families (pre-registered):
+- primary, alpha 0.05: H1 (per-visitor rank correlation, gaze 7s vs time on screen);
+- secondary, Bonferroni alpha 0.05/3 each: H1b (beats position), H4 (hero link use),
+  H5 (packs reach);
+- everything else is exploratory or descriptive: estimates and CIs, no verdict.
 """
 
 from __future__ import annotations
@@ -25,6 +32,8 @@ from adtest import stats
 from adtest.common import canonical_json, sha256_bytes, sha256_file
 
 ROOT = Path(__file__).resolve().parent
+EXPLORATORY = "exploratory (no verdict pre-registered)"
+DESCRIPTIVE = "descriptive only (pre-registered as not powered)"
 
 
 # ---------------------------------------------------------------------------
@@ -50,11 +59,12 @@ def load_events(path: Path) -> tuple[list[dict], int]:
     return events, bad
 
 
-def visitors(events: list[dict], pred: dict) -> tuple[dict[str, list[dict]], dict]:
+def visitors(events: list[dict], pred: dict, not_before: str | None = None) -> tuple[dict[str, list[dict]], dict]:
     """Included visitors per variant (one record each: the last snapshot of their first
-    page view) and the flow of exclusions."""
+    page view) and the flow of exclusions. Traffic counts only from the later of the
+    predictions' own timestamp and ``not_before`` (the public witness of the hash)."""
     build = pred["inputs"]["site_build_id"]
-    created = pred["created_at"]
+    created = max(pred["created_at"], not_before or "")
     created_epoch = int(datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
     n_units = len(pred["units"])
     flow = {"event_lines": len(events), "wrong_build": 0, "before_prereg": 0, "forced": 0,
@@ -136,9 +146,10 @@ def per_visitor_rho(ev: dict, predicted: list[float | None]) -> float | None:
 
 
 def rank_test(groups: dict[str, list[dict]], pred: dict, key: str, *, baseline: str | None = None,
-              n_min: int, boot: dict) -> dict:
-    """Mean per-visitor Spearman rho between predicted and observed section time
-    (or, with baseline, the mean per-visitor difference rho_key - rho_baseline)."""
+              n_min: int, boot: dict, alpha: float = 0.05, role: str = "verdict") -> dict:
+    """Mean per-visitor Spearman rho between predicted and observed section time (or,
+    with baseline, the mean per-visitor difference rho_key - rho_baseline). ``alpha``
+    sets the CI level; ``role`` is "verdict" or "exploratory" (estimate and CI only)."""
     vals = []
     undefined = 0
     for v, evs in groups.items():
@@ -154,10 +165,10 @@ def rank_test(groups: dict[str, list[dict]], pred: dict, key: str, *, baseline: 
             else:
                 vals.append(r)
     est = stats.mean(vals) if vals else None
-    ci = stats.bootstrap_ci(vals, lambda xs: stats.mean(xs), n_boot=boot["n_boot"], alpha=boot["alpha"],
+    ci = stats.bootstrap_ci(vals, lambda xs: stats.mean(xs), n_boot=boot["n_boot"], alpha=alpha,
                             seed=boot["seed"]) if len(vals) >= 2 else None
-    return {"n": len(vals), "undefined_ties": undefined, "estimate": est, "ci95": ci,
-            "verdict": verdict(ci, len(vals), n_min)}
+    return {"n": len(vals), "undefined_ties": undefined, "estimate": est, "ci": ci, "ci_level": 1 - alpha,
+            "verdict": verdict(ci, len(vals), n_min) if role == "verdict" else EXPLORATORY}
 
 
 # ---------------------------------------------------------------------------
@@ -165,18 +176,18 @@ def rank_test(groups: dict[str, list[dict]], pred: dict, key: str, *, baseline: 
 # ---------------------------------------------------------------------------
 
 
-def prop_test(groups: dict[str, list[dict]], hit, n_min: int, descriptive: bool = False) -> dict:
+def prop_test(groups: dict[str, list[dict]], hit, n_min: int, *, alpha: float = 0.05,
+              role: str = "verdict") -> dict:
     ka = sum(1 for ev in groups["a"] if hit(ev))
     kb = sum(1 for ev in groups["b"] if hit(ev))
     na, nb = len(groups["a"]), len(groups["b"])
-    ci = stats.newcombe_diff_ci(ka, na, kb, nb) if na and nb else None
+    ci = stats.newcombe_diff_ci(ka, na, kb, nb, alpha) if na and nb else None
     out = {"a": f"{ka}/{na}", "b": f"{kb}/{nb}",
            "rate_a": ka / na if na else None, "rate_b": kb / nb if nb else None,
-           "diff_b_minus_a": (kb / nb - ka / na) if na and nb else None, "ci95": ci,
+           "diff_b_minus_a": (kb / nb - ka / na) if na and nb else None, "ci": ci, "ci_level": 1 - alpha,
            "fisher_p": stats.fisher_exact(ka, na - ka, kb, nb - kb) if na and nb else None,
            "min_n_per_arm": n_min}
-    out["verdict"] = ("descriptive only (pre-registered as not powered)" if descriptive
-                      else verdict(ci, min(na, nb), n_min))
+    out["verdict"] = verdict(ci, min(na, nb), n_min) if role == "verdict" else DESCRIPTIVE
     return out
 
 
@@ -186,25 +197,54 @@ def prop_test(groups: dict[str, list[dict]], hit, n_min: int, descriptive: bool 
 
 
 def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None) -> dict:
+    """Every pre-registered input that is missing or changed is a deviation."""
     got = sha256_bytes(pred_bytes)
-    rep = {"predictions_sha256": got, "matches_posted_hash": got == expect.strip().lower(),
-           "deviations": []}
-    for rel, h in pred["inputs"]["code_sha256"].items():
-        p = ROOT / rel
-        if not p.exists() or sha256_file(p) != h:
-            rep["deviations"].append(f"code changed since pre-registration: adtest/{rel}")
+    rep = {"predictions_sha256": got, "matches_posted_hash": got == expect.strip().lower(), "deviations": []}
+    dev = rep["deviations"]
+
+    def check(label: str, p: Path, h: str) -> None:
+        if not p.exists():
+            dev.append(f"{label} missing: {p}")
+        elif sha256_file(p) != h:
+            dev.append(f"{label} changed since pre-registration: {p}")
+
+    inp = pred["inputs"]
+    for rel, h in inp["code_sha256"].items():
+        check("code", ROOT / rel, h)
     for k in ("scan_a", "scan_b"):
-        p = Path(pred["inputs"][k]["path"])
-        if p.exists() and sha256_file(p) != pred["inputs"][k]["sha256"]:
-            rep["deviations"].append(f"{k} file changed since pre-registration: {p}")
-    if site_dir and (site_dir / "manifest.json").exists():
+        check(k, Path(inp[k]["path"]), inp[k]["sha256"])
+    check("spec", Path(inp["spec_path"]), inp["spec_sha256"])
+    check("PREREGISTRATION.md", Path(inp["preregistration_md_path"]), inp["preregistration_md_sha256"])
+    if not site_dir or not (site_dir / "manifest.json").exists():
+        dev.append(f"site build missing: {site_dir}")
+    else:
         m = json.loads((site_dir / "manifest.json").read_text())
-        if m.get("build_id") != pred["inputs"]["site_build_id"]:
-            rep["deviations"].append(f"local site build {m.get('build_id')} differs from the pre-registered "
-                                     f"{pred['inputs']['site_build_id']} (events are matched on the latter)")
-        if sha256_bytes(canonical_json(m.get("files", {}))) != pred["inputs"]["site_manifest_sha256"]:
-            rep["deviations"].append("site manifest differs from the pre-registered one")
+        if m.get("build_id") != inp["site_build_id"]:
+            dev.append(f"local site build {m.get('build_id')} differs from the pre-registered "
+                       f"{inp['site_build_id']} (events are matched on the latter)")
+        if sha256_bytes(canonical_json(m.get("files", {}))) != inp["site_manifest_sha256"]:
+            dev.append("site manifest differs from the pre-registered one")
     return rep
+
+
+def gh_comments(repo: str, issue: str) -> list[dict]:
+    import subprocess
+
+    out = subprocess.run(["gh", "api", f"repos/{repo}/issues/{issue}/comments", "--paginate"],
+                         check=True, capture_output=True, text=True).stdout
+    # --paginate concatenates JSON arrays: "[...][...]"
+    return json.loads("[" + out.strip()[1:-1].replace("][", ",") + "]") if out.strip() else []
+
+
+def witness(sha: str, comments: list[dict]) -> dict:
+    """The earliest comment containing the hash: GitHub sets created_at server-side, so it
+    proves the hash existed by then. Later edits are visible as updated_at > created_at."""
+    hits = sorted((c for c in comments if sha in (c.get("body") or "")), key=lambda c: c["created_at"])
+    if not hits:
+        return {"found": False}
+    c = hits[0]
+    return {"found": True, "created_at": c["created_at"], "url": c.get("html_url"),
+            "author": (c.get("user") or {}).get("login"), "edited": c.get("updated_at") != c["created_at"]}
 
 
 # ---------------------------------------------------------------------------
@@ -212,38 +252,39 @@ def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None)
 # ---------------------------------------------------------------------------
 
 
-def analyze(pred: dict, events: list[dict], *, interim: bool = False) -> dict:
+def analyze(pred: dict, events: list[dict], *, interim: bool = False, not_before: str | None = None,
+            deviations: list[str] | None = None) -> dict:
     plan = pred["plan"]
     boot = plan["bootstrap"]
-    groups, flow = visitors(events, pred)
+    a1, a2 = plan["alpha"]["primary"], plan["alpha"]["secondary_each"]
+    groups, flow = visitors(events, pred, not_before)
     dwell = {v: [ev for ev in evs if ev["active_ms"] >= plan["dwell_min_active_ms"]] for v, evs in groups.items()}
     flow["bounced_under_min_active"] = {v: len(groups[v]) - len(dwell[v]) for v in groups}
     desktop = {v: [ev for ev in evs if ev["vw"] >= 1024] for v, evs in dwell.items()}
+    busy = plan["busy_ip_loads_10min"]
+    quiet = {v: [ev for ev in evs if (ev.get("ip_loads_10min") or 0) <= busy] for v, evs in dwell.items()}
+    flow["busy_ip_page_views"] = {v: len(dwell[v]) - len(quiet[v]) for v in dwell}
     pw = pred["predictions"]["primary_window"]
     nmin_pool, nmin_var = plan["min_n"]["pooled_rank"], plan["min_n"]["per_variant_rank"]
 
-    res: dict = {"interim": interim, "flow": flow}
-    res["H1_primary"] = {"window": pw, **rank_test(dwell, pred, f"gaze_{pw}", n_min=nmin_pool, boot=boot)}
-    res["H1b_beats_position"] = rank_test(dwell, pred, f"gaze_{pw}", baseline="position", n_min=nmin_pool,
-                                          boot=boot)
-    res["position_baseline_alone"] = rank_test(dwell, pred, "position", n_min=nmin_pool, boot=boot)
-    res["H1c_per_variant"] = {v: rank_test({v: dwell[v]}, pred, f"gaze_{pw}", n_min=nmin_var, boot=boot)
-                              for v in ("a", "b")}
-    res["H2_other_windows"] = {w: rank_test(dwell, pred, f"gaze_{w}", n_min=nmin_pool, boot=boot)
-                               for w in ("1s", "3s", "7s") if w != pw}
-    res["sensitivity_desktop_only"] = rank_test(desktop, pred, f"gaze_{pw}", n_min=nmin_pool, boot=boot)
+    def rt(gr, key, *, role="exploratory", alpha=0.05, n_min=nmin_pool, baseline=None):
+        return rank_test(gr, pred, key, baseline=baseline, n_min=n_min, boot=boot, alpha=alpha, role=role)
+
+    res: dict = {"interim": interim, "flow": flow, "deviations": list(deviations or [])}
+    res["H1_primary"] = {"window": pw, **rt(dwell, f"gaze_{pw}", role="verdict", alpha=a1)}
+    res["H1b_beats_position"] = rt(dwell, f"gaze_{pw}", baseline="position", role="verdict", alpha=a2)
+    res["position_baseline_alone"] = rt(dwell, "position")
+    res["H1c_per_variant"] = {v: rt({v: dwell[v]}, f"gaze_{pw}", n_min=nmin_var) for v in ("a", "b")}
+    res["H2_other_windows"] = {w: rt(dwell, f"gaze_{w}") for w in ("1s", "3s", "7s") if w != pw}
+    res["sensitivity_desktop_only"] = rt(desktop, f"gaze_{pw}")
+    res["sensitivity_without_busy_ips"] = rt(quiet, f"gaze_{pw}")
 
     tribe = {}
     for c in ("attention", "engagement", "reward", "decision"):
         ok = all(isinstance(pred["predictions"]["per_variant"][v]["ranking"].get("tribe"), dict)
                  and isinstance(pred["predictions"]["per_variant"][v]["ranking"]["tribe"].get(c), list)
                  for v in ("a", "b"))
-        if not ok:
-            tribe[c] = "not predicted"
-            continue
-        r = rank_test(dwell, pred, f"tribe_{c}", n_min=nmin_pool, boot=boot)
-        r["verdict"] = "exploratory (no verdict pre-registered)"
-        tribe[c] = r
+        tribe[c] = rt(dwell, f"tribe_{c}") if ok else "not predicted"
     res["H3_tribe_exploratory"] = tribe
 
     logger = pred["logger"]
@@ -251,17 +292,17 @@ def analyze(pred: dict, events: list[dict], *, interim: bool = False) -> dict:
     units = [u["name"] for u in pred["units"]]
     ab = pred["predictions"]["a_vs_b"]
     res["H4_hero_shop_click"] = (prop_test(groups, lambda ev: ev["aux"][aux_names.index("hero_shop_kits")] > 0,
-                                           ab["hero_shop_click"]["min_n_per_arm"])
+                                           ab["hero_shop_click"]["min_n_per_arm"], alpha=a2)
                                  if "hero_shop_kits" in aux_names else "not logged")
-    res["H5_packs_reach"] = (prop_test(groups, lambda ev: ev["band_ms"][units.index("packs")] >= 1000,
-                                       ab["packs_reach"]["min_n_per_arm"])
-                             if "packs" in units else "not logged")
     if isinstance(res["H4_hero_shop_click"], dict):
         res["H4_hero_shop_click"]["model_backs_direction"] = bool(ab["hero_shop_click"].get("model_backs_direction"))
+    res["H5_packs_reach"] = (prop_test(groups, lambda ev: ev["band_ms"][units.index("packs")] >= 1000,
+                                       ab["packs_reach"]["min_n_per_arm"], alpha=a2)
+                             if "packs" in units else "not logged")
     res["H6_add_to_cart"] = prop_test(groups, lambda ev: sum(ev["cta"]) > 0, ab["add_to_cart"]["min_n_per_arm"],
-                                      descriptive=True)
+                                      role="descriptive")
     res["also"] = {
-        "checkout_page_opened": prop_test(groups, lambda ev: ev["checkout"] > 0, 10**9, descriptive=True),
+        "checkout_page_opened": prop_test(groups, lambda ev: ev["checkout"] > 0, 10**9, role="descriptive"),
         "median_max_scroll_fraction": {
             v: (stats.quantile(sorted(min(1.0, ev["max_y"] / ev["doc_h"]) for ev in evs if ev["doc_h"]), 0.5)
                 if any(ev["doc_h"] for ev in evs) else None) for v, evs in groups.items()},
@@ -275,37 +316,49 @@ def claims(res: dict) -> list[str]:
     out = []
     h1, h1b = res["H1_primary"], res["H1b_beats_position"]
     if h1["verdict"] == "matched":
-        out.append(f"Real visitors spent more time on the sections Foveacast predicted would draw the eye "
-                   f"(mean per-visitor rho {h1['estimate']:+.2f}, 95% CI {_fmt_ci(h1['ci95'])}, n={h1['n']}).")
+        out.append(f"Sections that our per-section gaze score ranks higher (Foveacast {h1['window']}: the mean "
+                   "saliency of each section's own crop, as in our reports) got more time on screen from real "
+                   f"visitors (mean per-visitor rho {h1['estimate']:+.2f}, 95% CI {_fmt_ci(h1['ci'])}, "
+                   f"n={h1['n']}). Time on screen is not gaze, and crop-level scores are not shares of the page.")
         if h1b["verdict"] == "matched":
-            out.append("That held beyond what a section's position on the page explains.")
+            out.append("That held beyond what a section's position on the page explains (secondary, "
+                       "Bonferroni-adjusted).")
         else:
             out.append("We can't say it beats position alone: sections near the top get more time "
                        f"anyway (H1b: {h1b['verdict']}).")
     elif h1["verdict"] == "contradicted":
-        out.append("Real visitors' time per section ran against the gaze ranking. Say so; don't use "
-                   "the gaze ranking as a dwell predictor on this kind of page.")
+        out.append("Real visitors' time per section ran against our per-section gaze ranking. Say so; don't "
+                   "use that ranking to predict where time goes on this kind of page.")
     else:
-        out.append(f"No conclusion on whether predicted gaze matches real time per section ({h1['verdict']}).")
+        out.append(f"No conclusion on whether our per-section gaze ranking matches real time per section "
+                   f"({h1['verdict']}).")
     for key, label in (("H4_hero_shop_click", "use of the hero link to the packs"),
                        ("H5_packs_reach", "visitors reaching the packs")):
         r = res[key]
         if not isinstance(r, dict):
             continue
+        lvl = f"{r['ci_level']:.1%} CI"
         if r["verdict"] == "matched":
-            out.append(f"B increased {label}: {r['a']} vs {r['b']}, difference 95% CI {_fmt_ci(r['ci95'])}.")
+            out.append(f"B increased {label}: {r['a']} vs {r['b']}, difference {lvl} {_fmt_ci(r['ci'])} "
+                       "(secondary).")
             if key == "H4_hero_shop_click" and not r.get("model_backs_direction", True):
                 out.append("The gaze model did not predict B's hero link would be seen, so this counts "
                            "against its call-to-action prediction, not for it.")
         elif r["verdict"] == "contradicted":
-            out.append(f"B decreased {label}: {r['a']} vs {r['b']}, difference 95% CI {_fmt_ci(r['ci95'])}.")
+            out.append(f"B decreased {label}: {r['a']} vs {r['b']}, difference {lvl} {_fmt_ci(r['ci'])} "
+                       "(secondary).")
         else:
             out.append(f"No conclusion on {label} ({r['verdict']}).")
+    out.append("Everything else (per variant, other windows, desktop only, busy IPs removed, TRIBE, add to "
+               "cart) is exploratory or descriptive: estimates, not findings.")
     out.append("Add to cart: descriptive only; this test can't show an effect on buying. "
                f"A {res['H6_add_to_cart']['a']}, B {res['H6_add_to_cart']['b']}.")
-    out.append("TRIBE: we don't claim anything about which page drives a stronger brain response; "
-               "section-level TRIBE comparisons are exploratory.")
+    out.append("TRIBE: we don't claim anything about which page drives a stronger brain response.")
+    out.append("A matched primary verdict still has about a 5% chance of being noise; the three secondary "
+               "tests share a 5% family-wise error rate.")
     out.append("Never: 'mind reading', 'proven to convert', or 'we know what visitors think'.")
+    if res.get("deviations"):
+        out.insert(0, "NOT AS PRE-REGISTERED: " + "; ".join(res["deviations"]))
     if res["interim"]:
         out.insert(0, "INTERIM look: not the pre-registered analysis; no verdict stands until the final run.")
     return out
@@ -313,38 +366,38 @@ def claims(res: dict) -> list[str]:
 
 def to_markdown(res: dict, integ: dict) -> str:
     L = ["# Ad test analysis", ""]
-    if not integ["matches_posted_hash"]:
-        L += ["**REFUSED: predictions.json does not match the posted hash.**", ""]
     if integ["deviations"]:
         L += ["**Deviations from the pre-registration:**", ""] + [f"- {d}" for d in integ["deviations"]] + [""]
-    L += [f"predictions sha256 `{integ['predictions_sha256']}`", "", "## What we can claim", ""]
+    w = integ.get("witness", {})
+    L += [f"predictions sha256 `{integ['predictions_sha256']}`"
+          + (f", posted {w['created_at']} ({w.get('url')})" if w.get("found") else ""), "",
+          "## What we can claim", ""]
     L += [f"- {c}" for c in res["claims"]] + ["", "## Flow", "", "```", json.dumps(res["flow"], indent=2), "```", ""]
 
     def rank_row(name, r):
         est = "n/a" if r["estimate"] is None else f"{r['estimate']:+.3f}"
-        return f"| {name} | {r['n']} | {est} | {_fmt_ci(r['ci95'])} | {r['verdict']} |"
+        return f"| {name} | {r['n']} | {est} | {r['ci_level']:.1%} {_fmt_ci(r['ci'])} | {r['verdict']} |"
 
     L += ["## Section ranking vs time on screen (mean per-visitor Spearman rho)", "",
-          "| test | n | estimate | 95% CI | verdict |", "|---|---|---|---|---|",
+          "| test | n | estimate | CI | verdict |", "|---|---|---|---|---|",
           rank_row(f"H1 gaze {res['H1_primary']['window']} (primary)", res["H1_primary"]),
-          rank_row("H1b gaze minus position", res["H1b_beats_position"]),
+          rank_row("H1b gaze minus position (secondary)", res["H1b_beats_position"]),
           rank_row("position only (reference)", res["position_baseline_alone"])]
     for v, r in res["H1c_per_variant"].items():
         L.append(rank_row(f"H1c variant {v}", r))
-    for w, r in res["H2_other_windows"].items():
-        L.append(rank_row(f"H2 gaze {w}", r))
+    for win, r in res["H2_other_windows"].items():
+        L.append(rank_row(f"H2 gaze {win}", r))
     L.append(rank_row("desktop only", res["sensitivity_desktop_only"]))
+    L.append(rank_row("without busy IPs", res["sensitivity_without_busy_ips"]))
     for c, r in res["H3_tribe_exploratory"].items():
-        if isinstance(r, dict):
-            L.append(rank_row(f"H3 TRIBE {c} (exploratory)", r))
-        else:
-            L.append(f"| H3 TRIBE {c} | | | | {r} |")
-    L += ["", "## A vs B", "", "| metric | A | B | B-A 95% CI | Fisher p | verdict |", "|---|---|---|---|---|---|"]
+        L.append(rank_row(f"H3 TRIBE {c}", r) if isinstance(r, dict) else f"| H3 TRIBE {c} | | | | {r} |")
+    L += ["", "## A vs B", "", "| metric | A | B | B-A CI | Fisher p | verdict |", "|---|---|---|---|---|---|"]
     for key in ("H4_hero_shop_click", "H5_packs_reach", "H6_add_to_cart"):
         r = res[key]
         if isinstance(r, dict):
             p = "n/a" if r["fisher_p"] is None else f"{r['fisher_p']:.3f}"
-            L.append(f"| {key} | {r['a']} | {r['b']} | {_fmt_ci(r['ci95'])} | {p} | {r['verdict']} |")
+            L.append(f"| {key} | {r['a']} | {r['b']} | {r['ci_level']:.1%} {_fmt_ci(r['ci'])} | {p} | "
+                     f"{r['verdict']} |")
     L += ["", "Scroll depth (median fraction of the page reached): "
           + json.dumps(res["also"]["median_max_scroll_fraction"]), ""]
     return "\n".join(L)
@@ -354,20 +407,49 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m adtest.analyze", description=__doc__.split("\n\n")[0])
     ap.add_argument("--predictions", default="adtest/prereg/predictions.json")
     ap.add_argument("--events", default="adtest/data/events.jsonl")
-    ap.add_argument("--expect-sha256", required=True, help="the hash posted publicly before the ad ran")
+    ap.add_argument("--expect-sha256", help="the hash that was posted (required with --no-witness)")
+    ap.add_argument("--witness", default="arnavpalawat/eeg-peri#1",
+                    help="GitHub issue whose comments must contain the hash (default: %(default)s)")
+    ap.add_argument("--no-witness", action="store_true", help="offline: skip the GitHub check (a deviation)")
+    ap.add_argument("--allow-deviation", action="store_true",
+                    help="run despite changed inputs; every claim is labelled NOT AS PRE-REGISTERED")
     ap.add_argument("--site", default="adtest/site/build")
     ap.add_argument("--interim", action="store_true", help="label the output as an interim look")
     ap.add_argument("--out", default="adtest/data/analysis")
     a = ap.parse_args(argv)
     pred_bytes = Path(a.predictions).read_bytes()
     pred = json.loads(pred_bytes)
-    integ = integrity(pred, pred_bytes, a.expect_sha256, Path(a.site))
-    if not integ["matches_posted_hash"]:
-        print(f"REFUSED: {a.predictions} hashes to {integ['predictions_sha256']}, not the posted "
-              f"{a.expect_sha256}. The predictions changed after they were posted.", file=sys.stderr)
+    own = sha256_bytes(pred_bytes)
+    if a.no_witness and not a.expect_sha256:
+        print("REFUSED: --no-witness needs --expect-sha256 (the hash that was posted).", file=sys.stderr)
         return 2
+    integ = integrity(pred, pred_bytes, a.expect_sha256 or own, Path(a.site))
+    if not integ["matches_posted_hash"]:
+        print(f"REFUSED: {a.predictions} hashes to {own}, not the posted {a.expect_sha256}. "
+              "The predictions changed after they were posted.", file=sys.stderr)
+        return 2
+    not_before = None
+    if a.no_witness:
+        integ["deviations"].append("public witness not checked (--no-witness)")
+        integ["witness"] = {"checked": False}
+    else:
+        repo, _, issue = a.witness.partition("#")
+        w = witness(own, gh_comments(repo, issue))
+        integ["witness"] = {"checked": True, "where": a.witness, **w}
+        if not w["found"]:
+            print(f"REFUSED: the hash {own} of {a.predictions} was never posted on {a.witness}, so "
+                  "nothing shows these predictions existed before the traffic.", file=sys.stderr)
+            return 2
+        not_before = w["created_at"]
+        if w["edited"]:
+            integ["deviations"].append(f"the witness comment was edited after posting ({w['url']})")
+    if integ["deviations"] and not a.allow_deviation:
+        print("REFUSED: inputs differ from the pre-registration:\n  - " + "\n  - ".join(integ["deviations"])
+              + "\nRe-run with --allow-deviation to analyse anyway; every claim is then labelled "
+              "NOT AS PRE-REGISTERED.", file=sys.stderr)
+        return 3
     events, bad = load_events(Path(a.events))
-    res = analyze(pred, events, interim=a.interim)
+    res = analyze(pred, events, interim=a.interim, not_before=not_before, deviations=integ["deviations"])
     res["flow"]["unparseable_lines"] = bad
     res["integrity"] = integ
     out = Path(a.out)

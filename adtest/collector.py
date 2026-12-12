@@ -20,13 +20,22 @@ Routes
   POST /_t/e             one event snapshot (JSON, <= 2 KB)
 
 Privacy: the only identifier is a random visitor id the server makes up (and a random
-page-view id). IP addresses are used in memory for rate limits, as a salted hash that
-is never written anywhere. No user agent, referrer or URL is stored.
+page-view id): pseudonymous behavioural data, no directly identifying information.
+IP addresses are used in memory for rate limits, as a salted hash that is never
+written anywhere; each record carries only a count of page loads from the same IP in
+the last 10 minutes. No user agent, referrer or URL is stored. Browsers sending
+Global Privacy Control or Do Not Track get no cookie and nothing is collected.
 
-Abuse: every event must carry a page-view token the server signed when it served the
-page (so events can't be invented for page views that never happened), must match a
-strict schema, must be same-origin, and is rate-limited per IP and per page view.
-Storage is append-only JSONL on a Volume, capped in bytes and page views.
+Abuse, honestly: the events are client telemetry, so a scripted client that loads the
+page can send made-up measurements for that page view. What the server does: every
+event must carry a page-view token it signed when it served the page (no events for
+page views that never happened), match a strict schema, carry a same-origin Origin
+header, claim no more time than has passed, and stay within per-IP and per-page-view
+rate limits; storage is append-only JSONL on a Volume, capped in bytes. The analysis
+keeps one snapshot per page view and one page view per visitor (so replays add
+nothing), and reports a sensitivity analysis without page views from busy IPs. The
+in-memory limits reset when the container restarts; the byte cap is read back from
+the Volume and holds across restarts.
 """
 
 from __future__ import annotations
@@ -47,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_DIR = HERE / "site" / "build"
 VARIANTS = ("a", "b")
 COOKIE = "adt"
-COOKIE_MAX_AGE = 30 * 24 * 3600
+COOKIE_MAX_AGE = 7 * 24 * 3600
 TOKEN_TTL_S = 12 * 3600
 MAX_BODY = 2048
 MAX_SEQ = 2000
@@ -90,6 +99,11 @@ class RateLimiter:
         self.limit, self.window, self.clock = limit, window_s, clock
         self.hits: dict[str, list[float]] = {}
         self.lock = threading.Lock()
+
+    def count(self, key: str) -> int:
+        now = self.clock()
+        with self.lock:
+            return sum(1 for t in self.hits.get(key, []) if now - t < self.window)
 
     def allow(self, key: str) -> bool:
         now = self.clock()
@@ -187,6 +201,7 @@ class Collector:
         self.event_rate = RateLimiter(*RATE_EVENT, clock=clock)
         self.lock = threading.Lock()
         self.last_seq: dict[str, tuple[int, float]] = {}  # pv -> (seq, time)
+        self.pv_ip_loads: dict[str, int] = {}  # pv -> page loads from its IP in the window
 
         from adtest.site.build import build_id, hash_tree  # local import: keeps tests light
         manifest = json.loads((self.site / "manifest.json").read_text())
@@ -264,23 +279,35 @@ class Collector:
                                               ("cache-control", cache)] + self._security_headers())
 
     def page(self, route: str, query: str, headers: dict[str, str], client_ip: str) -> Response:
-        if not self.page_rate.allow(self.ip_key(client_ip)):
+        ipk = self.ip_key(client_ip)
+        if not self.page_rate.allow(ipk):
             return Response(429, b"slow down", [("content-type", "text/plain"), ("retry-after", "60")])
+        # Global Privacy Control / Do Not Track: no cookie, nothing collected (the page still works)
+        opted_out = headers.get("sec-gpc", "").strip() == "1" or headers.get("dnt", "").strip() == "1"
         forced_v = (parse_qs(query).get("v") or [""])[0]
         forced = forced_v in VARIANTS
         set_cookie = None
+        got = None if forced else self.parse_cookie(headers.get("cookie", ""))
         if forced:
             vid, variant = secrets.token_hex(16), forced_v
+        elif got:
+            vid, variant = got
         else:
-            got = self.parse_cookie(headers.get("cookie", ""))
-            if got:
-                vid, variant = got
-            else:
-                vid, variant = secrets.token_hex(16), self.pick()
+            vid, variant = secrets.token_hex(16), self.pick()
+            if not opted_out:
                 set_cookie = (f"{COOKIE}={self.cookie_value(vid, variant)}; Max-Age={COOKIE_MAX_AGE}; "
                               "Path=/; HttpOnly; Secure; SameSite=Lax")
+        if opted_out and got:
+            set_cookie = f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"  # forget it
         pv, iat = secrets.token_hex(8), int(self.clock())
-        cfg = {"collect": bool(self.is_collecting()), "endpoint": "/_t/e", "privacy": "/_t/privacy",
+        with self.lock:
+            # page loads from this IP in the last 10 minutes (a count, not an identifier):
+            # attached to this page view's events so the analysis can drop busy sources
+            if len(self.pv_ip_loads) > 100_000:
+                self.pv_ip_loads.clear()
+            self.pv_ip_loads[pv] = self.page_rate.count(ipk)
+        cfg = {"collect": bool(self.is_collecting()) and not opted_out, "endpoint": "/_t/e",
+               "privacy": "/_t/privacy",
                "vid": vid, "pv": pv, "variant": variant, "forced": forced, "iat": iat,
                "build": self.build, "sig": self.token(vid, pv, variant, forced, iat),
                "units": [{"name": u["name"], "sel": u["sel"]} for u in self.cfg["units"]],
@@ -300,8 +327,10 @@ class Collector:
         drop = Response(204)  # the client never learns why: nothing to probe
         if not self.is_collecting():
             return Response(503, b"collection is off", [("content-type", "text/plain")])
+        # Browsers always send Origin on POST. Requiring it stops casual cross-site and
+        # header-less posts; it is not a defence against a scripted client (see README).
         origin, host = headers.get("origin", ""), headers.get("host", "")
-        if origin and origin.split("://", 1)[-1] != host:
+        if not origin or origin.split("://", 1)[-1] != host:
             return Response(403, b"cross-origin", [("content-type", "text/plain")])
         if headers.get("sec-fetch-site") not in (None, "same-origin"):
             return Response(403, b"cross-site", [("content-type", "text/plain")])
@@ -335,6 +364,7 @@ class Collector:
             self.last_seq[ev["pv"]] = (ev["seq"], now)
             rec = {k: v for k, v in ev.items() if k != "sig"}
             rec["received"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+            rec["ip_loads_10min"] = self.pv_ip_loads.get(ev["pv"])  # None after a restart
             self.store.append(rec)
         return drop
 

@@ -56,15 +56,27 @@ PLAN = {
         "all logged page sections were found on the page (anchors_found == all)",
     ],
     "dwell_min_active_ms": 2000,
-    "bootstrap": {"n_boot": 4000, "alpha": 0.05, "seed": 20261212},
+    "bootstrap": {"n_boot": 4000, "seed": 20261212},
+    "alpha": {"primary": 0.05, "secondary_each": round(0.05 / 3, 6)},
+    "families": {
+        "primary": ["H1"],
+        "secondary_bonferroni": ["H1b", "H4", "H5"],
+        "exploratory_no_verdict": ["H1c", "H2", "H3", "sensitivity analyses"],
+        "descriptive": ["H6"],
+    },
     "min_n": {"per_variant_rank": 30, "pooled_rank": 40},
     "power": {"alpha": 0.05, "power": 0.8},
-    "sensitivity": ["desktop-width visitors only (window width >= 1024 px)"],
+    "busy_ip_loads_10min": 3,
+    "sensitivity": ["desktop-width visitors only (window width >= 1024 px)",
+                    "without page views from an IP that loaded the page more than 3 times in 10 minutes"],
     "verdicts": {
-        "matched": "n >= the minimum and the 95% CI lies entirely on the predicted side of 0",
-        "contradicted": "n >= the minimum and the 95% CI lies entirely on the other side of 0",
+        "matched": "n >= the minimum and the CI (95% primary, 98.33% each secondary) lies entirely on the "
+                   "predicted side of 0",
+        "contradicted": "n >= the minimum and that CI lies entirely on the other side of 0",
         "inconclusive": "anything else, including n below the minimum",
     },
+    "deviations": "any changed or missing pre-registered input makes analyze.py refuse unless "
+                  "--allow-deviation, and then every claim is labelled NOT AS PRE-REGISTERED",
     "stopping_rule": ("Analyse once, after the ad budget is spent or the ad is stopped. "
                       "No peeking-based decisions; interim looks are reported as interim."),
 }
@@ -206,7 +218,8 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
         },
         "inputs": {
             "scan_a": _scan_input(scan_a_path), "scan_b": _scan_input(scan_b_path),
-            "spec_sha256": sha256_file(spec_path),
+            "spec_path": str(spec_path), "spec_sha256": sha256_file(spec_path),
+            "preregistration_md_path": str(prereg_doc),
             "site_build_id": manifest["build_id"],
             "site_manifest_sha256": sha256_bytes(canonical_json(manifest["files"])),
             "preregistration_md_sha256": sha256_file(prereg_doc),
@@ -221,8 +234,11 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
         },
         "hypotheses": {
             "H1_primary": ("Per visitor, the ranking of page sections by time on screen correlates "
-                           f"positively with the ranking by predicted gaze ({PRIMARY_WINDOW} Foveacast), pooled "
-                           "over both variants (each visitor against their own variant's predictions)."),
+                           f"positively with the ranking by our per-section gaze score (Foveacast {PRIMARY_WINDOW}: "
+                           "mean saliency of each section's own crop, as shown in our reports), pooled over "
+                           "both variants (each visitor against their own variant's predictions). This tests "
+                           "whether the per-section scores we report carry information about where real "
+                           "visitors spend time; it is not an eye-tracking test."),
             "H1b": "Foveacast beats the position-only baseline: mean per-visitor (rho_gaze - rho_position) > 0.",
             "H1c": "H1 within each variant separately.",
             "H2": "Gaze 1s and 3s windows, same test as H1 (secondary).",
@@ -247,6 +263,11 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "higher cortical response.",
             "Paid traffic includes bots and accidental clicks; automated browsers are not logged, "
             "and sessions under 2 s of activity are excluded from the dwell analysis (reported as bounces).",
+            "Events are client telemetry: a scripted client that loads the page can send made-up "
+            "measurements for its page view. Signed page-view tokens, rate limits and the busy-IP "
+            "sensitivity analysis limit this; they don't prevent it.",
+            "The A scan's hero CTA box (the 'Shop kits' link) spans the full hero width though its text is "
+            "short, so its gaze-on-CTA mean is diluted by empty space.",
         ],
     }
 
