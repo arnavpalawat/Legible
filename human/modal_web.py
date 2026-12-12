@@ -33,7 +33,7 @@ for _p in (str(ROOT), "/root/repo"):  # ui.report_lib and human.findings: on the
         sys.path.insert(0, _p)
 
 DAILY_CAP = 10
-DAILY_USD = 15.0
+DAILY_USD = 5.0
 # shortcut: cost is estimated as the scan's whole wall time at the H100 rate plus its CPU container, not read from
 # Modal billing, so it overstates (the GPU only runs for part of a scan); use Modal's billing API if this must be exact
 USD_PER_MINUTE = 0.08
