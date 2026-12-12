@@ -1170,36 +1170,6 @@
    "where_label": "See all features"
   },
   {
-   "id": "s4:trust_missing",
-   "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
-   "fix": "Put reviews, guarantees or refund terms next to the buy button.",
-   "detail": "Model prediction for an average viewer in section 'Section 0': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
-   "affects": "Humans",
-   "severity": "warning",
-   "priority": 42,
-   "where": "Section 0",
-   "bbox": {
-    "x": 0,
-    "y": 65,
-    "w": 1280,
-    "h": 513.59375
-   },
-   "evidence": {
-    "human": [
-     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=-0.11σ)",
-     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=0.02σ)"
-    ]
-   },
-   "claims": [
-    "prediction"
-   ],
-   "sources": [
-    "tribe"
-   ],
-   "verified": null,
-   "where_label": "Top of the page"
-  },
-  {
    "id": "s2:checkout_friction",
    "title": "Small tap targets",
    "fix": "Cut the steps between choosing a plan and the checkout link.",
@@ -1251,6 +1221,36 @@
    ],
    "verified": null,
    "where_label": "Most of the page"
+  },
+  {
+   "id": "s4:trust_missing",
+   "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
+   "fix": "To test: Put reviews, guarantees or refund terms next to the buy button.",
+   "detail": "Model prediction for an average viewer in section 'Section 0': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+   "affects": "Humans",
+   "severity": "info",
+   "priority": 10,
+   "where": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 513.59375
+   },
+   "evidence": {
+    "human": [
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=-0.11σ)",
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=0.02σ, visual cortex (V1-V4, MT)=0.02σ)"
+    ]
+   },
+   "claims": [
+    "prediction"
+   ],
+   "sources": [
+    "tribe"
+   ],
+   "verified": null,
+   "where_label": "Top of the page"
   }
  ],
  "shared_count": 0,
