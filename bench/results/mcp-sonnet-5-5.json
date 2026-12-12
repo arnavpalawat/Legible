@@ -1,6 +1,6 @@
 {
  "meta": {
-  "date": "2026-12-12 01:11",
+  "date": "2026-12-12 01:12",
   "task_file": "whop_checkout.json",
   "models": "claude-sonnet-5-5",
   "channels": "mcp",
@@ -17,9 +17,9 @@
    "success_rate": 1.0,
    "median_turns": 5.0,
    "median_friction": 1.33,
-   "mean_tokens": 16140,
-   "median_seconds": 9.82,
-   "cost_usd": 0.3783,
+   "mean_tokens": 15855,
+   "median_seconds": 9.86,
+   "cost_usd": 0.347,
    "failures": {}
   }
  ],
@@ -32,10 +32,10 @@
    "successes": 6,
    "success_rate": 1.0,
    "median_turns": 5.0,
-   "median_friction": 1.67,
-   "mean_tokens": 16627,
-   "median_seconds": 9.73,
-   "cost_usd": 0.1019,
+   "median_friction": 1.53,
+   "mean_tokens": 16619,
+   "median_seconds": 9.69,
+   "cost_usd": 0.0918,
    "failures": {}
   },
   {
@@ -45,11 +45,11 @@
    "runs": 6,
    "successes": 6,
    "success_rate": 1.0,
-   "median_turns": 9.5,
-   "median_friction": 1.25,
-   "mean_tokens": 18968,
-   "median_seconds": 10.92,
-   "cost_usd": 0.1283,
+   "median_turns": 9.0,
+   "median_friction": 1.12,
+   "mean_tokens": 17935,
+   "median_seconds": 10.76,
+   "cost_usd": 0.1155,
    "failures": {}
   },
   {
@@ -61,9 +61,9 @@
    "success_rate": 1.0,
    "median_turns": 4.0,
    "median_friction": 1.29,
-   "mean_tokens": 13190,
-   "median_seconds": 8.98,
-   "cost_usd": 0.0799,
+   "mean_tokens": 13162,
+   "median_seconds": 9.22,
+   "cost_usd": 0.075,
    "failures": {}
   },
   {
@@ -75,9 +75,9 @@
    "success_rate": 1.0,
    "median_turns": 6.0,
    "median_friction": 1.79,
-   "mean_tokens": 15596,
-   "median_seconds": 10.33,
-   "cost_usd": 0.0682,
+   "mean_tokens": 15630,
+   "median_seconds": 8.89,
+   "cost_usd": 0.0646,
    "failures": {}
   }
  ],
@@ -89,7 +89,7 @@
    "expected": "plan_HklmsWo7bM4fR $99/mo",
    "shortest_turns": 5,
    "turns": [
-    6,
+    7,
     7
    ],
    "outcomes": [
@@ -103,11 +103,11 @@
    "runs": 2,
    "successes": 2,
    "success_rate": 1.0,
-   "median_turns": 6.5,
-   "median_friction": 1.3,
-   "mean_tokens": 16818,
-   "median_seconds": 10.54,
-   "cost_usd": 0.0406,
+   "median_turns": 7.0,
+   "median_friction": 1.4,
+   "mean_tokens": 17636,
+   "median_seconds": 10.2,
+   "cost_usd": 0.0364,
    "failures": {}
   },
   {
@@ -118,7 +118,7 @@
    "shortest_turns": 3,
    "turns": [
     5,
-    5
+    4
    ],
    "outcomes": [
     "ok",
@@ -131,11 +131,11 @@
    "runs": 2,
    "successes": 2,
    "success_rate": 1.0,
-   "median_turns": 5.0,
-   "median_friction": 1.67,
-   "mean_tokens": 16522,
-   "median_seconds": 9.82,
-   "cost_usd": 0.0307,
+   "median_turns": 4.5,
+   "median_friction": 1.5,
+   "mean_tokens": 15708,
+   "median_seconds": 10.03,
+   "cost_usd": 0.0265,
    "failures": {}
   },
   {
@@ -161,9 +161,9 @@
    "success_rate": 1.0,
    "median_turns": 5.0,
    "median_friction": 1.67,
-   "mean_tokens": 16540,
-   "median_seconds": 9.47,
-   "cost_usd": 0.0306,
+   "mean_tokens": 16512,
+   "median_seconds": 8.83,
+   "cost_usd": 0.029,
    "failures": {}
   },
   {
@@ -173,8 +173,8 @@
    "expected": "plan_zB5szlXncqNSq $49/mo",
    "shortest_turns": 8,
    "turns": [
-    10,
-    10
+    9,
+    9
    ],
    "outcomes": [
     "ok",
@@ -187,11 +187,11 @@
    "runs": 2,
    "successes": 2,
    "success_rate": 1.0,
-   "median_turns": 10.0,
-   "median_friction": 1.25,
-   "mean_tokens": 21030,
-   "median_seconds": 12.06,
-   "cost_usd": 0.0521,
+   "median_turns": 9.0,
+   "median_friction": 1.12,
+   "mean_tokens": 18998,
+   "median_seconds": 12.49,
+   "cost_usd": 0.0452,
    "failures": {}
   },
   {
@@ -202,7 +202,7 @@
    "shortest_turns": 8,
    "turns": [
     9,
-    10
+    9
    ],
    "outcomes": [
     "ok",
@@ -215,11 +215,11 @@
    "runs": 2,
    "successes": 2,
    "success_rate": 1.0,
-   "median_turns": 9.5,
-   "median_friction": 1.19,
-   "mean_tokens": 19858,
-   "median_seconds": 11.3,
-   "cost_usd": 0.0484,
+   "median_turns": 9.0,
+   "median_friction": 1.12,
+   "mean_tokens": 18812,
+   "median_seconds": 10.91,
+   "cost_usd": 0.0441,
    "failures": {}
   },
   {
@@ -245,9 +245,9 @@
    "success_rate": 1.0,
    "median_turns": 4.0,
    "median_friction": 1.33,
-   "mean_tokens": 16016,
-   "median_seconds": 9.07,
-   "cost_usd": 0.0277,
+   "mean_tokens": 15995,
+   "median_seconds": 8.27,
+   "cost_usd": 0.0262,
    "failures": {}
   },
   {
@@ -273,9 +273,9 @@
    "success_rate": 1.0,
    "median_turns": 5.5,
    "median_friction": 1.38,
-   "mean_tokens": 15803,
-   "median_seconds": 9.11,
-   "cost_usd": 0.0343,
+   "mean_tokens": 15747,
+   "median_seconds": 10.21,
+   "cost_usd": 0.0324,
    "failures": {}
   },
   {
@@ -298,9 +298,9 @@
    "success_rate": 1.0,
    "median_turns": 3.0,
    "median_friction": 1.0,
-   "mean_tokens": 11032,
-   "median_seconds": 8.11,
-   "cost_usd": 0.0195,
+   "mean_tokens": 11030,
+   "median_seconds": 8.27,
+   "cost_usd": 0.0182,
    "failures": {}
   },
   {
@@ -326,9 +326,9 @@
    "success_rate": 1.0,
    "median_turns": 4.0,
    "median_friction": 1.33,
-   "mean_tokens": 12735,
-   "median_seconds": 9.41,
-   "cost_usd": 0.0261,
+   "mean_tokens": 12708,
+   "median_seconds": 9.29,
+   "cost_usd": 0.0244,
    "failures": {}
   },
   {
@@ -354,9 +354,9 @@
    "success_rate": 1.0,
    "median_turns": 5.0,
    "median_friction": 1.25,
-   "mean_tokens": 13178,
-   "median_seconds": 9.3,
-   "cost_usd": 0.0283,
+   "mean_tokens": 13371,
+   "median_seconds": 7.38,
+   "cost_usd": 0.0273,
    "failures": {}
   },
   {
@@ -382,9 +382,9 @@
    "success_rate": 1.0,
    "median_turns": 7.0,
    "median_friction": 2.33,
-   "mean_tokens": 18012,
-   "median_seconds": 11.71,
-   "cost_usd": 0.0399,
+   "mean_tokens": 17888,
+   "median_seconds": 11.22,
+   "cost_usd": 0.0373,
    "failures": {}
   }
  ]
