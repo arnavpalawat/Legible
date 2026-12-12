@@ -12,7 +12,10 @@ from dataclasses import dataclass
 from typing import Callable, Literal
 
 # Sources that can produce a detection.
-DetectionSource = Literal["foveacast", "d1_rule", "d1_semantic", "cross_model"]
+DetectionSource = Literal[
+    "foveacast", "d1_rule", "d1_semantic", "cross_model",
+    "tribe", "tribe_cross",
+]
 
 
 @dataclass
