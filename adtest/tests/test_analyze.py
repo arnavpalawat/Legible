@@ -58,6 +58,19 @@ def test_ab_proportion_effect_detected_at_large_n(tmp_path):
     assert res["H6_add_to_cart"]["verdict"].startswith("descriptive")
 
 
+def test_effect_the_gaze_model_did_not_predict_is_reported_against_it(tmp_path):
+    pred, *_ = make_prereg(tmp_path)
+    assert pred["predictions"]["a_vs_b"]["hero_shop_click"]["model_backs_direction"] is True
+    pred["predictions"]["a_vs_b"]["hero_shop_click"]["model_backs_direction"] = False
+    rng = random.Random(8)
+    n = pred["predictions"]["a_vs_b"]["hero_shop_click"]["min_n_per_arm"]
+    evs = ([event("a", [1, 1, 1, 1], hero_click=int(rng.random() < 0.05), rng=rng) for _ in range(n)]
+           + [event("b", [1, 1, 1, 1], hero_click=int(rng.random() < 0.3), rng=rng) for _ in range(n)])
+    res = _run(pred, evs)
+    assert res["H4_hero_shop_click"]["verdict"] == "matched"
+    assert any("counts against its call-to-action prediction" in c for c in res["claims"])
+
+
 def test_reversed_effect_is_contradicted(tmp_path):
     pred, *_ = make_prereg(tmp_path)
     rng = random.Random(5)

@@ -256,6 +256,8 @@ def analyze(pred: dict, events: list[dict], *, interim: bool = False) -> dict:
     res["H5_packs_reach"] = (prop_test(groups, lambda ev: ev["band_ms"][units.index("packs")] >= 1000,
                                        ab["packs_reach"]["min_n_per_arm"])
                              if "packs" in units else "not logged")
+    if isinstance(res["H4_hero_shop_click"], dict):
+        res["H4_hero_shop_click"]["model_backs_direction"] = bool(ab["hero_shop_click"].get("model_backs_direction"))
     res["H6_add_to_cart"] = prop_test(groups, lambda ev: sum(ev["cta"]) > 0, ab["add_to_cart"]["min_n_per_arm"],
                                       descriptive=True)
     res["also"] = {
@@ -292,6 +294,9 @@ def claims(res: dict) -> list[str]:
             continue
         if r["verdict"] == "matched":
             out.append(f"B increased {label}: {r['a']} vs {r['b']}, difference 95% CI {_fmt_ci(r['ci95'])}.")
+            if key == "H4_hero_shop_click" and not r.get("model_backs_direction", True):
+                out.append("The gaze model did not predict B's hero link would be seen, so this counts "
+                           "against its call-to-action prediction, not for it.")
         elif r["verdict"] == "contradicted":
             out.append(f"B decreased {label}: {r['a']} vs {r['b']}, difference 95% CI {_fmt_ci(r['ci95'])}.")
         else:

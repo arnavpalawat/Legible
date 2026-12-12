@@ -28,7 +28,9 @@
     var box = document.createElement("div");
     box.id = "adtest-notice";
     box.setAttribute("role", "note");
-    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483000;max-width:300px;" +
+    // bottom-left and below the store's own overlays (cart scrim z 20, drawer z 30),
+    // so it never covers the cart or its buttons
+    box.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:10;max-width:300px;" +
       "background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:8px 10px;" +
       "font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15)";
     var msg = document.createElement("span");
@@ -39,13 +41,10 @@
     more.href = C.privacy || "/_t/privacy";
     more.textContent = "Details";
     more.style.color = "#225";
-    var ok = document.createElement("button");
-    ok.type = "button";
-    ok.textContent = "OK";
-    ok.setAttribute("data-adtest-ignore", "1");
-    ok.style.cssText = "margin-left:8px;font:inherit;padding:1px 8px;cursor:pointer";
-    ok.onclick = function () { box.style.display = "none"; };
-    box.appendChild(msg); box.appendChild(more); box.appendChild(ok);
+    more.setAttribute("data-adtest-ignore", "1");
+    // No dismiss button: it stays visible, and an extra button here would be picked
+    // up by the human scan as the hero's call to action.
+    box.appendChild(msg); box.appendChild(more);
     document.body.appendChild(box);
   }
   if (document.readyState === "complete") setTimeout(notice, 0);

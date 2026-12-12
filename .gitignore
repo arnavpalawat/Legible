@@ -13,3 +13,5 @@ __pycache__/
 *.writes.jsonl
 test_output/
 *.gateway.jsonl
+# ad test: exported visitor events and analysis outputs stay local
+adtest/data/

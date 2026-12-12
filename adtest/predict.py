@@ -138,18 +138,26 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
     """The A vs B predictions. Each names its direction, its basis, and its test."""
     hero_a, hero_b = pa["units"][0], pb["units"][0]
     p = stats.n_per_arm_two_props
+    seen = {w: {"a": hero_a["gaze_hits_cta"][w], "b": hero_b["gaze_hits_cta"][w]} for w in WINDOWS}
+    model_backs_b = any(s["b"] and not s["a"] for s in seen.values())
     preds = {
         "hero_cta_seen": {
-            "prediction": {w: {"a": hero_a["gaze_hits_cta"][w], "b": hero_b["gaze_hits_cta"][w]} for w in WINDOWS},
-            "basis": "Foveacast gaze-on-CTA for the top section of each served page (scan of /?v=a and /?v=b)",
-            "test": "not directly observable (no eye tracking); tested through hero_shop_click below",
+            "prediction": seen,
+            "cta_gaze_mean": {w: {"a": hero_a["gaze_mean"][w], "b": hero_b["gaze_mean"][w]} for w in WINDOWS},
+            "basis": ("Foveacast gaze-on-CTA (the pipeline's primary CTA of the top section) for each "
+                      "served page (scans of /?v=a and /?v=b)"),
+            "test": "not directly observable (no eye tracking); hero_shop_click is the behavioural counterpart",
         },
         "hero_shop_click": {
             "metric": "share of visitors who click the hero link to the packs (logger aux[0])",
             "direction": "b>a",
-            "basis": ("B makes that link a high-contrast button with the price; if gaze reaches it in B "
-                      "and not in A, more B visitors should use it. Gaze predicts looking, not clicking: "
-                      "this tests the fix, with visibility as the mechanism."),
+            "model_backs_direction": model_backs_b,
+            "basis": (("Foveacast predicts gaze reaches B's hero CTA and not A's, so more B visitors "
+                       "should use it. Gaze predicts looking, not clicking: this tests the fix, with "
+                       "visibility as the mechanism.") if model_backs_b else
+                      ("Design hypothesis only: Foveacast does NOT predict that gaze reaches the hero CTA "
+                       "in either variant. If B still gets clearly more clicks there, that counts against "
+                       "the gaze model's CTA-level prediction, and the report says so.")),
             "test": "difference of proportions, Newcombe 95% CI; Fisher exact p reported",
             "min_n_per_arm": p(0.05, 0.15),
             "min_n_assumption": "5% in A vs 15% in B, alpha 0.05, power 0.8",
