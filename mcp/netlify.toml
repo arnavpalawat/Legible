@@ -1,0 +1,10 @@
+# Hosts the Whop store MCP: https://<site>/mcp/<whop-store-slug> (see README.md).
+# Monorepo: on Netlify, set the site's package directory to `mcp`; the base stays the repo root.
+[build]
+  # `npm install` runs automatically (workspaces). Publish only mcp/public: never a folder that
+  # could include the repo root, which can hold local secrets (.env.local, .env.bilt-tokens).
+  command = "echo 'no build step'"
+  publish = "mcp/public" # relative to the base directory (repo root)
+
+[functions]
+  node_bundler = "esbuild"

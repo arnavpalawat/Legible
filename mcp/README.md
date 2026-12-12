@@ -19,7 +19,7 @@ Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable H
 - `/mcp/<slug>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
 - **Local:** `npm run dev`, then `claude mcp add --transport http whop-tpnetrading http://localhost:8787/mcp/tpnetrading`.
 - **Live check:** `npm run smoke [slug]` runs every tool against the real store.
-- **Netlify:** `netlify/functions/store-mcp.ts` serves the same handler. The repo root is an npm workspace, so `npm install` at the root installs `mcp/`'s dependencies.
+- **Netlify:** the `mcp` package is its own Netlify site (`mcp/netlify.toml`, function in `mcp/netlify/functions/`). Local: `npx netlify-cli dev --filter @legible/mcp`. Deploy: `npx netlify-cli deploy --prod --filter @legible/mcp`. In the Netlify UI, set the package directory to `mcp`.
 
 ## Bilt record-and-replay MCP
 
