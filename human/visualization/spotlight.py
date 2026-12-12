@@ -1,17 +1,13 @@
-"""Gaze replay for the Streamlit demo: the page, sharp only where the eye has likely been.
+"""Gaze replay data for the Streamlit demo: the page, sharp only where the eye has likely been.
 
-``build_playback_html`` turns the demo's own outputs (screenshot, section crops,
-Foveacast heatmaps) into one self-contained HTML document for
-``st.components.v1.html``. ``landing_html`` is the full-screen opener shown
-before the first scan. Both fill the same template, ``spotlight.html``.
+``seen_maps`` and ``fixations`` turn the demo's Foveacast heatmaps into what the replay in
+``report_page`` plays. ``landing_html`` is the full-screen opener shown before the first scan.
 """
 
 from __future__ import annotations
 
 import base64
-import html
 import io
-import json
 from pathlib import Path
 from typing import Callable
 
@@ -73,17 +69,10 @@ def fixations(maps: dict[str, NDArray[np.float32]]) -> list[list[float]]:
     return path
 
 
-def _uri(img: Image.Image) -> str:
+def _uri(img: Image.Image, fmt: str = "PNG") -> str:
     buf = io.BytesIO()
-    img.save(buf, "PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
-def _fill(**tokens: str) -> str:
-    page = _TEMPLATE.read_text(encoding="utf-8")
-    for name, value in tokens.items():
-        page = page.replace(f"__{name}__", value)
-    return page
+    img.save(buf, fmt)
+    return f"data:image/{fmt.lower()};base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 def _main_button(elements: list[InteractiveElement]) -> InteractiveElement | None:
@@ -95,50 +84,6 @@ def _main_button(elements: list[InteractiveElement]) -> InteractiveElement | Non
     return max(visible, key=lambda e: (e.importance_prob, e.conversion_score), default=None)
 
 
-def build_playback_html(
-    url: str,
-    screenshot_path: Path,
-    crops: list[SectionCrop],
-    elements: list[InteractiveElement],
-    predict: Predict,
-) -> str:
-    """Build the gaze replay for one scan."""
-    maps = seen_maps(crops, predict)
-    top = max(float(maps["7s"].max()), 1e-6)
-    alphas = {w: (maps[w] / top) ** 0.7 for w in _WINDOWS}  # lift faint areas so they read on screen
-
-    masks = {}
-    for w in _WINDOWS:
-        rgba = np.dstack([np.full((_H, _W, 3), 255, np.uint8), (alphas[w] * 255).astype(np.uint8)])
-        masks[f"MASK_{w.upper()}"] = _uri(Image.fromarray(rgba, "RGBA"))
-    seen = [[0, 0.0]] + [[int(w[0]), round(float(alphas[w].mean()) * 100, 1)] for w in _WINDOWS]
-
-    button = _main_button(elements)
-    if button:
-        b = button.bbox
-        style = (
-            f"left:{(b.x - 6) / VIEW_W:.2%};top:{(b.y - 6) / VIEW_H:.2%};"
-            f"width:{(b.width + 12) / VIEW_W:.2%};height:{(b.height + 12) / VIEW_H:.2%}"
-        )
-    else:
-        style = "display:none"
-
-    page = Image.open(screenshot_path).convert("RGB").crop((0, 0, VIEW_W, VIEW_H))
-    return _fill(
-        MODE="playback",
-        PAGE=_uri(page),
-        FIX=json.dumps(fixations(maps)),
-        SEEN=json.dumps(seen),
-        CTA_STYLE=style,
-        CTA_LABEL=html.escape(button.text.strip()[:28] or "Main button") if button else "",
-        URL=html.escape(url.removeprefix("https://").removeprefix("http://").rstrip("/")),
-        **masks,
-    )
-
-
 def landing_html() -> str:
-    """Build the opener: the wordmark over a dot field that heats up under the cursor."""
-    return _fill(
-        MODE="landing", PAGE="", MASK_1S="", MASK_3S="", MASK_7S="",
-        FIX="[]", SEEN="[[0, 0], [7, 0]]", CTA_STYLE="display:none", CTA_LABEL="", URL="",
-    )
+    """The opener: the wordmark over a dot field that heats up under the cursor."""
+    return _TEMPLATE.read_text(encoding="utf-8")
