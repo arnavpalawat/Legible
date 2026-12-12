@@ -3,7 +3,8 @@
 //   node src/cli.ts                            live Bilt Member MCP (run `node ../mcp/src/bilt-auth.ts login` first)
 // Needs Claude credentials: `ant auth login`, or ANTHROPIC_API_KEY.
 import { createInterface } from "node:readline/promises";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { execFile } from "node:child_process";
 import Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -11,7 +12,10 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createBiltReplayServer, loadCassette } from "@legible/mcp/src/bilt-replay.ts";
 import { freshAccessToken } from "@legible/mcp/src/bilt-auth.ts";
 import { createAssistant } from "./agent.ts";
-import { mockCheckout, type Item } from "./checkout.ts";
+import { biltCheckout, mockCheckout, type Item } from "./checkout.ts";
+
+const envFile = new URL("../../.env.local", import.meta.url);
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const replayIdx = process.argv.indexOf("--replay");
@@ -31,18 +35,29 @@ if (replayIdx > 0) {
   console.log("Bilt: LIVE member account. Actions run for real after you confirm.");
 }
 
-// shortcut: demo catalog until the track guide's pinned merchant and Checkout quick start are wired in (see checkout.ts).
-const demo = JSON.parse(readFileSync(new URL("../demo-catalog.json", import.meta.url), "utf8")) as { merchant: string; items: Item[] };
+// We send our own line items, so this file is the catalog the member shops from.
+const catalog = JSON.parse(readFileSync(new URL("../catalog.json", import.meta.url), "utf8")) as { merchant: string; items: Item[] };
+const secret = process.env.BILT_CHECKOUT_CLIENT_SECRET;
+const checkout = secret
+  ? biltCheckout({ clientId: process.env.BILT_CHECKOUT_CLIENT_ID ?? "partner-bilt-hackathon", clientSecret: secret, ...catalog })
+  : mockCheckout(catalog.merchant, catalog.items);
+console.log(secret ? "Checkout: Bilt staging (test cards only)." : "Checkout: MOCK. Set BILT_CHECKOUT_CLIENT_SECRET in .env.local for Bilt staging.");
+
 const assistant = await createAssistant({
   anthropic: new Anthropic(),
   bilt,
-  checkout: mockCheckout(demo.merchant, demo.items),
+  checkout,
   onText: (d) => process.stdout.write(d),
   confirm: async (a) => {
     console.log(`\n\n  ⚠ ${a.summary}\n  ${JSON.stringify(a.input)}`);
     return (await rl.question("  Confirm? (y/N) ")).trim().toLowerCase() === "y";
   },
-  onCheckout: (s) => console.log(`\n  → Checkout session ${s.sessionId} ready${s.mock ? " (MOCK: no Bilt checkout was opened)" : ""}.`),
+  onCheckout: (s) => {
+    if (s.mock) return console.log(`\n  → Mock checkout ${s.sessionId} (no Bilt page opened).`);
+    // The URL holds the one-time launch code: open it, never print it.
+    execFile("open", [s.checkoutUrl], () => {});
+    console.log(`\n  → Opened Bilt checkout in your browser (session ${s.sessionId}).`);
+  },
 });
 
 console.log(`Ready (${assistant.tools.length} tools). Ask me anything; Ctrl+C to quit.\n`);

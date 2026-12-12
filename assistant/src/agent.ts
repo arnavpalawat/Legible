@@ -3,8 +3,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { z } from "zod";
-import { WRITE_TOOLS } from "@legible/mcp/src/bilt-replay.ts";
-import type { CartLine, CheckoutProvider, CheckoutSession } from "./checkout.ts";
+import { isReadTool } from "@legible/mcp/src/bilt-replay.ts";
+import { BiltCheckoutError, type CartLine, type CheckoutProvider, type CheckoutSession } from "./checkout.ts";
 
 type Param = Anthropic.Beta.Messages.BetaMessageParam;
 type Tool = Anthropic.Beta.Messages.BetaTool;
@@ -34,7 +34,7 @@ How to work:
 - Stay inside any budget the member gives. Show the cart total before starting checkout.
 - Only add items that are in the merchant catalog (list_catalog). Don't invent products or prices.
 - Actions that change something (reservations, fitness bookings, card lock or unlock, starting checkout) ask the member for confirmation automatically. Call the tool when the member wants the action; if they decline, don't retry it.
-- Checkout is a handoff: the member reviews and pays in Bilt's checkout. Never say a payment went through.
+- Checkout is a handoff: the member reviews and pays on Bilt's checkout page. Only say a payment went through if checkout_status returns paid: true.
 - If a tool result says success: false, explain the error_code plainly. On [RATE_LIMITED], wait and say so.
 - If something the member asks for isn't possible with these tools, say what is missing.
 Keep replies short.`;
@@ -49,6 +49,8 @@ const localTools: Tool[] = [
   { name: "view_cart", description: "Show the cart and its total.", input_schema: { type: "object", properties: {} } },
   { name: "start_checkout", description: "Hand the cart to Bilt Checkout, where the member reviews and pays. Asks the member to confirm first.",
     input_schema: { type: "object", properties: {} } },
+  { name: "checkout_status", description: "Check whether the member has paid for the checkout started in this conversation.",
+    input_schema: { type: "object", properties: {} } },
 ];
 
 const AddInput = z.object({ item_id: z.string(), quantity: z.number().int().min(1).max(99) });
@@ -58,6 +60,7 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 export async function createAssistant(deps: AssistantDeps) {
   const { anthropic, bilt, checkout } = deps;
   const cart = new Map<string, CartLine>();
+  let lastSessionId: string | undefined;
   const messages: Param[] = [];
 
   // Sorted so the tool list is byte-identical every request and stays prompt-cached.
@@ -67,11 +70,8 @@ export async function createAssistant(deps: AssistantDeps) {
     .sort((a, b) => a.name.localeCompare(b.name));
   const biltNames = new Set(biltTools.map((t) => t.name));
   // Fail closed: a Bilt tool skips confirmation only if it reads, by annotation or a read-style name.
-  // A new action tool Bilt adds later therefore asks first, even though it isn't in WRITE_TOOLS.
-  const readOnly = new Set(listed
-    .filter((t) => !WRITE_TOOLS.has(t.name) &&
-      (t.annotations?.readOnlyHint === true || /^(get|list|search|check|find|lookup|view)_/.test(t.name)))
-    .map((t) => t.name));
+  // A new action tool Bilt adds later therefore asks first, even though it isn't one of the six known write tools.
+  const readOnly = new Set(listed.filter(isReadTool).map((t) => t.name));
   const tools = [...biltTools, ...localTools];
 
   const cartView = () => {
@@ -108,9 +108,14 @@ export async function createAssistant(deps: AssistantDeps) {
         const ok = await deps.confirm({ tool: name, input: view, summary: `Start Bilt checkout at ${view.merchant} for ${view.total}` });
         if (!ok) return { text: "The member declined to start checkout.", isError: true };
         const session = await checkout.createSession([...cart.values()], deps.memberRef ?? "local-member");
+        lastSessionId = session.sessionId;
         deps.onCheckout?.(session);
         return { text: JSON.stringify({ checkout_session: session.sessionId, expires_at: session.expiresAt, mock: session.mock,
-          note: "Checkout is open for the member to review and pay. Payment has not happened yet." }) };
+          note: "Bilt's checkout page is open for the member to review and pay. Payment has not happened yet." }) };
+      }
+      case "checkout_status": {
+        if (!lastSessionId) return { text: "No checkout has been started in this conversation.", isError: true };
+        return { text: JSON.stringify(await checkout.status(lastSessionId)) };
       }
     }
     return { text: `Unknown tool ${name}`, isError: true };
@@ -133,7 +138,8 @@ export async function createAssistant(deps: AssistantDeps) {
       const r = biltNames.has(call.name) ? await runBilt(call.name, call.input) : await runLocal(call.name, call.input);
       return { type: "tool_result", tool_use_id: call.id, content: r.text, is_error: r.isError };
     } catch (err) {
-      return { type: "tool_result", tool_use_id: call.id, content: `Tool failed: ${(err as Error).message}`, is_error: true };
+      const code = err instanceof BiltCheckoutError ? ` [${err.code}]` : "";
+      return { type: "tool_result", tool_use_id: call.id, content: `Tool failed${code}: ${(err as Error).message}`, is_error: true };
     }
   }
 

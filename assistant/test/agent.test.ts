@@ -121,6 +121,21 @@ test("an unknown Bilt tool asks first (fail closed); reads don't", async () => {
   assert.match(results[1].content, /12000/);
 });
 
+test("checkout_status reports unpaid until Bilt says paid, and errors before any checkout", async () => {
+  const { anthropic, requests } = fakeClaude([
+    { stop: "tool_use", content: [use("s0", "checkout_status")] },
+    { stop: "tool_use", content: [use("s1", "add_to_cart", { item_id: "pan", quantity: 1 }), use("s2", "start_checkout")] },
+    { stop: "tool_use", content: [use("s3", "checkout_status")] },
+    { stop: "end_turn", content: [{ type: "text", text: "Not paid yet." }] },
+  ]);
+  const a = await createAssistant({ anthropic, bilt: await biltReplay([]), checkout: catalog, confirm: async () => true });
+  await a.send("buy a pan, then tell me if it went through");
+  assert.equal(requests[1].messages.at(-1).content[0].is_error, true);
+  const status = JSON.parse(requests[3].messages.at(-1).content[0].content);
+  assert.equal(status.paid, false);
+  assert.equal(status.status, "OPEN");
+});
+
 test("checkout declined or with an empty cart does not open a session", async () => {
   const { anthropic, requests } = fakeClaude([
     { stop: "tool_use", content: [use("c1", "start_checkout")] },

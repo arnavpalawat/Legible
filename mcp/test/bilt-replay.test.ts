@@ -65,6 +65,16 @@ test("write tools never reach Bilt, in either mode, and are logged", async () =>
   assert.deepEqual(writes.map((w) => w.tool), ["make_reservation", "make_reservation"]);
 });
 
+test("an unknown action tool is mocked, not forwarded (fail closed)", async () => {
+  const up = await fakeBilt();
+  const writes: WriteAttempt[] = [];
+  const c = await connect(createBiltReplayServer({ mode: "record", upstream: up.client, cassette: { tools: [], calls: {} }, onWrite: (w) => writes.push(w), minIntervalMs: 0 }));
+  assert.match(text(await c.callTool({ name: "transfer_points", arguments: { to: "x" } })), /"mocked":true/);
+  assert.match(text(await c.callTool({ name: "get_points_balance", arguments: {} })), /1200/);
+  assert.deepEqual(up.calls, ["get_points_balance"]);
+  assert.deepEqual(writes.map((w) => w.tool), ["transfer_points"]);
+});
+
 test("rate-limit errors aren't recorded, and upstream calls are spaced", async () => {
   const up = await fakeBilt();
   const cassette: Cassette = { tools: [], calls: {} };
