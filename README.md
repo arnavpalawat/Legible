@@ -10,7 +10,7 @@ Stores now have two kinds of visitors — humans and AI agents. Legible measures
 
 | # | Deliverable | What it does | Status |
 |---|---|---|---|
-| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Meta's TRIBE v2 predicts when brain engagement rises or drops. Together they score a store's appeal and flow. | Pipeline scaffolded |
+| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Liquid D1 classifies element importance. Meta's TRIBE v2 predicts when brain engagement rises or drops. Together they score a store's appeal and flow. | **Layers 1-2 working** |
 | 2 | **Agentic benchmarking** | Hundreds of agents on String browsers shop the store across personas, models, and channels. Crowd analysis (success, turns, tokens, funnel, failure types). Qwen "agent brain" explains the why via removal tests. | Designed, not implemented |
 | 3 | **Agent MCP** | One-click MCP server for any Whop store. On Bilt: an agentic shopping assistant on the Bilt Member MCP + Checkout. | **Core implementation complete** |
 
@@ -50,24 +50,103 @@ A Claude-powered shopping assistant that reads member context via the Bilt Membe
 
 ### `human/` — Human Benchmarking Pipeline (Python)
 
-Captures pages and prepares them for TRIBE v2 and saliency analysis.
+End-to-end pipeline: capture pages, predict gaze with Foveacast, classify elements with Liquid D1, score appeal, and generate fix recommendations. Layers 1 (capture) and 2 (saliency) are working. Streamlit demo included.
+
+**Layer 1 — Capture:**
 
 | File | What it does |
 |---|---|
-| `capture/browser.py` | Playwright-based page capture: scroll video, full-page screenshot, scroll log |
-| `capture/sections.py` | Semantic DOM section extraction (hero, pricing, CTA, etc.) |
-| `capture/elements.py` | Interactive element extraction (buttons, links, CTAs with bounding boxes) |
-| `capture/models.py` | Dataclasses: `Section`, `InteractiveElement`, `CaptureResult` |
-| `capture/whop_enrich.py` | Enriches sections with Whop API data (plans, reviews) |
-| `inference/` | TRIBE v2 model loading and prediction (scaffolded, needs GPU) |
-| `visualization/` | Report generation (scaffolded) |
+| `capture/pipeline.py` | Main orchestrator — single `capture_page()` entry point runs all extraction steps |
+| `capture/browser.py` | Playwright page navigation, network idle wait, viewport setup |
+| `capture/sections.py` | Semantic DOM section extraction (hero, pricing, CTA, nav, footer, etc.) |
+| `capture/elements.py` | Interactive element extraction (buttons, links, CTAs with bounding boxes + importance scoring) |
+| `capture/crops.py` | Full-page screenshot + per-section 320×240 crops for Foveacast input |
+| `capture/scroll.py` | Smooth scroll recording: WebM video + scroll log at 100ms intervals |
+| `capture/d1_classify.py` | Liquid D1 3B vision classification — scores element importance and conversion relevance without heuristics |
+| `capture/whop_enrich.py` | Enriches sections with Whop API data (plans, reviews, pricing) |
+| `capture/models.py` | Dataclasses: `Section`, `BoundingBox`, `InteractiveElement`, `CaptureResult`, `SectionCrop` |
+
+**Layer 2 — Gaze Prediction & Analysis:**
+
+| File | What it does |
+|---|---|
+| `inference/foveacast_runner.py` | Foveacast ONNX inference — downloads INT8 models on first use, ~50ms per crop on CPU |
+| `analysis/saliency.py` | Per-section saliency scoring: CTA gaze detection (1s/3s/7s), appeal score, focus metrics |
+| `analysis/recommendations.py` | Rule-based fix recommendations from gaze patterns, CTA visibility, element placement |
+| `visualization/heatmap.py` | Saliency heatmap overlay (black → red → yellow → white) blended onto screenshots |
+
+**Layer 3 — TRIBE v2 (needs GPU):**
+
+| File | What it does |
+|---|---|
+| `inference/` | TRIBE v2 model loading and prediction (scaffolded, needs H200/A100) |
 | `suggest/` | Claude-powered fix suggestions (scaffolded) |
-| `requirements.txt` | Python dependencies: nilearn, playwright, numpy, pandas, plotly, etc. |
+
+**Demo & Tests:**
+
+| File | What it does |
+|---|---|
+| `app.py` | Streamlit demo UI — enter a URL, see sections, elements, gaze heatmaps, and appeal scores |
+| `tests/` | Tests for sections, elements, crops, scroll, D1 classify, pipeline, models, Whop enrichment |
+
+## Detectable Problems (Foveacast + D1)
+
+These are the UX/conversion problems Legible can identify today using Layers 1-2 (no GPU needed). For TRIBE v2 brain-composite detections, see [docs/tribe-features.md](docs/tribe-features.md).
+
+### Foveacast — Gaze Prediction (1s / 3s / 7s)
+
+| # | Problem | Signal |
+|---|---------|--------|
+| 1 | **CTA Invisibility** | CTA receives zero saliency at 1s and 3s |
+| 2 | **Delayed CTA Discovery** | CTA gets saliency at 7s but not 1s/3s — findable but too late in the attention sequence |
+| 3 | **Hero Image Dominance Trap** | Hero captures >80% saliency at 1s+3s, starving headline/price/CTA |
+| 4 | **Competing Focal Points** | Two+ regions of near-equal saliency at 1s, neither dominant — attentional oscillation |
+| 5 | **F/Z-Pattern Violation** | 1s saliency scattered with no dominant anchor; page fights natural scan grammar |
+| 6 | **Banner Blindness** | Ad-shaped regions with zero saliency at all windows despite containing real content |
+| 7 | **Trust Signal Invisibility** | Trust badges/return policy get zero saliency despite being on the page |
+| 8 | **Social Proof Burial** | Reviews/stars get saliency only at 7s or never — present but functionally absent |
+| 9 | **Microcopy Blindness** | "Free returns", shipping estimates at zero saliency despite proximity to CTA |
+| 10 | **Price-to-CTA Path Fragmentation** | Saliency hits price and CTA but high-saliency distractors sit between them |
+| 11 | **Mobile Fold Misallocation** | 1s saliency on mobile wasted on decorative non-actionable elements |
+| 12 | **Navigation Trap** | Nav captures >30% saliency on a product page at 1s — user looks for exit before engaging |
+| 13 | **Scroll Decay Rate** | Below-fold saliency drops >90% from above-fold at 7s — below-fold content is invisible |
+| 14 | **Visual Clutter** | High heatmap entropy — gaze spread everywhere, no focus |
+
+### Liquid D1 3B — Element Classification
+
+| # | Problem | Signal |
+|---|---------|--------|
+| 1 | **Bad Microcopy** | CTA text ("Submit", "Process") scored low conversion relevance |
+| 2 | **Value Proposition Absence** | No above-fold element semantically communicates *why this product* |
+| 3 | **Information Hierarchy Inversion** | Secondary info visually outweighs primary info (product, price, features) |
+| 4 | **Choice Overload** | 7+ selectable options visible simultaneously |
+| 5 | **Contradictory Messaging** | "Limited time" + "always low prices"; "premium" + deep discount |
+| 6 | **Orphaned Product Context** | Product image with no size reference, usage context, or human scale |
+| 7 | **Checkout Friction** | Required account creation, excessive fields, surprise costs, missing guest checkout |
+| 8 | **Dark Pattern Detection** | Confirmshaming, fake urgency timers, pre-checked add-ons, hidden costs |
+| 9 | **Accessibility Violations** | CTA contrast below 4.5:1, touch targets <44px, color-only encoding |
+| 10 | **Typography Readability** | Lines >75 chars, font <16px, line height <1.4x |
+| 11 | **Emotional Tone Mismatch** | Clinical copy on luxury brand; playful language on medical product |
+| 12 | **Missing Shipping/Return Info** | No explicit shipping cost, timeline, or return policy on product page |
+| 13 | **Product Variant Confusion** | Variants presented as separate products instead of selectable options |
+| 14 | **Weak Add-to-Cart Feedback** | No clear confirmation, wrong variant shown, fleeting feedback |
+| 15 | **Cross-Sell Overload** | 3+ recommendation blocks, some appearing above primary product info |
+| 16 | **Fake Social Proof** | Round-number reviews, generic testimonials, unverifiable claims |
+| 17 | **Layout Shift Risk** | Images without dimensions, dynamically loaded blocks above content |
+| 18 | **Pricing Confusion** | Hidden prices, too many tiers, no comparison table, jargon tier names |
+| 19 | **Missing Trust Signals** | No refund policy, no guarantee badge, no security indicators near CTA |
+
+### Cross-Model (Foveacast + D1)
+
+| # | Diagnosis | How |
+|---|-----------|-----|
+| 1 | **"Information Present but Invisible"** | D1 finds trust/shipping content exists → Foveacast shows zero saliency → fix is repositioning, not adding |
+| 2 | **Optimal Page Length** | Foveacast saliency decay + D1 semantic content at decay point → "page loses users after section X" |
+| 3 | **Mobile vs Desktop Gap** | Compare saliency maps + element importance across viewports |
 
 ### Not Yet Built
 
-- **Foveacast gaze prediction** — model selected (ONNX, ~57 MB, no GPU needed), no inference code yet
-- **TRIBE v2 composite parcellation** — 4 brain composites (attention, engagement, reward, decision) designed but not implemented
+- **TRIBE v2 composite parcellation** — 4 brain composites (attention, engagement, reward, decision) designed but not implemented (needs GPU)
 - **Agent swarm orchestrator** — no String browser integration, no job queue, no runner
 - **Agent brain interpretability** — no Qwen attribution, hesitation, or removal test code
 - **Dashboard UI** — no Next.js app, no screens
@@ -80,6 +159,7 @@ Captures pages and prepares them for TRIBE v2 and saliency analysis.
 |---|---|---|
 | Brain model | TRIBE v2 (Meta, CC BY-NC) | Open-weight, 20K+ cortex vertices for visualization, won Algonauts 2025 |
 | Saliency model | Foveacast (MSI-Net on UEyes) | No GPU needed, 3 temporal windows (1s/3s/7s), MIT license, trained on real eye-tracking |
+| Element classification | Liquid D1 3B | Replaces heuristics with layer-by-layer neural classification of element importance (~6 GB VRAM) |
 | Agent interpretability | Qwen 7B + removal tests | Open-weight enables gradient attribution; removal tests provide causal evidence |
 | Proof standard | Removal tests required | Attribution/attention are leads, not proof. Only element removal + decision flip = causal |
 | Metric priority | Success rate first, then efficiency | `agent_score = 0.7 * success_rate + 0.3 * efficiency` (weights pending) |
@@ -94,6 +174,9 @@ Captures pages and prepares them for TRIBE v2 and saliency analysis.
 | [docs/project-context.md](docs/project-context.md) | **Source of truth:** product, architecture, stack, pitch, risks, open questions |
 | [docs/chat-history.md](docs/chat-history.md) | How the idea evolved and the decisions made along the way |
 | [docs/bilt-track.md](docs/bilt-track.md) | Bilt Track guide summary (no secrets) and our integration plan |
+| [docs/plans.md](docs/plans.md) | Krish's running plan: Bilt direction, frictionless definition, agent brain status |
+| [docs/source/bilt-hackathon-track-guide.pdf](docs/source/bilt-hackathon-track-guide.pdf) | Bilt hackathon track guide (client secret redacted) |
+| [docs/tribe-features.md](docs/tribe-features.md) | 21 TRIBE v2 brain-composite detections (requires GPU) |
 | [docs/workflows/human-benchmarking.md](docs/workflows/human-benchmarking.md) | Playbook: Foveacast + TRIBE + scroll behavior pipeline |
 | [docs/workflows/swarm-orchestration.md](docs/workflows/swarm-orchestration.md) | Playbook: agent swarm dispatch, monitoring, crowd analysis |
 | [docs/workflows/agent-brain.md](docs/workflows/agent-brain.md) | Playbook: Qwen attribution, hesitation, removal tests |
@@ -110,10 +193,15 @@ Whop (anchor), Bilt Track (Bilt Member MCP + Checkout), Grand Prize, Forward Dep
 ```bash
 # Install dependencies
 npm install
+pip install -r human/requirements.txt
+playwright install chromium
 
 # Set up credentials
 cp .env.example .env.local
 # Add: ANTHROPIC_API_KEY, BILT_CHECKOUT_CLIENT_SECRET, etc.
+
+# Run the human benchmarking demo (Layers 1 + 2, no GPU needed)
+streamlit run human/app.py
 
 # Run Whop MCP server locally
 cd mcp && npm run dev
@@ -124,7 +212,22 @@ cd assistant && npm test
 # Run Bilt assistant (live, requires Bilt account)
 cd mcp && node src/bilt-auth.ts login
 cd assistant && npm run chat
+
+# Run Python tests
+pytest human/tests/
 ```
+
+### GPU Stack (H200 141 GB)
+
+All three models fit on a single H200 with ~100 GB to spare:
+
+| Model | VRAM | Role |
+|---|---|---|
+| TRIBE v2 | ~30 GB | Brain composites (Layer 3) |
+| Liquid D1 3B | ~6 GB | Element classification without heuristics |
+| Foveacast | CPU only | Gaze prediction (57 MB ONNX) |
+| Qwen 7B (optional) | ~16 GB | Agent brain interpretability |
+| **Total** | **~52 GB** | **~89 GB free** |
 
 ## Architecture
 

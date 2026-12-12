@@ -147,23 +147,54 @@ if analyze and url:
         st.metric("Grade", diagnosis.grade)
     with summary_col:
         st.info(diagnosis.summary)
+
+    # --- Category Scores ---
+    if diagnosis.scores:
+        st.subheader("Score Breakdown")
+        score_cols = st.columns(len(diagnosis.scores))
+        for i, (cat, val) in enumerate(diagnosis.scores.items()):
+            with score_cols[i]:
+                icon = "🟢" if val >= 70 else "🟡" if val >= 45 else "🔴"
+                st.metric(cat, f"{icon} {val:.0f}")
     st.divider()
 
     # --- Recommendations ---
     st.header("💡 Recommendations")
 
     if diagnosis.recommendations:
+        # Group by category
+        categories = {}
         for rec in diagnosis.recommendations:
-            if rec.severity == "critical":
-                icon, color = "🔴", "red"
-            elif rec.severity == "warning":
-                icon, color = "🟡", "orange"
-            else:
-                icon, color = "🔵", "blue"
+            cat = rec.category or "general"
+            categories.setdefault(cat, []).append(rec)
 
-            with st.expander(f"{icon} **{rec.title}**", expanded=(rec.severity == "critical")):
-                st.write(rec.description)
-                st.caption(f"`{rec.metric}`")
+        cat_labels = {
+            "structure": "📐 Page Structure",
+            "visual_hierarchy": "👁️ Visual Hierarchy",
+            "engagement": "📈 Engagement",
+            "layout": "📏 Layout & Balance",
+            "first_impression": "⚡ First Impression",
+            "cta": "🎯 CTA Visibility",
+            "flow": "🔄 Content Flow",
+            "general": "📋 General",
+        }
+
+        for cat, cat_recs in categories.items():
+            st.subheader(cat_labels.get(cat, cat))
+            for rec in cat_recs:
+                if rec.severity == "critical":
+                    icon = "🔴"
+                elif rec.severity == "warning":
+                    icon = "🟡"
+                else:
+                    icon = "🔵"
+
+                with st.expander(
+                    f"{icon} **{rec.title}**",
+                    expanded=(rec.severity == "critical"),
+                ):
+                    st.write(rec.description)
+                    st.caption(f"`{rec.metric}`")
     else:
         st.success("No issues found — page looks great!")
 

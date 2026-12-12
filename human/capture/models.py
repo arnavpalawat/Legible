@@ -93,6 +93,25 @@ class ScrollEntry:
 
 
 @dataclass
+class D1SectionAnalysis:
+    """Section-level semantic analysis from D1 vision model."""
+
+    section_idx: int
+    has_value_prop: bool = False
+    has_trust_signal: bool = False
+    has_social_proof: bool = False
+    has_pricing: bool = False
+    has_shipping_info: bool = False
+    has_return_policy: bool = False
+    dark_patterns: list[str] = field(default_factory=list)
+    tone: str = ""
+    readability_issues: list[str] = field(default_factory=list)
+    contrast_issues: list[str] = field(default_factory=list)
+    option_count: int = 0
+    recommendation_block_count: int = 0
+
+
+@dataclass
 class CaptureResult:
     """Bundle of all Layer 1 outputs for a single page."""
 
@@ -103,3 +122,4 @@ class CaptureResult:
     sections: list[Section] = field(default_factory=list)
     elements: list[InteractiveElement] = field(default_factory=list)
     crops: list[SectionCrop] = field(default_factory=list)
+    d1_section_analyses: list[D1SectionAnalysis] = field(default_factory=list)
