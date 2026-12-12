@@ -27,6 +27,8 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageDraw, ImageFont
 
 from human.findings import REGION_SHORT, is_reportable, is_tribe_source, tribe_wording
+from suggest.merge import ISSUE_TEXT
+from suggest.schema import TO_TEST_MAX_PRIORITY, TO_TEST_PREFIX, is_tribe_prediction, to_test
 
 MCP_BASE = "https://legibleperi.netlify.app/mcp/"
 CAPTURE_WIDTH = 1280
@@ -150,7 +152,13 @@ def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
     every suggestion that can't be checked against the findings in this report (no finding_ids, or ids missing
     from it) or has none left. TRIBE findings that stay are reworded as predicted regional activity (files built
     before human/findings.py did that themselves); a suggestion titled after a dropped finding takes the title of
-    its strongest remaining one."""
+    its strongest remaining one.
+
+    TRIBE-based fixes are hypotheses to test, not recommendations (suggest.schema.TRIBE_SOURCES): a TRIBE finding's
+    own fix and a suggestion resting only on TRIBE findings read "To test: ...", at severity info, priority capped,
+    flagged to_test (sorted_suggestions puts them last). In a suggestion that also has gaze, page-structure or agent
+    findings, the fix, sides and severity come from those. Applied here too so files built before suggest/ did it
+    show the same."""
     if not report:
         return report
     findings = report.get("findings") or []
@@ -169,6 +177,8 @@ def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
             retitle[f.get("title", "")] = title
             f = {**f, "title": title, "detail": detail, "summary": f"{title} ({metric})" if metric else title,
                  "evidence": {**ev, "metric": metric}}
+        if is_tribe_prediction(f) and f.get("fix"):
+            f = {**f, "fix": to_test(f["fix"])}
         keep.append(f)
     by_id = {f.get("finding_id"): f for f in keep}
     sugg = []
@@ -179,11 +189,28 @@ def clean_report(report: dict | None, *, tribe_real: bool) -> dict | None:
         kept = [i for i in ids if i in by_id]
         if not kept:
             continue
-        sides = {by_id[i].get("side") for i in kept}
         title = s.get("title", "")
         title = retitle.get(title, by_id[kept[0]].get("title", title) if title in dropped_titles else title)
-        sugg.append({**s, "finding_ids": kept, "affects": [x for x in ("human", "agent") if x in sides],
-                     "title": title})
+        fs = [by_id[i] for i in kept]
+        basis = [f for f in fs if not is_tribe_prediction(f)]
+        sides = {f.get("side") for f in basis or fs}
+        out = {**s, "finding_ids": kept, "affects": [x for x in ("human", "agent") if x in sides], "title": title,
+               "to_test": not basis}
+        fix = s.get("fix") or ""
+        if not basis:
+            out.update(fix=to_test(fix), severity="info",
+                       priority=min(s.get("priority") or 0, TO_TEST_MAX_PRIORITY))
+        elif len(basis) < len(fs):
+            # the fix and severity must not come from the TRIBE findings alone
+            basis_fixes = [f.get("fix") for f in basis if f.get("fix")]
+            bare = lambda x: x.removeprefix(TO_TEST_PREFIX)  # noqa: E731
+            tribe_fixes = {bare(f["fix"]) for f in fs if f not in basis and f.get("fix")}
+            if bare(fix) in tribe_fixes and fix not in basis_fixes:
+                out["fix"] = basis_fixes[0] if basis_fixes else ISSUE_TEXT.get(s.get("issue", ""), ("", ""))[1]
+            sevs = [f.get("severity") for f in basis if f.get("severity") in SEVERITY_ORDER]
+            if sevs:
+                out["severity"] = min(sevs, key=SEVERITY_ORDER.__getitem__)  # the most severe non-TRIBE one
+        sugg.append(out)
     return {**report, "findings": keep, "suggestions": sugg}
 
 
@@ -208,8 +235,10 @@ def agent_summary(agent: dict | None) -> dict:
 
 
 def sorted_suggestions(report: dict | None) -> list[dict]:
+    """Highest priority first; TRIBE-only ("To test") suggestions always after every other one."""
     return sorted((report or {}).get("suggestions") or [],
-                  key=lambda s: (-(s.get("priority") or 0), SEVERITY_ORDER.get(s.get("severity"), 3)))
+                  key=lambda s: (bool(s.get("to_test")), -(s.get("priority") or 0),
+                                 SEVERITY_ORDER.get(s.get("severity"), 3)))
 
 
 # Legible's own plan on Whop (Krish's Momentum Labs store); see docs/project-context.md "Legible on Whop".
