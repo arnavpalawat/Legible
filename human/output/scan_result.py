@@ -36,6 +36,8 @@ class _NumpyEncoder(json.JSONEncoder):
             return int(obj)
         if isinstance(obj, (np.floating,)):
             return float(obj)
+        if isinstance(obj, np.bool_):
+            return bool(obj)
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         if isinstance(obj, Path):
@@ -113,7 +115,7 @@ def _build_capture(capture: CaptureResult) -> dict:
         sections.append({
             "idx": s.index,
             "name": s.name,
-            "tag": s.tag,
+            "tag": getattr(s, "tag", None),  # Section has no tag field
             "bbox": {"x": s.bbox.x, "y": s.bbox.y, "w": s.bbox.width, "h": s.bbox.height},
         })
 
