@@ -83,12 +83,19 @@ class TestMonotonicity:
 # ---------------------------------------------------------------------------
 
 class TestRange:
-    @pytest.mark.parametrize("T", [0.1, 0.5, 1.0, 2.0, 10.0])
+    @pytest.mark.parametrize("T", [0.5, 1.0, 2.0, 10.0])
     def test_temperature_range(self, T: float):
         hmap = _random_hmap()
         result = apply_temperature(hmap, T)
         assert result.min() > 0.0
         assert result.max() < 1.0
+
+    def test_extreme_temperature_range_bounded(self):
+        """Very small T can saturate float32 to 0/1, but values stay in [0, 1]."""
+        hmap = _random_hmap()
+        result = apply_temperature(hmap, T=0.1)
+        assert result.min() >= 0.0
+        assert result.max() <= 1.0
 
     def test_platt_range(self):
         hmap = _random_hmap()
