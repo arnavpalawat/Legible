@@ -55,13 +55,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bench.compare", description=__doc__.split("\n\n")[0])
     ap.add_argument("sources", nargs="+", help="runs.jsonl paths, each optionally suffixed :<channel>")
     ap.add_argument("--summary", required=True, help="output path stem, e.g. bench/results/mcp-vs-browser")
+    ap.add_argument("--task-file", default="", help="registered task file the runs used (default: v1, "
+                    "bench/tasks/whop_checkout.json); names each task's expected plan in the tables")
     ap.add_argument("--regrade", default="", help="re-grade every run against this task file instead")
     ap.add_argument("--note", action="append", default=[], help="a line for the report meta (repeatable)")
     a = ap.parse_args(argv)
 
     runs, used = load_sources(a.sources)
     # The registered tasks name each task's expected plan in the tables; only --regrade changes any grade.
-    tasks = load_tasks(Path(a.regrade)) if a.regrade else load_tasks()
+    tasks = load_tasks(Path(a.regrade or a.task_file)) if (a.regrade or a.task_file) else load_tasks()
     if a.regrade:
         by_id = {t.task_id: t for t in tasks}
         missing = sorted({r.task_id for r in runs} - set(by_id))
@@ -74,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
         basis = "shortest turns each run was graded with at run time (recorded in its runs.jsonl row)"
     meta: dict = {f"note {i + 1}" if len(a.note) > 1 else "note": n for i, n in enumerate(a.note)}
     meta["sources"] = "; ".join(used)
+    if a.task_file:
+        meta["task_file"] = Path(a.task_file).name
     meta["friction basis"] = basis
     meta["shortest turns used"] = shortest_by_channel(runs)
     report.write_summary(report.summarize(runs, tasks), Path(a.summary), meta=meta)
