@@ -95,7 +95,7 @@ import functools, http.server, sys
 class H(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        self.send_response(204); self.end_headers()
+        self.close_connection = True; self.send_response(204); self.end_headers()
     def log_message(self, *a): pass
 port, root = int(sys.argv[1]), sys.argv[2]
 http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(H, directory=root)).serve_forever()

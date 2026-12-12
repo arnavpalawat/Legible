@@ -141,6 +141,15 @@ def _page_snapshot(runs: list[dict] | None, url: str) -> tuple[dict, Path] | Non
     return None
 
 
+def _rel(p: Path) -> str:
+    """Repo-relative path when inside the repo, else the absolute path."""
+    p = p.resolve()
+    try:
+        return p.relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
 def _scan_is_stale(human: dict | None, snap: dict | None) -> bool:
     """True if the human scan was taken of a different version of the page than the bench saw."""
     if not human or not snap:
@@ -490,7 +499,7 @@ def main(argv: list[str] | None = None) -> None:
         "stores": stores,
         "bench": {"overall": overall,
                   "notes": [v for k, v in compare.get("meta", {}).items() if k.startswith("note")],
-                  "source": a.compare.resolve().relative_to(ROOT).as_posix()},
+                  "source": _rel(a.compare)},
     }
     (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False))
     print(f"wrote {OUT / 'index.json'}")

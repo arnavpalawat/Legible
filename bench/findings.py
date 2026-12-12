@@ -160,7 +160,7 @@ def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None
     `expected_choice` (the right option's label or ref); without that, or if it moves elsewhere, it is evidence only.
     """
     hero = result.get("hero") or {}
-    if not hero or hero.get("control_flipped"):
+    if not hero or hero.get("control_flipped") is not False:  # needs a control that was run and did not flip
         return []
     flipped = bool(hero.get("flipped"))
     counts = hero.get("new_choice_counts") or {}

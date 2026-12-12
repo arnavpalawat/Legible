@@ -101,6 +101,10 @@ def test_end_to_end_with_a_human_finding_on_the_same_button():
     assert len(s.why["agent"]) == 2 and len(s.why["human"]) == 1
 
 
+def test_brain_no_finding_without_an_evaluated_control():
+    assert brain_findings({**BRAIN, "hero": {**BRAIN["hero"], "control_flipped": None}}, SNAP, expected_choice="B") == []
+
+
 def test_brain_below_flip_bar_needs_a_claude_rerun_that_helped_and_says_so():
     hero = {**BRAIN["hero"], "flipped": False, "new_choice": None, "flips": 7, "new_choice_counts": {"B": 7}}
     res = {**BRAIN, "hero": hero}

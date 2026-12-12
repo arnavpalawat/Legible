@@ -86,11 +86,11 @@ def apply_edits(files: dict[str, bytes], edits: list[dict]) -> tuple[dict[str, b
         for name, data in out.items():
             if Path(name).suffix not in TEXT_EXT:
                 continue
-            text = data.decode("utf-8")
+            text = data.decode("utf-8", "surrogateescape")
             n = text.count(find)
             if n:
                 hits[name] = n
-                out[name] = text.replace(find, repl).encode("utf-8")
+                out[name] = text.replace(find, repl).encode("utf-8", "surrogateescape")
         total = sum(hits.values())
         want = e.get("count")
         if total == 0 or (want is not None and total != want):
