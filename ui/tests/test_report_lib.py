@@ -92,6 +92,30 @@ def test_clean_report_with_real_tribe_rewords_it():
     assert rl.clean_report(None, tribe_real=True) is None
 
 
+def test_tribe_fixes_are_to_test_info_and_ranked_last():
+    rep = _report()
+    rep["findings"][3]["fix"] = "Put reviews, guarantees or refund terms next to the buy button."  # h:tribe
+    for s in rep["suggestions"]:
+        s["severity"] = "critical" if s["suggestion_id"] in ("s2", "s3") else "warning"
+        s["fix"] = rep["findings"][3]["fix"] if s["suggestion_id"] in ("s2", "s3") else "x"
+    s3 = next(s for s in rep["suggestions"] if s["suggestion_id"] == "s3")
+    s3["issue"] = "cta_unclear"
+    clean = rl.clean_report(rep, tribe_real=True)
+    by_id = {s["suggestion_id"]: s for s in clean["suggestions"]}
+    [t] = [f for f in clean["findings"] if f["finding_id"] == "h:tribe"]
+    assert t["fix"] == "To test: Put reviews, guarantees or refund terms next to the buy button."
+    s2 = by_id["s2"]  # TRIBE only
+    assert s2["to_test"] and s2["severity"] == "info" and s2["priority"] <= 10
+    assert s2["fix"] == "To test: Put reviews, guarantees or refund terms next to the buy button."
+    s3 = by_id["s3"]  # TRIBE + an agent run: the fix, sides and severity come from the run
+    assert not s3["to_test"] and s3["affects"] == ["agent"] and s3["severity"] == "warning"
+    assert not s3["fix"].startswith("To test") and "reviews" not in s3["fix"]
+    ranked = rl.sorted_suggestions(clean)
+    assert ranked[-1]["suggestion_id"] == "s2" and not any(s.get("to_test") for s in ranked[:-1])
+    assert rl.clean_report(rl.clean_report(rep, tribe_real=True), tribe_real=True)["suggestions"] == clean["suggestions"]
+    assert not any(s.get("to_test") for s in rl.clean_report(rep, tribe_real=False)["suggestions"])
+
+
 def test_tribe_series_only_when_real():
     human = {"meta": {"tribe_real": False, "tribe_stimulus": "video only"},
              "brain": {"timeseries": {"attention": [0.1, 0.2], "engagement": [0.0, 1.0], "reward": [1, 2],
