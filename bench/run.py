@@ -117,7 +117,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{t.task_id}\t{c}\t{m}\tr{r}\tshortest={t.shortest_turns.get(c)}")
         return 0
 
-    out = Path(a.out) if a.out else REPO / "test_output" / "bench" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = Path(a.out) if a.out else REPO / "test_output" / "bench" / (
+        datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + "-".join(channels))
     out.mkdir(parents=True, exist_ok=True)
     log = out / "runs.jsonl"
     lock = threading.Lock()
