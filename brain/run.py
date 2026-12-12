@@ -119,7 +119,7 @@ def explain(
         hero, tried = find_hero(scorer, snapshot, task, gate, rmap, top_n=hero_top_n)
         result.hero = hero
         extras["hero_edits"] = [
-            {"ref": e.ref, "edit": e.edit, "delta_margin": e.delta_margin, "flips": e.flips,
+            {"ref": e.ref, "edit": e.edit, "override": e.override, "delta_margin": e.delta_margin, "flips": e.flips,
              "of": len(gate.permutations), "new_choice": e.new_choice}
             for e in tried
         ]
