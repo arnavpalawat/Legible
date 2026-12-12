@@ -43,6 +43,15 @@ const fmtDate = (d: string) => {
   return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 };
 
+// "19:00:00" -> "7:00 PM (19:00:00)": readable, with the exact value that will be sent.
+const fmtTime = (t: unknown) => {
+  if (typeof t !== "string") return "—";
+  const m = /^(\d{1,2}):(\d{2})/.exec(t);
+  if (!m) return t;
+  const h = Number(m[1]);
+  return `${((h + 11) % 12) + 1}:${m[2]} ${h < 12 ? "AM" : "PM"} (${t})`;
+};
+
 export function AvailabilityCard({ venue, av, busy, onPick }: { venue?: Venue; av?: Availability; busy: boolean; onPick: (text: string) => void }) {
   if (!av) return null;
   const name = venue?.name ?? "This restaurant";
@@ -102,7 +111,7 @@ export function ConfirmCard({ ev, resolved, pending }: { ev: ConfirmEvent; resol
           <dl className="mt-2 grid grid-cols-[88px_1fr] gap-y-1 text-sm">
             <dt className="text-muted">Restaurant</dt><dd className="text-ink">{String(d.venue ?? "—")}</dd>
             <dt className="text-muted">Date</dt><dd className="text-ink">{d.date ? fmtDate(String(d.date)) : "—"}</dd>
-            <dt className="text-muted">Time</dt><dd className="tabular-nums text-ink">{String(d.time ?? "—")}</dd>
+            <dt className="text-muted">Time</dt><dd className="tabular-nums text-ink">{fmtTime(d.time)}</dd>
             <dt className="text-muted">Party</dt><dd className="text-ink">{d.partySize ? `${d.partySize} people` : "—"}</dd>
             <dt className="text-muted">Platform</dt><dd className="text-ink">{String(d.platform ?? "—")}</dd>
           </dl>

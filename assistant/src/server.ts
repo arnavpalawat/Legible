@@ -73,13 +73,25 @@ demo = await createDemo({
 });
 
 // Bilt's return URLs use "localhost", which may resolve to IPv4 or IPv6: listen on both loopbacks, never on the network.
-const v4 = createServer(demo.handler);
-await new Promise<void>((ok, fail) => v4.once("error", fail).listen(port, "127.0.0.1", ok));
-const v6 = createServer(demo.handler);
-v6.once("error", () => {}).listen(port, "::1");
+// If another process holds either loopback on this port, the browser could reach it instead of us: refuse to start.
+const listen = (host: string) => new Promise<ReturnType<typeof createServer> | undefined>((ok, fail) => {
+  const s = createServer(demo!.handler);
+  s.once("error", (err: NodeJS.ErrnoException) =>
+    host === "::1" && (err.code === "EADDRNOTAVAIL" || err.code === "EAFNOSUPPORT") ? ok(undefined) // no IPv6 loopback on this machine
+    : fail(err.code === "EADDRINUSE" ? new Error(`Port ${port} is already in use on ${host}. Pick another: npm run demo -- --port <n>`) : err));
+  s.listen(port, host, () => ok(s));
+});
+let v4: Awaited<ReturnType<typeof listen>>, v6: Awaited<ReturnType<typeof listen>>;
+try {
+  v4 = await listen("127.0.0.1");
+  v6 = await listen("::1");
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
 
 console.log(`\nThreshold is running at ${origin}\n`);
 if (!flag("--no-open")) execFile("open", [origin], () => {});
-const stop = () => { demo?.close(); v4.close(); v6.close(); process.exit(0); };
+const stop = () => { demo?.close(); v4?.close(); v6?.close(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
