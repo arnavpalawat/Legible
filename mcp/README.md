@@ -60,3 +60,12 @@ Both variants also carry two gateway tools, so A and B differ only by the treatm
   - **Credentials:** `BILT_CHECKOUT_CLIENT_SECRET` (and optionally `BILT_CHECKOUT_CLIENT_ID`) in the repo-root `.env.local`. Without them the tools answer `[NOT_CONFIGURED]`.
   - **Benchmark runs:** use `--mock-checkout`. No Bilt call is made, and the link opens a page that says "mock".
   - At most 20 sessions per gateway process.
+
+## Points coupon tool (store MCP, `src/promo.ts`)
+
+`create_points_coupon(plan_id, points)` values the points at a **dummy** 1.25¢ each, mints a Whop promo code with `POST /promo_codes`, and returns the code with the plan's checkout link. The person enters the code at checkout and pays. No Bilt points are checked or spent, and every result says so.
+
+- **The code:** flat amount off, the first payment only, single use (`stock: 1`), one per customer, scoped to the plan and its product, expires in 24 hours. It is capped at the plan price and at $50. Dollar-priced plans only.
+- **Opt-in per store:** the tool appears only on stores listed in `WHOP_PROMO_STORES` (comma-separated). It works only when `WHOP_PROMO_API_KEY`, a Whop key with `promo_code:create`, is set; otherwise it answers `[NOT_CONFIGURED]`. Both come from the server environment only.
+- **Not yet registered** in `createStoreServer`: PR #13 changes its signature. After #13 merges, add `registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);` before `return server`.
+- At most 25 codes per warm instance.
