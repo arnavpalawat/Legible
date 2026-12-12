@@ -61,10 +61,17 @@ export async function createAssistant(deps: AssistantDeps) {
   const messages: Param[] = [];
 
   // Sorted so the tool list is byte-identical every request and stays prompt-cached.
-  const biltTools: Tool[] = (await bilt.listTools()).tools
+  const listed = (await bilt.listTools()).tools;
+  const biltTools: Tool[] = listed
     .map((t) => ({ name: t.name, description: t.description ?? "", input_schema: t.inputSchema as Tool["input_schema"] }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const biltNames = new Set(biltTools.map((t) => t.name));
+  // Fail closed: a Bilt tool skips confirmation only if it reads, by annotation or a read-style name.
+  // A new action tool Bilt adds later therefore asks first, even though it isn't in WRITE_TOOLS.
+  const readOnly = new Set(listed
+    .filter((t) => !WRITE_TOOLS.has(t.name) &&
+      (t.annotations?.readOnlyHint === true || /^(get|list|search|check|find|lookup|view)_/.test(t.name)))
+    .map((t) => t.name));
   const tools = [...biltTools, ...localTools];
 
   const cartView = () => {
@@ -110,7 +117,7 @@ export async function createAssistant(deps: AssistantDeps) {
   }
 
   async function runBilt(name: string, input: unknown): Promise<{ text: string; isError?: boolean }> {
-    if (WRITE_TOOLS.has(name)) {
+    if (!readOnly.has(name)) {
       const ok = await deps.confirm({ tool: name, input, summary: `Run ${name} on your Bilt account` });
       if (!ok) return { text: "The member declined this action. Do not retry it unless they ask again.", isError: true };
     }

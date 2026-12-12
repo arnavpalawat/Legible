@@ -33,6 +33,7 @@ async function biltReplay(writes: WriteAttempt[]) {
     tools: [
       { name: "get_points_balance", inputSchema: { type: "object" as const } },
       { name: "make_reservation", inputSchema: { type: "object" as const } },
+      { name: "transfer_points", inputSchema: { type: "object" as const } }, // a future action tool we don't know about
     ],
     calls: { [callKey("get_points_balance", {})]: { content: [{ type: "text" as const, text: '{"points":12000}' }] } },
   };
@@ -104,6 +105,20 @@ test("write tools wait for the member: declined never reaches Bilt, approved doe
   await a.send("Actually yes, book it");
   assert.equal(writes.length, 1);
   assert.equal(writes[0].tool, "make_reservation");
+});
+
+test("an unknown Bilt tool asks first (fail closed); reads don't", async () => {
+  const { anthropic, requests } = fakeClaude([
+    { stop: "tool_use", content: [use("u1", "transfer_points", { to: "x" }), use("u2", "get_points_balance")] },
+    { stop: "end_turn", content: [{ type: "text", text: "ok" }] },
+  ]);
+  const asked: string[] = [];
+  const a = await createAssistant({ anthropic, bilt: await biltReplay([]), checkout: catalog, confirm: async (p) => { asked.push(p.tool); return false; } });
+  await a.send("move my points");
+  assert.deepEqual(asked, ["transfer_points"]);
+  const results = requests[1].messages.at(-1).content;
+  assert.match(results[0].content, /declined/);
+  assert.match(results[1].content, /12000/);
 });
 
 test("checkout declined or with an empty cart does not open a session", async () => {
