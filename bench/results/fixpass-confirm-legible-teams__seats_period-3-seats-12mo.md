@@ -26,3 +26,21 @@
 - Second model: claude-haiku-5-5, 30 runs each on original and fix; not worse = fix failures <= original failures.
 - Parity gate: copy original vs live screen, Fisher p < 0.05 = PARITY GAP, reported.
 
+## Results (analyzed 2026-12-12 18:32)
+_Re-analyzed; this replaces an earlier results section (see git history)._
+
+
+**Decision: NOT ACCEPTED** (fix_beats_original failed)
+
+| arm | failures (95% CI) | per batch of 15 | Fisher vs original |
+|---|---|---|---|
+| original | 5/45 = 11% [5-23%] | 2/15, 1/15, 2/15 | — |
+| fix | 0/45 = 0% [0-8%] | 0/15, 0/15, 0/15 | p = 0.056 |
+| control | 9/45 = 20% [11-34%] | 2/15, 2/15, 5/15 | p = 0.38 |
+
+- **Parity (copy original vs live screen):** copy 5/45 = 11% [5-23%] vs live 4/20 = 20% [8-42%], p = 0.44 (consistent).
+- **Infrastructure runs** (rule added after the Dec 12 18:00 Modal outage, applied identically to every arm and model, not pre-registered): a run with zero browser steps or a crashed CLI measured nothing about the page, so it is excluded and replaced by a fresh run until every arm reaches its planned n. Excluded: none. Every arm reached its planned n.
+- **Second model (claude-haiku-5-5):** original 16/30 = 53% [36-70%], fix 1/30 = 3% [1-17%], p = 2.3e-05.
+- **Regression (store's other tasks, original copy vs fix copy):** billing-studio-or-studio-annual-9mo 0/10 -> 0/10; seats_period-3-seats-8mo 3/10 -> 0/10; billing-studio-or-studio-annual-11mo 0/10 -> 0/10
+- **Failed runs' picks (arm, plan line / checkout):** control: Studio Annual, $390.00 per year (3 team seats, 30  x4; original: Studio Annual, $390.00 / year (3 team seats, 30 sc x2; original: Legible for Teams, Studio Annual, $390/year (3 tea x1; control: none chosen. Seat counts weren't shown, so I could x1; original: Studio Annual, $390/year (3 team seats) x1; control: Studio Annual, $390/year (3 team seats, 30 scans/m x1; control: Studio Annual, $390.00 / year (3 team seats, 30 sc x1; original: Studio Annual, $390.00 per year (3 team seats) x1; control: none chosen; seat counts per plan aren't shown on  x1; control: https://whop.com/momentum-labs-57cd/lt-e0d71ef8/ x1
+
