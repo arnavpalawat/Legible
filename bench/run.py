@@ -24,6 +24,7 @@ import argparse
 import contextlib
 import importlib
 import json
+import os
 import sys
 import threading
 import time
@@ -33,7 +34,7 @@ from pathlib import Path
 
 from bench import grader, harness, report
 from bench.schema import RunResult, Task
-from bench.tasks import DEFAULT_FILE, load_tasks
+from bench.tasks import DEFAULT_FILE, DEFAULT_MCP_BASE, load_tasks
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -92,9 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-runs", type=int, default=30, help="refuse grids larger than this")
     ap.add_argument("--out", default="", help="output dir (default test_output/bench/<timestamp>)")
     ap.add_argument("--summary", default="", help="committed summary path stem, e.g. bench/results/mcp-sonnet")
+    ap.add_argument("--mcp-base", default="", help="store MCP base URL for the mcp channel, e.g. "
+                    "http://localhost:8787/mcp/ (default: $WHOPBENCH_MCP_BASE or the Netlify deployment)")
     ap.add_argument("--dry-run", action="store_true", help="print the grid and exit")
     a = ap.parse_args(argv)
 
+    if a.mcp_base:
+        os.environ["WHOPBENCH_MCP_BASE"] = a.mcp_base
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()]
     tasks = load_tasks(Path(a.task_file), stores=split(a.stores) or None, task_ids=split(a.tasks) or None)
     models = split(a.model)
@@ -167,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_turns": a.max_turns,
         "runs": f"{len(results)} of {len(grid)} planned" + (" (stopped: CLI not logged in)" if stop.is_set() else ""),
     }
+    if "mcp" in channels:
+        meta["mcp_base"] = os.environ.get("WHOPBENCH_MCP_BASE") or DEFAULT_MCP_BASE
     summary = report.write_report(results, tasks, out, meta=meta)
     print(f"[bench] report: {out / 'report.md'}", file=sys.stderr)
     if a.summary and results:
