@@ -162,7 +162,7 @@
     if (!t || !t.closest || t.closest("[data-adtest-ignore]") || t.closest("#adtest-notice")) return;
     var hit = false;
     var ci = matchCta(t);
-    if (ci >= 0 && ci < 8) {
+    if (ci >= 0 && ci < Math.min(8, C.cta.max || 8)) {
       while (S.cta.length <= ci) S.cta.push(0);
       if (S.cta[ci] < 1000) S.cta[ci] += 1;
       if (S.cta_first_ms < 0) {
