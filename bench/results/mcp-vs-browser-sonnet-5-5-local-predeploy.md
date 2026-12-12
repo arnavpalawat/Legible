@@ -1,9 +1,9 @@
 # WhopBench results
 
-- **note 1:** MCP channel: LOCAL SERVER, PRE-DEPLOY. Store MCP from branch mcp/fewer-turns (commit 9356b26) run with npm run dev on this Mac (http://localhost:8797/mcp/), not the Netlify deployment. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns as the earlier run.
+- **note 1:** MCP channel: LOCAL SERVER, PRE-DEPLOY. Store MCP from branch mcp/fewer-turns (commit 124152f) run with npm run dev on this Mac (http://localhost:8797/mcp/), not the Netlify deployment. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns as the earlier run.
 - **note 2:** The task file's MCP shortest turns were counted for the old tool set (search_products had no prices, so one list_plans call per product). search_products now returns every plan and price, so the shortest MCP path is 2 calls for every task; MCP friction below 1.00 means fewer calls than that registered minimum. The task file is unchanged.
 - **note 3:** Browser channel: the existing run (claude-sonnet-5-5, 22 runs, rows from test_output/bench/20261212-011132), the same browser rows as the previous side-by-side.
-- **sources:** test_output/bench/20261212-011132/runs.jsonl (browser, 22 runs); test_output/bench/mcp-local-predeploy/runs.jsonl (mcp, 22 runs)
+- **sources:** test_output/bench/20261212-011132/runs.jsonl (browser, 22 runs); test_output/bench/mcp-local-predeploy-final/runs.jsonl (mcp, 22 runs)
 - **friction basis:** shortest turns each run was graded with at run time (recorded in its runs.jsonl row)
 - **shortest turns used:** browser: codementor-elite/cheapest-plan 3, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 20, cryptovault-signals/cheapest-plan 20, cryptovault-signals/delta-edge 5, designforge-pro/annual-solo 3, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 3, glowup-fitness/progressive-program 3; mcp: codementor-elite/cheapest-plan 5, codementor-elite/four-sessions 3, codementor-elite/unlimited-sessions 3, cryptovault-signals/best-under-50 8, cryptovault-signals/cheapest-plan 8, cryptovault-signals/delta-edge 3, designforge-pro/annual-solo 4, designforge-pro/free-tier 3, designforge-pro/team 3, glowup-fitness/cheapest-program 4, glowup-fitness/progressive-program 3
 
@@ -14,20 +14,20 @@ Success first: a run counts only if it ends at the checkout for the expected pla
 | channel | model | runs | success | median turns | friction | tokens | seconds | cost $ | failures |
 |---|---|---|---|---|---|---|---|---|---|
 | browser | claude-sonnet-5-5 | 22 | 100% | 4.50 | 1.00 | 78862 | 14.25 | 1.02 | — |
-| mcp | claude-sonnet-5-5 | 22 | 100% | 2.00 | 0.67 | 11412 | 5.97 | 0.29 | — |
+| mcp | claude-sonnet-5-5 | 22 | 100% | 2.00 | 0.67 | 11785 | 6.00 | 0.31 | — |
 
 ## By store
 
 | store | channel | model | runs | success | median turns | friction | tokens | seconds | cost $ | failures |
 |---|---|---|---|---|---|---|---|---|---|---|
 | codementor-elite | browser | claude-sonnet-5-5 | 6 | 100% | 3.00 | 1.00 | 40945 | 11.73 | 0.22 | — |
-| codementor-elite | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.67 | 10992 | 6.17 | 0.07 | — |
+| codementor-elite | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.67 | 11386 | 6.24 | 0.08 | — |
 | cryptovault-signals | browser | claude-sonnet-5-5 | 6 | 100% | 14.00 | 0.72 | 120434 | 23.35 | 0.32 | — |
-| cryptovault-signals | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.25 | 12496 | 5.70 | 0.09 | — |
+| cryptovault-signals | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.25 | 12871 | 5.58 | 0.09 | — |
 | designforge-pro | browser | claude-sonnet-5-5 | 6 | 100% | 6.00 | 2.00 | 93280 | 15.68 | 0.37 | — |
-| designforge-pro | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.67 | 11379 | 6.01 | 0.08 | — |
+| designforge-pro | mcp | claude-sonnet-5-5 | 6 | 100% | 2.00 | 0.67 | 11741 | 5.87 | 0.08 | — |
 | glowup-fitness | browser | claude-sonnet-5-5 | 4 | 100% | 3.50 | 1.17 | 51750 | 11.85 | 0.11 | — |
-| glowup-fitness | mcp | claude-sonnet-5-5 | 4 | 100% | 2.00 | 0.58 | 10462 | 6.29 | 0.05 | — |
+| glowup-fitness | mcp | claude-sonnet-5-5 | 4 | 100% | 2.00 | 0.58 | 10821 | 6.36 | 0.05 | — |
 
 ## By task
 
