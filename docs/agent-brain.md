@@ -185,6 +185,13 @@ Caveats from the adversarial review (Fable, Dec 12), all verified, being fixed b
 - **Map.** The map was unsigned and scaled to its own maximum.
 - **Stale result.** It predates the surface edits.
 
+**Long real pages (Dec 12, designforge-pro.whop.site: 652 items, 92 clickable, ~7k tokens).** Two changes, both for cost; neither changes what is measured.
+
+| Problem | Built | Why it is still the same measurement |
+|---|---|---|
+| Past 52 clickables the labels are two letters, so each label was scored with its own full-page forward (92 × 7k tokens per rendering) | **Shared-prefix scoring** (`brain/scorer.py`, default). Per (page, task, shuffle) the unedited prompt is run once and its KV cache kept. Each job (a removal, an edit) recomputes only the tokens after its longest common token prefix with that prompt. In sequence mode all 92 `click(XX)` paths go in as one trie after the prompt, each node seeing the prompt and its own ancestors. Several jobs are packed into one forward with a 4D mask | Causal attention: tokens before the shared prefix are identical, so their keys/values are too. The trie gives every candidate the same teacher-forced log P(`click(XX)`) as its own forward. Checked on Modal (Qwen2.5-0.5B, fp32): equal to the old path within 1e-3 nats in token and sequence mode, for shuffled, neutralized, line-dropped and top-of-page edits (`test_shared_prefix_matches_reference_*`). `--no-prefix-cache` keeps the old path |
+| The removal map tested every item: 652 items × 2 baselines × 10 shuffles | **`--scope`** (`brain/removal.py: select_scope`). `auto` (default) = every item up to 150 rendered items, else `local`: the choice's and runner-up's sections, everything under their parent section (sibling plan cards), and any item sharing a content word with the task (words in > 10 items, e.g. the brand, are skipped as too common) | Nothing is dropped silently. `result.json` `scope` lists every tested item with its reason and every untested ref; ranks say "of N tested"; a recommendation states the coverage; the map paints untested items with a grey hatch, distinct from tested-but-below-noise (uncolored). Controls and surface-edit facts come from tested items only. Untested is not evidence of no effect |
+
 Still to do: the Claude transfer run (`brain/transfer.py`, needs Anthropic credentials), real Whop pages, and the app integration (§11 step 7).
 
 ## 13. Open questions
