@@ -28,11 +28,19 @@ export function runIdFrom(req: Request, url = new URL(req.url)): string | null {
   return raw.slice(0, 128).replace(/[^\w.:-]/g, "_") || null;
 }
 
+// A search query is free text an agent may have copied from its user, so mask what looks like an
+// email address or a long number (phone, card) before it reaches the log.
 const MAX_ARG = 200;
+const scrub = (s: string) => s
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]")
+  .replace(/\+?\d[\d -]{7,}\d/g, "[number]");
 export function logArgs(args: unknown): Record<string, unknown> {
   if (!args || typeof args !== "object") return {};
-  return Object.fromEntries(Object.entries(args).map(([k, v]) =>
-    [k, typeof v === "string" && v.length > MAX_ARG ? `${v.slice(0, MAX_ARG)}…` : v]));
+  return Object.fromEntries(Object.entries(args).map(([k, v]) => {
+    if (typeof v !== "string") return [k, v];
+    const s = scrub(v);
+    return [k, s.length > MAX_ARG ? `${s.slice(0, MAX_ARG)}…` : s];
+  }));
 }
 
 type ToolResult = { content?: { type: string; text?: string }[]; isError?: boolean };

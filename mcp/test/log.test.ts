@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { handle } from "../src/handler.ts";
 import { createWhop } from "../src/whop.ts";
-import { consoleSink, fileSink, runIdFrom, type CallLog } from "../src/log.ts";
+import { consoleSink, fileSink, logArgs, runIdFrom, type CallLog } from "../src/log.ts";
 
 const api: Record<string, unknown> = {
   "/companies/acme": { id: "biz_acme", title: "Acme", route: "acme", description: "We teach things." },
@@ -39,6 +39,13 @@ test("run id comes from x-run-id, else ?run_id=, and is sanitized", () => {
   assert.equal(runIdFrom(req({})), null);
   assert.equal(runIdFrom(req({ "x-run-id": "a b\"}{" })), "a_b___");
   assert.equal(runIdFrom(req({ "x-run-id": "x".repeat(500) }))!.length, 128);
+});
+
+test("logged args mask emails and long numbers, and cap length", () => {
+  assert.deepEqual(logArgs({ query: "course for jo.doe@mail.com call +1 415 555 0100", limit: 5 }),
+    { query: "course for [email] call [number]", limit: 5 });
+  assert.deepEqual(logArgs({ product_id: "prod_vxb1wXRY4lFwI" }), { product_id: "prod_vxb1wXRY4lFwI" });
+  assert.equal((logArgs({ query: "a".repeat(500) }).query as string).length, 201);
 });
 
 test("every tool call writes one line: run id, store, tool, args, size, latency, error, time", async () => {

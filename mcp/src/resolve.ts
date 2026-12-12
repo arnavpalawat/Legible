@@ -70,10 +70,16 @@ async function siteRoute(whop: Whop, sub: string): Promise<string | null> {
       if (counts.size) break;
     }
   }
-  // A site could also link a partner's store; the route it links most is its own.
-  if (counts.size) return [...counts].sort((a, b) => b[1] - a[1])[0][0];
   const scope = SCOPE.exec(html)?.[1];
-  return scope ? bizRoute(whop, scope) : null;
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([route]) => route);
+  if (ranked.length === 1) return ranked[0];
+  // Several stores linked (say, a partner's): the page's own company id decides, if it is one of
+  // them; otherwise the route linked most.
+  const lookup = scope ? bizRoute(whop, scope) : Promise.resolve(null);
+  // With links in hand, a failed lookup just falls back to them; with none, it must not be cached as "no store".
+  const own = await (ranked.length ? lookup.catch(() => null) : lookup);
+  if (own && (ranked.includes(own) || !ranked.length)) return own;
+  return ranked[0] ?? null;
 }
 
 async function bizRoute(whop: Whop, id: string): Promise<string | null> {
@@ -88,6 +94,7 @@ async function bizRoute(whop: Whop, id: string): Promise<string | null> {
 // Resolutions change rarely (a creator would have to rename their store), so keep them 10 minutes.
 // Not-found answers are cached too; transient failures (429, timeouts) are not.
 const RESOLVE_MS = 10 * 60_000;
+const MAX_ENTRIES = 1_000;
 
 export function createResolver(whop: Whop) {
   const cache = new Map<string, { until: number; value: Promise<string | null> }>();
@@ -95,6 +102,9 @@ export function createResolver(whop: Whop) {
     const hit = cache.get(key);
     if (hit && hit.until > Date.now()) return hit.value;
     const value = fn();
+    // Callers choose the keys, so bound the map: drop the oldest entry (Maps keep insertion order).
+    cache.delete(key);
+    if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
     cache.set(key, { until: Date.now() + RESOLVE_MS, value });
     value.catch(() => cache.delete(key));
     return value;

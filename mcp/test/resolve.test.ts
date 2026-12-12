@@ -41,6 +41,13 @@ const sites: Record<string, string> = {
   "cryptovault-signals/assets/index-AAA.js": `console.log("app")`,
   // No whop.com links anywhere; only the page's company id.
   "scope-only": `<script>whop.setScope("biz_scopeonly");whop.track("page");</script>`,
+  // Links a partner's store more often than its own; the page's company id settles it.
+  "partner-heavy": `<script>whop.setScope("biz_glow")</script>${'<a href="https://whop.com/partner-co/x/">p</a>'.repeat(3)}
+    <a href="https://whop.com/glowup-fitness-319b/starter/">own</a>`,
+};
+const redirects: Record<string, string> = {
+  "hop": "https://glowup-fitness.whop.site/",
+  "offsite": "http://169.254.169.254/latest/",
 };
 
 function fakeWhop() {
@@ -50,6 +57,7 @@ function fakeWhop() {
     hits.push(u.host + u.pathname);
     if (u.host.endsWith(".whop.site")) {
       const key = u.host.replace(".whop.site", "") + (u.pathname === "/" ? "" : u.pathname);
+      if (key in redirects) return new Response(null, { status: 302, headers: { location: redirects[key] } });
       return key in sites ? new Response(sites[key]) : new Response("Nothing here yet", { status: 404 });
     }
     const q = [...u.searchParams].filter(([k]) => !["first", "order"].includes(k)).map(([k, v]) => `${k}=${v}`).join("&");
@@ -89,8 +97,14 @@ test("a whop.site resolves through its whop.com links, its JS bundle, or its com
   assert.ok(!hits.includes("cryptovault-signals.whop.site/assets/index-AAA.js"), "routes-* bundle is read first");
   assert.equal(await r.site("scope-only"), "scope-only-1a2b");
   assert.equal(await r.site("no-such-site"), null);
+  assert.equal(await r.site("partner-heavy"), "glowup-fitness-319b");
+  assert.equal(await r.site("hop"), "glowup-fitness-319b", "redirects within whop.site are followed");
+  assert.equal(await r.site("offsite"), null, "redirects off whop.site are not");
+  assert.ok(!hits.some((h) => h.startsWith("169.254")));
+  const before = hits.length;
   await r.site("glowup-fitness");
-  assert.equal(hits.filter((h) => h === "glowup-fitness.whop.site/").length, 1, "resolutions are cached");
+  await r.site("cryptovault-signals");
+  assert.equal(hits.length, before, "resolutions are cached");
 });
 
 test("/mcp/<sub>.whop.site and /mcp/biz_<id> serve the right store", async () => {
