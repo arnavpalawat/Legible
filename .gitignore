@@ -13,3 +13,6 @@ __pycache__/
 *.writes.jsonl
 test_output/
 *.gateway.jsonl
+
+# the published folder, assembled by `python3 -m ui.show -o mcp/site` (see mcp/netlify.toml)
+mcp/site/
