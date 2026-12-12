@@ -268,7 +268,6 @@ def scan(url: str, real_tribe: bool = False) -> dict[str, bytes]:
     import traceback
 
     sys.path.insert(0, "/root/repo")
-    os.environ.pop("STRING_API_KEY", None)  # local Chromium in this container, never String
     logging.basicConfig(level=logging.INFO)
     out = Path("/tmp/scan")
     out.mkdir(parents=True, exist_ok=True)

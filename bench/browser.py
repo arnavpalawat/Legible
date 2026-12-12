@@ -6,8 +6,8 @@ as the MCP channel (``bench.harness.run_agent``) so turns and tokens are
 comparable. The browser runs on Modal (CPU container, ``bench.browser_modal``)
 and the local harness reaches it over HTTP through a Modal tunnel; nothing
 heavy runs on the Mac. Playbook: docs/workflows/swarm-orchestration.md §3
-(DOM browser channel, agent lifecycle). Deviation, by instruction: Chromium
-on Modal instead of String (no paid String sessions).
+(DOM browser channel, agent lifecycle). Uses String stealth browser when
+STRING_API_KEY is set, otherwise local Chromium on Modal.
 
 Safety (CLAUDE.md hard rules, playbook §9.3): agents never pay. The shopper
 gets only the read/click subset of the Playwright tools. Typing, form fill,

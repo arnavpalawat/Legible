@@ -8,9 +8,10 @@ Two functions in one small CPU image:
   harness connects to ``<tunnel>/mcp`` over streamable HTTP. The container
   stops when the local side sets ``stop`` in a shared ephemeral Dict, or at
   ``max_seconds``.
-- ``capture_pages``: brain ``Snapshot`` captures (``brain.snapshot``, local
-  Chromium inside the container, never String) for the pages where the
-  shopper chose what to click. Returns the JSON + PNG bytes to copy back.
+- ``capture_pages``: brain ``Snapshot`` captures (``brain.snapshot``) for the
+  pages where the shopper chose what to click. Uses String stealth browser
+  when ``STRING_API_KEY`` is set, otherwise local Chromium. Returns the
+  JSON + PNG bytes to copy back.
 
 Used by ``bench.browser``; nothing here runs at import time except building
 the image definition.
@@ -145,8 +146,6 @@ def capture_pages(jobs: list[tuple[str, str]]) -> dict[str, bytes]:
     import sys
 
     sys.path.insert(0, "/root/repo")
-    os.environ.pop("STRING_API_KEY", None)
-    os.environ.pop("BRAIN_USE_STRING", None)
     from brain.snapshot import capture_snapshot, save_snapshot
 
     out = Path("/tmp/snaps")
@@ -156,7 +155,7 @@ def capture_pages(jobs: list[tuple[str, str]]) -> dict[str, bytes]:
     async def go() -> None:
         for url, sid in jobs:
             try:
-                snap = await capture_snapshot(url, str(out), sid, use_string=False)
+                snap = await capture_snapshot(url, str(out), sid)
                 save_snapshot(snap, out / f"{sid}.json")
                 files[f"{sid}.json"] = (out / f"{sid}.json").read_bytes()
                 files[f"{sid}.png"] = (out / f"{sid}.png").read_bytes()
