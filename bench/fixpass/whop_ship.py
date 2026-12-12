@@ -440,13 +440,13 @@ def apply_fix(edits: list[dict], *, dry_run: bool = True, whop: Whop | None = No
         raise RuntimeError("no store product id (ours/store.json)")
     log = _read("applied.json", [], ours_dir)
     active = [x for x in log if not x.get("reverted_at")]
+    if active and not dry_run:
+        raise RuntimeError(f"a fix is already applied ({active[-1].get('label')!r}); revert_fix() first")
     prod, plans = _live(whop, product_id)
     changes = edits_to_fields(edits, prod, plans)
     out = {"label": label, "product_id": product_id, "edits": edits, "changes": changes, "dry_run": dry_run}
     if dry_run:
         return out
-    if active:
-        raise RuntimeError(f"a fix is already applied ({active[-1].get('label')!r}); revert_fix() first")
     objs = {prod["id"]: prod, **{p["id"]: p for p in plans}}
     entry = {"label": label, "product_id": product_id, "edits": edits, "changes": changes,
              "applied_at": _now(), "reverted_at": None}
