@@ -1121,12 +1121,12 @@
  "fixes": [
   {
    "id": "s0:key_info_hidden",
-   "title": "Key information is easy to miss",
+   "title": "An edit here changed which plan the AI shopper picked",
    "fix": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
    "detail": "In Qwen/Qwen2.5-32B-Instruct, the edit \"show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)\" moved its choice from 'Choose plan' (Team) to 'Choose plan' (Pro Annual) in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a matched control edit did not.",
-   "affects": "Both",
+   "affects": "AI shoppers",
    "severity": "critical",
-   "priority": 100,
+   "priority": 80,
    "where": "The full asset library with a commercial-use license, month to month.",
    "bbox": {
     "x": 383,
@@ -1135,20 +1135,15 @@
     "h": 71.19
    },
    "evidence": {
-    "human": [
-     "Page structure check: Many interactive elements in one section (8 interactive elements)"
-    ],
     "agent": [
      "Tested by editing the page: Open model (Qwen/Qwen2.5-32B-Instruct): this edit changed its pick in 7 of 10 page orders (below our 8-in-10 bar for calling it a flip); a same-size control edit didn't"
     ]
    },
    "claims": [
-    "heuristic",
     "intervention"
    ],
    "sources": [
-    "brain",
-    "d1_rule"
+    "brain"
    ],
    "verified": "wrong-plan rate, Claude (claude-sonnet-5-5), browser channel, same task, static copies of the page, the batch planned before any run (Fisher p = 0.002 fix vs original, 0.46 control vs original; with 30 more runs each added after: 42%, 0% and 33%, p = 3.4e-7): 53% before, 0% after the fix, 33% with a same-size control edit (15 runs each)",
    "where_label": "The full asset library with a commercial-use license, month to month."
@@ -1208,9 +1203,38 @@
    ],
    "verified": null,
    "where_label": "Most of the page"
+  },
+  {
+   "id": "s3:plans_hard_to_compare",
+   "title": "Many interactive elements in one section",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "The page structure check counted 8 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Many interactive elements in one section (8 interactive elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
   }
  ],
- "shared_count": 1,
+ "shared_count": 0,
  "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
   {
