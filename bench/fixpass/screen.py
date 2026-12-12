@@ -49,6 +49,16 @@ def load_task_file(path: Path = TASK_FILE, stores: list[str] | None = None, ids:
     return [t for t in tasks if (not stores or t["store"] in stores) and (not ids or t["task_id"] in ids)]
 
 
+def failure_label(row: dict, task: dict) -> str:
+    """The grader's failure class, with 'wrong_plan (hedged)' for runs whose reported checkout was right but whose
+    answer also offered another plan's checkout (bench.grader counts that as wrong_plan)."""
+    f = row.get("failure", "")
+    if f == "wrong_plan" and not task.get("plan_title") and any(a and a in (row.get("checkout") or "")
+                                                                for a in task.get("accept", [])):
+        return "wrong_plan (hedged)"
+    return f
+
+
 def summarize(rows: list[dict], tasks: list[dict], keep_at: float = KEEP_AT) -> list[dict]:
     out = []
     for t in tasks:
@@ -62,7 +72,7 @@ def summarize(rows: list[dict], tasks: list[dict], keep_at: float = KEEP_AT) -> 
             "source": t.get("source", ""), "expected": f"{t.get('plan_title') or t['expected_plan']} {t['expected_price']}",
             "runs": n, "failures": k, "failure_rate": round(k / n, 3) if n else None,
             "ci95": [round(lo, 3), round(hi, 3)],
-            "failure_classes": dict(Counter(r["failure"] for r in fails)),
+            "failure_classes": dict(Counter(failure_label(r, t) for r in fails)),
             "wrong_plans": dict(Counter((r.get("plan_line") or r.get("checkout") or "")[:60] for r in fails
                                         if r["failure"] == "wrong_plan")),
             "median_turns": sorted(r.get("turns", 0) for r in rs)[n // 2] if n else None,
