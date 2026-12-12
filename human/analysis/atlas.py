@@ -20,6 +20,7 @@ from human.config import (
     ATLAS_CACHE_DIR,
     ATLAS_PREFER,
     COMPOSITE_PARCELS,
+    COMPOSITE_SUB_PARCELS,
     FSAVERAGE5_TOTAL_VERTICES,
     FSAVERAGE5_VERTICES_PER_HEMI,
     AtlasInfo,
@@ -220,6 +221,129 @@ def _load_schaefer() -> AtlasInfo:
     )
 
 
+def _match_parcel_name(atlas_label: str, target_parcel: str) -> bool:
+    """Check whether an atlas label name matches a target parcel name.
+
+    Handles HCP-MMP1 naming (L_FEF_ROI, R_p9-46v_ROI) and Schaefer
+    (7Networks_LH_Vis_...) patterns.
+    """
+    # Strip hemisphere prefixes.
+    stripped = atlas_label.replace("L_", "", 1).replace("R_", "", 1)
+    stripped = stripped.replace("7Networks_LH_", "").replace("7Networks_RH_", "")
+
+    # Strip _ROI suffix (HCP-MMP1 convention).
+    if stripped.endswith("_ROI"):
+        stripped = stripped[:-4]
+
+    # Direct match after stripping.
+    if stripped == target_parcel:
+        return True
+    # Fallback: original name ends with _<parcel> or equals target.
+    if atlas_label.endswith(f"_{target_parcel}") or atlas_label == target_parcel:
+        return True
+    # Legacy fallback: first segment before underscore.
+    first_seg = stripped.split("_")[0] if "_" in stripped else stripped
+    if first_seg == target_parcel:
+        return True
+    return False
+
+
+def build_parcel_index(atlas: AtlasInfo) -> dict[str, NDArray[np.intp]]:
+    """Map each HCP-MMP1 parcel name to its vertex indices in (20484,) space.
+
+    Returns a dict where keys are the raw atlas label names (e.g. ``L_FEF_ROI``)
+    and values are integer index arrays into the concatenated [lh | rh] vertex
+    space.
+    """
+    lh_labels = np.asarray(atlas.vertex_labels_lh)
+    rh_labels = np.asarray(atlas.vertex_labels_rh)
+    label_names = atlas.labels
+    index: dict[str, NDArray[np.intp]] = {}
+
+    for idx, name in enumerate(label_names):
+        lh_verts = np.where(lh_labels == idx)[0]
+        rh_verts = np.where(rh_labels == idx)[0] + FSAVERAGE5_VERTICES_PER_HEMI
+        combined = np.concatenate([lh_verts, rh_verts]).astype(np.intp)
+        if len(combined) > 0:
+            index[name] = combined
+
+    return index
+
+
+def build_composite_parcel_groups(
+    atlas: AtlasInfo,
+) -> dict[CompositeName, list[tuple[str, NDArray[np.intp]]]]:
+    """Build per-parcel vertex index groups for two-stage composite extraction.
+
+    Returns, for each composite, a list of ``(parcel_name, vertex_indices)``
+    tuples.  This is the structure needed by the two-stage extraction in
+    ``composites.extract_composites()``.
+    """
+    lh_labels = np.asarray(atlas.vertex_labels_lh)
+    rh_labels = np.asarray(atlas.vertex_labels_rh)
+    label_names = atlas.labels
+    groups: dict[CompositeName, list[tuple[str, NDArray[np.intp]]]] = {}
+
+    for composite_name, parcel_names in COMPOSITE_PARCELS.items():
+        parcel_list: list[tuple[str, NDArray[np.intp]]] = []
+
+        for parcel in parcel_names:
+            combined_verts: list[NDArray] = []
+            for idx, name in enumerate(label_names):
+                if _match_parcel_name(name, parcel):
+                    lh_verts = np.where(lh_labels == idx)[0]
+                    rh_verts = np.where(rh_labels == idx)[0] + FSAVERAGE5_VERTICES_PER_HEMI
+                    combined_verts.append(np.concatenate([lh_verts, rh_verts]))
+
+            if combined_verts:
+                indices = np.concatenate(combined_verts).astype(np.intp)
+                parcel_list.append((parcel, indices))
+
+        groups[composite_name] = parcel_list
+        n_verts = sum(len(t[1]) for t in parcel_list)
+        logger.info(
+            "Composite '%s': %d parcels matched, %d total vertices",
+            composite_name, len(parcel_list), n_verts,
+        )
+
+    return groups
+
+
+def build_sub_composite_parcel_groups(
+    atlas: AtlasInfo,
+) -> dict[CompositeName, dict[str, list[tuple[str, NDArray[np.intp]]]]]:
+    """Build per-sub-composite parcel groups for sub-score extraction.
+
+    Returns nested dict: composite -> sub_composite -> [(parcel, indices), ...].
+    """
+    lh_labels = np.asarray(atlas.vertex_labels_lh)
+    rh_labels = np.asarray(atlas.vertex_labels_rh)
+    label_names = atlas.labels
+
+    result: dict[CompositeName, dict[str, list[tuple[str, NDArray[np.intp]]]]] = {}
+
+    for composite_name, sub_dict in COMPOSITE_SUB_PARCELS.items():
+        sub_groups: dict[str, list[tuple[str, NDArray[np.intp]]]] = {}
+
+        for sub_name, parcel_names in sub_dict.items():
+            parcel_list: list[tuple[str, NDArray[np.intp]]] = []
+            for parcel in parcel_names:
+                combined_verts: list[NDArray] = []
+                for idx, name in enumerate(label_names):
+                    if _match_parcel_name(name, parcel):
+                        lh_verts = np.where(lh_labels == idx)[0]
+                        rh_verts = np.where(rh_labels == idx)[0] + FSAVERAGE5_VERTICES_PER_HEMI
+                        combined_verts.append(np.concatenate([lh_verts, rh_verts]))
+                if combined_verts:
+                    indices = np.concatenate(combined_verts).astype(np.intp)
+                    parcel_list.append((parcel, indices))
+            sub_groups[sub_name] = parcel_list
+
+        result[composite_name] = sub_groups
+
+    return result
+
+
 def build_composite_masks(
     atlas: AtlasInfo,
 ) -> dict[CompositeName, NDArray[np.bool_]]:
@@ -227,6 +351,8 @@ def build_composite_masks(
 
     Returns masks of shape (20484,) where the first 10,242 entries are
     left hemisphere and the remaining 10,242 are right hemisphere.
+
+    Kept for backward compatibility (used by visualization code).
     """
     masks: dict[CompositeName, NDArray[np.bool_]] = {}
 
@@ -238,16 +364,8 @@ def build_composite_masks(
         mask = np.zeros(FSAVERAGE5_TOTAL_VERTICES, dtype=np.bool_)
 
         for parcel in parcel_names:
-            # Find matching label indices. HCP-MMP1 uses L_/R_ prefixes,
-            # Schaefer uses 7Networks_LH_/RH_ patterns.
             for idx, name in enumerate(label_names):
-                # Match with common prefix patterns.
-                stripped = name.replace("L_", "").replace("R_", "")
-                stripped = stripped.replace("7Networks_LH_", "").replace("7Networks_RH_", "")
-                stripped = stripped.split("_")[0] if "_" in stripped else stripped
-
-                if stripped == parcel or name.endswith(f"_{parcel}") or name == parcel:
-                    # Mark vertices with this label in both hemispheres.
+                if _match_parcel_name(name, parcel):
                     lh_match = lh_labels == idx
                     rh_match = rh_labels == idx
                     mask[:FSAVERAGE5_VERTICES_PER_HEMI] |= lh_match
