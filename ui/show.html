@@ -62,28 +62,13 @@
                   animation: drip 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
   @keyframes drip { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
 
-  /* --- Exploded view: the store page comes apart into what each side saw, driven by the scroll --- */
-  .xv { position: relative; height: 420vh; padding: 0; }
-  #bxv { height: 520vh; margin-top: clamp(96px, 12vw, 176px); }
+  /* --- Pinned, scroll-driven view --- */
+  .xv { position: relative; height: 520vh; padding: 0; margin-top: clamp(96px, 12vw, 176px); }
   .xv[hidden] { display: none; }
   .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden;
             background: radial-gradient(60% 55% at 45% 50%, #1e1e21, transparent 72%); }
   .xv-head { position: absolute; left: var(--pad); top: clamp(32px, 6vh, 64px); z-index: 1; }
   .xv-head h2 { font-size: clamp(24px, 2.6vw, 40px); max-width: 12ch; margin-top: 8px; }
-  .xv-scene { position: absolute; inset: 0 260px 0 0; perspective: 5000px; }
-  .plate { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; will-change: transform; }  /* centred by its margins, set with its size */
-  .layer { position: absolute; inset: 0; will-change: transform;
-           box-shadow: 0 0 0 2px rgb(237 237 237 / .18), 0 60px 120px rgb(0 0 0 / .45); }
-  .layer img { display: block; width: 100%; height: 100%; }
-  .layer.sheet { background: rgb(20 20 21 / .5); }
-  .layer.glass { background: rgb(20 20 21 / .18); }
-  .pbox { position: absolute; border: 4px solid rgb(237 237 237 / .55); }
-  .pbox b { position: absolute; left: -4px; bottom: 100%; padding: 4px 12px; background: var(--tone, var(--text));
-            color: #141415; font: 500 28px/36px var(--sans); white-space: nowrap; }
-  .pbox.ok { --tone: var(--ok); } .pbox.bad { --tone: var(--bad); } .pbox.mixed { --tone: var(--mixed); }
-  .pbox.signal { --tone: var(--signal); }
-  .pbox.ok, .pbox.bad, .pbox.mixed, .pbox.signal { border-color: var(--tone); border-width: 8px;
-                                                    background: color-mix(in srgb, var(--tone) 22%, transparent); }
   .xv-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .xv-lines line { stroke: var(--muted); stroke-width: 1; }
   .xv-lines circle { fill: var(--accent); }
@@ -184,7 +169,6 @@
     .split { grid-template-columns: minmax(0, 1fr); }
     .split.flip > .says { order: 0; }
     .says { position: static; }
-    .xv-scene { inset: 0; }
     .xv-tag b { font-size: 15px; }
     .cue { display: none; }
   }
@@ -205,7 +189,7 @@
 
 <header class="hero reveal">
   <p class="brand">Legible<span>.</span></p>
-  <a class="cue label" href="#xv">Scroll <i aria-hidden="true"></i></a>
+  <a class="cue label" href="#humans">Scroll <i aria-hidden="true"></i></a>
   <div class="hero-main">
     <p class="label fade" id="url"></p>
     <h1>How people and AI shoppers see this store</h1>
@@ -213,14 +197,6 @@
   </div>
   <dl class="stats" id="stats"></dl>
 </header>
-
-<section class="xv" id="xv">
-  <div class="xv-pin" id="pin">
-    <div class="xv-head reveal"><p class="label">Exploded view</p><h2>One page, taken apart</h2></div>
-    <div class="xv-scene"><div class="plate" id="plate"></div></div>
-    <svg class="xv-lines" id="xvlines" aria-hidden="true"></svg>
-  </div>
-</section>
 
 <section class="split reveal" id="humans">
   <div class="says">
@@ -380,55 +356,6 @@
     })();
   }
 
-  // --- Exploded view: page, structure, predicted gaze and agent clicks lift apart as the pinned section scrolls ---
-  const xv = $('xv'), pin = $('pin'), plate = $('plate'), stack = [];
-  plate.style.cssText = `width: ${PW}px; height: ${PH}px; margin: ${-PH / 2}px 0 0 ${-PW / 2}px`;
-  function layer(node, title, sub) {
-    const tag = el('p', { className: 'xv-tag' }, el('i', {}, String(stack.length + 1).padStart(2, '0')), el('b', {}, title), sub);
-    const lead = svgEl('g', {});
-    lead.append(svgEl('line', {}), svgEl('circle', { r: 3 }));
-    plate.append(node); pin.append(tag); $('xvlines').append(lead);
-    stack.push({ node, tag, lead });
-  }
-  const sheet = (cls, boxes, labels) => el('div', { className: 'layer ' + cls }, ...boxes.map(b => el('div', { className: 'pbox ' + b.tone, style:
-    `left: ${b.box[0]}px; top: ${b.box[1]}px; width: ${b.box[2]}px; height: ${b.box[3]}px` }, labels && b.label ? el('b', {}, b.label) : '')));
-  if (D.shot) layer(el('div', { className: 'layer' }, el('img', { src: D.shot, alt: '' })), 'The page', 'as a visitor loads it');
-  if (D.sections.length) layer(sheet('sheet', D.sections, false), 'Its structure', `${D.sections.length} sections found by the human scan`);
-  if (D.gaze.length) layer(el('div', { className: 'layer' }, el('img', { src: D.gaze[0].src, alt: '' })), 'Where people look', 'predicted gaze, not eye-tracking');
-  if (D.clicks.length) layer(sheet('glass', D.clicks, true), 'Where AI shoppers click', 'observed in benchmark runs');
-  if (D.brain?.boxes.length) layer(sheet('glass', D.brain.boxes, true), 'What moved the open model', `${D.brain.model}, removal tests`);
-
-  const A = 34 * Math.PI / 180, B = 56 * Math.PI / 180;  // the plate's turn and tilt once apart
-  const wide = PW * Math.cos(A) + PH * Math.sin(A), tall = (PW * Math.sin(A) + PH * Math.cos(A)) * Math.cos(B);
-  function explode(p) {
-    const n = stack.length;
-    if (!n) return;
-    const W = pin.clientWidth, H = pin.clientHeight, room = W > 880 ? W - 380 : W - 32;
-    const gap = n > 1 ? Math.min(420, 1500 / (n - 1)) : 0, climb = (n - 1) * gap * Math.sin(B);
-    const tilt = smooth(clamp(p / .3));
-    const flat = Math.min(room / PW, H * .74 / PH), apart = Math.min(room / wide, H * .8 / (tall + climb)) * .78;
-    const k = flat + (apart - flat) * smooth(clamp(p / .5));
-    stack.forEach((l, i) => l.q = smooth(clamp((p - .22 - (n - 1 - i) * .08) / .4)));  // top layers lift first
-    const rise = climb * k * stack[n - 1].q;  // how far the top layer has climbed on screen
-    plate.style.transform = `translateY(${rise / 2 + 24 * tilt}px) scale(${k}) rotateX(${56 * tilt}deg) rotateZ(${-34 * tilt}deg)`;
-    stack.forEach((l, i) => l.node.style.transform = `translateZ(${i * gap * l.q}px)`);
-
-    // Labels down the right edge, each tied to its layer; pushed apart so they never overlap.
-    const frame = pin.getBoundingClientRect();
-    let floor = 96;
-    [...stack].reverse().forEach((l, j) => {
-      const r = l.node.getBoundingClientRect(), ax = r.right - frame.left, ay = r.top + r.height / 2 - frame.top;
-      const y = Math.max(floor, ay - 28), on = j === n - 1 ? tilt > .6 : l.q > .35;
-      floor = y + 72;
-      l.tag.style.transform = `translateY(${y}px)`;
-      l.tag.classList.toggle('on', on);
-      l.lead.classList.toggle('on', on);
-      const [line, dot] = l.lead.children, x2 = W - parseFloat(getComputedStyle(l.tag).right) - l.tag.offsetWidth - 12;
-      line.setAttribute('x1', ax); line.setAttribute('y1', ay); line.setAttribute('x2', x2); line.setAttribute('y2', y + 28);
-      dot.setAttribute('cx', ax); dot.setAttribute('cy', ay);
-    });
-  }
-
   // --- Exploded brain: a schematic left hemisphere cut into the model's four region groups. Scroll takes it apart,
   //     then runs the scan's timeline: each part warms above its average and cools below it. ---
   const bxv = $('bxv'), bpin = $('bpin'), bx = $('bx'), brain = [];
@@ -544,8 +471,6 @@
       queued = false;
       const vh = innerHeight;
       $('bar').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
-      // Fully apart at 75% of the pinned scroll; the rest holds it there.
-      explode(calm ? 1 : clamp(-xv.getBoundingClientRect().top / (xv.offsetHeight - vh) / .75));
       if (!bxv.hidden) brainTime(calm ? 1 : clamp(-bxv.getBoundingClientRect().top / (bxv.offsetHeight - vh) / .92));
       document.querySelectorAll('.lightup').forEach(p => {
         const r = p.getBoundingClientRect(), words = p.children, lit = clamp((vh * .9 - r.top) / (vh * .45 + r.height)) * words.length;
