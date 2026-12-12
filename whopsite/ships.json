@@ -1,0 +1,60 @@
+[
+ {
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "live_check",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats.",
+    "count": 2
+   }
+  ],
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "changed_files": [
+   "client/assets/index-eWpZjq0o.js",
+   "client/assets/routes-7jeWo2nY.js",
+   "server/assets/_tanstack-start-manifest_v-XcuN9G4t.js",
+   "server/assets/routes-DyvHmllp.js"
+  ],
+  "renames": {
+   "client/assets/index-zejW4541.js": "client/assets/index-eWpZjq0o.js",
+   "client/assets/routes-KDtpwTc9.js": "client/assets/routes-7jeWo2nY.js"
+  },
+  "source_synced": true,
+  "source_report": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "in_source": 1,
+    "visible": 1
+   }
+  ],
+  "warnings": [],
+  "checksum": "08ef55f03e357f8cb483a3a8f26b955144cd17720da3963cd545cef1acbc4153",
+  "dry_run": false,
+  "promote": true,
+  "status": "rolled_back",
+  "created_at": "2026-12-12T23:37:59Z",
+  "after_build_id": "apbu_aHU3x1EfCZsHt",
+  "promoted_at": "2026-12-12T23:38:08Z",
+  "rolled_back_at": "2026-12-12T23:38:48Z",
+  "build_status": "approved",
+  "promote_requested_at": "2026-12-12T23:38:04Z",
+  "promote_http": 202,
+  "promote_seconds": 3.8,
+  "verify": [],
+  "verified_at": "2026-12-12T23:38:24Z",
+  "rollback": {
+   "rolled_back_to": "apbu_Z5JbQwCZwtvrv",
+   "http": 200,
+   "seconds": 23.1,
+   "build_status": "approved",
+   "served": {
+    "served": "apbu_Z5JbQwCZwtvrv",
+    "seconds": 22.2,
+    "ok": true
+   },
+   "reason": "live_check"
+  }
+ }
+]
