@@ -48,7 +48,7 @@ from human.findings import is_reportable  # noqa: E402
 from ui import report_lib as rl  # noqa: E402
 
 REPO_MAIN = Path("/Users/krishparmar/GitHub/eeg-peri")
-DEFAULT_HUMAN_SCANS = REPO_MAIN / ".claude/worktrees/agent-aa22f259702d97cbb/test_output/human_scans"
+DEFAULT_HUMAN_SCANS = REPO_MAIN / "test_output/human_scans_v2"  # Dec 12 rescan of the rewritten stores (real TRIBE on designforge-pro)
 DEFAULT_BROWSER_BENCH = REPO_MAIN / "test_output/bench/20261212-011132"
 DEFAULT_MCP_BENCH = REPO_MAIN / "test_output/bench/mcp-prod-20261212"
 DEFAULT_V2_BROWSER = ROOT / "test_output/bench/v2-browser"
@@ -399,6 +399,8 @@ def _clicks(agent: dict | None) -> list[dict]:
 def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs_all: list[dict] | None) -> dict:
     host = f"{slug}.whop.site"
     fixture = FIXTURES.get(slug)
+    if (a.human_scans / host / "scan_result.json").exists():  # a scan of the current page wins over the old fixture
+        fixture = None
     human_dir = fixture if fixture else a.human_scans / host
     human = _load(human_dir / "scan_result.json")
     url = ((human or {}).get("meta") or {}).get("url") or f"https://{host}/"

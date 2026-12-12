@@ -3,7 +3,7 @@
  "store": {
   "slug": "cryptovault-signals",
   "name": "CryptoVault Signals",
-  "url": "https://cryptovault-signals.whop.site/",
+  "url": "https://cryptovault-signals.whop.site",
   "host": "cryptovault-signals.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/cryptovault-signals.whop.site"
  },
@@ -169,7 +169,7 @@
  "human": {
   "has_scan": true,
   "stale_scan": false,
-  "scanned_at": "2026-12-12T07:36:00.454559+00:00",
+  "scanned_at": "2026-12-12T09:56:17.963214+00:00",
   "tribe": null,
   "n_findings": 1
  },

@@ -3,22 +3,227 @@
  "store": {
   "slug": "designforge-pro",
   "name": "DesignForge Pro",
-  "url": "https://designforge-pro.whop.site/",
+  "url": "https://designforge-pro.whop.site",
   "host": "designforge-pro.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site"
  },
  "images": {
   "screenshot": "screenshot.jpg",
   "width": 1280,
-  "height": 1691
+  "height": 1691,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
  },
- "sections": [],
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 65
+   }
+  },
+  {
+   "idx": 1,
+   "name": "Section 1",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 513.59375
+   }
+  },
+  {
+   "idx": 2,
+   "name": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Design assets and starter materials for independent and team workflows",
+   "bbox": {
+    "x": 256,
+    "y": 161,
+    "w": 768,
+    "h": 337.59375
+   }
+  },
+  {
+   "idx": 4,
+   "name": "pricing",
+   "bbox": {
+    "x": 0,
+    "y": 578.59375,
+    "w": 1280,
+    "h": 702.96875
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Plans",
+   "bbox": {
+    "x": 304,
+    "y": 659.59375,
+    "w": 672,
+    "h": 77.59375
+   }
+  },
+  {
+   "idx": 6,
+   "name": "Section 6",
+   "bbox": {
+    "x": 64,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Section 7",
+   "bbox": {
+    "x": 358,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 8,
+   "name": "Section 8",
+   "bbox": {
+    "x": 652,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 9,
+   "name": "Section 9",
+   "bbox": {
+    "x": 946,
+    "y": 777.1875,
+    "w": 270,
+    "h": 423.375
+   }
+  },
+  {
+   "idx": 10,
+   "name": "Section 10",
+   "bbox": {
+    "x": 0,
+    "y": 1281.5625,
+    "w": 1280,
+    "h": 324
+   }
+  },
+  {
+   "idx": 11,
+   "name": "About DesignForge Pro",
+   "bbox": {
+    "x": 304,
+    "y": 1361.5625,
+    "w": 672,
+    "h": 164
+   }
+  },
+  {
+   "idx": 12,
+   "name": "Section 12",
+   "bbox": {
+    "x": 0,
+    "y": 1605.5625,
+    "w": 1280,
+    "h": 85
+   }
+  }
+ ],
  "human": {
-  "has_scan": false,
-  "stale_scan": true,
-  "scanned_at": null,
-  "tribe": null,
-  "n_findings": 0
+  "has_scan": true,
+  "stale_scan": false,
+  "scanned_at": "2026-12-12T09:57:25.765240+00:00",
+  "tribe": {
+   "seconds": [
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0
+   ],
+   "regions": [
+    {
+     "name": "fronto-parietal (FEF, IPS, TPJ)",
+     "values": [
+      -0.2988,
+      -0.3871,
+      -0.5009,
+      -0.54,
+      -0.413,
+      -0.0906,
+      0.3617,
+      0.8001,
+      1.0685
+     ]
+    },
+    {
+     "name": "visual cortex (V1-V4, MT)",
+     "values": [
+      0.1202,
+      0.2041,
+      0.3174,
+      0.389,
+      0.3573,
+      0.1746,
+      -0.1628,
+      -0.5614,
+      -0.8384
+     ]
+    },
+    {
+     "name": "orbitofrontal/medial prefrontal (OFC, vmPFC)",
+     "values": [
+      0.7936,
+      0.6821,
+      0.4832,
+      0.2475,
+      0.021,
+      -0.1983,
+      -0.444,
+      -0.7031,
+      -0.8819
+     ]
+    },
+    {
+     "name": "lateral prefrontal/cingulate (dlPFC, ACC)",
+     "values": [
+      -0.0517,
+      -0.1906,
+      -0.3856,
+      -0.5027,
+      -0.4266,
+      -0.1396,
+      0.2584,
+      0.617,
+      0.8214
+     ]
+    }
+   ],
+   "stimulus": "video only (the full-page screenshot panned along the scroll log), with no separate audio or text input to the model",
+   "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
+  },
+  "n_findings": 3
  },
  "agent": {
   "summary": {
@@ -38,7 +243,7 @@
     "on_success": 4,
     "on_failure": 0,
     "outcome": "success",
-    "section_idx": null,
+    "section_idx": 7,
     "runs": [
      "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r0",
      "designforge-pro/team-seats-upfront:browser:claude-sonnet-5-5:r1",
@@ -58,7 +263,7 @@
     "on_success": 0,
     "on_failure": 3,
     "outcome": "failure",
-    "section_idx": null,
+    "section_idx": 9,
     "runs": [
      "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r0",
      "designforge-pro/team-seats-year:browser:claude-sonnet-5-5:r2",
@@ -966,6 +1171,67 @@
    ],
    "verified": null,
    "where_label": "See all features"
+  },
+  {
+   "id": "s2:other",
+   "title": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline",
+   "fix": "",
+   "detail": "Model prediction for an average viewer in section 'Section 2': visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline. TRIBE predicts activity of these cortical regions; it does not measure emotion, intention or decision.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 42,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   },
+   "evidence": {
+    "human": [
+     "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.21σ, visual cortex (V1-V4, MT)=-0.05σ)",
+     "Page structure check: Small tap targets (1 undersized element)"
+    ]
+   },
+   "claims": [
+    "heuristic",
+    "prediction"
+   ],
+   "sources": [
+    "d1_rule",
+    "tribe"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
+  },
+  {
+   "id": "s3:plans_hard_to_compare",
+   "title": "Many interactive elements in one section",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "The page structure check counted 8 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 65,
+    "w": 1280,
+    "h": 1540.5625
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Many interactive elements in one section (8 interactive elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": "Most of the page"
   }
  ],
  "shared_count": 0,
