@@ -27,9 +27,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from human.visualization.spotlight import build_playback_html, landing_html
+from human.visualization.report_page import build_report_html
+from human.visualization.spotlight import landing_html
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +38,21 @@ logger = logging.getLogger(__name__)
 # Page config
 # ---------------------------------------------------------------------------
 
-st.set_page_config(
-    page_title="Legible · Human Benchmark",
-    page_icon="🧠",
-    layout="wide",
+_dot = Image.new("RGBA", (64, 64))
+ImageDraw.Draw(_dot).ellipse((8, 8, 56, 56), fill="#ff8a3d")  # the wordmark's full stop, as the tab icon
+st.set_page_config(page_title="Legible · Human benchmark", page_icon=_dot, layout="wide")
+
+# Colours and corners come from .streamlit/config.toml; this is what the theme cannot express.
+st.markdown(
+    """<style>
+    .wordmark { margin: 0 0 4px; font-size: 20px; line-height: 24px; font-weight: 600; }
+    .wordmark span { color: #ff8a3d; }
+    [data-testid="stMarkdownContainer"] h2 { font-size: 28px; font-weight: 500; letter-spacing: 0; }
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+        background: #ededed; border-color: #ededed; color: #141415; }
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"]:hover { background: #fff; border-color: #fff; }
+    </style>""",
+    unsafe_allow_html=True,
 )
 
 # ---------------------------------------------------------------------------
@@ -301,17 +313,16 @@ def _run_tribe_pipeline(work_dir, sections, elements, scroll_log, screenshot_pat
 # ---------------------------------------------------------------------------
 
 with st.sidebar:
-    st.title("🧠 Legible")
-    st.caption("Human Benchmark · Full Pipeline (Layers 1–6)")
-    st.divider()
+    st.markdown('<p class="wordmark">Legible<span>.</span></p>', unsafe_allow_html=True)
+    st.caption("Human benchmark")
 
     url = st.text_input(
-        "Store URL",
-        value="https://whop.com/tjr/",
+        "Store page",
+        value="https://whop.com/tpnetrading/",
         placeholder="https://whop.com/your-store/",
     )
 
-    analyze = st.button("Analyze", type="primary", use_container_width=True)
+    analyze = st.button("Scan", type="primary", use_container_width=True)
 
     st.divider()
     from human.inference.modal_tribe import modal_available
@@ -332,8 +343,14 @@ with st.sidebar:
 # Main area
 # ---------------------------------------------------------------------------
 
+body = st.empty()  # the welcome text or the report; emptied while a scan runs
+
 if analyze and url:
     st.session_state["entered"] = True  # the full-screen opener shows once per session
+    st.session_state.pop("report", None)
+    body.empty()
+    progress = st.empty()  # the step list; cleared once the report is ready
+    steps = progress.container()
     work_dir = Path(tempfile.mkdtemp(prefix="legible_"))
     report_dir = work_dir / "report"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -363,14 +380,14 @@ if analyze and url:
     # =====================================================================
     # LAYER 2 — Foveacast gaze
     # =====================================================================
-    with st.status("Layer 2: Running Foveacast gaze prediction...", expanded=True) as status:
+    with steps.status("Predicting gaze") as status:
         from human.analysis.saliency import analyze_all_sections
         from human.visualization.heatmap import overlay_heatmap
 
         runner = _get_foveacast()
         saliency_results = analyze_all_sections(crops, runner, elements)
         status.update(
-            label=f"Layer 2 complete — {len(saliency_results)} sections scored",
+            label=f"Gaze predicted for {len(saliency_results)} sections",
             state="complete",
         )
 
@@ -390,18 +407,18 @@ if analyze and url:
     # =====================================================================
     # LAYER 4 — Scroll behavior analysis
     # =====================================================================
-    with st.status("Layer 4: Scroll behavior analysis...", expanded=True) as status:
+    with steps.status("Analyzing scroll") as status:
         from human.analysis.scroll import analyze_scroll_behavior
         scroll_behaviors = analyze_scroll_behavior(scroll_log, sections)
         status.update(
-            label=f"Layer 4 complete — {len(scroll_behaviors)} sections with scroll data",
+            label=f"Scroll analyzed: {len(scroll_behaviors)} sections with scroll data",
             state="complete",
         )
 
     # =====================================================================
     # LAYER 5 — Behavior compilation
     # =====================================================================
-    with st.status("Layer 5: Compiling unified behavior profiles...", expanded=True) as status:
+    with steps.status("Compiling behavior profiles") as status:
         from human.analysis.behavior_profile import compile_behavior
         compilation = compile_behavior(
             url=url,
@@ -414,7 +431,7 @@ if analyze and url:
             quality_info=tribe_data.get("quality_info"),
         )
         status.update(
-            label=f"Layer 5 complete — Human Score: {compilation.human_score:.0f}/100",
+            label=f"Profiles compiled: human score {compilation.human_score:.0f} of 100",
             state="complete",
         )
 
@@ -426,7 +443,7 @@ if analyze and url:
     # =====================================================================
     # LAYER 6 — Outputs & exports
     # =====================================================================
-    with st.status("Layer 6: Generating scan result and visualizations...", expanded=True) as status:
+    with steps.status("Writing scan data") as status:
         # Unified scan result JSON — all layer data, no interpretation
         from human.output.scan_result import build_scan_result, write_scan_result
         from human.visualization.report import build_artifact_manifest
@@ -437,8 +454,13 @@ if analyze and url:
         except ImportError:
             gpu_available = False
 
+        from human.capture.models import CaptureResult
+
         scan_result = build_scan_result(
-            capture=capture_result,
+            capture=CaptureResult(
+                url=url, screenshot_path=ss_path, video_path=None, scroll_log=scroll_log,
+                sections=sections, elements=elements, crops=crops,
+            ),
             saliency_results=saliency_results,
             tribe_data=tribe_data,
             scroll_behaviors=scroll_behaviors,
@@ -480,16 +502,20 @@ if analyze and url:
         # Manifest
         build_artifact_manifest(report_dir)
 
-        status.update(label="Layer 6 complete — scan result exported", state="complete")
+        status.update(label="Scan data written", state="complete")
 
     # =====================================================================
     # RESULTS
     # =====================================================================
 
-    # --- Gaze replay: the first screen, sharp only where the eye has likely been ---
+    # --- Gaze replay: the results page built from scan data ---
     components.html(
-        build_playback_html(url, ss_path, crops, elements, runner.predict), height=900
+        build_report_html(
+            json.loads((report_dir / "scan_result.json").read_text()),
+            ss_path, crops, elements, runner.predict,
+        ), height=900
     )
+    progress.empty()
 
     # --- Top-line scores ---
     st.divider()
@@ -776,17 +802,18 @@ if analyze and url:
                 st.caption(f"Showing 20 of {len(elements)} elements.")
 
     # NOTE: Don't clean up work_dir here — Streamlit download buttons need the files
-
 elif not url:
-    st.info("Enter a URL in the sidebar and click **Analyze** to begin.")
+    body.info("Enter a store page in the sidebar and choose **Scan**")
 else:
-    if not st.session_state.get("entered"):
-        components.html(landing_html(), height=600)
-    st.markdown(
-        """
-        ## Legible — Human Benchmark
+    with body.container():
+        if not st.session_state.get("entered"):
+            components.html(landing_html(), height=600)
+        st.markdown(
+            """
+            ## Scan a store page
 
-        This runs the full **6-layer Human Benchmarking pipeline** on any webpage:
+            Legible predicts where a first-time visitor's eyes land on a store page in the
+            first seven seconds, and how each section of the page holds up as they scroll.
 
         - **Layer 1** captures the page, finds sections and interactive elements, enriches with Whop API data
         - **Layer 2** predicts where human eyes land using Foveacast (1s / 3s / 7s)
@@ -795,9 +822,6 @@ else:
         - **Layer 5** compiles unified behavior profiles with composite scores
         - **Layer 6** generates full-page overlays, Claude-powered diagnoses, and JSON exports
 
-        Enter a URL in the sidebar and click **Analyze**.
-
-        *On GPU (H200): uses real TRIBE v2 brain encoding.*
-        *Without GPU: uses synthetic brain data — the consumer behavior interpretation still runs.*
-        """
-    )
+            Without a GPU the brain model is replaced by placeholder data, and the report says so.
+            """
+        )
