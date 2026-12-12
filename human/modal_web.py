@@ -8,8 +8,10 @@ GET  /scan/<id> says where the scan is and, when it is done, returns the brain m
 it, so a result is shown only when the scan's meta.tribe_real is true.
 
 Every scan rents an H100 and the page is public, so:
-- Whop stores only. The address that is scanned is rebuilt from the parsed host or route, never passed through.
+- Demo stores only: the stores listed in web/public/data/index.json. What a caller sends is parsed as a Whop store,
+  rebuilt from its host, and must be one of those; it is never passed through.
 - One scan at a time, DAILY_CAP new scans a day, and no new scan once the day's scans have cost about DAILY_USD.
+  Starts go through one single-slot function (start_scan), so two visitors cannot both pass the checks.
 - A store already scanned today gets that scan back.
 - Off switch, no redeploy needed:  .venv/bin/modal run human/modal_web.py::switch --off   (and --no-off to turn back on)
   `modal app stop legible-try` takes the door down altogether.
@@ -45,6 +47,7 @@ image = (
     .add_local_dir(ROOT / "human", "/root/repo/human", ignore=_IGNORE)
     .add_local_dir(ROOT / "suggest", "/root/repo/suggest", ignore=_IGNORE)
     .add_local_file(ROOT / "ui" / "report_lib.py", "/root/repo/ui/report_lib.py")
+    .add_local_file(ROOT / "web" / "public" / "data" / "index.json", "/root/repo/web/public/data/index.json")
 )
 app = modal.App("legible-try")
 jobs = modal.Dict.from_name("legible-try-jobs", create_if_missing=True)
@@ -59,6 +62,12 @@ def store_url(raw: str) -> str | None:
     if re.fullmatch(r"[a-z0-9-]+\.whop\.site", host):
         return f"https://{host}/"
     return f"https://whop.com/{route}/" if host == "whop.com" and route else None
+
+
+def demo_stores() -> set[str]:
+    """The addresses that may be scanned: the stores the site already reports on (the same list the page reads)."""
+    index = next(p for p in (ROOT, Path("/root/repo")) if (p / "web/public/data/index.json").is_file())
+    return {f"https://{st['host']}/" for st in json.loads((index / "web/public/data/index.json").read_text())["stores"]}
 
 
 def stage(graph: list) -> str:
@@ -125,7 +134,29 @@ def status_of(job_id: str) -> dict:
     return {"host": host, **done}
 
 
-@app.function(image=image, timeout=120)
+@app.function(image=image, max_containers=1, timeout=120)
+def start_scan(url: str) -> dict:
+    """The checks and the start, in the one place they cannot interleave: this function has a single container that
+    takes one call at a time. Returns {"id"} or {"refused": [http status, message]}."""
+    if jobs.get("off"):
+        return {"refused": [503, "Scans are switched off right now."]}
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    seen = jobs.get("url:" + url)
+    if seen and seen["day"] == today and status_of(seen["id"])["status"] != "failed":
+        return {"id": seen["id"]}
+    running = jobs.get("running")
+    if running and status_of(running)["status"] == "running":
+        return {"refused": [429, "Another scan is running. Try again in a few minutes."]}
+    ids = jobs.get("day:" + today, [])
+    if len(ids) >= DAILY_CAP or spent([jobs.get("job:" + i) for i in ids], time.time()) >= DAILY_USD:
+        return {"refused": [429, "Today's scans are used up. Try again tomorrow."]}
+    call = modal.Function.from_name("human-scan", "scan").spawn(url, True)
+    jobs.update({"job:" + call.object_id: {"url": url, "started": time.time()}, "running": call.object_id,
+                 "url:" + url: {"id": call.object_id, "day": today}, "day:" + today: [*ids, call.object_id]})
+    return {"id": call.object_id}
+
+
+@app.function(image=image, timeout=180)
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app()
 def web():
@@ -135,30 +166,17 @@ def web():
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.add_middleware(CORSMiddleware, allow_origin_regex=ORIGINS, allow_methods=["GET", "POST"],
                        allow_headers=["content-type"])
-    scan = modal.Function.from_name("human-scan", "scan")
+    allowed = demo_stores()
 
     @api.post("/scan")
     def start(body: dict) -> dict:
         url = store_url(str(body.get("url", ""))[:300])
-        if not url:
-            raise HTTPException(400, "Only Whop stores can be scanned: yourstore.whop.site or whop.com/yourstore.")
-        if jobs.get("off"):
-            raise HTTPException(503, "Scans are switched off right now.")
-        today = time.strftime("%Y-%m-%d", time.gmtime())
-        seen = jobs.get("url:" + url)
-        if seen and seen["day"] == today and status_of(seen["id"])["status"] != "failed":
-            return {"id": seen["id"]}
-        # shortcut: these checks are not atomic, so two starts in the same instant can both pass; use a queue if this gets real traffic
-        running = jobs.get("running")
-        if running and status_of(running)["status"] == "running":
-            raise HTTPException(429, "Another scan is running. Try again in a few minutes.")
-        ids = jobs.get("day:" + today, [])
-        if len(ids) >= DAILY_CAP or spent([jobs.get("job:" + i) for i in ids], time.time()) >= DAILY_USD:
-            raise HTTPException(429, "Today's scans are used up. Try again tomorrow.")
-        call = scan.spawn(url, True)
-        jobs.update({"job:" + call.object_id: {"url": url, "started": time.time()}, "running": call.object_id,
-                     "url:" + url: {"id": call.object_id, "day": today}, "day:" + today: [*ids, call.object_id]})
-        return {"id": call.object_id}
+        if url not in allowed:
+            raise HTTPException(400 if not url else 403, "Only Legible's demo stores can be scanned for now.")
+        got = start_scan.remote(url)
+        if "refused" in got:
+            raise HTTPException(*got["refused"])
+        return got
 
     @api.get("/scan/{job_id}")
     def status(job_id: str) -> dict:
