@@ -466,11 +466,31 @@ def _label_hits(text: str, labels) -> list[tuple[int, str]]:
     return sorted(hits)
 
 
+_UNIT_CLAIM = re.compile(r"\b(\d+(?:\.\d+)?)\s*([a-z]+)(?:\s+([a-z]+))?", re.I)
+
+
+def _unit_pairs(cat: dict) -> dict[str, set[tuple[str, str]]]:
+    """plan_id -> {(number, word)} for every number in the plan's catalog text and the (up to two) words after it
+    ('12 magnetic clips' -> (12, magnetic), (12, clips); 'up to 8 mm' -> (8, mm)). Seat words are left to the seat
+    check and money to the price check."""
+    out: dict[str, set[tuple[str, str]]] = {}
+    for pl in cat.get("plans", []):
+        ps = set()
+        for m in _UNIT_CLAIM.finditer(_catalog.plan_text(cat, pl)):
+            for w in (m.group(2), m.group(3)):
+                if w and w.lower() not in FUNCTION_WORDS and w.lower() not in {"seat", "seats", "team"}:
+                    ps.add((_catalog._norm_num(m.group(1)), w.lower()))
+        out[pl["plan_id"]] = ps
+    return out
+
+
 def check_plan_facts(edits, *, catalog: dict, page_text: str) -> list[str]:
     """Each seat-count or price claim in the added text must be true of the plan it is about: the plan named
     just before it in the added text, else the plan whose card the edit sits on (the nearest plan name before
     the find text on the page). A claim on product-level text that names no plan is rejected as ambiguous."""
     labels = _plan_labels(catalog)
+    pairs = _unit_pairs(catalog)
+    units = {w for ps in pairs.values() for _, w in ps}
     text = _norm_ws(page_text)
     probs = []
     for i, e in enumerate(_valid(edits)):
@@ -480,6 +500,14 @@ def check_plan_facts(edits, *, catalog: dict, page_text: str) -> list[str]:
         card = before[-1][1] if before else None
         claims = [(m.start(), "seats", m.group(1)) for m in _SEAT_CLAIM.finditer(add)]
         claims += [(m.start(), "price", m.group(0)) for m in _PRICE_RE.finditer(add)]
+        price_spans = [(m.start(), m.end()) for m in _PRICE_RE.finditer(add)]
+        seat_spans = [(m.start(), m.end()) for m in _SEAT_CLAIM.finditer(add)]
+        for m in _UNIT_CLAIM.finditer(add):  # 'N clips', 'up to N mm', 'N mounting plates' (cart stores)
+            if any(a <= m.start() < b for a, b in price_spans + seat_spans):
+                continue
+            ws = [w.lower() for w in (m.group(2), m.group(3)) if w]
+            if any(w in units for w in ws):
+                claims.append((m.start(), "unit", (m.group(1), tuple(w for w in ws if w in units))))
         named = _label_hits(add, labels)
         for at, kind, val in claims:
             subject = next((lab for s, lab in reversed(named) if s < at), card)
@@ -487,6 +515,13 @@ def check_plan_facts(edits, *, catalog: dict, page_text: str) -> list[str]:
                 probs.append(f"edit {i}: the claim {val!r} does not say which plan it is about")
                 continue
             plans = labels[subject]
+            if kind == "unit":
+                n, ws = val
+                have = set().union(*(pairs[p["plan_id"]] for p in plans))
+                if not any((_catalog._norm_num(n), w) in have for w in ws):
+                    probs.append(f"edit {i}: says {n} {ws[0]} for {subject}, which the catalog does not say of "
+                                 f"{subject}")
+                continue
             if kind == "seats":
                 n = 0 if val.lower() == "no" else int(val) if val.isdigit() else _NUM_WORDS[val.lower()]
                 have = {_catalog.seats(catalog, p) for p in plans}

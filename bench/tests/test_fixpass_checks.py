@@ -96,6 +96,18 @@ def test_named_plan_fact_checked_against_that_plan():
     assert any("3 seats for Team" in p for p in probs), probs
 
 
+def test_cart_store_unit_facts_belong_to_their_pack():
+    cat = catalog.from_cart_page("dt", "https://dt.whop.site/", files={"assets/r.js": (
+        "var c=[{name:`Clip Set`,price:14,clips:6,img:`/a.png`,blurb:`Starter.`,inc:[`6 magnetic clips`,"
+        "`Fits cables up to 6 mm`],spec:`Kraft box · 6 clips`},{name:`Desk Kit`,price:24,clips:12,img:`/b.png`,"
+        "blurb:`Full desk.`,inc:[`12 magnetic clips`,`Fits cables up to 8 mm`],spec:`Kraft box · 12 clips`}],"
+        "l=[`Graphite`,`Sand`]")})
+    html = "<h3>Clip Set</h3><p>Starter.</p><h3>Desk Kit</h3><p>Full desk.</p>"
+    ok = check_patch([{"find": "Full desk.", "replace": "Full desk. Fits cables up to 8 mm."}], catalog=cat, page_html=html)
+    bad = check_patch([{"find": "Starter.", "replace": "Starter. Fits cables up to 8 mm."}], catalog=cat, page_html=html)
+    assert ok == [] and any("8 mm for Clip Set" in p for p in bad), (ok, bad)
+
+
 def test_control_with_its_own_fact_rejected():
     ctl = [edit(MONTHLY, "Team includes 10 team seats."), edit(YEARLY, "Team includes 10 team seats.")]
     probs = check(ctl, control_of=HERO_FIX)
