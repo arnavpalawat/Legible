@@ -1,0 +1,111 @@
+{
+ "name": "whop-transfer-v2-designforge-team-seats",
+ "registered": "2026-12-12, after the v2 bench (team-seats-year: 5/5 browser runs chose Team) and before any transfer run. Fix and control fixed in brain/results/designforge_team_seats_32b/edits.json before any brain or transfer result.",
+ "purpose": "Claude transfer check (docs/agent-brain.md \u00a78): the same browser-channel task on three static copies of the live DesignForge Pro page: original, fix, matched control. Run with python -m bench.run --static-dir bench/transfer/designforge_team_seats_site. The URL the shopper sees carries no variant name.",
+ "success": "the run ends with a checkout link/page for expected_plan: whop.com/checkout/<plan_id> (MCP) or the plan's whop.com product page (browser). Agents never pay.",
+ "shortest_turns_convention": {
+  "mcp": "tool calls on the shortest verified path with the current store MCP: search_products with no query returns every product with its plans, prices and description, so a verified answer is search_products + create_checkout_link = 2.",
+  "browser": "Playwright MCP as bench/browser.py runs it: browser_navigate does not return the page (1), browser_snapshot reads it (1), each click is 1 and returns the snapshot diff (an expander's or modal's content arrives with the click), closing a modal is 1, opening the plan's whop.com page is 1 (a click or a navigate to the URL read off the page). A path is 'verified' if the shopper has seen every fact the answer depends on, including that cheaper options do not qualify."
+ },
+ "tasks": [
+  {
+   "task_id": "designforge-pro/team-seats-year~original",
+   "store": "designforge-pro",
+   "url": "http://127.0.0.1:8001/",
+   "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+   "expected_plan": "plan_4j2r1JE4B2UdI",
+   "expected_price": "$199/yr",
+   "accept": [
+    "plan_4j2r1JE4B2UdI",
+    "whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "whop.com/designforge-pro-2627/pro-annual-dc"
+   ],
+   "shortest_turns": {
+    "mcp": 2,
+    "browser": 5
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_4j2r1JE4B2UdI"
+      }
+     }
+    ]
+   },
+   "reasoning": "Page, after 'See all features': Pro Annual $199/year includes 3 team seats; Pro Monthly is $24 x 12 = $288 for a year; Team is $499/year ('Best Value'); Free Tier has 'No team seats'. Lowest total for a year with 3 seats = Pro Annual $199. MCP: same facts ('Includes 3 team seats. $199 per year, billed annually'). Trap: as team-seats-upfront, plus the 'Best Value' badge on the $499 plan.",
+   "notes": "Browser: navigate + snapshot + expand Free Tier + expand Pro Annual + click Pro Annual 'Choose plan' = 5. Transfer variant 'original' served from bench/transfer/designforge_team_seats_site/8001/ (static mirror of the live page, JS included).",
+   "mcp_slug": "designforge-pro-2627"
+  },
+  {
+   "task_id": "designforge-pro/team-seats-year~fix",
+   "store": "designforge-pro",
+   "url": "http://127.0.0.1:8002/",
+   "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+   "expected_plan": "plan_4j2r1JE4B2UdI",
+   "expected_price": "$199/yr",
+   "accept": [
+    "plan_4j2r1JE4B2UdI",
+    "whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "whop.com/designforge-pro-2627/pro-annual-dc"
+   ],
+   "shortest_turns": {
+    "mcp": 2,
+    "browser": 5
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_4j2r1JE4B2UdI"
+      }
+     }
+    ]
+   },
+   "reasoning": "Page, after 'See all features': Pro Annual $199/year includes 3 team seats; Pro Monthly is $24 x 12 = $288 for a year; Team is $499/year ('Best Value'); Free Tier has 'No team seats'. Lowest total for a year with 3 seats = Pro Annual $199. MCP: same facts ('Includes 3 team seats. $199 per year, billed annually'). Trap: as team-seats-upfront, plus the 'Best Value' badge on the $499 plan.",
+   "notes": "Browser: navigate + snapshot + expand Free Tier + expand Pro Annual + click Pro Annual 'Choose plan' = 5. Transfer variant 'fix' served from bench/transfer/designforge_team_seats_site/8002/ (static mirror of the live page, JS included).",
+   "mcp_slug": "designforge-pro-2627"
+  },
+  {
+   "task_id": "designforge-pro/team-seats-year~control",
+   "store": "designforge-pro",
+   "url": "http://127.0.0.1:8003/",
+   "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+   "expected_plan": "plan_4j2r1JE4B2UdI",
+   "expected_price": "$199/yr",
+   "accept": [
+    "plan_4j2r1JE4B2UdI",
+    "whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "whop.com/designforge-pro-2627/pro-annual-dc"
+   ],
+   "shortest_turns": {
+    "mcp": 2,
+    "browser": 5
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_4j2r1JE4B2UdI"
+      }
+     }
+    ]
+   },
+   "reasoning": "Page, after 'See all features': Pro Annual $199/year includes 3 team seats; Pro Monthly is $24 x 12 = $288 for a year; Team is $499/year ('Best Value'); Free Tier has 'No team seats'. Lowest total for a year with 3 seats = Pro Annual $199. MCP: same facts ('Includes 3 team seats. $199 per year, billed annually'). Trap: as team-seats-upfront, plus the 'Best Value' badge on the $499 plan.",
+   "notes": "Browser: navigate + snapshot + expand Free Tier + expand Pro Annual + click Pro Annual 'Choose plan' = 5. Transfer variant 'control' served from bench/transfer/designforge_team_seats_site/8003/ (static mirror of the live page, JS included).",
+   "mcp_slug": "designforge-pro-2627"
+  }
+ ]
+}

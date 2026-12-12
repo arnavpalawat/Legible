@@ -1,0 +1,40 @@
+{
+ "url": "https://designforge-pro.whop.site/",
+ "edits_source": "brain/results/designforge_team_seats_32b/edits.json",
+ "variants": {
+  "8001": {
+   "name": "original",
+   "edits": []
+  },
+  "8002": {
+   "name": "fix",
+   "edits": [
+    {
+     "find": "The full asset library with a commercial-use license, month to month.",
+     "replace": "The full asset library with a commercial-use license, month to month. Includes 3 team seats.",
+     "count": 2
+    },
+    {
+     "find": "The full asset library with a commercial-use license, paid yearly.",
+     "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats.",
+     "count": 2
+    }
+   ]
+  },
+  "8003": {
+   "name": "control",
+   "edits": [
+    {
+     "find": "The full asset library with a commercial-use license, month to month.",
+     "replace": "The full asset library with a commercial-use license, month to month. Figma, SVG and PNG files.",
+     "count": 2
+    },
+    {
+     "find": "The full asset library with a commercial-use license, paid yearly.",
+     "replace": "The full asset library with a commercial-use license, paid yearly. Figma, SVG and PNG files.",
+     "count": 2
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "note": "Proposed fix and matched control for designforge-pro/team-seats-year. Both show one line that is already on each Pro card (inside its collapsed 'See all features' list) in the card's visible summary sentence: same two cards, same spot, similar length, both true facts from the same list. Only the content differs. Visible to every visitor; no hidden text, nothing addressed to agents. bench.static_site applies the identical find/replace to the real page for the Claude rerun.",
+ "hero": {
+  "description": "show 'Includes 3 team seats.' in the summary line of both Pro cards (it is otherwise only inside the collapsed 'See all features' list)",
+  "edited_text": "Includes 3 team seats.",
+  "edits": [
+   {"find": "The full asset library with a commercial-use license, month to month.", "replace": "The full asset library with a commercial-use license, month to month. Includes 3 team seats.", "count": 2},
+   {"find": "The full asset library with a commercial-use license, paid yearly.", "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats.", "count": 2}
+  ]
+ },
+ "control": {
+  "description": "show 'Figma, SVG and PNG files.' in the summary line of both Pro cards (control: same spot, same source list, similar length)",
+  "edited_text": "Figma, SVG and PNG files.",
+  "edits": [
+   {"find": "The full asset library with a commercial-use license, month to month.", "replace": "The full asset library with a commercial-use license, month to month. Figma, SVG and PNG files.", "count": 2},
+   {"find": "The full asset library with a commercial-use license, paid yearly.", "replace": "The full asset library with a commercial-use license, paid yearly. Figma, SVG and PNG files.", "count": 2}
+  ]
+ }
+}
