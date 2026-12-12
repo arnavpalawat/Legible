@@ -86,13 +86,19 @@ class ItemEffect:
     delta_margin: dict[str, float]  # baseline name -> mean change in margin (nats)
     own_label: bool  # True if this is the chosen element itself
     rank: int = 0  # 1 = largest |effect|
+    signal: bool = False  # |effect| above the noise threshold (see removal.py)
+    std_err: float = 0.0
+    std_shuffles: float = 0.0
+    baseline_gap: float = 0.0  # |blank - placeholder|
+    n_used: int = 0  # shuffles used
+    low_valid_mass: int = 0  # neutralized renderings with valid_mass < 0.8
 
 
 @dataclass
 class SectionEffect:
     section_idx: int
     section_name: str
-    effect: float  # sum of |mean delta| over the section's items
+    effect: float  # sum of |effect| over the section's CONTEXT items that are signal (own label excluded)
 
 
 @dataclass
@@ -105,6 +111,10 @@ class Hero:
     rank: int
     control_ref: str | None
     control_flipped: bool | None
+    flips: int = 0
+    eligible: int = 0  # shuffles whose unedited choice was the original choice
+    k: int = 0
+    new_choice_counts: dict = field(default_factory=dict)
 
 
 @dataclass
