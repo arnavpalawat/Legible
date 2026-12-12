@@ -16,12 +16,19 @@ import asyncio
 import json
 import logging
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
+# `streamlit run human/app.py` puts human/ on the path, not the repo root the `human.` imports need.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import numpy as np
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
+
+from human.visualization.spotlight import build_playback_html, landing_html
 
 logger = logging.getLogger(__name__)
 
@@ -285,6 +292,7 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 
 if analyze and url:
+    st.session_state["entered"] = True  # the full-screen opener shows once per session
     work_dir = Path(tempfile.mkdtemp(prefix="legible_"))
     report_dir = work_dir / "report"
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -435,6 +443,12 @@ if analyze and url:
     # RESULTS
     # =====================================================================
 
+    # --- Gaze replay: the first screen, sharp only where the eye has likely been ---
+    components.html(
+        build_playback_html(url, ss_path, crops, elements, runner.predict), height=900
+    )
+
+    # --- Top-line scores ---
     st.divider()
 
     # --- Top-line scores ---
@@ -723,6 +737,8 @@ if analyze and url:
 elif not url:
     st.info("Enter a URL in the sidebar and click **Analyze** to begin.")
 else:
+    if not st.session_state.get("entered"):
+        components.html(landing_html(), height=600)
     st.markdown(
         """
         ## Legible — Human Benchmark
