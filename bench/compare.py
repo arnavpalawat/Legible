@@ -60,9 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     runs, used = load_sources(a.sources)
-    tasks = None
+    # The registered tasks name each task's expected plan in the tables; only --regrade changes any grade.
+    tasks = load_tasks(Path(a.regrade)) if a.regrade else load_tasks()
     if a.regrade:
-        tasks = load_tasks(Path(a.regrade))
         by_id = {t.task_id: t for t in tasks}
         missing = sorted({r.task_id for r in runs} - set(by_id))
         if missing:
