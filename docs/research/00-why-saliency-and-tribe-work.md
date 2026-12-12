@@ -27,13 +27,15 @@ Neither model alone is sufficient. Saliency tells you if the CTA is visible but 
 
 The relationship between visual attention and conversion is among the most replicated findings in marketing research:
 
-| Study | Finding | Source |
-|-------|---------|--------|
-| Milosavljevic et al. (2012), Caltech | Under time pressure, **visual saliency overrides stated preference** in product choice | *Journal of Marketing Research* |
-| Filmelier / Attention Insight | CTA visibility fix (0% to 3.8% predicted attention) produced **+258% clicks** | Attention Insight case study |
-| Toyota / Tobii | Eye-tracking guided redesign (n=1,600) produced **+77% click-to-conversion** | Tobii case study |
-| Neurons / Total Media | Predicted attention heatmaps produced **+42% conversions** | Neurons platform |
-| Lumen / Ebiquity | Across 141 econometric models and 1.8B GBP ad spend, attention seconds predicted long-term profit with **R^2 = 0.979** | Lumen Research 2026 |
+| Study | Finding | Source | Type |
+|-------|---------|--------|------|
+| Milosavljevic et al. (2012), Caltech | Under time pressure, **visual saliency overrides stated preference** in product choice | *Journal of Consumer Psychology* | Peer-reviewed experiment |
+| Filmelier / Attention Insight | CTA visibility fix (0% to 3.8% predicted attention) produced **+258% clicks** | Attention Insight case study | Vendor case study |
+| Toyota / Tobii | Eye-tracking guided redesign (n=1,600) produced **+77% click-to-conversion** | Tobii case study | Vendor case study |
+| Neurons / Total Media | Predicted attention heatmaps produced **+42% conversions** | Neurons platform | Vendor case study |
+| Lumen / Ebiquity | Across 141 econometric models and 1.8B GBP ad spend, attention seconds predicted long-term profit with **R^2 = 0.979** | Lumen Research 2026 | Vendor's own reported figure |
+
+Only the first row is controlled research. The others are vendor case studies: the vendor sells the tool, picks the case, and reports the lift with no control group we can check. Lumen's R^2 = 0.979 is Lumen's own figure, not an independent replication, and it is an extraordinary number. Read them as colour on how practitioners use attention data, not as proof that saliency fixes lift sales.
 
 The logic is simple: **if visitors don't see the CTA, nothing else matters.** Saliency is a necessary condition for conversion, even if it is not sufficient.
 
@@ -47,6 +49,8 @@ Foveacast (MSI-Net fine-tuned on UEyes) has three properties that make it unique
    - **1s = Appeal:** Does the page grab attention?
    - **3s = Orientation:** Does the visitor find the key elements?
    - **7s = Comprehension:** Does the visitor understand the offer?
+
+   This funnel mapping is our interpretation. UEyes provides the 1s/3s/7s viewing windows; the appeal / orientation / comprehension labels are ours, not the dataset's.
 
 3. **Lightweight and fast.** 32-57 MB ONNX models, ~100ms inference on CPU. No GPU required. This means saliency is always available, even without Modal or cloud GPU.
 
@@ -135,12 +139,14 @@ Section: "Pricing Block"
            gaze_hits_cta=false
 -- Brain:  attention=72, engagement=45, reward=28, decision=81
 -- Scroll: dwell_sec=4.2, speed=slow, paused=true
--- Diagnosis: "Brain is deliberating (high decision) but not valuing (low
-              reward). Eye misses the CTA at 1s. Dwell is high -- user is
-              trying but struggling."
+-- Diagnosis: "Eye misses the CTA at 1s. Dwell is high. Hypothesis to
+              test: high decision + low reward may mean the viewer is
+              deliberating without perceiving value."
 ```
 
-The diagnosis requires all three signals. Remove saliency and you don't know the CTA was missed. Remove brain composites and you don't know the viewer was deliberating without perceiving value. Remove scroll and you don't know they spent 4 seconds trying.
+The diagnosis uses all three signals. Remove saliency and you don't know the CTA was missed. Remove scroll and you don't know they spent 4 seconds on the section. Remove brain composites and you lose the hypothesis that the viewer was deliberating without perceiving value.
+
+That brain-based part is a hypothesis, not a finding. It rests on the Reward composite, which §3.2 rates **weak**, and nothing yet shows that a page with higher predicted activity sells more: the replay study cited in §3.3 found TRIBE's predicted drive tracking real viewer behaviour at only r = 0.058. Our reports label these brain-based fixes "To test" and rank them below gaze- and agent-based fixes.
 
 ### 4.3 No existing tool does this
 
@@ -152,7 +158,7 @@ The competitive landscape offers pieces, not the combination:
 | Neurons Predict | Yes | No (engagement heuristic) | No | No |
 | DAIVID | No | No (self-report emotions) | No | No |
 | Hotjar / FullStory | No | No | Yes (real users) | Yes (real users) |
-| **Legible** | **Yes** | **Yes** | **Yes (synthetic/real)** | **Yes** |
+| **Legible** | **Yes** | **Yes** | **Scripted capture scroll today; real visitor scroll only from the planned ad test (§6)** | **Yes** |
 
 The combination of predicted cortical response + computational saliency + behavioral scroll analysis is novel. Adding the agent benchmarking side (Deliverable 2) makes it unique in the market.
 
@@ -191,30 +197,36 @@ The honest framing actually **strengthens** the pitch:
 The ultimate test of the system is not prediction accuracy in isolation -- it's whether the recommendations improve pages. The fix loop closes this gap:
 
 1. **Saliency identifies invisible CTAs** --> "Move the CTA above the fold" or "Increase contrast"
-2. **Brain composites identify cognitive friction** --> "Reduce choice overload in the pricing grid" or "Add social proof near the high-decision section"
+2. **Brain composites suggest hypotheses to test** --> e.g. "the pricing grid may cause choice overload" or "social proof near the high-decision section may help". These are not recommendations (see below).
 3. **The fix is applied and re-scored** --> Both saliency and brain composites should show improvement
 
-Evidence that saliency-guided fixes work in practice:
+Evidence that saliency-guided fixes work in practice (vendor case studies, not controlled research):
 
-| Case | Method | Result |
-|------|--------|--------|
-| Groupon | EyeQuant attention map | +52% signups |
-| Toyota | Tobii eye-tracking (n=1,600) | +77% click-to-conversion |
-| Neurons / Total Media | Predicted attention heatmaps | +42% conversions |
+| Case | Method | Result | Type |
+|------|--------|--------|------|
+| Groupon | EyeQuant attention map | +52% signups | Vendor case study (EyeQuant) |
+| Toyota | Tobii eye-tracking (n=1,600) | +77% click-to-conversion | Vendor case study (Tobii) |
+| Neurons / Total Media | Predicted attention heatmaps | +42% conversions | Vendor case study (Neurons) |
 
-Evidence that cognitive-load-informed fixes work:
+Evidence that cognitive-load-informed fixes work (practitioner case studies and A/B-test roundups, not controlled research):
 
-| Intervention | Result | Source |
-|-------------|--------|--------|
-| Reduce pricing tiers from 5 to 3 | +17% trial-to-paid | Zoho CRM |
-| Feature comparison table (<12 rows) | +23% conversion | Visionary Marketing (4,200 tests) |
-| Remove navigation from landing page | +23% to +336% | Multiple studies |
-| Reduce form fields from 11 to 4 | +120% conversion | Imagescape |
+| Intervention | Result | Source | Type |
+|-------------|--------|--------|------|
+| Reduce pricing tiers from 5 to 3 | +17% trial-to-paid | Zoho CRM | Practitioner case study |
+| Feature comparison table (<12 rows) | +23% conversion | Visionary Marketing (4,200 tests) | Practitioner roundup |
+| Remove navigation from landing page | +23% to +336% | Multiple studies | Practitioner case studies |
+| Reduce form fields from 11 to 4 | +120% conversion | Imagescape | Practitioner case study |
 
-These interventions align directly with the signals our brain composites detect:
-- **High decision + low reward** = choice overload --> reduce options, simplify comparison
-- **Low attention at CTA** = navigation trap --> remove distractors, increase CTA prominence
-- **Engagement drop mid-page** = content fatigue --> shorten, restructure, add visual breaks
+These interventions suggest **hypotheses** for what our brain composites might flag. They are not recommendations yet:
+- **High decision + low reward** might mean choice overload --> test reducing options or simplifying the comparison
+- **Low attention at CTA** might mean a navigation trap --> test removing distractors or making the CTA more prominent
+- **Engagement drop mid-page** might mean content fatigue --> test shortening, restructuring or adding visual breaks
+
+Why hypotheses: each rule rests on the brain composites, and the Reward composite is rated **weak** in §3.2. Nothing yet shows that a page with higher predicted activity sells more; the replay study in §3.3 found TRIBE's predicted drive tracking real viewer behaviour at only r = 0.058. Until the validation below says otherwise, the product shows brain-based fixes as "To test" and ranks them below gaze- and agent-based fixes.
+
+### How we will validate this
+
+A pre-registered ad test. Before any traffic, we write down what Foveacast and TRIBE predict for page A vs page B: which sections get attention, time per section, and which page the brain model ranks higher. Then we run small ads to both pages and record real visitors' per-section scroll depth and dwell, and buy-button clicks. If real behaviour matches the written predictions, the argument here moves from "should work" to "shown on real visitors"; if it doesn't, the brain-based rules stay hypotheses. This is the validation study §5.3 points to, and it tests the brain → fix link directly instead of assuming it.
 
 ---
 
@@ -239,13 +251,15 @@ This two-tier approach (Modal GPU --> synthetic) ensures the pipeline always pro
 
 ### 7.3 Cost
 
-Modal H100 inference costs ~$0.001-0.003 per page scan (seconds of GPU time per scan). At scale, analyzing 1,000 store pages would cost $1-3 in GPU time. This is negligible compared to any alternative (renting a persistent GPU, running eye-tracking studies, or using commercial neuromarketing platforms at $200-500/month).
+Measured, not estimated: the real DesignForge scan on Dec 12 spent about 95 s in TRIBE on the H100 (`test_output/human_scans_v3/designforge-pro.whop.site/log.txt`: TRIBE called at 28.9 s, returned at 124.0 s), plus container start. An end-to-end scan took about 3 minutes.
+
+Modal lists the H100 at $0.001192/sec ([modal.com/pricing](https://modal.com/pricing), fetched Dec 12, 2026). So the TRIBE step alone is about $0.11, and holding the H100 for the whole ~3-minute scan would be about $0.21. That's **cents to tens of cents per scan**, roughly $110-215 for 1,000 store pages. Still small next to the alternatives (renting a persistent GPU, running eye-tracking studies, or using commercial neuromarketing platforms at $200-500/month), but not the fractions of a cent we first estimated.
 
 ---
 
 ## 8. Summary: The Argument in Four Sentences
 
-1. **Saliency is validated:** 30+ years of eye-tracking research confirms that visual attention is the first gate to conversion, and saliency-guided redesigns produce 23-258% lifts in real deployments.
+1. **Saliency is validated:** 30+ years of eye-tracking research confirms that visual attention is the first gate to conversion, and vendor case studies report 23-258% lifts from saliency-guided redesigns (case studies, not controlled research).
 
 2. **Brain encoding adds what saliency misses:** TRIBE v2's cortical predictions distinguish attention from engagement from deliberation from valuation -- four dimensions of the viewing experience that saliency cannot separate.
 
@@ -261,7 +275,7 @@ Modal H100 inference costs ~$0.001-0.003 per page scan (seconds of GPU time per 
 2. Benchetrit, Y. et al. (2025). "TRIBE: TRImodal Brain Encoder." [arXiv:2605.04326](https://arxiv.org/abs/2605.04326). ICLR 2026.
 3. Jiang, Y. et al. (2023). "UEyes: Understanding Visual Saliency across User Interface Types." CHI 2023. [ACM](https://dl.acm.org/doi/10.1145/3544548.3581096).
 4. Knutson, B. et al. (2007). "Neural Predictors of Purchases." *Neuron*, 53(1), 147-156.
-5. Lumen Research / Ebiquity (2026). Attention and long-term profit: 141 econometric models, R^2 = 0.979.
+5. Lumen Research / Ebiquity (2026). Attention and long-term profit: 141 econometric models, R^2 = 0.979 (the vendor's own reported figure).
 6. Benchetrit, Y. et al. (2025). "A global predicted-fMRI drive signal from TRIBE does not capture video replay behavior." [arXiv:2607.01400](https://arxiv.org/abs/2607.01400).
 7. Glasser, M.F. et al. (2016). "A multi-modal parcellation of human cerebral cortex." *Nature*, 536, 171-178.
 8. Kroner, A. et al. MSI-Net / Foveacast. [HuggingFace](https://huggingface.co/alexanderkroner/MSI-Net). [GitHub](https://github.com/khawkins98/foveacast-training).
