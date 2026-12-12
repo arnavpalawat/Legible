@@ -18,7 +18,7 @@ interface TribeChartProps {
 const PLOT_HEIGHT = 96;
 const VERTICAL_PADDING = 8;
 const AXIS_HEIGHT = 32;
-const LEFT = 32;
+const LEFT = 46;
 const RIGHT = 16;
 const TICK_GAP = 60;
 
@@ -43,6 +43,8 @@ interface ChartGeometry {
   y: (value: number) => number;
   left: number;
   right: number;
+  /** Largest |z| across every region: the shared, symmetric y domain. */
+  extent: number;
 }
 
 function formatZ(value: number): string {
@@ -152,7 +154,7 @@ function buildGeometry(tribe: Tribe, width: number): ChartGeometry | null {
     return { name, values, path: commands.join(" "), isolated };
   });
 
-  return { samples, traces, zeroY, y, left, right, ticks: selectTicks(samples) };
+  return { samples, traces, zeroY, y, left, right, extent, ticks: selectTicks(samples) };
 }
 
 function nearestSample(samples: Sample[], x: number): number {
@@ -177,7 +179,7 @@ interface RowProps {
 }
 
 function RegionRow({ trace, geometry, width, active }: RowProps) {
-  const { left, right, zeroY, y, ticks } = geometry;
+  const { left, right, zeroY, y, ticks, extent } = geometry;
   const value = active ? trace.values[active.index] : undefined;
   const hasValue = value !== undefined && Number.isFinite(value);
 
@@ -231,6 +233,29 @@ function RegionRow({ trace, geometry, width, active }: RowProps) {
         >
           0
         </text>
+        {extent > 0 &&
+          [extent, -extent].map((bound) => (
+            <g key={bound}>
+              <line
+                x1={left}
+                x2={right}
+                y1={y(bound)}
+                y2={y(bound)}
+                stroke="currentColor"
+                className="text-line"
+                strokeOpacity={0.6}
+              />
+              <text
+                x={left - 8}
+                y={y(bound)}
+                textAnchor="end"
+                dominantBaseline="central"
+                className="fill-current text-compact tabular-nums text-ink-3"
+              >
+                {bound > 0 ? "+" : ""}{formatZ(bound)}
+              </text>
+            </g>
+          ))}
 
         {trace.path && (
           <path

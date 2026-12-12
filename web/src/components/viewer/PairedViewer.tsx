@@ -527,7 +527,7 @@ function Instrument({ report, page }: InstrumentProps) {
       </div>
 
       <div ref={footer}>
-        <ViewerFooter legend={page.clicks.length > 0} />
+        <ViewerFooter legend={page.clicks.length > 0} fixKey={page.fixes.length > 0} />
       </div>
     </section>
   );

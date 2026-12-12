@@ -15,7 +15,7 @@ const TOOL_DESCRIPTIONS = new Map<string, string>([
   ["search_products", "Returns the store overview: products, plans and prices."],
   ["create_checkout_link", "Returns a Whop checkout link for a plan. It never pays."],
   ["list_plans", "Lists a product's plans."],
-  ["get_policies", "Returns the store's policies."],
+  ["get_policies", "Returns the store's published policy text, if any."],
 ]);
 
 function recordedMcpTools(runs: Run[]): string[] {
@@ -51,7 +51,7 @@ function McpEndpoint({ url, runs }: { url: string; runs: Run[] }) {
         <>
           <p className="mt-2 max-w-[72ch] text-body text-ink-2">
             Connect any MCP-compatible AI shopper to this endpoint. It can read
-            your products, plans and policies, and returns a checkout link for the
+            your products and plans, and returns a checkout link for the
             buyer.
           </p>
 

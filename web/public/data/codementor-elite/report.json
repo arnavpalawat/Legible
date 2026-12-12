@@ -846,7 +846,7 @@
    "id": "s0:other",
    "title": "Small tap targets",
    "fix": "",
-   "detail": "5 interactive elements are smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "detail": "5 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -868,7 +868,7 @@
   },
   {
    "id": "s1:plans_hard_to_compare",
-   "title": "Many choices in one section",
+   "title": "Many interactive elements in one section",
    "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
    "detail": "The page structure check counted 7 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
    "affects": "Humans",
@@ -883,7 +883,7 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Many choices in one section (7 interactive elements)"
+     "Page structure check: Many interactive elements in one section (7 interactive elements)"
     ]
    },
    "claims": [
@@ -897,9 +897,9 @@
   },
   {
    "id": "s2:cta_unclear",
-   "title": "Small text near the buy button",
+   "title": "Small text in a section with low predicted gaze",
    "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
-   "detail": "Predicted gaze (Foveacast) barely reaches the small text near the buy button, such as 'cancel anytime'. It may be too small or low-contrast to read. Increase its size or contrast.",
+   "detail": "This section has a buy button and small text elements. Predicted gaze (Foveacast) on the section is low in the first 3 seconds, under the check's 0.05 threshold. The small text may be too small or low-contrast to read. Increase its size or contrast.",
    "affects": "Humans",
    "severity": "info",
    "priority": 20,
@@ -912,7 +912,7 @@
    },
    "evidence": {
     "human": [
-     "Predicted gaze: Small text near the buy button (4 small elements, mean predicted gaze 0.044 over the first 3 seconds)"
+     "Predicted gaze: Small text in a section with low predicted gaze (4 small elements, mean predicted gaze 0.044 over the first 3 seconds)"
     ]
    },
    "claims": [
@@ -926,7 +926,7 @@
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_HklmsWo7bM4fR",

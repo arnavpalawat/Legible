@@ -213,13 +213,13 @@ function FixList({
                   <AudienceBadge affects={fix.affects} size="sm" />
                 </span>
 
-                <span className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 empty:hidden">
+                {fix.where_label && (
+                  <span className="mt-0.5 block text-data font-[500] text-ink-2">
+                    {fix.where_label}
+                  </span>
+                )}
+                <span className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 empty:hidden">
                   <SourceLabels fix={fix} />
-                  {fix.where_label && (
-                    <span className="text-annot font-[450] text-ink-2 sm:ml-auto">
-                      {fix.where_label}
-                    </span>
-                  )}
                 </span>
               </span>
             </button>
@@ -342,6 +342,20 @@ function InspectorContent({
         >
           <Icon.target />
           Show on page
+        </button>
+      )}
+      {fix.bbox == null && (
+        <button
+          type="button"
+          onClick={() => go("page")}
+          className={cx(
+            "flex min-h-11 w-full cursor-pointer items-center justify-center gap-2",
+            "rounded-control border border-accent/50 px-4 py-3 text-control font-[600] text-accent",
+            "hover:bg-accent-tint",
+            "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+          )}
+        >
+          Open page view
         </button>
       )}
     </div>

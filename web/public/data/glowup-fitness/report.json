@@ -209,7 +209,7 @@
      ]
     }
    ],
-   "stimulus": "video only: full-page screenshot panned along the scroll log, silent audio, no text",
+   "stimulus": "video only (the full-page screenshot panned along the scroll log), with no separate audio or text input to the model",
    "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
   },
   "n_findings": 2
@@ -693,7 +693,7 @@
    "id": "s0:other",
    "title": "Small tap targets",
    "fix": "",
-   "detail": "3 interactive elements are smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "detail": "3 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -715,9 +715,9 @@
   },
   {
    "id": "s1:cta_unclear",
-   "title": "Small text near the buy button",
+   "title": "Small text in a section with low predicted gaze",
    "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
-   "detail": "Predicted gaze (Foveacast) barely reaches the small text near the buy button, such as 'cancel anytime'. It may be too small or low-contrast to read. Increase its size or contrast.",
+   "detail": "This section has a buy button and small text elements. Predicted gaze (Foveacast) on the section is low in the first 3 seconds, under the check's 0.05 threshold. The small text may be too small or low-contrast to read. Increase its size or contrast.",
    "affects": "Humans",
    "severity": "info",
    "priority": 20,
@@ -730,7 +730,7 @@
    },
    "evidence": {
     "human": [
-     "Predicted gaze: Small text near the buy button (1 small element, mean predicted gaze 0.035 over the first 3 seconds)"
+     "Predicted gaze: Small text in a section with low predicted gaze (1 small element, mean predicted gaze 0.035 over the first 3 seconds)"
     ]
    },
    "claims": [
@@ -744,7 +744,7 @@
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_sB4o2dIUETeHb",

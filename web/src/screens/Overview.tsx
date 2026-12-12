@@ -219,7 +219,7 @@ function ClickSummary({ report }: { report: Report }) {
           <>
             <p>AI shoppers didn't click on this page.</p>
             {openedPlanDirectly(report) && (
-              <p className="mt-1">They read the page and opened the plan page directly.</p>
+              <p className="mt-1">They opened the plan page directly without clicking on this page.</p>
             )}
           </>
         )}
@@ -287,7 +287,6 @@ function ChannelValues({ label, data }: { label: string; data: StoreChannel }) {
 }
 
 function PairedSurface({ report }: { report: Report }) {
-  const { go, setFocus } = useApp();
   const measure = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const { human, images, agent } = report;
@@ -337,9 +336,7 @@ function PairedSurface({ report }: { report: Report }) {
                 <p className="mt-1 max-w-[36ch] text-body text-ink-2">
                   A prediction for an average viewer, not a measurement of your visitors.
                 </p>
-                <p className="mt-4 text-data font-[550]">
-                  <Metric value={human.n_findings} /> {human.n_findings === 1 ? "finding" : "findings"}
-                </p>
+                <PeopleFixes report={report} />
               </>
             )}
           </section>
@@ -352,20 +349,37 @@ function PairedSurface({ report }: { report: Report }) {
           </section>
         </div>
       </div>
-      <div className="flex justify-center border-t border-line px-4 py-4">
+    </section>
+  );
+}
+
+/** Fixes for people, split by how each was found: a page structure check is not a gaze prediction. */
+function PeopleFixes({ report }: { report: Report }) {
+  const { go } = useApp();
+  const people = report.fixes.filter((fix) => fix.affects === "Humans" || fix.affects === "Both");
+  const gaze = people.filter((fix) => fix.sources.includes("foveacast")).length;
+  const rules = people.filter((fix) => fix.sources.includes("d1_rule")).length;
+  const parts = [
+    gaze ? `${gaze} from predicted gaze` : "",
+    rules ? `${rules} from page structure ${rules === 1 ? "check" : "checks"}` : "",
+  ].filter(Boolean);
+
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <p className="text-data font-[600] text-ink">
+        <Metric value={people.length} /> {people.length === 1 ? "fix" : "fixes"} for people
+      </p>
+      {parts.length > 0 && <p className="mt-0.5 text-annot text-ink-2">{parts.join(", ")}</p>}
+      {people.length > 0 && (
         <button
           type="button"
-          className={cx(
-            "inline-flex min-h-11 w-full items-center justify-center rounded-control border border-accent/50 px-5 py-2",
-            "text-control font-[600] text-accent hover:bg-accent-tint sm:w-auto",
-            focusRing,
-          )}
-          onClick={() => { setFocus({ kind: "y", y: cropY }); go("page"); }}
+          className={cx("mt-2 rounded-badge text-control font-[600] text-accent hover:underline", focusRing)}
+          onClick={() => go("fixes")}
         >
-          Compare the page side by side
+          See the fixes for people
         </button>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }
 
@@ -465,6 +479,28 @@ function OverallBench() {
   );
 }
 
+function CompareAction({ report }: { report: Report }) {
+  const { go, setFocus } = useApp();
+  const first = report.agent.clicks[0];
+  return (
+    <button
+      type="button"
+      className={cx(
+        "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control border border-accent/50 px-4",
+        "text-control font-[600] text-accent hover:bg-accent-tint",
+        focusRing,
+      )}
+      onClick={() => {
+        setFocus(first ? { kind: "click", index: 0 } : null);
+        go("page");
+      }}
+    >
+      <Icon.target />
+      Compare the page side by side
+    </button>
+  );
+}
+
 export default function Overview() {
   const { report } = useApp();
   if (!report) return null;
@@ -474,6 +510,7 @@ export default function Overview() {
       <ScreenHeader
         title="Your store has two kinds of visitors: people and AI shoppers"
         subtitle="Here is how each sees your page, and one ranked list of fixes for both."
+        aside={<CompareAction report={report} />}
       />
       <div className="grid items-start gap-4 xl:grid-cols-12 xl:gap-6">
         <div className="min-w-0 xl:col-span-8">

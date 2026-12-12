@@ -284,13 +284,20 @@ export function PaneHeadings({ view, agentNote }: { view: Viewport; agentNote?: 
   );
 }
 
-export function ViewerFooter({ legend = true }: { legend?: boolean }) {
+export function ViewerFooter({ legend = true, fixKey = false }: { legend?: boolean; fixKey?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line px-4 py-3">
       <p className="text-annot font-[450] text-ink-2">
         A prediction for an average viewer, not a measurement of your visitors.
       </p>
 
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {fixKey && (
+        <span className="flex items-center gap-2 text-annot font-[500] text-ink-2">
+          <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-accent" />
+          Fix location (page map)
+        </span>
+      )}
       {legend && <ul
         aria-label="Browser click outcomes"
         title="Boxes show where AI shoppers clicked. Colors indicate whether the runs succeeded or failed."
@@ -309,6 +316,7 @@ export function ViewerFooter({ legend = true }: { legend?: boolean }) {
           Both
         </li>
       </ul>}
+      </div>
     </div>
   );
 }

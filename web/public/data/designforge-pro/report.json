@@ -1704,7 +1704,7 @@
  "fixes": [
   {
    "id": "s3:plans_hard_to_compare",
-   "title": "Many choices in one section",
+   "title": "Many interactive elements in one section",
    "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
    "detail": "The page structure check counted 76 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
    "affects": "Humans",
@@ -1719,8 +1719,8 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Many choices in one section (76 interactive elements)",
-     "Page structure check: Many prices in one view (8 price elements)"
+     "Page structure check: Many interactive elements in one section (76 interactive elements)",
+     "Page structure check: Many pricing elements in one section (8 pricing-related elements)"
     ]
    },
    "claims": [
@@ -1736,7 +1736,7 @@
    "id": "s1:other",
    "title": "Small tap targets",
    "fix": "",
-   "detail": "1 interactive element is smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "detail": "1 interactive element has a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1758,7 +1758,7 @@
   },
   {
    "id": "s2:plans_hard_to_compare",
-   "title": "Many choices in one section",
+   "title": "Many interactive elements in one section",
    "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
    "detail": "The page structure check counted 10 interactive elements in this section. Many options shown together can make plans harder to compare. Show fewer choices at once, or highlight a recommended option.",
    "affects": "Humans",
@@ -1773,7 +1773,7 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Many choices in one section (10 interactive elements)"
+     "Page structure check: Many interactive elements in one section (10 interactive elements)"
     ]
    },
    "claims": [
@@ -1812,9 +1812,9 @@
   },
   {
    "id": "s4:key_info_hidden",
-   "title": "Images without text nearby",
+   "title": "Image section without text",
    "fix": "Move the fact people need to decide into visible text near the choice, not behind a toggle or below the fold.",
-   "detail": "The 'gallery' image section has no text next to it. Add the product name, price or a short description near the images.",
+   "detail": "The page structure check found no text elements in the 'gallery' image section. Add the product name, price or a short description there.",
    "affects": "Humans",
    "severity": "info",
    "priority": 20,
@@ -1827,7 +1827,7 @@
    },
    "evidence": {
     "human": [
-     "Page structure check: Images without text nearby (0 text elements)"
+     "Page structure check: Image section without text (0 text elements)"
     ]
    },
    "claims": [
@@ -1841,7 +1841,7 @@
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",

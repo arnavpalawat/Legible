@@ -10513,3 +10513,192 @@ Your problem isn't that the dashboard needs more visual personality. It's that i
 **The winning demo is not “we ran several sophisticated models against your storefront.” It's “select this button, compare the predicted gaze at its location with what AI shoppers actually did, then open the ranked list of changes.”**
 
 That is the product I would remember after judging a hundred dashboards.
+
+
+---
+
+## 4. Critique round 2 (astra as the Vert CTO judge)
+
+_2026-12-12 09:01 UTC, model `gpt-6.3-astra`, reasoning effort high_
+
+Screenshots attached: `glowup-fitness_overview.png`, `glowup_tribe.png`, `glowup_page_click.png`, `designforge-pro_page.png`, `cryptovault-signals_page.png`, `codementor-elite_overview.png`, `glowup-fitness_fixes.png`, `designforge-pro_fixes.png`, `glowup-fitness_runs.png`, `glowup-fitness_ready.png`, `modal.png`
+
+### Prompt
+
+````
+You are again the judge: the co-founder and CTO of Vert, judging Best UI/UX. Last round you gave a ranked critique of this product (Legible). The team acted on it. Here is what they changed, and what they deliberately did NOT change and why:
+
+Changed:
+- Overview headline is now "Your store has two kinds of visitors: people and AI shoppers"; "Review all fixes" is the filled primary action; token numbers are smaller; the TRIBE panel is a full-width disclosure below the grid; the Rank line was removed from the first-fix card.
+- Finding wording rewritten from the same counts: no "40% of conversion impact", no "research shows ... decision paralysis", WCAG named correctly as the 44x44 AAA target size (2.5.5), singular/plural fixed, titles now name what the check found ("Small tap targets", "Many choices in one section", "Small text near the buy button", "Images without text nearby"), raw keys like undersized_elements=3 rendered as "3 undersized elements", "Section 0" replaced by a location derived from the section's page position ("Top of the page", "Most of the page", "'gallery' section, 86% down the page").
+- Page-structure-check evidence is now a neutral tone; only predicted gaze (orange) and recorded runs (blue) carry side colours.
+- Fixes list rows are compact (title, source, location; the recommendation lives only in the right panel), split ~45/55.
+- Page view: compact one-line header, ~60px taller viewer, empty click/fix menus hidden, the "positions weren't saved" note moved into the AI shopper column header instead of over the screenshot, legend hidden when no clicks are placed, the popover now sits above the target and its label, and the signature moment: selecting an AI shopper click outlines the same page coordinates on the predicted-gaze side, labelled "Same spot as the AI shopper click" (location only, not a fixation claim).
+- Agent runs: model id moved into Benchmark details, less vertical gap before Run history.
+- Agent-ready: tool ids muted, not link-coloured; copy no longer says "weekly"; "Checkout by Whop." line removed; modal header is just "Checkout" (no repeated price).
+
+Not changed, on purpose:
+- "Humans (predicted)" and the Browser vs MCP tiles on Overview stay: they are required by the product brief.
+- "Momentum Labs" in the Whop embed is the real Whop company that sells the plan; we cannot rename it and will not invent an explanation.
+- The page map was not rebuilt as a thumbnail minimap this round.
+
+Attached, at 1440x900 dark mode, in order:
+1. GlowUp Overview  2. GlowUp Overview scrolled to the open TRIBE panel  3. GlowUp Page view with a click selected (signature moment)  4. DesignForge Page view  5. CryptoVault Page view (clicks not placeable)  6. CodeMentor Overview  7. GlowUp Fixes  8. DesignForge Fixes  9. GlowUp Agent runs  10. GlowUp Agent-ready  11. The real Whop checkout modal
+
+Round 2. Be just as picky. Give me:
+A. Verdict in 2 sentences: does it win now, and what is the single biggest remaining thing?
+B. At most 8 remaining problems, ranked by impact on the score, each with screenshot number, the exact element, and the exact fix (Tailwind-level values). Only things visible in these screenshots. Do not repeat a point that was fixed; if a fix introduced a new problem, say so.
+C. Any wording/honesty problem still visible.
+Keep it under 1200 words.
+````
+
+### Response
+
+## A. Verdict
+
+**Not quite — but I would put Legible on the shortlist for Best UI/UX, and the matched-location interaction in #3 is the first thing I would show another judge.** The biggest remaining problem is that the product's primary journey ends in a written diagnosis, while its most compelling visual explanation lives behind a separate navigation path.
+
+## B. Remaining problems, ranked by impact on my score
+
+### 1. The Fixes experience is a dead end — #7, #8
+**Impact: Critical**
+
+I click “Review all fixes,” select a finding, read the recommendation, and then have nowhere obvious to go. The right panel ends with a disclaimer about evidence. Meanwhile, Page view already has a “Show fixes” control.
+
+This is the missing connection between the product's two strongest screens.
+
+**Fix:** Add a contextual action at the bottom of the detail panel.
+
+- Container: `mt-5 border-t border-white/10 pt-5`
+- Button: `inline-flex h-11 items-center gap-2 rounded-lg bg-violet-300 px-5 text-sm font-semibold text-slate-950`
+- Label: **“Show on page →”** when location data exists. Open Page view with that finding selected and its section in view.
+- Where there is no saved location, use an outlined **“Open page view →”** instead. Don't imply you can pinpoint the offending elements.
+
+I would prioritize this over every remaining visual refinement.
+
+### 2. The signature experience is below the fold on the landing screen — #1, #6
+**Impact: Very high**
+
+At the actual judging resolution, “Compare the page side by side” is partially clipped in #1 and effectively invisible in #6. The additional no-click explanation in #6 makes this worse.
+
+You have correctly established the primary CTA. The problem is now discoverability of the secondary one.
+
+**Fix:** Move the comparison action into the Overview heading area, right-aligned alongside the headline and subtitle.
+
+- Wrapper: `flex items-end justify-between gap-6`
+- Action: `h-11 shrink-0 rounded-lg border border-violet-300/40 px-4 text-sm font-semibold text-violet-300 hover:bg-violet-300/10`
+- Label: **“Compare in Page view →”**
+- Remove the existing comparison-card footer entirely.
+
+Keep “Review all fixes” filled. This should not become a competition between two primary buttons.
+
+### 3. The selected-click popover hides the context that makes the click meaningful — #3
+**Impact: High**
+
+The new placement successfully exposes the button and its label. Unfortunately, it now obscures the Starter Plan name, price and most of its description. I can see *where* the shopper clicked, but I have to look across to the darkened heatmap to understand *what it selected*.
+
+That's a particularly unfortunate trade in your signature screenshot.
+
+**Fix:** Use the unused space in the AI shopper column header for selected-click details, rather than a floating card over the storefront.
+
+- Header: `flex min-h-[76px] items-center justify-between gap-3 px-5`
+- Selected details: `flex flex-col gap-0.5 text-sm`
+- Show **“Buy Now · Observed in 2 runs”** and **“2 clicks on successful runs · 0 on failed runs”** using the existing data.
+- Action: `h-9 rounded-md bg-violet-300 px-3 text-sm font-semibold text-slate-950`
+- Keep the matched outline, both target labels and a close control.
+
+The storefront itself should be the hero of this interaction.
+
+### 4. Overview visually attributes all human findings to predicted gaze — #1, #6, #7
+
+**Impact: High, especially with these judges**
+
+In #1, “2 findings” sits directly beneath the Foveacast explanation, in the predicted-gaze column. But #7 establishes that one of those findings comes from a page structure check.
+
+The individual evidence labels are now correct. The Overview grouping introduces a different attribution problem.
+
+**Fix:** Separate the findings summary from the gaze explanation with the same divider treatment used above Browser/MCP.
+
+```tsx
+className="mt-4 border-t border-white/10 pt-4"
+```
+
+Use **“Findings for people”** in `text-sm font-semibold`, followed by the existing count and a source breakdown derived from the findings. Use neutral text for structural checks and orange only for gaze predictions.
+
+### 5. Two different findings look like duplicates — #8
+
+**Impact: Medium-high**
+
+Rows 1 and 3 have identical titles, sources and audience badges. The only distinguishing information is a small, muted, right-aligned location. My first impression was that your deduplication had failed.
+
+**Fix:** Give the location a stronger relationship with the title when titles repeat.
+
+- Title block: `flex flex-col gap-1`
+- Location directly below: `text-sm font-medium text-slate-300`
+- Source beneath it: `text-xs text-slate-400`
+- Row: `px-6 py-4`
+- Keep the audience badge top-right.
+
+For these rows, make **“Most of the page”** and **“Top of the page”** the immediate differentiators. Don't make me scan across the entire row to discover the distinction.
+
+### 6. The TRIBE charts are visually polished but difficult to interpret — #2
+
+**Impact: Medium-high**
+
+The full-width treatment works. The actual charts, however, give me a zero baseline without any other visible vertical scale values. The horizontal axis shows numbers without a visible unit in this screenshot.
+
+I can compare shapes, but not confidently interpret magnitude or timing.
+
+**Fix:**
+
+- Provide a shared y-axis domain calculated from the actual plotted data.
+- Show the domain's upper and lower ticks alongside zero: `text-xs tabular-nums fill-slate-400`.
+- Put the horizontal-axis description and unit above the chart group, not exclusively below it.
+- Reduce each plot to `h-[104px]` and use `space-y-3` between regions.
+- Remove the repeated prediction disclaimer from the introductory paragraph; retain it in the disclosure heading.
+
+This should feel like an inspectable scientific visualization, not four decorative sparklines.
+
+### 7. The page map still has an unexplained visual vocabulary — #3, #4, #5
+
+**Impact: Medium**
+
+I'm not asking for a thumbnail minimap. The existing rail could work. But the purple squares, green circles, faint horizontal rules and lavender rectangle require interpretation, particularly in #4. The bottom legend explains click outcomes, not the purple squares.
+
+**Fix:** Keep the rail. Add a compact key beside the existing legend whenever those markers exist.
+
+- `flex items-center gap-4 text-xs text-slate-300`
+- Finding marker: `size-2.5 rounded-[2px] bg-violet-300`
+- Label: **“Finding”**, assuming that is what the square represents.
+- Add hover/focus labels to individual markers using the underlying finding or click name.
+- Give the viewport rectangle `border-violet-300 bg-violet-300/10`.
+
+No rebuild required.
+
+### 8. Checkout looks truncated rather than scrollable — #11
+
+**Impact: Medium**
+
+The address field disappears directly behind the modal footer. There is no visible indication that more payment form content follows. The only visible action is the external checkout link.
+
+**Fix:** Improve the host modal, not the Whop content.
+
+- Shell: `flex max-h-[94dvh] w-[560px] flex-col overflow-hidden rounded-xl`
+- Body: `min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]`
+- Header/footer: `shrink-0 px-6 py-3`
+- Add a subtle bottom scroll shadow while additional content remains, if the embed permits reliable scroll detection.
+
+Leave Momentum Labs alone. It is not the issue I would spend time on.
+
+## C. Remaining wording and honesty issues
+
+| Screenshot | Visible wording | Recommended change |
+|---|---|---|
+| #1, #6 | “Your store has two kinds of visitors” | This still implies actual AI visitor traffic. **“See your store through human and AI shopper perspectives”** avoids claiming observed traffic. |
+| #1, #6, #7, #8 | “No fix on this page applies to both people and AI shoppers.” | Too absolute. **“No shared fixes were identified in this analysis.”** |
+| #6 | “They read the page and opened the plan page directly.” | “Read” implies comprehension. **“They opened the plan page directly without clicking on this page.”** |
+| #8 | “Many choices in one section” supported by 76 interactive elements | Interactive elements are not necessarily distinct choices. **“Many interactive elements in one section”** is defensible directly from the count. |
+| #8 | “AI shoppers take the long way to checkout” | The visible evidence says only “Observed in 2 runs.” Show the actual comparison supporting “long,” or use **“Extra steps before checkout”** if those steps are explicitly identified. |
+| #2 | “silent audio, no text” | The screenshot stimulus visibly contains text. Use **“No separate audio or text input”** if that accurately describes the model inputs. |
+
+**My final judging advice:** Stop polishing the shell. The typography, surfaces, navigation and overall visual consistency are already competitive. Spend the remaining time connecting **finding → page location → visual evidence → recorded run**. That continuous journey is what would move my vote from shortlist to winner.

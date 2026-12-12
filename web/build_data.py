@@ -169,15 +169,15 @@ def _evidence(s: dict, findings: list[dict]) -> dict[str, list[str]]:
 # from the same counts. Titles name what the check found, not a psychological outcome.
 PLAIN_TITLE = {
     "Small Touch Targets": "Small tap targets",
-    "Choice Overload": "Many choices in one section",
-    "Microcopy Blindness": "Small text near the buy button",
-    "Orphaned Product Context": "Images without text nearby",
-    "Pricing Confusion": "Many prices in one view",
+    "Choice Overload": "Many interactive elements in one section",
+    "Microcopy Blindness": "Small text in a section with low predicted gaze",
+    "Orphaned Product Context": "Image section without text",
+    "Pricing Confusion": "Many pricing elements in one section",
 }
 EVIDENCE_KEYS = {
     "undersized_elements": ("undersized element", "undersized elements"),
     "interactive_count": ("interactive element", "interactive elements"),
-    "price_elements": ("price element", "price elements"),
+    "price_elements": ("pricing-related element", "pricing-related elements"),
     "text_elements": ("text element", "text elements"),
     "small_elements": ("small element", "small elements"),
 }
@@ -191,8 +191,8 @@ def _plain_detail(title: str, detail: str) -> str:
     m = re.match(r"(\d+) interactive elements? (?:is|are) smaller than the 44×44px", detail)
     if title == "Small Touch Targets" and m:
         n = int(m.group(1))
-        return (f"{_n(n, 'interactive element is', 'interactive elements are')} smaller than 44×44px, the "
-                "enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. "
+        return (f"{_n(n, 'interactive element has', 'interactive elements have')} a width or height under 44px, "
+                "the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. "
                 "Increase their size.")
     m = re.match(r"Section '([^']+)' has (\d+) interactive elements", detail)
     if title == "Choice Overload" and m:
@@ -200,12 +200,13 @@ def _plain_detail(title: str, detail: str) -> str:
                 " in this section. Many options shown together can make plans harder to compare. Show fewer "
                 "choices at once, or highlight a recommended option.")
     if title == "Microcopy Blindness":
-        return ("Predicted gaze (Foveacast) barely reaches the small text near the buy button, such as "
-                "'cancel anytime'. It may be too small or low-contrast to read. Increase its size or contrast.")
+        return ("This section has a buy button and small text elements. Predicted gaze (Foveacast) "
+                "on the section is low in the first 3 seconds, under the check's 0.05 threshold. The small text may "
+                "be too small or low-contrast to read. Increase its size or contrast.")
     m = re.match(r"Image section '([^']+)' has no accompanying text", detail)
     if title == "Orphaned Product Context" and m:
-        return (f"The '{m.group(1)}' image section has no text next to it. Add the product name, price or a short "
-                "description near the images.")
+        return (f"The page structure check found no text elements in the '{m.group(1)}' image section. Add the "
+                "product name, price or a short description there.")
     return detail
 
 
@@ -380,7 +381,11 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
                 "seconds": series["seconds"],
                 "regions": [{"name": k, "values": [round(v, 4) for v in vs]}
                             for k, vs in series.items() if k != "seconds"],
-                "stimulus": rl.tribe_stimulus(human),
+                # the screenshot shows text; "no text" meant no separate text input to the model
+                "stimulus": rl.tribe_stimulus(human).replace(
+                    "video only: full-page screenshot panned along the scroll log, silent audio, no text",
+                    "video only (the full-page screenshot panned along the scroll log), with no separate audio "
+                    "or text input to the model"),
                 "caption": TRIBE_CAPTION,
             },
             "n_findings": sum(1 for f in findings if f.get("side") == "human"),
@@ -398,7 +403,7 @@ def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs
         "fixes": [{**f, "where_label": _where_label(f["where"], _sections(human), images.get("height"))}
                   for f in fixes],
         "shared_count": sum(1 for f in fixes if f["affects"] == "Both"),
-        "no_shared_text": "No fix on this page applies to both people and AI shoppers.",  # rl.NO_SHARED reworded
+        "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",  # rl.NO_SHARED reworded
         "checkout_links": _checkout_links(run_rows),
         "legible": {"checkout": rl.LEGIBLE_CHECKOUT, "plan_id": rl.LEGIBLE_CHECKOUT.rsplit("/", 1)[-1],
                     "price": rl.LEGIBLE_PRICE},

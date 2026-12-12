@@ -1158,7 +1158,7 @@
    "id": "s0:other",
    "title": "Small tap targets",
    "fix": "",
-   "detail": "8 interactive elements are smaller than 44×44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "detail": "8 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",
    "priority": 40,
@@ -1180,7 +1180,7 @@
   }
  ],
  "shared_count": 0,
- "no_shared_text": "No fix on this page applies to both people and AI shoppers.",
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
  "checkout_links": [
   {
    "link": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",

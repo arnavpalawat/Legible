@@ -333,7 +333,7 @@ export function NoClicksNote({
       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-annot font-[450] text-ink-2">
         <span>
           {noClicksMessage(report)}
-          {direct && " Browser runs read it, then opened the plan page directly."}
+          {direct && " Browser runs opened the plan page directly instead."}
         </span>
         {recorded && (
           <button
@@ -356,7 +356,7 @@ export function NoClicksNote({
 
       {direct && (
         <p className="mt-1 text-ink-2">
-          They read the page and opened the plan page directly.
+          They opened the plan page directly without clicking on this page.
         </p>
       )}
 

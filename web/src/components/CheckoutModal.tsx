@@ -385,7 +385,7 @@ export default function CheckoutModal(props: {
           </button>
         </header>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable] sm:p-6">
           <CheckoutBody
             key={planId}
             planId={planId}
