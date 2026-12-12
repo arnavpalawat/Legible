@@ -1,0 +1,355 @@
+"""Build the static data the Legible web app reads: web/public/data/<store>/report.json plus page images.
+
+    python web/build_data.py                       # defaults below
+    python web/build_data.py --human-scans DIR --browser-bench DIR --mcp-bench DIR
+
+Per store it reads:
+    human scan        scan_result.json, human_findings.json, screenshot.png, fullpage_overlay_3s.png
+                      (glowup: ui/fixtures/glowup, the real-TRIBE scan; others: --human-scans/<host>/)
+    bench comparison  bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json (headline numbers)
+    bench runs        --browser-bench (the browser run those numbers come from, with page snapshots) and
+                      --mcp-bench (the local, pre-deploy MCP run), for clicks, run steps and agent findings
+
+Every honesty rule is the Streamlit report's (ui/report_lib.py), applied here so the front end only renders:
+    - suggestions go through report_lib.clean_report (TRIBE findings only when meta.tribe_real, LOW_SIGNAL dropped,
+      unverifiable suggestions dropped), human findings through human.findings.is_reportable
+    - TRIBE series only via report_lib.tribe_series (None unless meta.tribe_real)
+    - no human 0-100 score, no per-section "weak" flags: scan `scores`, `weak_moments` are never copied
+    - no sample data: a store without a shared suggestion says so (report_lib.NO_SHARED)
+
+If the bench run dirs are missing, the store falls back to its committed agent_scan_result.json / suggestions.json
+when there is one (glowup's fixture), and otherwise shows only the bench comparison numbers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+from statistics import median
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from human.findings import is_reportable  # noqa: E402
+from ui import report_lib as rl  # noqa: E402
+
+REPO_MAIN = Path("/Users/krishparmar/GitHub/eeg-peri")
+DEFAULT_HUMAN_SCANS = REPO_MAIN / ".claude/worktrees/agent-aa22f259702d97cbb/test_output/human_scans"
+DEFAULT_BROWSER_BENCH = REPO_MAIN / "test_output/bench/20261212-011132"
+DEFAULT_MCP_BENCH = REPO_MAIN / ".claude/worktrees/agent-a58794b6321f5eb4f/test_output/bench/mcp-local-predeploy-final"
+COMPARE = ROOT / "bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json"
+OUT = ROOT / "web/public/data"
+
+STORES = [  # (slug, display name); glowup first: it is the store with real TRIBE
+    ("glowup-fitness", "GlowUp Fitness"),
+    ("codementor-elite", "CodeMentor Elite"),
+    ("cryptovault-signals", "CryptoVault Signals"),
+    ("designforge-pro", "DesignForge Pro"),
+]
+FIXTURES = {"glowup-fitness": ROOT / "ui/fixtures/glowup"}
+
+MCP_LABEL = "local server, pre-deploy"
+TRIBE_CAPTION = ("Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, "
+                 "z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement.")
+TOOL_LABEL = {
+    "browser_navigate": "Open page", "browser_snapshot": "Read page", "browser_click": "Click",
+    "browser_take_screenshot": "Screenshot", "browser_wait_for": "Wait", "browser_evaluate": "Run script",
+    "browser_type": "Type", "browser_scroll": "Scroll", "browser_navigate_back": "Back",
+    "search_products": "search_products", "create_checkout_link": "create_checkout_link",
+    "list_plans": "list_plans", "get_policies": "get_policies", "get_product": "get_product",
+    "browser_run_code_unsafe": "Run code", "browser_find": "Find on page",
+}
+
+
+def _load(p: Path | None):
+    try:
+        return json.loads(Path(p).read_text()) if p else None
+    except (OSError, ValueError):
+        return None
+
+
+def _jpeg(src: Path, dst: Path, quality: int = 80) -> tuple[int, int]:
+    """Page images as JPEG. Very tall pages are halved (boxes are drawn in page px, scaled in the browser), so the
+    returned size is the page's, not the file's."""
+    im = Image.open(src).convert("RGB")
+    size = im.size
+    if im.height > 8000:
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        quality = 72
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst, "JPEG", quality=quality, optimize=True, progressive=True)
+    return size
+
+
+# ---------------------------------------------------------------------------
+# Agent side: runs + clicks (bench.scan_result) and agent findings (suggest.build)
+# ---------------------------------------------------------------------------
+
+
+def _bench_runs(browser_dir: Path | None, mcp_dir: Path | None) -> list[dict] | None:
+    """Graded runs: browser rows from the browser run, MCP rows from the MCP run (the comparison's sources)."""
+    if not (browser_dir and browser_dir.is_dir() and mcp_dir and mcp_dir.is_dir()):
+        return None
+    from bench.scan_result import load_runs
+    return ([r for r in load_runs(browser_dir) if r.get("channel") == "browser"]
+            + [r for r in load_runs(mcp_dir) if r.get("channel") == "mcp"])
+
+
+def _tasks() -> dict[str, dict]:
+    from bench.tasks import DEFAULT_FILE, load_tasks
+    return {t.task_id: {"url": t.url, "prompt": t.prompt, "expected_plan": t.expected_plan}
+            for t in load_tasks(DEFAULT_FILE)}
+
+
+def _agent_scan(runs: list[dict] | None, url: str, human: dict | None, fallback: Path | None) -> dict | None:
+    if runs is None:
+        return _load(fallback)
+    from bench.scan_result import build_agent_scan_result
+    task_urls = {k: v["url"] for k, v in _tasks().items()}
+    return build_agent_scan_result(runs, url, task_urls=task_urls, human_scan=human)
+
+
+def _suggestions(runs: list[dict] | None, url: str, human_dir: Path, human: dict | None,
+                 fallback: Path | None) -> dict | None:
+    """Rebuild suggestions.json from the human findings + agent findings from the same runs as the numbers
+    (so a fix never cites runs the overview doesn't show). Without the runs, the committed file."""
+    if runs is None:
+        return _load(fallback)
+    from bench.findings import bench_findings
+    from suggest.merge import build_report, page_key
+    from suggest.schema import Finding
+    raw = _load(human_dir / "human_findings.json")
+    if raw is None:  # glowup fixture: no human_findings.json, take the human findings its suggestions carry
+        raw = [f for f in (_load(fallback) or {}).get("findings", []) if f.get("side") == "human"]
+    if isinstance(raw, dict):
+        raw = raw.get("findings", [])
+    raw = [d for d in raw if is_reportable(d, tribe_real=rl.tribe_real(human))]
+    tasks = _tasks()
+    page_runs = [r for r in runs if page_key(tasks.get(r["task_id"], {}).get("url", "")) == page_key(url)]
+    rep = build_report(url, human=[Finding.from_dict(d) for d in raw], agent=bench_findings(page_runs, tasks))
+    return rep.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# Shaping for the UI
+# ---------------------------------------------------------------------------
+
+
+def _evidence(s: dict, findings: list[dict]) -> dict[str, list[str]]:
+    """report_lib.evidence_by_side, without the doubled prefix when a summary already starts with the claim
+    wording ("Page structure check: Page structure check: ..."), and with the task named on agent findings
+    (two tasks can produce the same sentence)."""
+    named = []
+    for f in findings:
+        task = (f.get("evidence") or {}).get("task_id")
+        if f.get("side") == "agent" and task and f.get("summary"):
+            f = {**f, "summary": f"{f['summary']} (task: {task.split('/', 1)[-1]})"}
+        named.append(f)
+    out: dict[str, list[str]] = {}
+    for side, lines in rl.evidence_by_side(s, named).items():
+        clean = []
+        for line in lines:
+            head, _, rest = line.partition(": ")
+            if rest and rest.lower().startswith(head.lower().split(" ")[0].lower()):
+                line = rest[0].upper() + rest[1:]
+            clean.append(line)
+        out[side] = clean
+    return out
+
+
+def _fix(s: dict, findings: list[dict]) -> dict:
+    by_id = {f["finding_id"]: f for f in findings}
+    fs = [by_id[i] for i in s.get("finding_ids", []) if i in by_id]
+    anchor = s.get("anchor") or {}
+    bbox = anchor.get("bbox")
+    return {
+        "id": s.get("suggestion_id"),
+        "title": s.get("title", ""),
+        "fix": s.get("fix", ""),
+        "detail": next((f.get("detail") for f in fs if f.get("detail")), ""),
+        "affects": rl.affects_label(s.get("affects", [])),
+        "severity": s.get("severity", ""),
+        "priority": s.get("priority", 0),
+        "where": anchor.get("element_text") or anchor.get("section_name") or "",
+        "bbox": ({"x": bbox[0], "y": bbox[1], "w": bbox[2], "h": bbox[3]} if isinstance(bbox, (list, tuple))
+                 else bbox),
+        "evidence": _evidence(s, findings),
+        "claims": sorted({f.get("claim", "") for f in fs}),
+        "sources": sorted({f.get("source", "") for f in fs}),
+        "verified": rl.verified_line(s.get("verified")) or None,
+    }
+
+
+def _step(s: dict) -> dict:
+    tool = str(s.get("tool", ""))
+    short = tool.split("__")[-1]
+    return {"n": s.get("n"), "channel": "mcp" if tool.startswith("mcp__store") else "browser",
+            "tool": short, "label": TOOL_LABEL.get(short, short.replace("_", " ")),
+            "clicked": s.get("clicked_text", "") if short == "browser_click" else "",
+            "url_after": s.get("url_after", "")}
+
+
+def _runs(agent: dict | None, tasks: dict[str, dict]) -> list[dict]:
+    out = []
+    for r in (agent or {}).get("runs") or []:
+        out.append({
+            "id": r["run_id"], "task_id": r["task_id"], "task": r["task_id"].split("/", 1)[-1],
+            "prompt": tasks.get(r["task_id"], {}).get("prompt", ""), "channel": r["channel"], "model": r["model"],
+            "repeat": r.get("repeat", 0), "success": r.get("success"), "failure": r.get("failure_type"),
+            "turns": r.get("total_steps"), "tokens": r.get("total_tokens"),
+            "seconds": round((r.get("total_wall_ms") or 0) / 1000, 2), "cost_usd": r.get("total_cost_usd"),
+            "shortest": r.get("shortest_known_path"), "checkout": r.get("checkout") or "",
+            "steps": [_step(s) for s in r.get("steps") or []],
+        })
+    return out
+
+
+def _bench(compare: dict, slug: str) -> dict:
+    rows = {r["channel"]: r for r in compare.get("by_store", []) if r["store"] == slug}
+    pick = lambda r: None if not r else {  # noqa: E731
+        "runs": r["runs"], "successes": r["successes"], "success_rate": r["success_rate"],
+        "median_turns": r["median_turns"], "mean_tokens": r["mean_tokens"], "median_seconds": r["median_seconds"],
+        "cost_usd": round(r["cost_usd"], 4), "median_friction": r["median_friction"], "model": r["model"]}
+    tasks = [{"task": t["task_id"].split("/", 1)[-1], "channel": t["channel"], "expected": t["expected"],
+              "turns": t["turns"], "outcomes": t["outcomes"], "shortest": t["shortest_turns"]}
+             for t in compare.get("by_task", []) if t["task_id"].startswith(slug + "/")]
+    return {"browser": pick(rows.get("browser")), "mcp": pick(rows.get("mcp")), "tasks": tasks}
+
+
+def _checkout_links(runs: list[dict]) -> list[dict]:
+    """Checkout links AI shoppers got from this store's MCP (create_checkout_link), by plan. Links only."""
+    out: dict[str, dict] = {}
+    for r in runs:
+        if r["channel"] != "mcp" or not r["checkout"]:
+            continue
+        if not any(s["tool"] == "create_checkout_link" for s in r["steps"]):
+            continue
+        row = out.setdefault(r["checkout"], {"link": r["checkout"], "task": r["task"], "prompt": r["prompt"],
+                                             "runs": 0, "successes": 0})
+        row["runs"] += 1
+        row["successes"] += 1 if r["success"] else 0
+    return list(out.values())
+
+
+def _sections(human: dict | None) -> list[dict]:
+    return [{"idx": s["idx"], "name": s.get("name", ""), "bbox": s.get("bbox")}
+            for s in ((human or {}).get("capture") or {}).get("sections") or [] if s.get("bbox")]
+
+
+def _clicks(agent: dict | None) -> list[dict]:
+    out = []
+    for c in (agent or {}).get("clicks") or []:
+        if not c.get("bbox"):
+            continue
+        ok, bad = c.get("n_on_successful_runs", 0), c.get("n_on_failed_runs", 0)
+        out.append({"text": c.get("text", ""), "bbox": c["bbox"], "n_clicks": c.get("n_clicks", 0),
+                    "on_success": ok, "on_failure": bad,
+                    "outcome": "success" if ok and not bad else "failure" if bad and not ok else "mixed",
+                    "section_idx": c.get("human_section_idx"), "runs": c.get("runs", [])})
+    return out
+
+
+def build_store(slug: str, name: str, a: argparse.Namespace, compare: dict, runs_all: list[dict] | None) -> dict:
+    host = f"{slug}.whop.site"
+    fixture = FIXTURES.get(slug)
+    human_dir = fixture if fixture else a.human_scans / host
+    human = _load(human_dir / "scan_result.json")
+    url = ((human or {}).get("meta") or {}).get("url") or f"https://{host}/"
+    tasks = _tasks()
+
+    agent = _agent_scan(runs_all, url, human, (fixture / "agent_scan_result.json") if fixture else None)
+    raw_sugg = _suggestions(runs_all, url, human_dir, human, human_dir / "suggestions.json")
+    sugg = rl.clean_report(raw_sugg, tribe_real=rl.tribe_real(human))
+    findings = (sugg or {}).get("findings") or []
+    fixes = [_fix(s, findings) for s in rl.sorted_suggestions(sugg)]
+
+    out = OUT / slug
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    images = {}
+    shot = human_dir / "screenshot.png"
+    if shot.exists():
+        w, h = _jpeg(shot, out / "screenshot.jpg")
+        images.update(screenshot="screenshot.jpg", width=w, height=h)
+    heat = rl.find_heatmaps(human_dir, human)
+    if heat:
+        _jpeg(heat[0][1], out / "gaze.jpg")
+        images.update(gaze="gaze.jpg", gaze_window=heat[0][0].replace("window ", ""))
+
+    run_rows = _runs(agent, tasks)
+    series = rl.tribe_series(human)
+    summ = rl.agent_summary(agent)
+    report = {
+        "schema": "legible-web/1",
+        "store": {"slug": slug, "name": name, "url": url, "host": host, "mcp_url": rl.mcp_url(url)},
+        "images": images,
+        "sections": _sections(human),
+        "human": {
+            "has_scan": human is not None,
+            "scanned_at": ((human or {}).get("meta") or {}).get("timestamp"),
+            "gaze_caption": rl.GAZE_CAPTION,
+            "tribe": None if not series else {
+                "seconds": series["seconds"],
+                "regions": [{"name": k, "values": [round(v, 4) for v in vs]}
+                            for k, vs in series.items() if k != "seconds"],
+                "stimulus": rl.tribe_stimulus(human),
+                "caption": TRIBE_CAPTION,
+            },
+            "tribe_status": "real" if series else "not shown: TRIBE did not run on real data for this scan",
+            "n_findings": sum(1 for f in findings if f.get("side") == "human"),
+        },
+        "agent": {
+            "summary": summ,
+            "clicks": _clicks(agent),
+            "click_steps": sum(1 for r in run_rows if r["channel"] == "browser"
+                               for st in r["steps"] if st["tool"] == "browser_click"),
+            "runs": run_rows,
+            "n_findings": sum(1 for f in findings if f.get("side") == "agent"),
+        },
+        "bench": _bench(compare, slug),
+        "fixes": fixes,
+        "shared_count": sum(1 for f in fixes if f["affects"] == "Both"),
+        "no_shared_text": rl.NO_SHARED,
+        "checkout_links": _checkout_links(run_rows),
+        "legible": {"checkout": rl.LEGIBLE_CHECKOUT, "plan_id": rl.LEGIBLE_CHECKOUT.rsplit("/", 1)[-1],
+                    "price": rl.LEGIBLE_PRICE},
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    print(f"{slug}: {len(fixes)} fixes ({report['shared_count']} both), {len(run_rows)} runs, "
+          f"{len(report['agent']['clicks'])} clicked elements, tribe={'yes' if series else 'no'}, images={images}")
+    return {"slug": slug, "name": name, "url": url, "host": host}
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--human-scans", type=Path, default=DEFAULT_HUMAN_SCANS)
+    ap.add_argument("--browser-bench", type=Path, default=DEFAULT_BROWSER_BENCH)
+    ap.add_argument("--mcp-bench", type=Path, default=DEFAULT_MCP_BENCH)
+    a = ap.parse_args(argv)
+    compare = json.loads(COMPARE.read_text())
+    runs_all = _bench_runs(a.browser_bench, a.mcp_bench)
+    if runs_all is None:
+        print("bench run dirs not found: falling back to committed agent scans / suggestions")
+    stores = [build_store(slug, name, a, compare, runs_all) for slug, name in STORES]
+    overall = {r["channel"]: {k: r[k] for k in ("runs", "successes", "success_rate", "median_turns", "mean_tokens",
+                                                 "median_seconds", "cost_usd", "model")}
+               for r in compare.get("overall", [])}
+    index = {
+        "stores": stores,
+        "bench": {"overall": overall, "mcp_label": MCP_LABEL,
+                  "notes": [v for k, v in compare.get("meta", {}).items() if k.startswith("note")],
+                  "source": COMPARE.relative_to(ROOT).as_posix()},
+    }
+    (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False))
+    print(f"wrote {OUT / 'index.json'}")
+
+
+if __name__ == "__main__":
+    main()

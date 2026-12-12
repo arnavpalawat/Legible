@@ -1,0 +1,960 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "codementor-elite",
+  "name": "CodeMentor Elite",
+  "url": "https://codementor-elite.whop.site/",
+  "host": "codementor-elite.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/codementor-elite.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 4070,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 53
+   }
+  },
+  {
+   "idx": 1,
+   "name": "Section 1",
+   "bbox": {
+    "x": 64,
+    "y": 53,
+    "w": 1152,
+    "h": 678.5
+   }
+  },
+  {
+   "idx": 2,
+   "name": "top",
+   "bbox": {
+    "x": 0,
+    "y": 53,
+    "w": 1280,
+    "h": 3931.875
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Coding mentorship for engineers who ship.",
+   "bbox": {
+    "x": 88,
+    "y": 165,
+    "w": 528,
+    "h": 454.5
+   }
+  },
+  {
+   "idx": 4,
+   "name": "product",
+   "bbox": {
+    "x": 0,
+    "y": 731.5,
+    "w": 1280,
+    "h": 522
+   }
+  },
+  {
+   "idx": 5,
+   "name": "CodeMentor Elite",
+   "bbox": {
+    "x": 664,
+    "y": 879.125,
+    "w": 528,
+    "h": 227.75
+   }
+  },
+  {
+   "idx": 6,
+   "name": "features",
+   "bbox": {
+    "x": 0,
+    "y": 1253.5,
+    "w": 1280,
+    "h": 457
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Features",
+   "bbox": {
+    "x": 88,
+    "y": 1366.5,
+    "w": 443.328125,
+    "h": 232
+   }
+  },
+  {
+   "idx": 8,
+   "name": "blog",
+   "bbox": {
+    "x": 0,
+    "y": 1710.5,
+    "w": 1280,
+    "h": 673.375
+   }
+  },
+  {
+   "idx": 9,
+   "name": "Blog",
+   "bbox": {
+    "x": 64,
+    "y": 1711.5,
+    "w": 1152,
+    "h": 672.375
+   }
+  },
+  {
+   "idx": 10,
+   "name": "Section 10",
+   "bbox": {
+    "x": 88,
+    "y": 1903.5,
+    "w": 352,
+    "h": 280.375
+   }
+  },
+  {
+   "idx": 11,
+   "name": "Section 11",
+   "bbox": {
+    "x": 464,
+    "y": 1903.5,
+    "w": 352,
+    "h": 280.375
+   }
+  },
+  {
+   "idx": 12,
+   "name": "Section 12",
+   "bbox": {
+    "x": 840,
+    "y": 1903.5,
+    "w": 352,
+    "h": 280.375
+   }
+  },
+  {
+   "idx": 13,
+   "name": "pricing",
+   "bbox": {
+    "x": 0,
+    "y": 2383.875,
+    "w": 1280,
+    "h": 583
+   }
+  },
+  {
+   "idx": 14,
+   "name": "Pricing",
+   "bbox": {
+    "x": 64,
+    "y": 2384.875,
+    "w": 1152,
+    "h": 582
+   }
+  },
+  {
+   "idx": 15,
+   "name": "Plan A",
+   "bbox": {
+    "x": 88,
+    "y": 2576.875,
+    "w": 352,
+    "h": 278
+   }
+  },
+  {
+   "idx": 16,
+   "name": "Plan B",
+   "bbox": {
+    "x": 464,
+    "y": 2576.875,
+    "w": 352,
+    "h": 278
+   }
+  },
+  {
+   "idx": 17,
+   "name": "Plan C",
+   "bbox": {
+    "x": 840,
+    "y": 2576.875,
+    "w": 352,
+    "h": 278
+   }
+  },
+  {
+   "idx": 18,
+   "name": "testimonials",
+   "bbox": {
+    "x": 0,
+    "y": 2966.875,
+    "w": 1280,
+    "h": 415
+   }
+  },
+  {
+   "idx": 19,
+   "name": "Testimonials",
+   "bbox": {
+    "x": 64,
+    "y": 2967.875,
+    "w": 1152,
+    "h": 414
+   }
+  },
+  {
+   "idx": 20,
+   "name": "contact",
+   "bbox": {
+    "x": 0,
+    "y": 3381.875,
+    "w": 1280,
+    "h": 603
+   }
+  },
+  {
+   "idx": 21,
+   "name": "Contact",
+   "bbox": {
+    "x": 352,
+    "y": 3382.875,
+    "w": 576,
+    "h": 602
+   }
+  },
+  {
+   "idx": 22,
+   "name": "Section 22",
+   "bbox": {
+    "x": 0,
+    "y": 3984.875,
+    "w": 1280,
+    "h": 85
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "scanned_at": "2026-12-12T07:36:34.254795+00:00",
+  "gaze_caption": "Predicted gaze (Foveacast), not eye-tracking",
+  "tribe": null,
+  "tribe_status": "not shown: TRIBE did not run on real data for this scan",
+  "n_findings": 3
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 12,
+   "runs": 12,
+   "median_turns": 2.5,
+   "agent_score": 100.0,
+   "agent_score_from": "mcp:claude-sonnet-5-5"
+  },
+  "clicks": [],
+  "click_steps": 0,
+  "runs": [
+   {
+    "id": "codementor-elite/cheapest-plan:browser:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/cheapest-plan",
+    "task": "cheapest-plan",
+    "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 41071,
+    "seconds": 14.18,
+    "cost_usd": 0.0530346,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-a-52/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-a-52/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/cheapest-plan:browser:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/cheapest-plan",
+    "task": "cheapest-plan",
+    "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40942,
+    "seconds": 14.33,
+    "cost_usd": 0.052593,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-a-52",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-a-52/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/four-sessions:browser:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/four-sessions",
+    "task": "four-sessions",
+    "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40964,
+    "seconds": 11.36,
+    "cost_usd": 0.0524677,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/four-sessions:browser:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/four-sessions",
+    "task": "four-sessions",
+    "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 41025,
+    "seconds": 11.12,
+    "cost_usd": 0.020758699999999998,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/unlimited-sessions:browser:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/unlimited-sessions",
+    "task": "unlimited-sessions",
+    "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40815,
+    "seconds": 12.1,
+    "cost_usd": 0.021448099999999998,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-c-22",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-c-22/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/unlimited-sessions:browser:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/unlimited-sessions",
+    "task": "unlimited-sessions",
+    "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40851,
+    "seconds": 10.97,
+    "cost_usd": 0.0203327,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-c-22/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-c-22/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/cheapest-plan:mcp:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/cheapest-plan",
+    "task": "cheapest-plan",
+    "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11405,
+    "seconds": 6.63,
+    "cost_usd": 0.020259799999999998,
+    "shortest": 5,
+    "checkout": "https://whop.com/checkout/plan_HklmsWo7bM4fR",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/cheapest-plan:mcp:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/cheapest-plan",
+    "task": "cheapest-plan",
+    "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11390,
+    "seconds": 6.36,
+    "cost_usd": 0.0123413,
+    "shortest": 5,
+    "checkout": "https://whop.com/checkout/plan_HklmsWo7bM4fR",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/four-sessions:mcp:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/four-sessions",
+    "task": "four-sessions",
+    "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11370,
+    "seconds": 5.91,
+    "cost_usd": 0.0134055,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/four-sessions:mcp:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/four-sessions",
+    "task": "four-sessions",
+    "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11404,
+    "seconds": 7.2,
+    "cost_usd": 0.0123625,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/unlimited-sessions:mcp:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/unlimited-sessions",
+    "task": "unlimited-sessions",
+    "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11374,
+    "seconds": 5.92,
+    "cost_usd": 0.0131995,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_IMh233hkFgpQP",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/unlimited-sessions:mcp:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/unlimited-sessions",
+    "task": "unlimited-sessions",
+    "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11371,
+    "seconds": 6.12,
+    "cost_usd": 0.0118327,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_IMh233hkFgpQP",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 0
+ },
+ "bench": {
+  "browser": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 3.0,
+   "mean_tokens": 40945,
+   "median_seconds": 11.73,
+   "cost_usd": 0.2206,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "mean_tokens": 11386,
+   "median_seconds": 6.24,
+   "cost_usd": 0.0834,
+   "median_friction": 0.67,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "cheapest-plan",
+    "channel": "browser",
+    "expected": "plan_HklmsWo7bM4fR $99/mo",
+    "turns": [
+     3,
+     3
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "cheapest-plan",
+    "channel": "mcp",
+    "expected": "plan_HklmsWo7bM4fR $99/mo",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 5
+   },
+   {
+    "task": "four-sessions",
+    "channel": "browser",
+    "expected": "plan_64jDLeWPKlQjk $199/mo",
+    "turns": [
+     3,
+     3
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "four-sessions",
+    "channel": "mcp",
+    "expected": "plan_64jDLeWPKlQjk $199/mo",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "unlimited-sessions",
+    "channel": "browser",
+    "expected": "plan_IMh233hkFgpQP $399/mo",
+    "turns": [
+     3,
+     3
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "unlimited-sessions",
+    "channel": "mcp",
+    "expected": "plan_IMh233hkFgpQP $399/mo",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s0:other",
+   "title": "Small Touch Targets",
+   "fix": "",
+   "detail": "5 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small Touch Targets (undersized_elements=5)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null
+  },
+  {
+   "id": "s1:plans_hard_to_compare",
+   "title": "Choice Overload",
+   "fix": "Put the deciding difference (who it's for, what's included) at the top of each plan, in the same place on every card.",
+   "detail": "Section 'top' has 7 interactive elements. Research shows more than 5-6 options causes decision paralysis. Reduce visible choices, use progressive disclosure, or highlight a recommended option.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "top",
+   "bbox": {
+    "x": 0,
+    "y": 53,
+    "w": 1280,
+    "h": 3931.875
+   },
+   "evidence": {
+    "human": [
+     "Page structure check: Choice Overload (interactive_count=7)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null
+  },
+  {
+   "id": "s2:cta_unclear",
+   "title": "Microcopy Blindness",
+   "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
+   "detail": "Small text near the CTA (like 'cancel anytime' or 'free shipping') receives no visual attention. This reassurance text may be too small or low-contrast to read. Increase size or add visual emphasis.",
+   "affects": "Humans",
+   "severity": "info",
+   "priority": 20,
+   "where": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 53
+   },
+   "evidence": {
+    "human": [
+     "Predicted gaze: Microcopy Blindness (small_elements=4, 3s_mean=0.0437)"
+    ]
+   },
+   "claims": [
+    "prediction"
+   ],
+   "sources": [
+    "foveacast"
+   ],
+   "verified": null
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No finding shared by humans and agents on this page yet.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_HklmsWo7bM4fR",
+   "task": "cheapest-plan",
+   "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+   "runs": 2,
+   "successes": 2
+  },
+  {
+   "link": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+   "task": "four-sessions",
+   "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+   "runs": 2,
+   "successes": 2
+  },
+  {
+   "link": "https://whop.com/checkout/plan_IMh233hkFgpQP",
+   "task": "unlimited-sessions",
+   "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+   "runs": 2,
+   "successes": 2
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}

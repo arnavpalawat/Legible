@@ -1,0 +1,772 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "glowup-fitness",
+  "name": "GlowUp Fitness",
+  "url": "https://glowup-fitness.whop.site/",
+  "host": "glowup-fitness.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/glowup-fitness.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 2041,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 81
+   }
+  },
+  {
+   "idx": 1,
+   "name": "top",
+   "bbox": {
+    "x": 64,
+    "y": 81,
+    "w": 1152,
+    "h": 790.640625
+   }
+  },
+  {
+   "idx": 2,
+   "name": "Section 2",
+   "bbox": {
+    "x": 0,
+    "y": 81,
+    "w": 1280,
+    "h": 1874.828125
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Train with a plan built for your week.",
+   "bbox": {
+    "x": 104,
+    "y": 234.90625,
+    "w": 516.28125,
+    "h": 434.8125
+   }
+  },
+  {
+   "idx": 4,
+   "name": "about",
+   "bbox": {
+    "x": 0,
+    "y": 871.640625,
+    "w": 1280,
+    "h": 360
+   }
+  },
+  {
+   "idx": 5,
+   "name": "ABOUT",
+   "bbox": {
+    "x": 64,
+    "y": 872.640625,
+    "w": 1152,
+    "h": 359
+   }
+  },
+  {
+   "idx": 6,
+   "name": "programs",
+   "bbox": {
+    "x": 0,
+    "y": 1231.640625,
+    "w": 1280,
+    "h": 724.1875
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Section 7",
+   "bbox": {
+    "x": 104,
+    "y": 1451.828125,
+    "w": 524,
+    "h": 392
+   }
+  },
+  {
+   "idx": 8,
+   "name": "Section 8",
+   "bbox": {
+    "x": 652,
+    "y": 1451.828125,
+    "w": 524,
+    "h": 392
+   }
+  },
+  {
+   "idx": 9,
+   "name": "Section 9",
+   "bbox": {
+    "x": 0,
+    "y": 1955.828125,
+    "w": 1280,
+    "h": 85
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "scanned_at": "2026-12-12T07:49:08.590742+00:00",
+  "gaze_caption": "Predicted gaze (Foveacast), not eye-tracking",
+  "tribe": {
+   "seconds": [
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0
+   ],
+   "regions": [
+    {
+     "name": "fronto-parietal (FEF, IPS, TPJ)",
+     "values": [
+      0.6241,
+      0.3357,
+      -0.0906,
+      -0.451,
+      -0.6079,
+      -0.5499,
+      -0.3689,
+      -0.1803,
+      -0.041,
+      0.0791,
+      0.239,
+      0.4344,
+      0.5772
+     ]
+    },
+    {
+     "name": "visual cortex (V1-V4, MT)",
+     "values": [
+      1.2958,
+      1.142,
+      0.879,
+      0.5789,
+      0.3112,
+      0.1143,
+      -0.0187,
+      -0.1352,
+      -0.2982,
+      -0.5453,
+      -0.8546,
+      -1.146,
+      -1.3232
+     ]
+    },
+    {
+     "name": "orbitofrontal/medial prefrontal (OFC, vmPFC)",
+     "values": [
+      1.4166,
+      1.2352,
+      0.9267,
+      0.5803,
+      0.2794,
+      0.0605,
+      -0.0959,
+      -0.2385,
+      -0.4096,
+      -0.6235,
+      -0.8604,
+      -1.0721,
+      -1.1988
+     ]
+    },
+    {
+     "name": "lateral prefrontal/cingulate (dlPFC, ACC)",
+     "values": [
+      0.7103,
+      0.441,
+      0.0328,
+      -0.3203,
+      -0.4738,
+      -0.422,
+      -0.2789,
+      -0.1628,
+      -0.0979,
+      -0.0289,
+      0.0846,
+      0.2151,
+      0.3008
+     ]
+    }
+   ],
+   "stimulus": "video only: full-page screenshot panned along the scroll log, silent audio, no text",
+   "caption": "Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 = its average). A model prediction, not a brain measurement."
+  },
+  "tribe_status": "real",
+  "n_findings": 2
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 8,
+   "runs": 8,
+   "median_turns": 2.5,
+   "agent_score": 100.0,
+   "agent_score_from": "mcp:claude-sonnet-5-5"
+  },
+  "clicks": [
+   {
+    "text": "Buy Now",
+    "bbox": {
+     "x": 145,
+     "y": 1746.83,
+     "w": 442,
+     "h": 56
+    },
+    "n_clicks": 2,
+    "on_success": 2,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 7,
+    "runs": [
+     "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r0",
+     "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r1"
+    ]
+   },
+   {
+    "text": "Buy Now",
+    "bbox": {
+     "x": 692,
+     "y": 1747.83,
+     "w": 444,
+     "h": 56
+    },
+    "n_clicks": 2,
+    "on_success": 2,
+    "on_failure": 0,
+    "outcome": "success",
+    "section_idx": 8,
+    "runs": [
+     "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r0",
+     "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r1"
+    ]
+   }
+  ],
+  "click_steps": 1,
+  "runs": [
+   {
+    "id": "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r0",
+    "task_id": "glowup-fitness/cheapest-program",
+    "task": "cheapest-program",
+    "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 39028,
+    "seconds": 11.31,
+    "cost_usd": 0.0168999,
+    "shortest": 3,
+    "checkout": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/"
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/cheapest-program:browser:claude-sonnet-5-5:r1",
+    "task_id": "glowup-fitness/cheapest-program",
+    "task": "cheapest-program",
+    "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 38799,
+    "seconds": 11.38,
+    "cost_usd": 0.0165044,
+    "shortest": 3,
+    "checkout": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1/"
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r0",
+    "task_id": "glowup-fitness/progressive-program",
+    "task": "progressive-program",
+    "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 4,
+    "tokens": 50084,
+    "seconds": 12.31,
+    "cost_usd": 0.022596,
+    "shortest": 3,
+    "checkout": "https://whop.com/glowup-fitness-319b/premium-transformation",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/progressive-program:browser:claude-sonnet-5-5:r1",
+    "task_id": "glowup-fitness/progressive-program",
+    "task": "progressive-program",
+    "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 6,
+    "tokens": 79088,
+    "seconds": 16.82,
+    "cost_usd": 0.0521851,
+    "shortest": 3,
+    "checkout": "https://whop.com/glowup-fitness-319b/premium-transformation/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://glowup-fitness.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/glowup-fitness-319b/premium-transformation/"
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/cheapest-program:mcp:claude-sonnet-5-5:r1",
+    "task_id": "glowup-fitness/cheapest-program",
+    "task": "cheapest-program",
+    "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10727,
+    "seconds": 6.11,
+    "cost_usd": 0.011903899999999999,
+    "shortest": 4,
+    "checkout": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/cheapest-program:mcp:claude-sonnet-5-5:r0",
+    "task_id": "glowup-fitness/cheapest-program",
+    "task": "cheapest-program",
+    "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10740,
+    "seconds": 6.15,
+    "cost_usd": 0.011956500000000002,
+    "shortest": 4,
+    "checkout": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/progressive-program:mcp:claude-sonnet-5-5:r0",
+    "task_id": "glowup-fitness/progressive-program",
+    "task": "progressive-program",
+    "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10911,
+    "seconds": 6.86,
+    "cost_usd": 0.0131001,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "glowup-fitness/progressive-program:mcp:claude-sonnet-5-5:r1",
+    "task_id": "glowup-fitness/progressive-program",
+    "task": "progressive-program",
+    "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10907,
+    "seconds": 6.56,
+    "cost_usd": 0.0117167,
+    "shortest": 3,
+    "checkout": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 0
+ },
+ "bench": {
+  "browser": {
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 3.5,
+   "mean_tokens": 51750,
+   "median_seconds": 11.85,
+   "cost_usd": 0.1082,
+   "median_friction": 1.17,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "mean_tokens": 10821,
+   "median_seconds": 6.36,
+   "cost_usd": 0.0487,
+   "median_friction": 0.58,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "cheapest-program",
+    "channel": "browser",
+    "expected": "plan_sB4o2dIUETeHb $19/mo",
+    "turns": [
+     3,
+     3
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "cheapest-program",
+    "channel": "mcp",
+    "expected": "plan_sB4o2dIUETeHb $19/mo",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 4
+   },
+   {
+    "task": "progressive-program",
+    "channel": "browser",
+    "expected": "plan_bR5Q7boMUp7Ob $49/mo",
+    "turns": [
+     4,
+     6
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "progressive-program",
+    "channel": "mcp",
+    "expected": "plan_bR5Q7boMUp7Ob $49/mo",
+    "turns": [
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s0:other",
+   "title": "Small Touch Targets",
+   "fix": "",
+   "detail": "3 interactive elements are smaller than the 44×44px minimum recommended by WCAG. This makes them hard to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small Touch Targets (undersized_elements=3)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null
+  },
+  {
+   "id": "s1:cta_unclear",
+   "title": "Microcopy Blindness",
+   "fix": "Label each action with what it does and what it's for, e.g. the plan name on each buy button.",
+   "detail": "Small text near the CTA (like 'cancel anytime' or 'free shipping') receives no visual attention. This reassurance text may be too small or low-contrast to read. Increase size or add visual emphasis.",
+   "affects": "Humans",
+   "severity": "info",
+   "priority": 20,
+   "where": "Section 0",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 81
+   },
+   "evidence": {
+    "human": [
+     "Predicted gaze: Microcopy Blindness (small_elements=1, 3s_mean=0.0346)"
+    ]
+   },
+   "claims": [
+    "prediction"
+   ],
+   "sources": [
+    "foveacast"
+   ],
+   "verified": null
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No finding shared by humans and agents on this page yet.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+   "task": "cheapest-program",
+   "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+   "runs": 2,
+   "successes": 2
+  },
+  {
+   "link": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+   "task": "progressive-program",
+   "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+   "runs": 2,
+   "successes": 2
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}

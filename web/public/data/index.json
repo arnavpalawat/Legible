@@ -1,0 +1,59 @@
+{
+ "stores": [
+  {
+   "slug": "glowup-fitness",
+   "name": "GlowUp Fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "host": "glowup-fitness.whop.site"
+  },
+  {
+   "slug": "codementor-elite",
+   "name": "CodeMentor Elite",
+   "url": "https://codementor-elite.whop.site/",
+   "host": "codementor-elite.whop.site"
+  },
+  {
+   "slug": "cryptovault-signals",
+   "name": "CryptoVault Signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "host": "cryptovault-signals.whop.site"
+  },
+  {
+   "slug": "designforge-pro",
+   "name": "DesignForge Pro",
+   "url": "https://designforge-pro.whop.site/",
+   "host": "designforge-pro.whop.site"
+  }
+ ],
+ "bench": {
+  "overall": {
+   "browser": {
+    "runs": 22,
+    "successes": 22,
+    "success_rate": 1.0,
+    "median_turns": 4.5,
+    "mean_tokens": 78862,
+    "median_seconds": 14.25,
+    "cost_usd": 1.0189,
+    "model": "claude-sonnet-5-5"
+   },
+   "mcp": {
+    "runs": 22,
+    "successes": 22,
+    "success_rate": 1.0,
+    "median_turns": 2.0,
+    "mean_tokens": 11785,
+    "median_seconds": 6.0,
+    "cost_usd": 0.3075,
+    "model": "claude-sonnet-5-5"
+   }
+  },
+  "mcp_label": "local server, pre-deploy",
+  "notes": [
+   "MCP channel: LOCAL SERVER, PRE-DEPLOY. Store MCP from branch mcp/fewer-turns (commit 124152f) run with npm run dev on this Mac (http://localhost:8797/mcp/), not the Netlify deployment. Same 11 tasks, claude-sonnet-5-5, 2 repeats, max 20 turns as the earlier run.",
+   "The task file's MCP shortest turns were counted for the old tool set (search_products had no prices, so one list_plans call per product). search_products now returns every plan and price, so the shortest MCP path is 2 calls for every task; MCP friction below 1.00 means fewer calls than that registered minimum. The task file is unchanged.",
+   "Browser channel: the existing run (claude-sonnet-5-5, 22 runs, rows from test_output/bench/20261212-011132), the same browser rows as the previous side-by-side."
+  ],
+  "source": "bench/results/mcp-vs-browser-sonnet-5-5-local-predeploy.json"
+ }
+}
