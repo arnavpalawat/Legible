@@ -19,7 +19,8 @@ Severity = Literal["critical", "warning", "info"]
 #   prediction   - a model's prediction about people (Foveacast gaze, TRIBE brain response). Not measured on real people.
 #   behavior     - what an agent actually did in benchmark runs (Claude, any closed model).
 #   intervention - we changed the page and measured the change (brain removal/edit test on Qwen, or a before/after rerun).
-Claim = Literal["prediction", "behavior", "intervention"]
+#   heuristic    - a rule checked the page's structure (counts, positions), no model of people or agents.
+Claim = Literal["heuristic", "prediction", "behavior", "intervention"]
 
 # Shared issue types. Both sides map their own detections onto these; merging only joins findings of the same type.
 IssueType = Literal[
@@ -34,6 +35,28 @@ IssueType = Literal[
     "other",
 ]
 ISSUE_TYPES: tuple[str, ...] = IssueType.__args__  # type: ignore[attr-defined]
+
+# Findings from predicted brain activity (TRIBE composites, alone or crossed with gaze). The brain -> fix rules behind
+# them are hypotheses: the reward composite is rated weak and nothing yet shows that higher predicted activity means a
+# page sells more (docs/research/00-why-saliency-and-tribe-work.md §6). A suggestion resting only on them is shown as
+# "To test", at severity "info", and never ranks above one backed by gaze, page structure or agent runs.
+# Not to be confused with source "brain", the agent-brain (Qwen) removal tests, which are interventions.
+TRIBE_SOURCES = ("tribe", "tribe_cross")
+TO_TEST_PREFIX = "To test: "
+TO_TEST_MAX_PRIORITY = 10  # below every suggestion with other evidence (those start at 20 x severity >= 20)
+
+
+def is_tribe_prediction(f: "Finding | dict") -> bool:
+    """True for a finding derived from TRIBE brain composites (a Finding or its dict)."""
+    source = f.get("source") if isinstance(f, dict) else f.source
+    ev = (f.get("evidence") if isinstance(f, dict) else f.evidence) or {}
+    did = str(ev.get("detection_id") or "") if isinstance(ev, dict) else ""
+    return source in TRIBE_SOURCES or did.startswith("tribe")
+
+
+def to_test(fix: str) -> str:
+    """'To test: <fix>' (idempotent; an empty fix stays empty)."""
+    return fix if not fix or fix.startswith(TO_TEST_PREFIX) else TO_TEST_PREFIX + fix
 
 
 @dataclass
@@ -105,6 +128,7 @@ class Suggestion:
     why: dict[str, list[str]] = field(default_factory=dict)  # side -> evidence summaries, kept separate
     finding_ids: list[str] = field(default_factory=list)
     verified: Verification | None = None
+    to_test: bool = False  # rests only on TRIBE predictions: a hypothesis, not a recommendation (see TRIBE_SOURCES)
 
 
 @dataclass

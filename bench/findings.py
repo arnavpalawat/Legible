@@ -129,21 +129,45 @@ def _edit_issue(edit: str) -> str:
     e = edit.lower()
     if e.startswith("remove"):
         return "attention_hierarchy"  # a line pulls the choice away from the right option
-    if "·" in edit or e.startswith("surface"):
+    if "·" in edit or e.startswith(("surface", "show ")):
         return "key_info_hidden"  # a fact on the page, brought next to the button, changes the choice
     return "cta_unclear"  # a relabel
 
 
+def _ref_label(ref: str | None, snapshot: dict | None) -> str:
+    """'Choose plan (Team)': an option's text plus the heading of its card, so identical buttons read apart."""
+    if not ref:
+        return "?"
+    items = (snapshot or {}).get("items", [])
+    it = next((i for i in items if i["ref"] == ref), None)
+    if not it:
+        return ref
+    head = next((i["text"] for i in items if i.get("role") == "heading" and i.get("section_idx") == it.get("section_idx")
+                 and i.get("section_idx") is not None), "")
+    return f"'{it['text']}' ({head})" if head else f"'{it['text']}'"
+
+
 def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None = None,
                    verification: dict | None = None, expected_choice: str | None = None) -> list[Finding]:
-    """A hero edit that flipped the open model's choice while its matched control did not -> one finding.
+    """A hero edit that moved the open model's choice while its matched control did not -> one finding.
+
+    A hero that clears the flip bar (flips in >= 0.8 K shuffles) always qualifies. One that moved the choice in
+    fewer shuffles qualifies only with a Claude rerun (`verification`) in which the fix lowered the problem rate,
+    and its text gives the exact count and says it is below the bar.
 
     `verification` is the Claude before/after rerun (Verification fields); it is attached as evidence and
     the suggestion layer ranks verified fixes higher. The edit counts as a fix only if it moves the choice to
-    `expected_choice` (the right option's label); without that, or if it moves elsewhere, it is evidence only.
+    `expected_choice` (the right option's label or ref); without that, or if it moves elsewhere, it is evidence only.
     """
     hero = result.get("hero") or {}
-    if not hero or not hero.get("flipped") or hero.get("control_flipped"):
+    if not hero or hero.get("control_flipped") is not False:  # needs a control that was run and did not flip
+        return []
+    flipped = bool(hero.get("flipped"))
+    counts = hero.get("new_choice_counts") or {}
+    dest = hero.get("new_choice") or (max(counts, key=counts.get) if counts else None)
+    helped = bool(verification) and verification.get("after") is not None \
+        and verification.get("before") is not None and verification["after"] < verification["before"]
+    if not flipped and not (helped and dest):
         return []
     ref = hero.get("target_ref")
     items = {i["ref"]: i for i in (snapshot or {}).get("items", [])}
@@ -152,22 +176,24 @@ def brain_findings(result: dict, snapshot: dict | None = None, issue: str | None
     url = (snapshot or {}).get("url") or result.get("url", "")
     flips, eligible = hero.get("flips", 0), hero.get("eligible", 0)
     model = result.get("model", "open model")
+    below = "" if flipped else " (below our 8-in-10 bar for calling it a flip)"
     evidence = {"model": model, "task": result.get("task", ""), "choice": result.get("choice", ""),
-                "new_choice": hero.get("new_choice"), "flips": flips, "eligible": eligible,
-                "delta_margin_nats": hero.get("delta_margin"), "control_ref": hero.get("control_ref"),
-                "shuffle_gate": result.get("shuffle_gate")}
+                "new_choice": dest, "flips": flips, "eligible": eligible, "flipped": flipped,
+                "delta_margin_nats": hero.get("delta_margin"), "contrast": result.get("contrast"),
+                "control_ref": hero.get("control_ref"), "shuffle_gate": result.get("shuffle_gate")}
     if verification:
         evidence["verification"] = verification
+    choice_l, dest_l = _ref_label(result.get("choice"), snapshot), _ref_label(dest, snapshot)
     return [Finding(
         finding_id=f"agent:brain:{result.get('snapshot_id', '')}:{ref}",
         side="agent", issue=issue or _edit_issue(hero.get("edit", "")),
-        title="This line decides which plan the AI shopper picks",
-        detail=(f"In {model}, the edit \"{hero.get('edit', '')}\" changed its choice from "
-                f"{result.get('choice', '?')} to {hero.get('new_choice', '?')}; a matched control edit did not."),
+        title="An edit here changed which plan the AI shopper picked",
+        detail=(f"In {model}, the edit \"{hero.get('edit', '')}\" moved its choice from {choice_l} to {dest_l} "
+                f"in {flips} of {eligible} page orders{below}; a matched control edit did not."),
         severity="critical" if verification else "warning", claim="intervention", source="brain",
         anchor=Anchor(page_url=url, bbox=tuple(item["bbox"]) if item.get("bbox") else None,
                       element_text=item.get("text", "")),
-        summary=(f"Open model ({model}): this edit changed its pick in {flips} of {eligible} page orders; "
+        summary=(f"Open model ({model}): this edit changed its pick in {flips} of {eligible} page orders{below}; "
                  "a same-size control edit didn't"),
-        fix=hero.get("edit", "") if expected_choice is not None and hero.get("new_choice") == expected_choice else "", evidence=evidence,
+        fix=hero.get("edit", "") if expected_choice is not None and dest == expected_choice else "", evidence=evidence,
         confidence=flips / eligible if eligible else 0.0)]

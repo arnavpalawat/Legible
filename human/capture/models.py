@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,9 @@ class Section:
     name: str
     bbox: BoundingBox
     index: int  # vertical order, 0-based
+    confidence: float = 1.0  # 0-1, how confident the detection is
+    source: str = "dom_semantic"  # "dom_semantic", "dom_heading", "dom_class", "visual_bg", "visual_whitespace"
+    section_type: str = "default"  # heuristic type: hero, pricing, cta, etc.
 
 
 @dataclass
@@ -68,9 +71,15 @@ class InteractiveElement:
     href: str | None  # for links
     bbox: BoundingBox
     section_idx: int | None  # index into sections list, or None if unmatched
-    source: Literal["detected", "whop_funnel", "d1_classified"] = "detected"
+    source: Literal["detected", "whop_funnel", "d1_classified", "d1_decision", "d1_ensemble"] = "detected"
     importance_prob: float = 0.0  # 0-1
-    conversion_score: int = 0  # 1-5 (0 means unscored)
+    conversion_score: float = 0.0  # 1.0-5.0 (0.0 means unscored)
+    # Whop API metadata (populated by whop_enrich when store data is available)
+    whop_product_id: str | None = None
+    whop_plan_id: str | None = None
+    whop_price: str | None = None  # e.g. "$99/mo"
+    whop_trial_days: int | None = None
+    whop_member_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +99,32 @@ class ScrollEntry:
 
     timestamp_ms: int
     scroll_y: float
+    scroll_height: float | None = None
+
+
+@dataclass(frozen=True)
+class PauseEvent:
+    """A detected pause during scrolling, classified by tier."""
+
+    start_ms: int
+    end_ms: int
+    duration_ms: int
+    mean_speed: float  # px/s during the pause window
+    tier: str  # "micro", "reading", "extended"
+    section_idx: int | None = None
+
+
+@dataclass(frozen=True)
+class RevisitEvent:
+    """A structured revisit event for a page section."""
+
+    section_idx: int
+    visit_number: int  # 2, 3, etc.
+    gap_ms: int  # time between exit and re-entry
+    gap_px: int  # max scroll distance from section during gap
+    dwell_on_revisit_ms: int  # how long section was in viewport this time
+    backtrack_type: str  # "simple", "continued", "full"
+    is_meaningful: bool  # passes all noise filters
 
 
 @dataclass
@@ -123,3 +158,4 @@ class CaptureResult:
     elements: list[InteractiveElement] = field(default_factory=list)
     crops: list[SectionCrop] = field(default_factory=list)
     d1_section_analyses: list[D1SectionAnalysis] = field(default_factory=list)
+    whop_store: Any = None  # WhopStore from whop_client, or None

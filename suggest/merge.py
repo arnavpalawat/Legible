@@ -12,7 +12,8 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from suggest.schema import ISSUE_TYPES, Anchor, Finding, Suggestion, SuggestionReport, Verification
+from suggest.schema import (ISSUE_TYPES, TO_TEST_MAX_PRIORITY, Anchor, Finding, Suggestion, SuggestionReport,
+                            Verification, is_tribe_prediction, to_test)
 
 # Neutral headline and default fix per issue, used when a group has findings from both sides or no side gave a fix.
 ISSUE_TEXT: dict[str, tuple[str, str]] = {
@@ -29,14 +30,18 @@ ISSUE_TEXT: dict[str, tuple[str, str]] = {
 
 _SEV = {"critical": 3, "warning": 2, "info": 1}
 _SEV_NAME = {3: "critical", 2: "warning", 1: "info"}
-_CLAIM_RANK = {"intervention": 3, "behavior": 2, "prediction": 1}
+_CLAIM_RANK = {"intervention": 3, "behavior": 2, "prediction": 1, "heuristic": 0}
 
 
 def page_key(url: str) -> str:
     """Same page regardless of scheme, www, trailing slash, query or fragment."""
-    p = urlsplit(url if "//" in url else "//" + url)
+    try:
+        p = urlsplit(url if "//" in url else "//" + url)
+        port_n = p.port
+    except ValueError:  # malformed URL: compare it as plain text rather than crash
+        return url.strip().lower().rstrip("/")
     host = (p.hostname or "").removeprefix("www.")
-    port = f":{p.port}" if p.port and p.port not in (80, 443) else ""
+    port = f":{port_n}" if port_n and port_n not in (80, 443) else ""
     return host + port + (p.path.rstrip("/") or "")
 
 
@@ -157,28 +162,39 @@ def _priority(fs: list[Finding], sides: list[str], verified: Verification | None
 
 
 def to_suggestion(fs: list[Finding], idx: int) -> Suggestion:
+    """Title, fix, sides, severity and priority come from the findings that aren't TRIBE predictions, when there are
+    any; TRIBE findings still appear in `why`. A group of TRIBE findings only is a hypothesis: fix "To test: ...",
+    severity info, priority capped below every other suggestion (suggest.schema.TRIBE_SOURCES)."""
     fs = sorted(fs, key=_strength, reverse=True)
     issue = fs[0].issue
-    sides = sorted({f.side for f in fs}, key=["human", "agent"].index)
+    basis = [f for f in fs if not is_tribe_prediction(f)]
+    tribe_only = not basis
+    basis = basis or fs
+    sides = sorted({f.side for f in basis}, key=["human", "agent"].index)
     headline, default_fix = ISSUE_TEXT.get(issue, ISSUE_TEXT["other"])
-    title = headline if len(sides) == 2 or issue == "other" and not fs[0].title else fs[0].title
-    fix = next((f.fix for f in fs if f.fix), default_fix)
+    title = headline if len(sides) == 2 or issue == "other" and not basis[0].title else basis[0].title
+    fix = next((f.fix for f in basis if f.fix), default_fix)
     why: dict[str, list[str]] = {}
     for f in fs:
         why.setdefault(f.side, []).append(f.summary or f.title)
     verified = _verification(fs)
+    severity = _SEV_NAME[max(_SEV.get(f.severity, 1) for f in basis)]
+    priority = _priority(basis, sides, verified)
+    if tribe_only:
+        fix, severity, priority = to_test(fix), "info", min(priority, TO_TEST_MAX_PRIORITY)
     return Suggestion(
         suggestion_id=f"s{idx}:{issue}",
         issue=issue,
         title=title,
         fix=fix,
         affects=sides,  # type: ignore[arg-type]
-        severity=_SEV_NAME[max(_SEV.get(f.severity, 1) for f in fs)],  # type: ignore[arg-type]
-        priority=_priority(fs, sides, verified),
+        severity=severity,  # type: ignore[arg-type]
+        priority=priority,
         anchor=_best_anchor(fs),
         why=why,
         finding_ids=[f.finding_id for f in fs],
         verified=verified,
+        to_test=tribe_only,
     )
 
 
@@ -188,7 +204,7 @@ def merge(findings: list[Finding]) -> list[Suggestion]:
         raise ValueError(f"unknown issue types: {bad}; use one of {ISSUE_TYPES}")
     groups = sorted(_groups(findings), key=lambda g: min(f.finding_id for f in g))
     sugg = [to_suggestion(g, i) for i, g in enumerate(groups)]
-    sugg.sort(key=lambda s: (-s.priority, s.suggestion_id))
+    sugg.sort(key=lambda s: (s.to_test, -s.priority, s.suggestion_id))
     return sugg
 
 

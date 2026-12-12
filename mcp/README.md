@@ -20,13 +20,14 @@ The server needs **no Whop API key**: it uses Whop's public products, variants, 
 
 | Tool | Source |
 |---|---|
-| `search_products(query?)` | `GET /products?account_id=` |
+| `search_products(query?)` | `GET /products?account_id=`, plus `GET /variants?product_ids=` per product shown. One call is the store overview: name, about text, and every product with its plans and prices. A query that matches nothing widens (store name ignored, then any word, then every product) and says so in `note` |
 | `list_plans(product_id)` | `GET /variants?product_ids=` (`/plans` is deprecated) |
 | `get_plan(plan_id)` | `GET /variants/{id}` |
 | `get_reviews(product_id)` | `GET /reviews?product_id=` |
 | `get_policies()` | Company and product descriptions. There is no refund-policy source yet |
 | `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
 
+- **Shortest flow, any store:** `search_products()` → `create_checkout_link(plan_id)`. The server's MCP `instructions` say so at connect time, and the tool descriptions point the same way. `list_plans`, `get_plan` and `get_policies` stay for agents that need them, but nothing in a purchase requires them.
 - Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
 - `/mcp/<store>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
 - **Per-call log:** send `x-run-id: <id>` (or `?run_id=<id>`) and every tool call writes one JSON line: `{ts, run_id, store, tool, args, result_bytes, latency_ms, error}`. On Netlify it goes to the function log as `MCPLOG {json}` (filter on the prefix). Locally, `npm run dev` prints the same lines and, if `MCP_LOG_FILE` is set, appends them to that JSONL file. Only the run id is taken from headers, and args are store queries and Whop ids.
@@ -34,13 +35,45 @@ The server needs **no Whop API key**: it uses Whop's public products, variants, 
 - **Live check:** `npm run smoke [store]` runs every tool against the real store.
 - **Netlify:** the `mcp` package is its own Netlify site (`mcp/netlify.toml`, function in `mcp/netlify/functions/`). Local: `npx netlify-cli dev --filter @legible/mcp`. Deploy: `npx netlify-cli deploy --prod --filter @legible/mcp`. In the Netlify UI, set the package directory to `mcp`.
 
+## Pay with Bilt (store MCP, `src/bilt-store-checkout.ts`)
+
+Opt-in per store. Two tools are added next to `create_checkout_link`, and the server's `instructions` gain one line about them.
+
+| Tool | What it does |
+|---|---|
+| `checkout_with_bilt(plan_id)` | Opens a **Bilt Checkout staging** session whose one line item is the plan's first payment. The title and price come from Whop (`initial_price_due` of a plan this store owns), never from the model. Returns `/mcp/<store>/bilt-checkout/<token>` for the person to click |
+| `bilt_checkout_status(checkout_link)` | Reads the session from Bilt. `paid` is true only when Bilt says `COMPLETED` |
+
+- **The person pays on Bilt's hosted page.** The agent never pays. Staging takes test cards only, so no real money moves.
+- **Demo limit:** the payee is Bilt's hackathon test merchant, so paying doesn't start the Whop membership. The tool description says so.
+- **The launch code never reaches the model or the logs.**
+  - The tool opens the session and drops the launch code Bilt returns.
+  - The link's token holds the order nonce, line item and expiry, sealed with AES-256-GCM. The key is derived from the client secret, and the store is bound as associated data. A link can't be forged, altered or used under another store.
+  - A click re-posts the same line item with the same `Idempotency-Key` and `orderId`. Bilt answers with the same session and a fresh launch code. The person's browser gets a `302` to Bilt's page, with `no-store` and `no-referrer`.
+  - Log args redact `bilt-checkout/<token>` to `[link]`.
+- **Limits:**
+  - per warm instance: 25 sessions and 200 click re-mints;
+  - per link: 10 re-mints per instance;
+  - links last at most an hour, or until Bilt's session expires if that is sooner (about 30 min);
+  - status checks stop a day after the link expires.
+
+  These caps are per instance: a cold start resets them, and there is no shared store on Netlify functions yet.
+- **Refusals:** plans with a $0 first payment (free plans, trials) and non-USD plans are refused; the tool points to `create_checkout_link` instead.
+- **Environment (server only):**
+  - `BILT_CHECKOUT_STORES`: comma list of store names as the MCP URL gives them, or `*` for all.
+  - `BILT_CHECKOUT_CLIENT_SECRET`: without it, both tools answer `[NOT_CONFIGURED]`.
+  - `BILT_CHECKOUT_CLIENT_ID`: optional, default `partner-bilt-hackathon`.
+- **Local benchmark runs:** `BILT_CHECKOUT_MOCK=1 npm run dev` makes no Bilt call. Deployed code has no mock switch.
+- **The member's own Bilt context** (points, Bilt Cash) comes from Bilt's Member MCP, connected next to the store's. The store MCP never sees the member's Bilt account. The member sign-in redirect is localhost-only, so a hosted MCP couldn't hold it anyway.
+- **Benchmark:** `bench/bilt_channel.py`, `bench/tasks/whop_bilt_v1.json`, results in `bench/results/bilt-sonnet-5-5.*`. Gaps found: `docs/bilt-gaps.md`.
+
 ## Bilt record-and-replay MCP
 
 A stand-in for the Bilt Member MCP for benchmark runs (see `docs/bilt-track.md`). It speaks stdio.
 
 1. Sign in: run `node src/bilt-auth.ts login` and follow the phone-code sign-in. The refresh token is saved to `../.env.bilt-tokens` (gitignored, mode 600).
 2. Record: `node src/bilt-replay-cli.ts record bilt-cassette.json`. Read tools go to the real Bilt MCP, at most one call per second (under the 60/min limit), and each response is saved.
-3. Replay: `node src/bilt-replay-cli.ts replay bilt-cassette.json`. It serves recordings only and never contacts Bilt. A call that wasn't recorded returns `[NOT_RECORDED]`.
+3. Replay: `node src/bilt-replay-cli.ts replay bilt-cassette.json`. It serves recordings only and never contacts Bilt. A call that wasn't recorded returns `[NOT_RECORDED]`. `BILT_WRITES_LOG=<file>` overrides where mocked writes are logged.
 
 In **both** modes, the six write tools (card freeze/unfreeze, reservations, fitness bookings) are never sent to Bilt. They return a mock, and each attempt is logged to `<cassette>.writes.jsonl` as "would have". Real bookings belong in the live demo only, through the real Bilt MCP, after the member says OK.
 

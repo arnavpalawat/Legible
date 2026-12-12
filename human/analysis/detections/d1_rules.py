@@ -260,7 +260,7 @@ def detect_missing_trust_near_cta(
 ) -> list[UxDetection]:
     """Missing Trust Signals — no trust elements near high-score CTAs."""
     out: list[UxDetection] = []
-    ctas = [e for e in elements if _is_cta(e) and e.conversion_score >= 4]
+    ctas = [e for e in elements if _is_cta(e) and e.conversion_score >= 4.0]
     if not ctas:
         return out
 

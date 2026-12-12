@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 from pathlib import Path
 
@@ -12,11 +11,9 @@ import pytest
 from brain.prompt import reading_order, section_parents
 from brain.schema import Item, Snapshot
 from brain.snapshot import (
-    _string_env,
     capture_snapshot,
     load_snapshot,
     save_snapshot,
-    string_enabled,
 )
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -27,7 +24,7 @@ PAGE = FIXTURES / "plans_page.html"
 def snap(tmp_path_factory: pytest.TempPathFactory) -> Snapshot:
     out = tmp_path_factory.mktemp("snap")
     return asyncio.run(
-        capture_snapshot(PAGE.as_uri(), str(out), "plans-test", use_string=False)
+        capture_snapshot(PAGE.as_uri(), str(out), "plans-test")
     )
 
 
@@ -194,21 +191,3 @@ def test_saved_json_has_parent_links(snap: Snapshot, tmp_path: Path) -> None:
     assert {s["idx"]: s["parent"] for s in data["sections"]} == parents
 
 
-# --- String is opt-in ----------------------------------------------------------
-
-
-def test_string_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("STRING_API_KEY", "dummy")
-    assert string_enabled() is False
-    monkeypatch.setenv("BRAIN_USE_STRING", "1")
-    assert string_enabled() is True
-    assert string_enabled(False) is False
-
-
-def test_string_key_hidden_unless_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("STRING_API_KEY", "dummy")
-    with _string_env(False):
-        assert "STRING_API_KEY" not in os.environ
-    assert os.environ["STRING_API_KEY"] == "dummy"
-    with _string_env(True):
-        assert os.environ["STRING_API_KEY"] == "dummy"

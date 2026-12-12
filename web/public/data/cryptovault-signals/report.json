@@ -1,0 +1,1594 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "cryptovault-signals",
+  "name": "CryptoVault Signals",
+  "url": "https://cryptovault-signals.whop.site/",
+  "host": "cryptovault-signals.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/cryptovault-signals.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 1972,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "CryptoVault Signals",
+   "bbox": {
+    "x": 0,
+    "y": 77,
+    "w": 1280,
+    "h": 440
+   }
+  },
+  {
+   "idx": 1,
+   "name": "plans",
+   "bbox": {
+    "x": 0,
+    "y": 77,
+    "w": 1280,
+    "h": 1702
+   }
+  },
+  {
+   "idx": 2,
+   "name": "WHAT MEMBERS DISCUSS",
+   "bbox": {
+    "x": 0,
+    "y": 517,
+    "w": 1280,
+    "h": 390
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Plans",
+   "bbox": {
+    "x": 192,
+    "y": 907,
+    "w": 896,
+    "h": 872
+   }
+  },
+  {
+   "idx": 4,
+   "name": "Delta Edge",
+   "bbox": {
+    "x": 224,
+    "y": 1171.5,
+    "w": 406,
+    "h": 527.5
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Zeta Pro",
+   "bbox": {
+    "x": 650,
+    "y": 1171.5,
+    "w": 406,
+    "h": 527.5
+   }
+  },
+  {
+   "idx": 6,
+   "name": "Section 6",
+   "bbox": {
+    "x": 0,
+    "y": 1779,
+    "w": 1280,
+    "h": 193
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "stale_scan": false,
+  "scanned_at": "2026-12-12T19:51:36.271004+00:00",
+  "tribe": null,
+  "n_findings": 1,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "synthetic_calibrated",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 16,
+   "runs": 16
+  },
+  "clicks": [],
+  "click_steps": 74,
+  "runs": [
+   {
+    "id": "cryptovault-signals/delta-one-month:browser:claude-sonnet-5-5:r0",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 4,
+    "tokens": 52177,
+    "seconds": 12.24,
+    "cost_usd": 0.024301100000000003,
+    "shortest": 4,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8xZTR1MWIxOTB4MG4zbTFkNmYwcyIsInQiOjE3OTcwNjcyMzk3NjEsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:browser:claude-sonnet-5-5:r1",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 12,
+    "tokens": 179715,
+    "seconds": 25.61,
+    "cost_usd": 0.0890063,
+    "shortest": 4,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/delta-edge-18",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "+1 option",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "Continue",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "Get access",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "Get access",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:browser:claude-sonnet-5-5:r2",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 7,
+    "tokens": 93811,
+    "seconds": 18.68,
+    "cost_usd": 0.0439754,
+    "shortest": 4,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wajY0NTI0ZjFmMDQwZjVzMGcxdiIsInQiOjE3OTcwNjcyNTQ0NzgsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wajY0NTI0ZjFmMDQwZjVzMGcxdiIsInQiOjE3OTcwNjcyNTQ0NzgsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "+1 option",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wajY0NTI0ZjFmMDQwZjVzMGcxdiIsInQiOjE3OTcwNjcyNTQ0NzgsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wajY0NTI0ZjFmMDQwZjVzMGcxdiIsInQiOjE3OTcwNjcyNTQ0NzgsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:browser:claude-sonnet-5-5:r3",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 3,
+    "success": true,
+    "failure": null,
+    "turns": 7,
+    "tokens": 80653,
+    "seconds": 15.25,
+    "cost_usd": 0.0393129,
+    "shortest": 4,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/delta-edge-18",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "+1 option",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:browser:claude-sonnet-5-5:r4",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 4,
+    "success": true,
+    "failure": null,
+    "turns": 7,
+    "tokens": 92937,
+    "seconds": 18.36,
+    "cost_usd": 0.0417451,
+    "shortest": 4,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/delta-edge-18",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "+1 option",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/delta-edge-18/"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:browser:claude-sonnet-5-5:r0",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 15,
+    "tokens": 150102,
+    "seconds": 27.17,
+    "cost_usd": 0.0701971,
+    "shortest": 14,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/zeta-pro",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_run_code_unsafe",
+      "label": "Run code",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 13,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 14,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 15,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wNDNzM3EzMTFkMG81bDA4NW40ZSIsInQiOjE3OTcwNjcxODY5MTMsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:browser:claude-sonnet-5-5:r1",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 15,
+    "tokens": 148775,
+    "seconds": 27.11,
+    "cost_usd": 0.06939540000000001,
+    "shortest": 14,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wNjYxMDIyazBoMmw0cjN4MWQ0OCIsInQiOjE3OTcwNjcxOTAyMTIsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_run_code_unsafe",
+      "label": "Run code",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 13,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 14,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 15,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8wNjYxMDIyazBoMmw0cjN4MWQ0OCIsInQiOjE3OTcwNjcxOTAyMTIsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:browser:claude-sonnet-5-5:r2",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 18,
+    "tokens": 210676,
+    "seconds": 31.12,
+    "cost_usd": 0.08796019999999999,
+    "shortest": 14,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/zeta-pro",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_run_code_unsafe",
+      "label": "Run code",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 13,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 14,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 15,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8zdjZwMnkwdzcyMjEwaTQ4NGMyNCIsInQiOjE3OTcwNjcxOTEzNzksInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 16,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8zdjZwMnkwdzcyMjEwaTQ4NGMyNCIsInQiOjE3OTcwNjcxOTEzNzksInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 17,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "+1 option",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8zdjZwMnkwdzcyMjEwaTQ4NGMyNCIsInQiOjE3OTcwNjcxOTEzNzksInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     },
+     {
+      "n": 18,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF8zdjZwMnkwdzcyMjEwaTQ4NGMyNCIsInQiOjE3OTcwNjcxOTEzNzksInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:browser:claude-sonnet-5-5:r3",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 3,
+    "success": true,
+    "failure": null,
+    "turns": 15,
+    "tokens": 148913,
+    "seconds": 26.62,
+    "cost_usd": 0.06812580000000001,
+    "shortest": 14,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/zeta-pro",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_run_code_unsafe",
+      "label": "Run code",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 13,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 14,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 15,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/?_swuid=eyJ2IjoxLCJ3Ijoid3VpZF80azA4NDU0ZTB1MWY1NzFnMG01ayIsInQiOjE3OTcwNjcyMTU4ODEsInMiOiIxMjgweDgwMCIsInoiOiJVVEMiLCJvIjoiTGludXgiLCJkIjoiYm90IiwiciI6IkJsaW5rIn0"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:browser:claude-sonnet-5-5:r4",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 4,
+    "success": true,
+    "failure": null,
+    "turns": 16,
+    "tokens": 163317,
+    "seconds": 29.26,
+    "cost_usd": 0.07152030000000001,
+    "shortest": 14,
+    "checkout": "https://whop.com/cryptovault-signals-99f7/zeta-pro",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 4,
+      "channel": "browser",
+      "tool": "browser_run_code_unsafe",
+      "label": "Run code",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 5,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 6,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 7,
+      "channel": "browser",
+      "tool": "browser_find",
+      "label": "Find on page",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 8,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 9,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 10,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 11,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 12,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 13,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 14,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 15,
+      "channel": "browser",
+      "tool": "browser_click",
+      "label": "Click",
+      "clicked": "View Details",
+      "url_after": "https://cryptovault-signals.whop.site/"
+     },
+     {
+      "n": 16,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/cryptovault-signals-99f7/zeta-pro/"
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:mcp:claude-sonnet-5-5:r0",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11296,
+    "seconds": 7.24,
+    "cost_usd": 0.013778499999999999,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:mcp:claude-sonnet-5-5:r1",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11349,
+    "seconds": 8.31,
+    "cost_usd": 0.013127400000000001,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/one-month-cheapest:mcp:claude-sonnet-5-5:r2",
+    "task_id": "cryptovault-signals/one-month-cheapest",
+    "task": "one-month-cheapest",
+    "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11289,
+    "seconds": 9.74,
+    "cost_usd": 0.0125514,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:mcp:claude-sonnet-5-5:r0",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11135,
+    "seconds": 7.64,
+    "cost_usd": 0.0127625,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_B6be2vGXdfwzz",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:mcp:claude-sonnet-5-5:r1",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11144,
+    "seconds": 7.12,
+    "cost_usd": 0.011494399999999998,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_B6be2vGXdfwzz",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "cryptovault-signals/delta-one-month:mcp:claude-sonnet-5-5:r2",
+    "task_id": "cryptovault-signals/delta-one-month",
+    "task": "delta-one-month",
+    "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 11140,
+    "seconds": 6.02,
+    "cost_usd": 0.011531799999999998,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_B6be2vGXdfwzz",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 0
+ },
+ "bench": {
+  "browser": {
+   "runs": 10,
+   "successes": 10,
+   "success_rate": 1.0,
+   "median_turns": 13.5,
+   "mean_tokens": 132108,
+   "median_seconds": 26.12,
+   "cost_usd": 0.6055,
+   "median_friction": 1.21,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 6,
+   "successes": 6,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "mean_tokens": 11226,
+   "median_seconds": 7.44,
+   "cost_usd": 0.0752,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "delta-one-month",
+    "channel": "browser",
+    "expected": "plan_B6be2vGXdfwzz $99/mo",
+    "turns": [
+     4,
+     12,
+     7,
+     7,
+     7
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 4
+   },
+   {
+    "task": "delta-one-month",
+    "channel": "mcp",
+    "expected": "plan_B6be2vGXdfwzz $99/mo",
+    "turns": [
+     2,
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 2
+   },
+   {
+    "task": "one-month-cheapest",
+    "channel": "browser",
+    "expected": "plan_9D2sS0Q3Xr6m0 $9.99/mo",
+    "turns": [
+     15,
+     15,
+     15,
+     16,
+     18
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 14
+   },
+   {
+    "task": "one-month-cheapest",
+    "channel": "mcp",
+    "expected": "plan_9D2sS0Q3Xr6m0 $9.99/mo",
+    "turns": [
+     2,
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 2
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s0:checkout_friction",
+   "title": "Small tap targets",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
+   "detail": "4 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small tap targets (4 undersized elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": ""
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+   "task": "one-month-cheapest",
+   "prompt": "I want to try CryptoVault Signals for just one month and spend as little as possible. Get me the checkout for the cheapest way to do that.",
+   "runs": 3,
+   "successes": 3
+  },
+  {
+   "link": "https://whop.com/checkout/plan_B6be2vGXdfwzz",
+   "task": "delta-one-month",
+   "prompt": "What's the cheapest way to get CryptoVault Signals' Delta Edge for one month? Get me the checkout for it.",
+   "runs": 3,
+   "successes": 3
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}

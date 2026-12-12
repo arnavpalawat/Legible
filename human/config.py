@@ -7,7 +7,9 @@ This file holds Layer 3 (TRIBE v2 brain composites) and cross-layer settings.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
+from enum import Enum
 from typing import Literal
 
 # ---------------------------------------------------------------------------
@@ -39,28 +41,61 @@ FSAVERAGE5_TOTAL_VERTICES = 20_484
 # ---------------------------------------------------------------------------
 
 CompositeName = Literal["attention", "engagement", "reward", "decision"]
+SubCompositeName = Literal[
+    "dan", "van",                   # attention sub-composites
+    "dmn", "visual",                # engagement sub-composites
+    "vmpfc_ofc", "subcortical_proxy",  # reward sub-composites
+    "dlpfc", "cingulate_medial",    # decision sub-composites
+]
 
-# Maps each composite to the HCP-MMP1 parcel labels that define it.
-# These are bilateral — atlas loader will resolve L_ and R_ prefixes.
-COMPOSITE_PARCELS: dict[CompositeName, list[str]] = {
-    "attention": [
-        "FEF", "LIPv", "LIPd", "VIP", "MIP",
-        "7Am", "7Pm", "TPOJ1", "TPOJ2", "TPOJ3",
-        "PFm", "46",
-    ],
-    "engagement": [
-        "V1", "V2", "V3", "V4", "MT", "MST",
-        "FFC", "PHA1", "PHA2", "PHA3", "VVC",
-    ],
-    "reward": [
-        "10r", "10v", "10d", "OFC", "pOFC",
-        "11l", "13l", "25", "s32", "p32", "9m",
-    ],
-    "decision": [
-        "46", "p9-46v", "a9-46v", "8C", "8Av",
-        "33pr", "p24pr", "d32",
-    ],
+# ---------------------------------------------------------------------------
+# Sub-composite parcel definitions (research-grounded, HCP-MMP1)
+# ---------------------------------------------------------------------------
+
+# Each composite is built from sub-composites; the main COMPOSITE_PARCELS
+# is derived as the union of all sub-parcels per composite (flattened).
+COMPOSITE_SUB_PARCELS: dict[CompositeName, dict[str, list[str]]] = {
+    "attention": {
+        "dan": [
+            "FEF", "PEF", "LIPv", "LIPd", "VIP", "MIP",
+            "7Am", "7Pm", "7PL", "IPS1", "V6A", "V7",
+        ],
+        "van": ["TPOJ1", "TPOJ2", "PFm", "IFJa", "IFJp", "IFSa"],
+    },
+    "engagement": {
+        "dmn": [
+            "10r", "10v", "9m", "d32", "p32", "POS1", "POS2",
+            "v23ab", "d23ab", "31pv", "31pd", "PGi", "PGs",
+            "TGd", "TE1a",
+        ],
+        "visual": ["V3", "V4", "V8", "FFC", "VVC", "PIT", "MT", "MST"],
+    },
+    "reward": {
+        "vmpfc_ofc": [
+            "10r", "10v", "OFC", "pOFC", "11l", "13l", "25", "s32", "p32",
+        ],
+        "subcortical_proxy": ["AVI", "AAIC", "PoI1", "a24", "p24"],
+    },
+    "decision": {
+        "dlpfc": [
+            "46", "p9-46v", "a9-46v", "9-46d", "i6-8", "s6-8", "8Ad", "8BL",
+        ],
+        "cingulate_medial": ["a32pr", "p32pr", "SCEF", "6ma", "8BM"],
+    },
 }
+
+# Main COMPOSITE_PARCELS: union of all sub-parcels per composite.
+COMPOSITE_PARCELS: dict[CompositeName, list[str]] = {
+    comp: sorted(set(p for subs in sub_dict.values() for p in subs))
+    for comp, sub_dict in COMPOSITE_SUB_PARCELS.items()
+}
+
+# ---------------------------------------------------------------------------
+# DAN correction for engagement (mind-wandering discount)
+# ---------------------------------------------------------------------------
+
+DAN_CORRECTION_THRESHOLD: float = -0.5   # z-score units
+DAN_CORRECTION_WEIGHT: float = 0.5       # discount factor applied to DMN when DAN is low
 
 # ---------------------------------------------------------------------------
 # Signal processing
@@ -69,12 +104,30 @@ COMPOSITE_PARCELS: dict[CompositeName, list[str]] = {
 SMOOTHING_SIGMA = 2.0  # Gaussian smoothing σ in seconds
 HEMODYNAMIC_DELAY = 5.0  # fMRI BOLD response lag in seconds
 
+# Savitzky-Golay smoothing (alternative to Gaussian)
+SMOOTHING_METHOD: Literal["gaussian", "savgol"] = "savgol"
+SAVGOL_WINDOW = 5          # window length in TRs (must be odd, >= 5)
+SAVGOL_POLYORDER = 2       # polynomial order for Savitzky-Golay
+
+# Confidence estimation (scroll-speed-based)
+CONFIDENCE_SPEED_CENTER = 300.0   # px/s — sigmoid midpoint
+CONFIDENCE_SPEED_SCALE = 50.0     # px/s — sigmoid steepness
+
+# SNR quality check
+SNR_MIN_F_RATIO = 1.5  # below this, flag composite as unreliable
+
 # ---------------------------------------------------------------------------
 # Weak moment detection
 # ---------------------------------------------------------------------------
 
-WEAK_MOMENT_THRESHOLD = -1.0  # z-score threshold
-WEAK_MOMENT_MIN_DURATION = 2.0  # minimum consecutive seconds below threshold
+WEAK_MOMENT_THRESHOLD = -1.5  # z-score threshold (was -1.0; reduces false rate from 16% to 6.7%)
+WEAK_MOMENT_HIGH_THRESHOLD = 1.0  # positive z-score for pattern classification (was 0.5 hardcoded)
+WEAK_MOMENT_MOD_THRESHOLD = -0.5  # moderate below-average threshold (was -0.3 hardcoded)
+WEAK_MOMENT_MIN_DURATION = 3.0  # minimum consecutive seconds below threshold (was 2.0)
+WEAK_MOMENT_DECISION_SPIKE_MIN_DURATION = 2.0  # retained shorter minimum for brief cognitive events
+WEAK_MOMENT_MERGE_GAP = 2.0  # merge same-pattern moments separated by <= 2s
+WEAK_MOMENT_MAX_SEVERITY_DURATION = 15.0  # soft cap for duration severity normalization
+WEAK_MOMENT_SYNTHETIC_THRESHOLD_OFFSET = 1.0  # raise thresholds by this on synthetic data
 
 # ---------------------------------------------------------------------------
 # Brain-related data models
@@ -110,6 +163,32 @@ class CompositeTimeseries:
     reward: object  # ndarray (T,) float32
     decision: object  # ndarray (T,) float32
     timestamps: object  # ndarray (T,) float32
+
+
+@dataclass(frozen=True)
+class SubCompositeTimeseries:
+    """Sub-composite z-scored timeseries for all 8 sub-scores."""
+
+    # Attention sub-composites
+    dan: object  # ndarray (T,) float32
+    van: object  # ndarray (T,) float32
+
+    # Engagement sub-composites
+    dmn: object  # ndarray (T,) float32 — DAN-corrected
+    visual: object  # ndarray (T,) float32
+
+    # Reward sub-composites
+    vmpfc_ofc: object  # ndarray (T,) float32
+    subcortical_proxy: object  # ndarray (T,) float32
+
+    # Decision sub-composites
+    dlpfc: object  # ndarray (T,) float32
+    cingulate_medial: object  # ndarray (T,) float32
+
+    timestamps: object  # ndarray (T,) float32
+
+    # Optional laterality indices per composite (L-R)/(L+R)
+    laterality: dict[str, object] | None = None  # {composite_name: ndarray (T,)}
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +284,10 @@ class WeakMoment:
     section_idx: int | None  # which page section, if mapped
     diagnosis: str  # human-readable explanation
     composites: dict[CompositeName, float] = field(default_factory=dict)  # mean z-scores during the moment
+    severity_score: float = 0.0  # 0.0 to 1.0
+    severity_label: Literal["mild", "moderate", "severe"] = "mild"
+    synthetic: bool = False  # True if detected on synthetic data
+    confidence_label: Literal["tentative", "confirmed"] = "confirmed"  # based on duration
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +320,24 @@ class ScrollBehavior:
     exit_time_sec: float
     signals: list[str] = field(default_factory=list)  # ScrollSignal tags
 
+    # Dwell normalization (Strategy C + A)
+    excess_dwell_sec: float = 0.0  # actual - expected dwell
+    height_normalized_dwell: float = 0.0  # dwell / (section_height / viewport_height)
+
+    # Speed normalization
+    z_speed: float = 0.0  # (section_speed - page_mean) / page_std
+    low_confidence_speed: bool = False  # True if section < 200 px tall
+
+    # Tiered pause events (replaces single bool)
+    pause_events: list = field(default_factory=list)  # list[PauseEvent]
+
+    # Structured revisit events (replaces single bool)
+    revisit_events: list = field(default_factory=list)  # list[RevisitEvent]
+
+    # Confound flags
+    layout_shift_detected: bool = False  # True if section bbox shifted > 50 px
+    sticky_header_px: int = 0  # height of detected sticky header
+
 
 # ---------------------------------------------------------------------------
 # Behavior compilation (Phase 5)
@@ -252,6 +353,12 @@ class SectionScores:
     scroll_score: float  # 0-100 from scroll behavior
     overall_score: float  # weighted combination
     is_weak: bool  # overall < 40
+    # New fields (backward-compatible defaults)
+    gaze_confidence: float = 1.0
+    brain_confidence: float = 1.0
+    scroll_confidence: float = 1.0
+    section_type: str = "default"
+    fusion_weights: dict = field(default_factory=dict)  # actual weights used
 
 
 @dataclass
@@ -285,3 +392,38 @@ class PageBehaviorCompilation:
     best_section: str
     behavior_summary: str
     section_profiles: list[UnifiedSectionProfile] = field(default_factory=list)
+    # New fields (backward-compatible defaults)
+    flow_components: dict = field(default_factory=dict)  # smoothness, momentum, recovery, cta_proximity
+    score_partial: bool = False  # True when brain layer was unavailable
+    fusion_metadata: dict = field(default_factory=dict)  # normalization params, weight rationale
+
+
+# ---------------------------------------------------------------------------
+# Data quality tracking (Plan 10 — synthetic-real data gap)
+# ---------------------------------------------------------------------------
+
+
+class DataQuality(Enum):
+    """Quality tier for a pipeline layer's data source."""
+
+    REAL_MODEL = "real_model"
+    SYNTHETIC_CALIBRATED = "synthetic_calibrated"
+    SYNTHETIC_RANDOM = "synthetic_random"
+    MISSING = "missing"
+
+
+QUALITY_WEIGHTS: dict[DataQuality, float] = {
+    DataQuality.REAL_MODEL: 1.0,
+    DataQuality.SYNTHETIC_CALIBRATED: 0.3,
+    DataQuality.SYNTHETIC_RANDOM: 0.0,
+    DataQuality.MISSING: 0.0,
+}
+
+
+@dataclass
+class DataQualityInfo:
+    """Per-layer data quality classification for a scan."""
+
+    gaze: DataQuality = DataQuality.MISSING
+    brain: DataQuality = DataQuality.MISSING
+    scroll: DataQuality = DataQuality.MISSING

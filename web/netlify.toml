@@ -1,0 +1,9 @@
+# Legible store report (static). Deploy from web/: npm run build -> dist/
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

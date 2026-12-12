@@ -30,31 +30,10 @@ from human.config import (
     UnifiedSectionProfile,
 )
 from human.inference.foveacast_runner import FoveacastRunner
+from human.output.json_utils import NumpyEncoder as _NumpyEncoder
 from human.output.scan_result import build_scan_result, write_scan_result
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# JSON serialization helpers
-# ---------------------------------------------------------------------------
-
-
-class _NumpyEncoder(json.JSONEncoder):
-    """JSON encoder that handles numpy types."""
-
-    def default(self, obj):
-        if isinstance(obj, (np.bool_,)):
-            return bool(obj)
-        if isinstance(obj, (np.integer,)):
-            return int(obj)
-        if isinstance(obj, (np.floating,)):
-            return float(obj)
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        if isinstance(obj, Path):
-            return str(obj)
-        return super().default(obj)
 
 
 def _section_profile_to_dict(p: UnifiedSectionProfile) -> dict:
@@ -105,10 +84,9 @@ def export_json(compilation: PageBehaviorCompilation, output_dir: Path) -> dict[
     p.write_text(json.dumps(page_report, indent=2, cls=_NumpyEncoder))
     files["page_report"] = p
 
-    # Section profiles (standalone).
-    profiles = [_section_profile_to_dict(p) for p in compilation.section_profiles]
+    # Section profiles (standalone) — reuse from page_report.
     p = output_dir / "section_profiles.json"
-    p.write_text(json.dumps(profiles, indent=2, cls=_NumpyEncoder))
+    p.write_text(json.dumps(page_report["section_profiles"], indent=2, cls=_NumpyEncoder))
     files["section_profiles"] = p
 
     # CTA visibility report.
@@ -277,7 +255,7 @@ def generate_report(
 
     # --- Phase 3: TRIBE (or synthetic) ---
     logger.info("Phase 3: Brain composites")
-    tribe_data = _run_tribe(capture, output)
+    tribe_data = _run_tribe(capture, output, saliency_results=saliency_results)
 
     # --- Phase 4: Scroll analysis ---
     logger.info("Phase 4: Scroll behavior analysis")
@@ -295,6 +273,7 @@ def generate_report(
         scroll_behaviors=scroll_behaviors,
         weak_moments=tribe_data.get("weak_moments", []),
         section_means=tribe_data.get("section_means"),
+        quality_info=tribe_data.get("quality_info"),
     )
 
     # --- Phase 6: Output artifacts ---
@@ -315,6 +294,8 @@ def generate_report(
         compilation=compilation,
         gpu_available=gpu_available,
         tribe_real=tribe_data.get("preds") is not None and gpu_available,
+        store=capture.whop_store,
+        quality_info=tribe_data.get("quality_info"),
     )
     write_scan_result(scan_result, output / "scan_result.json")
 
@@ -368,53 +349,109 @@ def generate_report(
     return compilation
 
 
-def _run_tribe(capture: CaptureResult, output_dir: Path) -> dict:
-    """Run TRIBE pipeline or synthetic fallback. Returns tribe data dict."""
+def _run_tribe(capture: CaptureResult, output_dir: Path,
+               saliency_results=None) -> dict:
+    """Run TRIBE pipeline or synthetic fallback. Returns tribe data dict.
+
+    When *saliency_results* are provided and TRIBE is unavailable, uses
+    saliency-conditioned composites (SYNTHETIC_CALIBRATED).
+    """
     from human.analysis.composites import extract_composites, compute_section_means
     from human.analysis.section_mapper import map_timesteps_to_sections
+    from human.analysis.synthetic_brain import (
+        generate_saliency_conditioned_composites,
+        generate_random_fallback,
+    )
     from human.analysis.weak_moments import detect_weak_moments
+    from human.config import DataQuality, DataQualityInfo
 
-    # Try real TRIBE.
+    # Try real TRIBE via Modal GPU.
     preds = None
     masks = None
+    used_real = False
     try:
-        import torch
-        if torch.cuda.is_available():
-            from human.inference.tribe_runner import load_model
-            from human.inference.video_prep import normalize_video
-            from human.analysis.atlas import load_atlas, build_composite_masks
+        from human.analysis.atlas import load_atlas, build_composite_masks
+        from human.inference.modal_tribe import predict_via_modal
 
-            model = load_model()
-            atlas = load_atlas()
-            masks = build_composite_masks(atlas)
+        atlas = load_atlas()
+        masks = build_composite_masks(atlas)
 
-            if capture.video_path:
-                video_path, audio_path = normalize_video(capture, output_dir / "tribe")
-                preds = model.predict(video_path, audio_path)
+        if capture.screenshot_path and capture.scroll_log:
+            result = predict_via_modal(capture.screenshot_path, capture.scroll_log)
+            if result is not None:
+                preds = TribePrediction(
+                    vertices=result["vertices"], timestamps=result["timestamps"],
+                )
     except Exception as e:
-        logger.warning("TRIBE unavailable: %s — using synthetic.", e)
+        logger.warning("Modal TRIBE unavailable: %s — using synthetic.", e)
 
     # Synthetic fallback.
     if preds is None:
         T = max(10, len(capture.scroll_log) // 10) if capture.scroll_log else 15
-        rng = np.random.default_rng(42)
-        vertices = rng.standard_normal((T, FSAVERAGE5_TOTAL_VERTICES)).astype(np.float32)
-        timestamps = np.arange(T, dtype=np.float32) + 5.0
-        preds = TribePrediction(vertices=vertices, timestamps=timestamps)
 
+        if saliency_results:
+            timeseries = generate_saliency_conditioned_composites(
+                saliency_results, capture.sections, T, seed=42,
+            )
+            brain_quality = DataQuality.SYNTHETIC_CALIBRATED
+            logger.info("Using saliency-conditioned synthetic brain composites")
+        else:
+            timeseries = generate_random_fallback(T, seed=42)
+            brain_quality = DataQuality.SYNTHETIC_RANDOM
+            logger.info("Using random synthetic brain composites")
+
+        # Minimal TribePrediction for section assignment.
+        timestamps = np.asarray(timeseries.timestamps, dtype=np.float32)
+        preds = TribePrediction(
+            vertices=np.zeros((T, FSAVERAGE5_TOTAL_VERTICES), dtype=np.float32),
+            timestamps=timestamps,
+        )
         if masks is None:
+            rng = np.random.default_rng(42)
             masks = {}
             for name in ("attention", "engagement", "reward", "decision"):
                 m = np.zeros(FSAVERAGE5_TOTAL_VERTICES, dtype=np.bool_)
                 m[rng.choice(FSAVERAGE5_TOTAL_VERTICES, 500, replace=False)] = True
                 masks[name] = m
 
+        section_assignments = map_timesteps_to_sections(preds, capture.scroll_log, capture.sections)
+        section_means = compute_section_means(timeseries, section_assignments)
+        weak_moments = detect_weak_moments(
+            timeseries, section_assignments,
+            data_quality=brain_quality,
+        )
+
+        report = None
+        try:
+            from human.analysis.consumer_behavior import analyze_consumer_behavior
+            report = analyze_consumer_behavior(
+                timeseries, section_means, capture.sections, capture.elements, weak_moments,
+            )
+        except Exception as e:
+            logger.warning("Consumer behavior analysis failed: %s", e)
+
+        quality_info = DataQualityInfo(
+            gaze=DataQuality.REAL_MODEL,
+            brain=brain_quality,
+            scroll=DataQuality.REAL_MODEL,
+        )
+        return {
+            "timeseries": timeseries,
+            "section_assignments": section_assignments,
+            "section_means": section_means,
+            "weak_moments": weak_moments,
+            "report": report,
+            "preds": preds,
+            "masks": masks,
+            "quality_info": quality_info,
+        }
+
+    # Real TRIBE path.
     timeseries = extract_composites(preds, masks)
     section_assignments = map_timesteps_to_sections(preds, capture.scroll_log, capture.sections)
     section_means = compute_section_means(timeseries, section_assignments)
     weak_moments = detect_weak_moments(timeseries, section_assignments)
 
-    # Consumer behavior.
     report = None
     try:
         from human.analysis.consumer_behavior import analyze_consumer_behavior
@@ -424,6 +461,11 @@ def _run_tribe(capture: CaptureResult, output_dir: Path) -> dict:
     except Exception as e:
         logger.warning("Consumer behavior analysis failed: %s", e)
 
+    quality_info = DataQualityInfo(
+        gaze=DataQuality.REAL_MODEL,
+        brain=DataQuality.REAL_MODEL,
+        scroll=DataQuality.REAL_MODEL,
+    )
     return {
         "timeseries": timeseries,
         "section_assignments": section_assignments,
@@ -432,4 +474,5 @@ def _run_tribe(capture: CaptureResult, output_dir: Path) -> dict:
         "report": report,
         "preds": preds,
         "masks": masks,
+        "quality_info": quality_info,
     }

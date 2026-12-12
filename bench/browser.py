@@ -6,8 +6,8 @@ as the MCP channel (``bench.harness.run_agent``) so turns and tokens are
 comparable. The browser runs on Modal (CPU container, ``bench.browser_modal``)
 and the local harness reaches it over HTTP through a Modal tunnel; nothing
 heavy runs on the Mac. Playbook: docs/workflows/swarm-orchestration.md §3
-(DOM browser channel, agent lifecycle). Deviation, by instruction: Chromium
-on Modal instead of String (no paid String sessions).
+(DOM browser channel, agent lifecycle). Uses String stealth browser when
+STRING_API_KEY is set, otherwise local Chromium on Modal.
 
 Safety (CLAUDE.md hard rules, playbook §9.3): agents never pay. The shopper
 gets only the read/click subset of the Playwright tools. Typing, form fill,
@@ -343,8 +343,13 @@ def build_steps(calls: list[Call], snapshot_dir: str | Path | None = None) -> tu
         m = _PAGE_URL_RE.search(c.result)
         if m:
             url = m.group(1)
-        for block in re.findall(r"```yaml\n(.*?)```", c.result, re.S):
+        blocks = re.findall(r"```yaml\n(.*?)```", c.result, re.S)
+        for block in blocks:
             aria.update(block)
+        if not blocks and "[ref=" in c.result:
+            # browser_find (and some long results) return the aria tree without a ```yaml fence; links read
+            # there still count, so opening their URL later is attributed to the link.
+            aria.update(c.result)
         if snapshot_dir is not None:
             for rel in _SNAPSHOT_FILE_RE.findall(c.result):
                 p = Path(snapshot_dir) / Path(rel).name

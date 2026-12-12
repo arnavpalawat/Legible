@@ -31,6 +31,8 @@ class Task:
     # Store MCP route, https://legibleperi.netlify.app/mcp/<mcp_slug>. It is the whop.com company
     # route, which can differ from the whop.site subdomain (glowup-fitness -> glowup-fitness-319b).
     mcp_slug: str = ""
+    # Bilt tasks only (bench/bilt_channel.py): how the member half of the answer is checked.
+    bilt: dict = field(default_factory=dict)
 
 
 @dataclass

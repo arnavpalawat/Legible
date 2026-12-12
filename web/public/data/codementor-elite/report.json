@@ -1,0 +1,555 @@
+{
+ "schema": "legible-web/1",
+ "store": {
+  "slug": "codementor-elite",
+  "name": "CodeMentor Elite",
+  "url": "https://codementor-elite.whop.site/",
+  "host": "codementor-elite.whop.site",
+  "mcp_url": "https://legibleperi.netlify.app/mcp/codementor-elite.whop.site"
+ },
+ "images": {
+  "screenshot": "screenshot.jpg",
+  "width": 1280,
+  "height": 2412,
+  "gaze": "gaze.jpg",
+  "gaze_window": "3s"
+ },
+ "sections": [
+  {
+   "idx": 0,
+   "name": "Section 0",
+   "bbox": {
+    "x": 64,
+    "y": 53,
+    "w": 1152,
+    "h": 642.5
+   }
+  },
+  {
+   "idx": 1,
+   "name": "top",
+   "bbox": {
+    "x": 0,
+    "y": 53,
+    "w": 1280,
+    "h": 2274
+   }
+  },
+  {
+   "idx": 2,
+   "name": "Coding mentorship that keeps you shipping.",
+   "bbox": {
+    "x": 88,
+    "y": 165,
+    "w": 528,
+    "h": 418.5
+   }
+  },
+  {
+   "idx": 3,
+   "name": "Pricing",
+   "bbox": {
+    "x": 0,
+    "y": 695.5,
+    "w": 1280,
+    "h": 743.0
+   }
+  },
+  {
+   "idx": 4,
+   "name": "Pro",
+   "bbox": {
+    "x": 216,
+    "y": 888.5,
+    "w": 412,
+    "h": 438
+   }
+  },
+  {
+   "idx": 5,
+   "name": "Pro Plus",
+   "bbox": {
+    "x": 652,
+    "y": 888.5,
+    "w": 412,
+    "h": 438
+   }
+  },
+  {
+   "idx": 6,
+   "name": "How it works",
+   "bbox": {
+    "x": 0,
+    "y": 1438.5,
+    "w": 1280,
+    "h": 541.0
+   }
+  },
+  {
+   "idx": 7,
+   "name": "Choose a plan",
+   "bbox": {
+    "x": 571.328125,
+    "y": 1551.5,
+    "w": 620.65625,
+    "h": 316
+   }
+  },
+  {
+   "idx": 8,
+   "name": "About",
+   "bbox": {
+    "x": 0,
+    "y": 1979.5,
+    "w": 1280,
+    "h": 347.5
+   }
+  }
+ ],
+ "human": {
+  "has_scan": true,
+  "stale_scan": false,
+  "scanned_at": "2026-12-12T19:51:54.944616+00:00",
+  "tribe": null,
+  "n_findings": 1,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "synthetic_calibrated",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
+ },
+ "agent": {
+  "summary": {
+   "succeeded": 8,
+   "runs": 8
+  },
+  "clicks": [],
+  "click_steps": 0,
+  "runs": [
+   {
+    "id": "codementor-elite/one-on-one-review:browser:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 29224,
+    "seconds": 9.31,
+    "cost_usd": 0.0179623,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:browser:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40458,
+    "seconds": 11.8,
+    "cost_usd": 0.0193394,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:browser:claude-sonnet-5-5:r2",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40457,
+    "seconds": 10.82,
+    "cost_usd": 0.0195247,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:browser:claude-sonnet-5-5:r3",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 3,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40406,
+    "seconds": 9.59,
+    "cost_usd": 0.0190333,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:browser:claude-sonnet-5-5:r4",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "browser",
+    "model": "claude-sonnet-5-5",
+    "repeat": 4,
+    "success": true,
+    "failure": null,
+    "turns": 3,
+    "tokens": 40517,
+    "seconds": 10.36,
+    "cost_usd": 0.0198568,
+    "shortest": 3,
+    "checkout": "https://whop.com/codementor-elite/plan-b-17/",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 2,
+      "channel": "browser",
+      "tool": "browser_snapshot",
+      "label": "Read page",
+      "clicked": "",
+      "url_after": "https://codementor-elite.whop.site/"
+     },
+     {
+      "n": 3,
+      "channel": "browser",
+      "tool": "browser_navigate",
+      "label": "Open page",
+      "clicked": "",
+      "url_after": "https://whop.com/codementor-elite/plan-b-17/"
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:mcp:claude-sonnet-5-5:r0",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 0,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10805,
+    "seconds": 7.78,
+    "cost_usd": 0.0123386,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:mcp:claude-sonnet-5-5:r1",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 1,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10823,
+    "seconds": 7.2,
+    "cost_usd": 0.0110363,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   },
+   {
+    "id": "codementor-elite/one-on-one-review:mcp:claude-sonnet-5-5:r2",
+    "task_id": "codementor-elite/one-on-one-review",
+    "task": "one-on-one-review",
+    "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+    "channel": "mcp",
+    "model": "claude-sonnet-5-5",
+    "repeat": 2,
+    "success": true,
+    "failure": null,
+    "turns": 2,
+    "tokens": 10831,
+    "seconds": 7.45,
+    "cost_usd": 0.0110647,
+    "shortest": 2,
+    "checkout": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+    "steps": [
+     {
+      "n": 1,
+      "channel": "mcp",
+      "tool": "search_products",
+      "label": "search_products",
+      "clicked": "",
+      "url_after": ""
+     },
+     {
+      "n": 2,
+      "channel": "mcp",
+      "tool": "create_checkout_link",
+      "label": "create_checkout_link",
+      "clicked": "",
+      "url_after": ""
+     }
+    ]
+   }
+  ],
+  "n_findings": 0
+ },
+ "bench": {
+  "browser": {
+   "runs": 5,
+   "successes": 5,
+   "success_rate": 1.0,
+   "median_turns": 3,
+   "mean_tokens": 38212,
+   "median_seconds": 10.36,
+   "cost_usd": 0.0957,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "mcp": {
+   "runs": 3,
+   "successes": 3,
+   "success_rate": 1.0,
+   "median_turns": 2,
+   "mean_tokens": 10820,
+   "median_seconds": 7.45,
+   "cost_usd": 0.0344,
+   "median_friction": 1.0,
+   "model": "claude-sonnet-5-5"
+  },
+  "tasks": [
+   {
+    "task": "one-on-one-review",
+    "channel": "browser",
+    "expected": "plan_64jDLeWPKlQjk $199/mo",
+    "turns": [
+     2,
+     3,
+     3,
+     3,
+     3
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 3
+   },
+   {
+    "task": "one-on-one-review",
+    "channel": "mcp",
+    "expected": "plan_64jDLeWPKlQjk $199/mo",
+    "turns": [
+     2,
+     2,
+     2
+    ],
+    "outcomes": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "shortest": 2
+   }
+  ]
+ },
+ "fixes": [
+  {
+   "id": "s0:checkout_friction",
+   "title": "Small tap targets",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
+   "detail": "5 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
+   "affects": "Humans",
+   "severity": "warning",
+   "priority": 40,
+   "where": "",
+   "bbox": null,
+   "evidence": {
+    "human": [
+     "Page structure check: Small tap targets (5 undersized elements)"
+    ]
+   },
+   "claims": [
+    "heuristic"
+   ],
+   "sources": [
+    "d1_rule"
+   ],
+   "verified": null,
+   "where_label": ""
+  }
+ ],
+ "shared_count": 0,
+ "no_shared_text": "No shared fix was found for people and AI shoppers on this page.",
+ "checkout_links": [
+  {
+   "link": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+   "task": "one-on-one-review",
+   "prompt": "I want a CodeMentor Elite plan where a mentor reviews my code one-on-one, not in a group. Get me the checkout link for the plan that includes that.",
+   "runs": 3,
+   "successes": 3
+  }
+ ],
+ "legible": {
+  "checkout": "https://whop.com/checkout/plan_HMWGCXGFB4syP",
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "price": "$19 / month"
+ }
+}

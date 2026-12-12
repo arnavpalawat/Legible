@@ -31,7 +31,9 @@ export function runIdFrom(req: Request, url = new URL(req.url)): string | null {
 // A search query is free text an agent may have copied from its user, so mask what looks like an
 // email address or a long number (phone, card) before it reaches the log.
 const MAX_ARG = 200;
+// A pay-with-Bilt link (bilt-store-checkout.ts) opens a checkout for whoever holds it, so it never reaches the log either.
 const scrub = (s: string) => s
+  .replace(/bilt-checkout\/[A-Za-z0-9_-]+/g, "bilt-checkout/[link]")
   .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]")
   .replace(/\+?\d[\d -]{7,}\d/g, "[number]");
 export function logArgs(args: unknown): Record<string, unknown> {
