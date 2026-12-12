@@ -1,6 +1,6 @@
 # Agent brain (deliverable 2c): spec v2
 
-Owner: Krish. Status: **proposed. Needs approval on issue #1** because it replaces the method in `docs/workflows/agent-brain.md`. No code yet. *Unverified* marks assumptions to test before building on them.
+Owner: Krish. Status: **approved by Krish on issue #1 (Dec 12); built in `brain/` (PR #12)**. The build-time changes in §14 still need sign-off. *Unverified* marks assumptions to test before building on them.
 
 Reviewed adversarially by Codex (`gpt-5.6-terra`) and two Fable reviewers (science validity; demo and feasibility), Dec 11. §12 lists where this spec differs from the playbook and why.
 
@@ -161,6 +161,31 @@ Heatmap PNG: cool palette, same size and crop as the human section heatmaps.
 | Entropy over top vocabulary tokens | Margin over valid options plus `valid_mass` | IDs span tokens; entropy grows with irrelevant options |
 | No label/position control | Shuffle gate before any explanation | Small models follow ID and position priors |
 | 30-step trajectories with `generate()` | One frozen decision first; runs later | Ships a demo in hours, not days |
+
+## 14. Build notes (Dec 12): what changed while building, for approval
+
+Built in `brain/` on branch `brain/build`. Each change below came from a measured result, not a preference.
+
+| Spec said | Built | Why (measured) |
+|---|---|---|
+| Force `click(`, read the next token over single-token IDs | Force `click`, read the merged `(X` token, and also count `[X` as the same label | Qwen's tokenizer merges `(` with the letter (`click` + `(A` + `)`). Forcing `click(` left ~1e-7 of the mass on valid IDs. The 7B then answered `click[J]` 93% of the time (it copies the page's `[J]` notation): valid mass 0.03 → 1.00 once both spellings count. |
+| 7B on a GPU | 32B (Qwen2.5-32B-Instruct, H100 on Modal) for the demo; 7B kept for quick screens | The 7B failed the shuffle gate on every ambiguous task (0–3/5). The 32B passed it on 5 of 7 tasks and produced the hero. |
+| Hero = removal edit | Removal edits plus **surface edits**: show a fact already on the page next to a button | Surface edits are the product's real fix shape. Only the page's own words, visible to everyone, never hidden text. |
+| Choice/runner-up as letters in the JSON | Refs (`el:9`) | Letters change across shuffles. |
+| — | `valid_mass < 0.8` → not explained (scores and gate written, no map) | Matches §4. |
+
+**First hero, preliminary (fictional Fernwood page, 32B). Withdrawn: it did not survive the fixes.** After the prompt keeps each plan card together and the shuffle also swaps card and FAQ-item order, the same task on the 32B gives the same choice (trial, p 0.94, lead 2.7 nats over "Join monthly") but **fails the gate, 3/10**: the choice depends on card/FAQ order. So the original hero was partly an artifact of the scrambled prompt. The real hero will come from WhopBench's wrong clicks on Polly's stores. Original numbers, kept for the record: task "Join Fernwood Study Club. You want to be able to get your money back if it is not for you." The 32B picks "Start 7-day free trial" (lead 4.5 nats over "Join monthly", gate 4/5). Removing the FAQ line "New members get a 7-day free trial on either plan." flips it to "Join monthly" in ≥4/5 shuffles (Δ −13.75 nats, rank 2); the control edit does not flip. Files: `brain/results/plans_32b_refund/`.
+
+Caveats from the adversarial review (Fable, Dec 12), all verified, being fixed before this is used:
+- **Selection.** This task was 1 of 7 wordings screened on the 32B (after 11 on the 7B and 8 on the 0.5B). Every screened task is disclosed here.
+- **Lexical match.** The removed line shares "7-day free trial" with the chosen button. Removing only the heading "Is there a free trial?" already flips 3/5 (Δ −9.1). This shows the words mattered, not that the model reasoned about refunds. **Do not tell a refund story** until a task-clause ablation supports it.
+- **Control.** The control was the one-word heading "Questions", not a matched sentence.
+- **Not a near-tie.** p = 0.989, so no hesitation finding.
+- **Prompt order.** The plan cards were interleaved in the prompt, and the shuffle could move a button away from its card.
+- **Map.** The map was unsigned and scaled to its own maximum.
+- **Stale result.** It predates the surface edits.
+
+Still to do: the Claude transfer run (`brain/transfer.py`, needs Anthropic credentials), real Whop pages, and the app integration (§11 step 7).
 
 ## 13. Open questions
 1. Approve this spec as the replacement for the playbook's method (Krish + Arnav, on issue #1).

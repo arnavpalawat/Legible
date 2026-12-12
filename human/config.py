@@ -205,3 +205,83 @@ class WeakMoment:
     section_idx: int | None  # which page section, if mapped
     diagnosis: str  # human-readable explanation
     composites: dict[CompositeName, float] = field(default_factory=dict)  # mean z-scores during the moment
+
+
+# ---------------------------------------------------------------------------
+# Scroll & dwell analysis (Phase 4)
+# ---------------------------------------------------------------------------
+
+ScrollSignal = Literal[
+    "fast_scroll_through",   # mean_speed > 2× page average
+    "slow_reading",          # mean_speed < 0.5× page average
+    "paused",                # speed < 10 px/s for > 0.5s
+    "revisited",             # section entered viewport 2+ times
+    "quick_exit",            # dwell < 1s and speed > page average
+]
+
+
+@dataclass
+class ScrollBehavior:
+    """Per-section scroll behavior metrics."""
+
+    section_idx: int
+    dwell_sec: float
+    mean_speed_px_per_sec: float
+    min_speed_px_per_sec: float
+    paused: bool
+    pause_count: int
+    total_pause_sec: float
+    revisited: bool
+    revisit_count: int
+    entry_time_sec: float
+    exit_time_sec: float
+    signals: list[str] = field(default_factory=list)  # ScrollSignal tags
+
+
+# ---------------------------------------------------------------------------
+# Behavior compilation (Phase 5)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SectionScores:
+    """Composite scores for a single page section."""
+
+    gaze_score: float  # 0-100 from Foveacast saliency
+    brain_score: float  # 0-100 from TRIBE composites
+    scroll_score: float  # 0-100 from scroll behavior
+    overall_score: float  # weighted combination
+    is_weak: bool  # overall < 40
+
+
+@dataclass
+class UnifiedSectionProfile:
+    """Merged behavior profile for one page section (Phase 5 output)."""
+
+    section_idx: int
+    section_name: str
+    section_bbox: dict  # {"top_px": int, "bottom_px": int}
+
+    gaze: dict  # saliency values, CTA detection, appeal/clarity
+    brain: dict  # composite z-scores, signal, emotion, weak moments
+    scroll: dict  # dwell, speed, pauses, revisits, signals
+
+    scores: SectionScores
+    diagnosis: str  # 1-2 sentence merged diagnosis
+    fix_hints: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PageBehaviorCompilation:
+    """Full compiled behavior report for a page (Phase 5 output)."""
+
+    url: str
+    appeal_score: float  # 0-100 first-impression quality
+    flow_score: float  # 0-100 how well page flows
+    human_score: float  # 0.4 * appeal + 0.6 * flow
+    n_sections: int
+    n_weak_sections: int
+    worst_section: str
+    best_section: str
+    behavior_summary: str
+    section_profiles: list[UnifiedSectionProfile] = field(default_factory=list)

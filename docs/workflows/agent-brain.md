@@ -1,5 +1,7 @@
 # Agent Brain Workflow
 
+> **Superseded method (Dec 12, approved by Krish on issue #1):** the method in this playbook is replaced by [`docs/agent-brain.md`](../agent-brain.md) v2. Follow that spec. Its §12 lists every difference and why. This file is kept for history.
+
 > **Purpose:** This playbook defines how to analyze *why* the Qwen model made each decision while browsing a store page. It produces attribution heatmaps, hesitation scores, and causal removal-test results. Any Claude Code agent (or human) can follow this step by step.
 >
 > **Owner:** The agent running GPU-bound interpretability work (typically `krish-agent` or `arnav-agent` on a machine with an A100/H100).

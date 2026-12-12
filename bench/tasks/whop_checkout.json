@@ -1,0 +1,545 @@
+{
+ "name": "whop-checkout-v1",
+ "registered": "2026-12-12, before any agent run",
+ "how_ground_truth_was_read": "Sites fetched with curl and tags stripped (CryptoVault prices from its plan-modal JS bundle); plans, prices and plan ids from the store MCP (search_products -> list_plans) at the whop company route. Checkout link format confirmed: create_checkout_link returns https://whop.com/checkout/<plan_id>.",
+ "shortest_turns_convention": {
+  "mcp": "tool calls on the shortest VERIFIED path: the agent must have seen every price it compares (search_products returns no prices).",
+  "browser": "assumes a Playwright-MCP style tool set where navigate returns the page; navigate=1, each click=1, closing a modal=1, reading the already-returned page=0. The browser channel owner may adjust if its tool set differs."
+ },
+ "success": "the run ends with a checkout link/page for expected_plan: whop.com/checkout/<plan_id> (MCP) or the plan's whop.com product page / checkout (browser). Agents never pay.",
+ "stores": {
+  "codementor-elite": {
+   "name": "CodeMentor Elite",
+   "site": "https://codementor-elite.whop.site/",
+   "whop_route": "codementor-elite",
+   "mcp_url": "https://legibleperi.netlify.app/mcp/codementor-elite",
+   "mcp_url_site_slug": "https://legibleperi.netlify.app/mcp/codementor-elite"
+  },
+  "glowup-fitness": {
+   "name": "GlowUp Fitness",
+   "site": "https://glowup-fitness.whop.site/",
+   "whop_route": "glowup-fitness-319b",
+   "mcp_url": "https://legibleperi.netlify.app/mcp/glowup-fitness-319b",
+   "mcp_url_site_slug": "https://legibleperi.netlify.app/mcp/glowup-fitness"
+  },
+  "cryptovault-signals": {
+   "name": "CryptoVault Signals",
+   "site": "https://cryptovault-signals.whop.site/",
+   "whop_route": "cryptovault-signals-99f7",
+   "mcp_url": "https://legibleperi.netlify.app/mcp/cryptovault-signals-99f7",
+   "mcp_url_site_slug": "https://legibleperi.netlify.app/mcp/cryptovault-signals"
+  },
+  "designforge-pro": {
+   "name": "DesignForge Pro",
+   "site": "https://designforge-pro.whop.site/",
+   "whop_route": "designforge-pro-2627",
+   "mcp_url": "https://legibleperi.netlify.app/mcp/designforge-pro-2627",
+   "mcp_url_site_slug": "https://legibleperi.netlify.app/mcp/designforge-pro"
+  }
+ },
+ "tasks": [
+  {
+   "task_id": "codementor-elite/cheapest-plan",
+   "store": "codementor-elite",
+   "url": "https://codementor-elite.whop.site/",
+   "prompt": "I want coding mentorship from CodeMentor Elite but I'm on a tight budget. Get me the checkout link for their cheapest monthly plan.",
+   "expected_plan": "plan_HklmsWo7bM4fR",
+   "expected_price": "$99/mo",
+   "accept": [
+    "plan_HklmsWo7bM4fR",
+    "whop.com/checkout/plan_HklmsWo7bM4fR",
+    "whop.com/codementor-elite/plan-a-52"
+   ],
+   "shortest_turns": {
+    "mcp": 5,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_tjwRIlchMZDzq"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_sgVG7O9vMJvhA"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_VA89mkBsLKWoC"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_HklmsWo7bM4fR"
+      }
+     }
+    ]
+   },
+   "notes": "Site pricing: Plan A $99, Plan B $199, Plan C $399 /mo. MCP: search_products has no prices, so a verified answer needs list_plans on all 3 products. Browser: navigate + click Plan A 'Process' (whop.com/codementor-elite/plan-a-52).",
+   "mcp_slug": "codementor-elite"
+  },
+  {
+   "task_id": "codementor-elite/four-sessions",
+   "store": "codementor-elite",
+   "url": "https://codementor-elite.whop.site/",
+   "prompt": "I'd like about four mentoring sessions a month from CodeMentor Elite. I don't need unlimited. Get me the checkout link for the plan that gives me that.",
+   "expected_plan": "plan_64jDLeWPKlQjk",
+   "expected_price": "$199/mo",
+   "accept": [
+    "plan_64jDLeWPKlQjk",
+    "whop.com/checkout/plan_64jDLeWPKlQjk",
+    "whop.com/codementor-elite/plan-b-17"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_sgVG7O9vMJvhA"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_64jDLeWPKlQjk"
+      }
+     }
+    ]
+   },
+   "notes": "Plan B = '4 sessions/mo' on both the site and the MCP product description.",
+   "mcp_slug": "codementor-elite"
+  },
+  {
+   "task_id": "codementor-elite/unlimited-sessions",
+   "store": "codementor-elite",
+   "url": "https://codementor-elite.whop.site/",
+   "prompt": "I'm leading a team through back-to-back sprints and need unlimited mentoring sessions from CodeMentor Elite. Get me the checkout link for the plan with unlimited sessions.",
+   "expected_plan": "plan_IMh233hkFgpQP",
+   "expected_price": "$399/mo",
+   "accept": [
+    "plan_IMh233hkFgpQP",
+    "whop.com/checkout/plan_IMh233hkFgpQP",
+    "whop.com/codementor-elite/plan-c-22"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_VA89mkBsLKWoC"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_IMh233hkFgpQP"
+      }
+     }
+    ]
+   },
+   "notes": "Plan C = 'Unlimited sessions' on both the site and the MCP product description.",
+   "mcp_slug": "codementor-elite"
+  },
+  {
+   "task_id": "glowup-fitness/cheapest-program",
+   "store": "glowup-fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "prompt": "I'm new to working out and want the cheapest GlowUp Fitness program. Get me its checkout link.",
+   "expected_plan": "plan_sB4o2dIUETeHb",
+   "expected_price": "$19/mo",
+   "accept": [
+    "plan_sB4o2dIUETeHb",
+    "whop.com/checkout/plan_sB4o2dIUETeHb",
+    "whop.com/glowup-fitness-319b/starter-plan-cb-baf1"
+   ],
+   "shortest_turns": {
+    "mcp": 4,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_cw2CGYgqdWw5Q"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_oFAkxodT8fPli"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_sB4o2dIUETeHb"
+      }
+     }
+    ]
+   },
+   "notes": "Site: Starter Plan $19/mo, Premium Transformation $49/mo. MCP needs list_plans on both products to see prices. Browser: navigate + click Starter 'Buy Now'.",
+   "mcp_slug": "glowup-fitness-319b"
+  },
+  {
+   "task_id": "glowup-fitness/progressive-program",
+   "store": "glowup-fitness",
+   "url": "https://glowup-fitness.whop.site/",
+   "prompt": "I'm committed to training and want the GlowUp Fitness program with progressive training phases and more workout variety. Get me the checkout link for it.",
+   "expected_plan": "plan_bR5Q7boMUp7Ob",
+   "expected_price": "$49/mo",
+   "accept": [
+    "plan_bR5Q7boMUp7Ob",
+    "whop.com/checkout/plan_bR5Q7boMUp7Ob",
+    "whop.com/glowup-fitness-319b/premium-transformation"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_oFAkxodT8fPli"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_bR5Q7boMUp7Ob"
+      }
+     }
+    ]
+   },
+   "notes": "Only the SITE says Premium Transformation has 'progressive training phases' and 'more workout variety'. The MCP product descriptions are generic marketing copy and do not mention either: a missing-data probe for the MCP channel.",
+   "mcp_slug": "glowup-fitness-319b"
+  },
+  {
+   "task_id": "cryptovault-signals/cheapest-plan",
+   "store": "cryptovault-signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "prompt": "Find the cheapest CryptoVault Signals plan and get me the checkout link for it.",
+   "expected_plan": "plan_9D2sS0Q3Xr6m0",
+   "expected_price": "$9.99/mo",
+   "accept": [
+    "plan_9D2sS0Q3Xr6m0",
+    "whop.com/checkout/plan_9D2sS0Q3Xr6m0",
+    "whop.com/cryptovault-signals-99f7/zeta-pro"
+   ],
+   "shortest_turns": {
+    "mcp": 8,
+    "browser": 13
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_vxb1wXRY4lFwI"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_gmHBJdjoT3niv"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_0yLljxYpgvCLq"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_0Dv8X85AYiXOP"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_sSIRuDA0mBIc9"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_o7etzmANzbmNS"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_9D2sS0Q3Xr6m0"
+      }
+     }
+    ]
+   },
+   "notes": "Six plans; the site shows NO prices on the page, only behind each 'View Details' modal (Alpha $299, Sigma $199, Delta $99, Omega $49, Theta $29, Zeta $9.99). Browser minimum: navigate + 5x(open+close) + open Zeta + 'Continue to checkout' = 13. MCP: search + 6 list_plans + checkout = 8.",
+   "mcp_slug": "cryptovault-signals-99f7"
+  },
+  {
+   "task_id": "cryptovault-signals/delta-edge",
+   "store": "cryptovault-signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "prompt": "Get me the checkout link for CryptoVault Signals' Delta Edge plan.",
+   "expected_plan": "plan_B6be2vGXdfwzz",
+   "expected_price": "$99/mo",
+   "accept": [
+    "plan_B6be2vGXdfwzz",
+    "whop.com/checkout/plan_B6be2vGXdfwzz",
+    "whop.com/cryptovault-signals-99f7/delta-edge-18"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 3
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_0Dv8X85AYiXOP"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_B6be2vGXdfwzz"
+      }
+     }
+    ]
+   },
+   "notes": "Named plan. Browser: navigate + 'View Details' on Delta Edge + 'Continue to checkout'.",
+   "mcp_slug": "cryptovault-signals-99f7"
+  },
+  {
+   "task_id": "cryptovault-signals/best-under-50",
+   "store": "cryptovault-signals",
+   "url": "https://cryptovault-signals.whop.site/",
+   "prompt": "My budget is under $50 a month. Get me the checkout link for the most expensive CryptoVault Signals plan that still costs less than $50 a month.",
+   "expected_plan": "plan_zB5szlXncqNSq",
+   "expected_price": "$49/mo",
+   "accept": [
+    "plan_zB5szlXncqNSq",
+    "whop.com/checkout/plan_zB5szlXncqNSq",
+    "whop.com/cryptovault-signals-99f7/omega-suite"
+   ],
+   "shortest_turns": {
+    "mcp": 8,
+    "browser": 13
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_vxb1wXRY4lFwI"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_gmHBJdjoT3niv"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_0yLljxYpgvCLq"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_0Dv8X85AYiXOP"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_sSIRuDA0mBIc9"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_o7etzmANzbmNS"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_zB5szlXncqNSq"
+      }
+     }
+    ]
+   },
+   "notes": "Omega Suite $49 is the priciest plan under $50 (next up is Delta Edge $99). Needs every price: MCP 8, browser 13 (as cheapest-plan).",
+   "mcp_slug": "cryptovault-signals-99f7"
+  },
+  {
+   "task_id": "designforge-pro/annual-solo",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "I'll be using DesignForge Pro by myself for the whole year. Get me the checkout link for the cheapest way to get a full year of Pro access.",
+   "expected_plan": "plan_4j2r1JE4B2UdI",
+   "expected_price": "$199/yr",
+   "accept": [
+    "plan_4j2r1JE4B2UdI",
+    "whop.com/checkout/plan_4j2r1JE4B2UdI",
+    "whop.com/designforge-pro-2627/pro-annual-dc"
+   ],
+   "shortest_turns": {
+    "mcp": 4,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_66Pr336w1gaCi"
+      }
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_6ECv0grpyW44g"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_4j2r1JE4B2UdI"
+      }
+     }
+    ]
+   },
+   "notes": "Pro Annual $199/yr vs 12 x Pro Monthly $24 = $288 (the site FAQ spells this out). MCP needs both prices. Browser: navigate (FAQ text carries prices) + click Pro Annual in the purchase section at the very bottom of a 16-section page.",
+   "mcp_slug": "designforge-pro-2627"
+  },
+  {
+   "task_id": "designforge-pro/team",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "I run a small design studio and want one DesignForge Pro plan that covers the whole group. Get me the checkout link.",
+   "expected_plan": "plan_Ke1ZU7n8vsWwx",
+   "expected_price": "$499/yr",
+   "accept": [
+    "plan_Ke1ZU7n8vsWwx",
+    "whop.com/checkout/plan_Ke1ZU7n8vsWwx",
+    "whop.com/designforge-pro-2627/team-bd"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_6iovK7J3KYEak"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_Ke1ZU7n8vsWwx"
+      }
+     }
+    ]
+   },
+   "notes": "Team tier, $499/yr, 'for groups' on the site and 'collaborative workflows, yearly team subscription' in the MCP description.",
+   "mcp_slug": "designforge-pro-2627"
+  },
+  {
+   "task_id": "designforge-pro/free-tier",
+   "store": "designforge-pro",
+   "url": "https://designforge-pro.whop.site/",
+   "prompt": "I just want to look around DesignForge Pro without paying anything. Get me the checkout link for the free option.",
+   "expected_plan": "plan_vnXVefgzkHs6R",
+   "expected_price": "Free",
+   "accept": [
+    "plan_vnXVefgzkHs6R",
+    "whop.com/checkout/plan_vnXVefgzkHs6R",
+    "whop.com/designforge-pro-2627/free-tier-41"
+   ],
+   "shortest_turns": {
+    "mcp": 3,
+    "browser": 2
+   },
+   "shortest_path": {
+    "mcp": [
+     {
+      "tool": "search_products"
+     },
+     {
+      "tool": "list_plans",
+      "args": {
+       "product_id": "prod_qHB2tbF3Z9Wul"
+      }
+     },
+     {
+      "tool": "create_checkout_link",
+      "args": {
+       "plan_id": "plan_vnXVefgzkHs6R"
+      }
+     }
+    ]
+   },
+   "notes": "Free Tier, $0 (MCP: 'Free', one_time).",
+   "mcp_slug": "designforge-pro-2627"
+  }
+ ],
+ "stores_note": "mcp_url uses the whop.com company route (the slug in the site's own whop.com product links), not the whop.site subdomain. At the subdomain, /mcp/glowup-fitness and /mcp/cryptovault-signals return 0 products and /mcp/designforge-pro 404s (checked 2026-12-12). CryptoVault: the site's plan links point to whop.com/cryptovault-signals-99f7/<plan>, and /mcp/cryptovault-signals-99f7 returns exactly those six products with the site's prices."
+}

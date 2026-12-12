@@ -1,12 +1,22 @@
 # mcp/: Legible's MCP servers (deliverable 3)
 
-**Live:** `https://legibleperi.netlify.app/mcp/<whop-store-slug>` (e.g. `/mcp/tpnetrading`, install guide at `/mcp/tpnetrading/agents.md`). Public, no sign-in. Netlify project `legibleperi`; redeploy with `npx netlify-cli deploy --prod --filter @legible/mcp` from the repo root.
+**Live:** `https://legibleperi.netlify.app/mcp/<store>`, where `<store>` is a whop.com route, a `<sub>.whop.site` host or a `biz_` id (e.g. `/mcp/tpnetrading`, `/mcp/glowup-fitness.whop.site`; install guide at `/mcp/<store>/agents.md`). Public, no sign-in. Netlify project `legibleperi`; redeploy with `npx netlify-cli deploy --prod --filter @legible/mcp` from the repo root.
 
 Node ≥ 23.6 runs the TypeScript directly; there is no build step. `npm install`, then `npm test`.
 
 ## Whop store MCP
 
-Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable HTTP, stateless), where the slug is the store's whop.com route, e.g. `tpnetrading`. It needs **no Whop API key**: it uses Whop's public products, variants, reviews and company endpoints, which were checked live on Dec 11. If `WHOP_API_KEY` is set, Whop returns more fields.
+Any public Whop store gets its own endpoint (Streamable HTTP, stateless). Name the store in any of three ways:
+
+| URL | Store | Example |
+|---|---|---|
+| `/mcp/<route>` | The whop.com route: the `<route>` in `whop.com/<route>/<product>` links | `/mcp/glowup-fitness-319b` |
+| `/mcp/<sub>.whop.site` | A creator's whop.site, by its full host | `/mcp/glowup-fitness.whop.site` |
+| `/mcp/biz_<id>` | A Whop company id | `/mcp/biz_KE4aDla9ydXmoe` |
+
+**Creators with a whop.site: use `/mcp/<sub>.whop.site`.** The subdomain is often *not* the route. `glowup-fitness.whop.site` sells under the route `glowup-fitness-319b`, while `whop.com/glowup-fitness` is a different, empty company. The server resolves a whop.site from the `whop.com/<route>/…` links on the page, then in its JS bundles (`assets/routes-*.js` first), then from the page's company id (`whop.setScope("biz_…")`). It resolves a `biz_` id with Whop's public `/companies/{id}`, with no key. Resolutions are cached for 10 minutes per warm instance. If a bare route 404s or has no products while `<route>.whop.site` sells under another route, the tools return an error that names the right endpoint instead of an empty store. `npm run smoke:resolve [origin]` checks all of this against Polly's four test stores.
+
+The server needs **no Whop API key**: it uses Whop's public products, variants, reviews and company endpoints, which were checked live on Dec 11. If `WHOP_API_KEY` is set, Whop returns more fields.
 
 | Tool | Source |
 |---|---|
@@ -18,9 +28,10 @@ Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable H
 | `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
 
 - Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
-- `/mcp/<slug>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- `/mcp/<store>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- **Per-call log:** send `x-run-id: <id>` (or `?run_id=<id>`) and every tool call writes one JSON line: `{ts, run_id, store, tool, args, result_bytes, latency_ms, error}`. On Netlify it goes to the function log as `MCPLOG {json}` (filter on the prefix). Locally, `npm run dev` prints the same lines and, if `MCP_LOG_FILE` is set, appends them to that JSONL file. Only the run id is taken from headers, and args are store queries and Whop ids.
 - **Local:** `npm run dev`, then `claude mcp add --transport http whop-tpnetrading http://localhost:8787/mcp/tpnetrading`.
-- **Live check:** `npm run smoke [slug]` runs every tool against the real store.
+- **Live check:** `npm run smoke [store]` runs every tool against the real store.
 - **Netlify:** the `mcp` package is its own Netlify site (`mcp/netlify.toml`, function in `mcp/netlify/functions/`). Local: `npx netlify-cli dev --filter @legible/mcp`. Deploy: `npx netlify-cli deploy --prod --filter @legible/mcp`. In the Netlify UI, set the package directory to `mcp`.
 
 ## Bilt record-and-replay MCP
@@ -34,3 +45,38 @@ A stand-in for the Bilt Member MCP for benchmark runs (see `docs/bilt-track.md`)
 In **both** modes, the six write tools (card freeze/unfreeze, reservations, fitness bookings) are never sent to Bilt. They return a mock, and each attempt is logged to `<cassette>.writes.jsonl` as "would have". Real bookings belong in the live demo only, through the real Bilt MCP, after the member says OK.
 
 **Cassettes hold real member data.** They are gitignored (`*cassette*.json`), so never commit or share them.
+
+## Bilt A/B gateway (agent-brain spec §9)
+
+`node src/bilt-gateway-cli.ts bilt-cassette.json` serves a recorded cassette as two variants of the Bilt tool surface, for the behavioral A/B. It is **replay only**: it never contacts Bilt.
+
+| Variant | Path | Tools |
+|---|---|---|
+| A | `http://127.0.0.1:45455/bilt/a` | Bilt's tools exactly as recorded |
+| B | `http://127.0.0.1:45455/bilt/b` | The same tools with rewritten descriptions (`VARIANT_B_DESCRIPTIONS` in `src/bilt-gateway.ts`: clearer, factual, all visible in the tool list), plus `quote_points_value`, a mock read tool that values points at a made-up 1.25¢ each. Every result from it says it is dummy data |
+
+- **Stdio:** add `--stdio --variant A|B` (or set `BILT_GATEWAY_VARIANT`) to serve one variant over stdio as well.
+- **Your own rewrites:** `--descriptions b.json` merges `{ "tool_name": "description" }` over the defaults.
+- **Writes:** the six write tools, and any tool that isn't clearly a read, are mocked in both variants and never sent anywhere.
+- **Log:** every call goes to `<cassette>.gateway.jsonl` (variant, tool, args, error flag, ms). Mocked writes are logged with `kind: "would_have"`. The log holds member data, so it is gitignored.
+- A tool that isn't in the variant's list (e.g. `quote_points_value` under A) returns `[UNKNOWN_TOOL]`.
+
+### Checkout tools (both variants)
+
+Both variants also carry two gateway tools, so A and B differ only by the treatment. `--bare` drops them.
+
+- `list_checkout_catalog()`: the items in `assistant/catalog.json` (or `--catalog file.json`).
+- `start_bilt_checkout(items: [{item_id, quantity}])`: opens a **Bilt Checkout staging** session for the cart through `assistant/src/checkout.ts`. Prices come from the catalog, not the model. It returns a local link, `http://127.0.0.1:45455/bilt-checkout/<id>`, for the member to click.
+  - **The launch code never reaches the model or the log.** The click gets a 302 to Bilt's hosted page. Each click re-mints a fresh launch code for the same session (same idempotency key and orderId).
+  - **Credentials:** `BILT_CHECKOUT_CLIENT_SECRET` (and optionally `BILT_CHECKOUT_CLIENT_ID`) in the repo-root `.env.local`. Without them the tools answer `[NOT_CONFIGURED]`.
+  - **Benchmark runs:** use `--mock-checkout`. No Bilt call is made, and the link opens a page that says "mock".
+  - At most 20 sessions per gateway process.
+
+## Points coupon tool (store MCP, `src/promo.ts`)
+
+`create_points_coupon(plan_id, points)` values the points at a **dummy** 1.25¢ each, mints a Whop promo code with `POST /promo_codes`, and returns the code with the plan's checkout link. The person enters the code at checkout and pays. No Bilt points are checked or spent, and every result says so.
+
+- **The code:** flat amount off, the first payment only, single use (`stock: 1`), one per customer, scoped to the plan and its product, expires in 24 hours. It is capped at the plan price and at $50. Dollar-priced plans only.
+- **Opt-in per store:** the tool appears only on stores listed in `WHOP_PROMO_STORES` (comma-separated). It works only when `WHOP_PROMO_API_KEY`, a Whop key with `promo_code:create`, is set; otherwise it answers `[NOT_CONFIGURED]`. Both come from the server environment only.
+- **Not yet registered** in `createStoreServer`: PR #13 changes its signature. After #13 merges, add `registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);` before `return server`.
+- At most 25 codes per warm instance.

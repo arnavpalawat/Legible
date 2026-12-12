@@ -31,6 +31,19 @@ export function loadCassette(path: string): Cassette {
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { tools: [], calls: {} };
 }
 
+export const notRecorded = (name: string): CallToolResult =>
+  ({ isError: true, content: [{ type: "text", text: `[NOT_RECORDED] No recorded response for ${name} with these arguments.` }] });
+
+// The part every stand-in shares: a write (or anything not clearly a read) is mocked and reported, a recorded read is served.
+// undefined means "not recorded": the caller decides whether to go upstream (record) or fail (replay).
+export function replayCall(cassette: Cassette, name: string, args: unknown, onWrite?: (w: WriteAttempt) => void): CallToolResult | undefined {
+  if (!isReadTool(cassette.tools.find((t) => t.name === name) ?? { name })) {
+    onWrite?.({ tool: name, args, at: new Date().toISOString() });
+    return { content: [{ type: "text", text: JSON.stringify({ success: true, mocked: true, note: `${name} was not sent to Bilt (benchmark mock).` }) }] };
+  }
+  return cassette.calls[callKey(name, args)];
+}
+
 export function createBiltReplayServer(opts: {
   mode: "record" | "replay";
   cassette: Cassette;
@@ -62,15 +75,10 @@ export function createBiltReplayServer(opts: {
 
   server.setRequestHandler(CallToolRequestSchema, async ({ params }): Promise<CallToolResult> => {
     const { name, arguments: args } = params;
-    if (!isReadTool(cassette.tools.find((t) => t.name === name) ?? { name })) {
-      opts.onWrite?.({ tool: name, args, at: new Date().toISOString() });
-      return { content: [{ type: "text", text: JSON.stringify({ success: true, mocked: true, note: `${name} was not sent to Bilt (benchmark mock).` }) }] };
-    }
+    const local = replayCall(cassette, name, args, opts.onWrite);
+    if (local) return local;
+    if (mode === "replay") return notRecorded(name);
     const key = callKey(name, args);
-    if (cassette.calls[key]) return cassette.calls[key];
-    if (mode === "replay") {
-      return { isError: true, content: [{ type: "text", text: `[NOT_RECORDED] No recorded response for ${name} with these arguments.` }] };
-    }
     await throttle();
     const result = (await upstream!.callTool({ name, arguments: args })) as CallToolResult;
     // Rate-limit errors are transient: don't bake them into the recording.

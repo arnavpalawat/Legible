@@ -7,13 +7,15 @@ export interface CartLine { item: Item; quantity: number }
 
 // checkoutUrl carries the one-time launch code, a bearer credential ("never log it"): it goes to the app
 // to open, never into the model's context or logs.
-export interface CheckoutSession { sessionId: string; checkoutUrl: string; expiresAt: string; mock: boolean }
+export interface CheckoutSession { sessionId: string; checkoutUrl: string; expiresAt: string; launchCodeExpiresAt?: string; mock: boolean }
+// Same key + same orderId while the session is open = the same session with a fresh launch code (Bilt docs).
+export interface OrderKey { idempotencyKey: string; orderId: string }
 export interface CheckoutStatus { sessionId: string; status: string; paid: boolean; checkoutPaymentId: string | null }
 
 export interface CheckoutProvider {
   merchant: string;
   catalog(): Promise<Item[]>;
-  createSession(cart: CartLine[], memberRef: string): Promise<CheckoutSession>;
+  createSession(cart: CartLine[], memberRef: string, order?: OrderKey): Promise<CheckoutSession>;
   status(sessionId: string): Promise<CheckoutStatus>;
 }
 
@@ -67,13 +69,13 @@ export function biltCheckout(opts: {
   return {
     merchant: opts.merchant,
     catalog: async () => opts.items,
-    async createSession(cart, memberRef) {
-      const data = await api<{ sessionId: string; launchCode?: string; expiresAt: string }>("/checkout-sessions", {
+    async createSession(cart, memberRef, order) {
+      const data = await api<{ sessionId: string; launchCode?: string; launchCodeExpiresAt?: string; expiresAt: string }>("/checkout-sessions", {
         method: "POST",
-        headers: { "Idempotency-Key": randomUUID() },
+        headers: { "Idempotency-Key": order?.idempotencyKey ?? randomUUID() },
         body: JSON.stringify({
           integratorCustomerId: safeId(memberRef),
-          orderId: `legible-${randomUUID()}`,
+          orderId: order?.orderId ?? `legible-${randomUUID()}`,
           lineItems: cart.map(({ item, quantity }) => ({
             integratorSkuId: item.id,
             title: item.name.slice(0, 100),
@@ -92,6 +94,7 @@ export function biltCheckout(opts: {
         sessionId: data.sessionId,
         checkoutUrl: `${urls.page}/${encodeURIComponent(data.sessionId)}#launchCode=${encodeURIComponent(data.launchCode)}`,
         expiresAt: data.expiresAt,
+        launchCodeExpiresAt: data.launchCodeExpiresAt,
         mock: false,
       };
     },
