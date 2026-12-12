@@ -1,32 +1,167 @@
-# eeg-peri
+# Legible
 
-Our EEG/HACK project (Dec 11–13, 2026, Bilt NYC). **Legible** is a working name.
+**Lighthouse for agentic commerce.** A benchmark for how well people and AI agents can shop online stores.
 
-**A benchmark for how well people and AI agents can shop online stores** ("Lighthouse for agentic commerce"). Stores now have two kinds of visitors. Legible measures how both experience a store, explains why each gets stuck, and fixes it for both. Whop is the flagship platform. On Bilt, we build an agentic shopping assistant on the Bilt Member MCP and Checkout, and benchmark agents against it.
+Stores now have two kinds of visitors — humans and AI agents. Legible measures how both experience a store, explains why each gets stuck, and fixes it for both. Whop is the flagship platform. On Bilt, we build an agentic shopping assistant on the Bilt Member MCP and Checkout, and benchmark agents against it.
 
-## Three deliverables
+> EEG/HACK — Dec 11-13, 2026, Bilt NYC. "Legible" is a working name.
 
-| # | Deliverable | What it does |
-|---|---|---|
-| 1 | **Human benchmarking** | A UI saliency model shows where the eye goes. Meta's TRIBE v2 predicts when engagement rises or drops. Together they score a store's appeal and flow |
-| 2 | **Agentic benchmarking** | Hundreds of agents on String browsers shop the store across personas, models and channels. We analyze them as a crowd (success, turns, tokens, time, agent funnel, failure types), and a Qwen "agent brain" explains the why |
-| 3 | **Agent MCP** | A one-click MCP server for any Whop store. On Bilt: an agentic shopping assistant on the Bilt Member MCP + Checkout |
+## Three Deliverables
+
+| # | Deliverable | What it does | Status |
+|---|---|---|---|
+| 1 | **Human benchmarking** | Foveacast (saliency) shows where the eye goes. Meta's TRIBE v2 predicts when brain engagement rises or drops. Together they score a store's appeal and flow. | Pipeline scaffolded |
+| 2 | **Agentic benchmarking** | Hundreds of agents on String browsers shop the store across personas, models, and channels. Crowd analysis (success, turns, tokens, funnel, failure types). Qwen "agent brain" explains the why via removal tests. | Designed, not implemented |
+| 3 | **Agent MCP** | One-click MCP server for any Whop store. On Bilt: an agentic shopping assistant on the Bilt Member MCP + Checkout. | **Core implementation complete** |
 
 The MCP is also a channel inside the agent benchmark, so its value shows up as fewer turns. Readable fixes are scored again by both benchmarks.
+
+**Priority if time runs out:** Deliverable 3 (MCP) > Deliverable 2 (swarm) > Deliverable 1 (human).
+
+## What's Built
+
+### `mcp/` — Whop Store MCP Server (TypeScript)
+
+A hosted MCP server that gives any AI agent structured access to a Whop store.
+
+| File | What it does |
+|---|---|
+| `src/store-server.ts` | MCP server with tools: `search_products`, `list_plans`, `get_plan`, `get_reviews`, `get_policies`, `create_checkout_link` |
+| `src/handler.ts` | Streamable HTTP handler for Netlify Functions |
+| `src/whop.ts` | Whop API client with pagination, caching, result caps |
+| `src/agents-md.ts` | Auto-generates `agents.md` / `llms.txt` install snippets |
+| `src/bilt-replay.ts` | Record/replay MCP proxy — caches real Bilt reads, mocks all writes |
+| `src/bilt-auth.ts` | Bilt OAuth 2.1 + PKCE phone-code sign-in |
+| `src/bilt-replay-cli.ts` | CLI for record/replay commands |
+| `netlify/functions/store-mcp.ts` | Netlify Function entrypoint |
+| `test/` | Store, Whop API, Bilt replay, and live smoke tests |
+
+### `assistant/` — Bilt Shopping Assistant (TypeScript)
+
+A Claude-powered shopping assistant that reads member context via the Bilt Member MCP and hands off to Bilt Checkout for payment.
+
+| File | What it does |
+|---|---|
+| `src/agent.ts` | Claude loop with manual tool gating — every write tool requires explicit member confirmation |
+| `src/checkout.ts` | Bilt Checkout SDK: OAuth client-credentials flow, hosted session creation, status polling, mock mode |
+| `src/cli.ts` | Terminal chat interface |
+| `catalog.json` | Product catalog for the Bilt Checkout merchant |
+| `test/` | Agent loop test (scripted Claude + replay MCP + mock checkout), Checkout client test |
+
+### `human/` — Human Benchmarking Pipeline (Python)
+
+Captures pages and prepares them for TRIBE v2 and saliency analysis.
+
+| File | What it does |
+|---|---|
+| `capture/browser.py` | Playwright-based page capture: scroll video, full-page screenshot, scroll log |
+| `capture/sections.py` | Semantic DOM section extraction (hero, pricing, CTA, etc.) |
+| `capture/elements.py` | Interactive element extraction (buttons, links, CTAs with bounding boxes) |
+| `capture/models.py` | Dataclasses: `Section`, `InteractiveElement`, `CaptureResult` |
+| `capture/whop_enrich.py` | Enriches sections with Whop API data (plans, reviews) |
+| `inference/` | TRIBE v2 model loading and prediction (scaffolded, needs GPU) |
+| `visualization/` | Report generation (scaffolded) |
+| `suggest/` | Claude-powered fix suggestions (scaffolded) |
+| `requirements.txt` | Python dependencies: nilearn, playwright, numpy, pandas, plotly, etc. |
+
+### Not Yet Built
+
+- **Foveacast gaze prediction** — model selected (ONNX, ~57 MB, no GPU needed), no inference code yet
+- **TRIBE v2 composite parcellation** — 4 brain composites (attention, engagement, reward, decision) designed but not implemented
+- **Agent swarm orchestrator** — no String browser integration, no job queue, no runner
+- **Agent brain interpretability** — no Qwen attribution, hesitation, or removal test code
+- **Dashboard UI** — no Next.js app, no screens
+- **Data compilation pipeline** — no score aggregation or report generation
+- **Whop data layer** — no funnel/cohort/cancellation fetchers
+
+## Key Technical Decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Brain model | TRIBE v2 (Meta, CC BY-NC) | Open-weight, 20K+ cortex vertices for visualization, won Algonauts 2025 |
+| Saliency model | Foveacast (MSI-Net on UEyes) | No GPU needed, 3 temporal windows (1s/3s/7s), MIT license, trained on real eye-tracking |
+| Agent interpretability | Qwen 7B + removal tests | Open-weight enables gradient attribution; removal tests provide causal evidence |
+| Proof standard | Removal tests required | Attribution/attention are leads, not proof. Only element removal + decision flip = causal |
+| Metric priority | Success rate first, then efficiency | `agent_score = 0.7 * success_rate + 0.3 * efficiency` (weights pending) |
+| Safety | Agents get checkout **links**, never pay | Hard rule across both Whop and Bilt |
+| Bilt writes | Mocked in benchmarks | Six write tools (reservations, card freeze, etc.) require explicit member OK; never auto-called |
+| Bilt rate limit | Record/replay MCP | 60 calls/min/member; record once, replay for all benchmark runs |
 
 ## Docs
 
 | File | What it is |
 |---|---|
-| [docs/project-context.md](docs/project-context.md) | **Source of truth:** product, app screens, architecture, stack, pitch, risks, open questions |
-| [docs/chat-history.md](docs/chat-history.md) | How the idea evolved, and the decisions made along the way |
-| [docs/bilt-track.md](docs/bilt-track.md) | Bilt Track guide summary (no secrets) and our Bilt plan |
-| [docs/team-brief.md](docs/team-brief.md) | Earlier team brief (human side only, partly superseded) |
-| [docs/instinct-outreach.md](docs/instinct-outreach.md) | Outreach brief for finding Whop creators for Forward Deployed |
+| [docs/project-context.md](docs/project-context.md) | **Source of truth:** product, architecture, stack, pitch, risks, open questions |
+| [docs/chat-history.md](docs/chat-history.md) | How the idea evolved and the decisions made along the way |
+| [docs/bilt-track.md](docs/bilt-track.md) | Bilt Track guide summary (no secrets) and our integration plan |
+| [docs/workflows/human-benchmarking.md](docs/workflows/human-benchmarking.md) | Playbook: Foveacast + TRIBE + scroll behavior pipeline |
+| [docs/workflows/swarm-orchestration.md](docs/workflows/swarm-orchestration.md) | Playbook: agent swarm dispatch, monitoring, crowd analysis |
+| [docs/workflows/agent-brain.md](docs/workflows/agent-brain.md) | Playbook: Qwen attribution, hesitation, removal tests |
+| [docs/workflows/data-compilation.md](docs/workflows/data-compilation.md) | Playbook: raw data to dashboard artifacts pipeline |
+| [docs/implementation-plan.md](docs/implementation-plan.md) | Implementation sequencing |
+| [docs/instinct-outreach.md](docs/instinct-outreach.md) | Outreach brief for finding Whop creators (Forward Deployed track) |
 
 ## Tracks
 
-We're entering Whop (anchor), the Bilt Track (Bilt Member MCP + Checkout), the Grand Prize, Forward Deployed (Peri), Best UI/UX (Vert), String and Netlify.
+Whop (anchor), Bilt Track (Bilt Member MCP + Checkout), Grand Prize, Forward Deployed (Peri), Best UI/UX (Vert), String, Netlify.
+
+## Setup
+
+```bash
+# Install dependencies
+npm install
+
+# Set up credentials
+cp .env.example .env.local
+# Add: ANTHROPIC_API_KEY, BILT_CHECKOUT_CLIENT_SECRET, etc.
+
+# Run Whop MCP server locally
+cd mcp && npm run dev
+
+# Run Bilt assistant (with mock data)
+cd assistant && npm test
+
+# Run Bilt assistant (live, requires Bilt account)
+cd mcp && node src/bilt-auth.ts login
+cd assistant && npm run chat
+```
+
+## Architecture
+
+```
+                    ┌─────────────────┐
+                    │   Whop Store    │
+                    └────────┬────────┘
+                             │ API
+                    ┌────────▼────────┐
+                    │  MCP Server     │ ← Deliverable 3
+                    │  (Netlify Fn)   │
+                    └────────┬────────┘
+                             │
+              ┌──────────────┼──────────────┐
+              │              │              │
+    ┌─────────▼──────┐  ┌───▼───┐  ┌──────▼─────────┐
+    │ Agent Swarm    │  │ Bilt  │  │ Human Pipeline │
+    │ (String + LLM) │  │ Asst  │  │ (TRIBE + gaze) │
+    │ Deliverable 2  │  │ D3    │  │ Deliverable 1  │
+    └─────────┬──────┘  └───┬───┘  └──────┬─────────┘
+              │              │              │
+              └──────────────┼──────────────┘
+                             │
+                    ┌────────▼────────┐
+                    │   Dashboard     │
+                    │   (Next.js)     │
+                    └─────────────────┘
+```
+
+## Science Claims Policy
+
+- TRIBE predicts "how the average brain would process this page" — not engagement, not conversions
+- Foveacast predicts where eyes go, not where people click (saliency ≠ intent)
+- Nucleus accumbens (the validated purchase-prediction region) is absent from TRIBE's cortex output
+- Qwen internals are Qwen-specific; cross-model claims require behavioral validation
+- Never say "mind reading", "guaranteed conversions", or call TRIBE "eye-tracking"
+- Full audit: see Deep Research sections below
 
 ---
 
