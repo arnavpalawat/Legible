@@ -3,7 +3,7 @@
  "store": {
   "slug": "glowup-fitness",
   "name": "GlowUp Fitness",
-  "url": "https://glowup-fitness.whop.site",
+  "url": "https://glowup-fitness.whop.site/",
   "host": "glowup-fitness.whop.site",
   "mcp_url": "https://legibleperi.netlify.app/mcp/glowup-fitness.whop.site"
  },
@@ -17,16 +17,6 @@
  "sections": [
   {
    "idx": 0,
-   "name": "Section 0",
-   "bbox": {
-    "x": 0,
-    "y": 0,
-    "w": 1280,
-    "h": 81
-   }
-  },
-  {
-   "idx": 1,
    "name": "top",
    "bbox": {
     "x": 64,
@@ -36,8 +26,8 @@
    }
   },
   {
-   "idx": 2,
-   "name": "Section 2",
+   "idx": 1,
+   "name": "Section 1",
    "bbox": {
     "x": 0,
     "y": 81,
@@ -46,7 +36,7 @@
    }
   },
   {
-   "idx": 3,
+   "idx": 2,
    "name": "Workout programs with a clear weekly plan.",
    "bbox": {
     "x": 104,
@@ -56,8 +46,8 @@
    }
   },
   {
-   "idx": 4,
-   "name": "programs",
+   "idx": 3,
+   "name": "Four programs, one for each level and goal.",
    "bbox": {
     "x": 0,
     "y": 601,
@@ -66,17 +56,7 @@
    }
   },
   {
-   "idx": 5,
-   "name": "Four programs, one for each level and goal.",
-   "bbox": {
-    "x": 104,
-    "y": 698,
-    "w": 1072,
-    "h": 86.375
-   }
-  },
-  {
-   "idx": 6,
+   "idx": 4,
    "name": "Starter Plan",
    "bbox": {
     "x": 104,
@@ -86,7 +66,7 @@
    }
   },
   {
-   "idx": 7,
+   "idx": 5,
    "name": "Strength Plan",
    "bbox": {
     "x": 378,
@@ -96,7 +76,7 @@
    }
   },
   {
-   "idx": 8,
+   "idx": 6,
    "name": "Endurance Plan",
    "bbox": {
     "x": 652,
@@ -106,7 +86,7 @@
    }
   },
   {
-   "idx": 9,
+   "idx": 7,
    "name": "Premium Transformation",
    "bbox": {
     "x": 926,
@@ -116,8 +96,8 @@
    }
   },
   {
-   "idx": 10,
-   "name": "about",
+   "idx": 8,
+   "name": "Structured workouts you can follow on your own.",
    "bbox": {
     "x": 0,
     "y": 1456.375,
@@ -126,72 +106,34 @@
    }
   },
   {
-   "idx": 11,
-   "name": "Structured workouts you can follow on your own.",
-   "bbox": {
-    "x": 104,
-    "y": 1553.375,
-    "w": 1072,
-    "h": 86.375
-   }
-  },
-  {
-   "idx": 12,
-   "name": "how-it-works",
+   "idx": 9,
+   "name": "Three steps to get started.",
    "bbox": {
     "x": 0,
     "y": 1930,
     "w": 1280,
     "h": 496.1875
    }
-  },
-  {
-   "idx": 13,
-   "name": "Pick a program",
-   "bbox": {
-    "x": 104,
-    "y": 2118.1875,
-    "w": 341.328125,
-    "h": 212
-   }
-  },
-  {
-   "idx": 14,
-   "name": "Follow the weekly routine",
-   "bbox": {
-    "x": 469.328125,
-    "y": 2118.1875,
-    "w": 341.328125,
-    "h": 212
-   }
-  },
-  {
-   "idx": 15,
-   "name": "Track your progress",
-   "bbox": {
-    "x": 834.65625,
-    "y": 2118.1875,
-    "w": 341.34375,
-    "h": 212
-   }
-  },
-  {
-   "idx": 16,
-   "name": "Section 16",
-   "bbox": {
-    "x": 0,
-    "y": 2426.1875,
-    "w": 1280,
-    "h": 85
-   }
   }
  ],
  "human": {
   "has_scan": true,
   "stale_scan": false,
-  "scanned_at": "2026-12-12T09:56:22.193045+00:00",
+  "scanned_at": "2026-12-12T19:51:54.594801+00:00",
   "tribe": null,
-  "n_findings": 1
+  "n_findings": 1,
+  "quality": {
+   "raw": {
+    "gaze": "real_model",
+    "brain": "synthetic_calibrated",
+    "scroll": "real_model"
+   },
+   "labels": {
+    "gaze": "Foveacast gaze model",
+    "brain": "not shown: TRIBE did not run on this page (the scan used synthetic data)",
+    "scroll": "a scripted scroll by our capture browser, not real visitors"
+   }
+  }
  },
  "agent": {
   "summary": {
@@ -211,7 +153,7 @@
     "on_success": 5,
     "on_failure": 0,
     "outcome": "success",
-    "section_idx": 6,
+    "section_idx": 4,
     "runs": [
      "glowup-fitness/beginner-cheapest:browser:claude-sonnet-5-5:r0",
      "glowup-fitness/beginner-cheapest:browser:claude-sonnet-5-5:r1",
@@ -232,7 +174,7 @@
     "on_success": 5,
     "on_failure": 0,
     "outcome": "success",
-    "section_idx": 9,
+    "section_idx": 7,
     "runs": [
      "glowup-fitness/strength-and-endurance:browser:claude-sonnet-5-5:r0",
      "glowup-fitness/strength-and-endurance:browser:claude-sonnet-5-5:r1",
@@ -1099,9 +1041,9 @@
  },
  "fixes": [
   {
-   "id": "s0:other",
+   "id": "s0:checkout_friction",
    "title": "Small tap targets",
-   "fix": "",
+   "fix": "Cut the steps between choosing a plan and the checkout link.",
    "detail": "5 interactive elements have a width or height under 44px, the enhanced target size in WCAG (2.5.5, level AAA). Small targets can be harder to tap on mobile. Increase their size.",
    "affects": "Humans",
    "severity": "warning",

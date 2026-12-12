@@ -207,6 +207,17 @@ export default function PageView() {
           </div>
         </section>
       )}
+
+      {report.human.quality && (
+        <section aria-labelledby="sources-title" className="shell mt-16">
+          <h3 id="sources-title" className="text-ui font-[600] text-fg">Where the people-side signals come from</h3>
+          <dl className="mt-3 grid gap-1 text-ui text-fg-2 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-fg">Gaze</dt><dd>{report.human.quality.labels.gaze}</dd>
+            <dt className="text-fg">Brain response</dt><dd>{report.human.quality.labels.brain}</dd>
+            <dt className="text-fg">Scroll</dt><dd>{report.human.quality.labels.scroll}</dd>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }
