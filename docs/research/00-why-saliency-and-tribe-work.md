@@ -1,4 +1,4 @@
-# Why Foveacast Saliency + TRIBE v2 Brain Encoding Will Work
+# The Case for Foveacast Saliency + TRIBE v2 Brain Encoding
 
 > **Purpose:** The affirmative case for our human benchmarking approach. This document explains why predicting gaze (Foveacast) and predicting cortical response (TRIBE v2) are scientifically valid, practically useful, and defensible for evaluating e-commerce store pages.
 >
@@ -45,7 +45,7 @@ Foveacast (MSI-Net fine-tuned on UEyes) has three properties that make it unique
 
 1. **Trained on UI screenshots, not natural images.** Most saliency models (DeepGaze, SALICON) are trained on natural photos. Foveacast is fine-tuned on UEyes: 1,980 UI screenshots from real web pages, desktop apps, mobile apps, and posters. The domain match to store pages is closer than any general-purpose model.
 
-2. **Three temporal windows (1s, 3s, 7s).** No other lightweight saliency model provides temporal resolution. The 1s prediction captures the first impression (bottom-up, stimulus-driven). The 3s prediction captures the scan phase. The 7s prediction captures deliberate viewing. This maps directly to the conversion funnel:
+2. **Three temporal windows (1s, 3s, 7s).** No other lightweight saliency model provides temporal resolution. The 1s prediction captures the first impression (bottom-up, stimulus-driven). The 3s prediction captures the scan phase. The 7s prediction captures deliberate viewing. We use them as a rough proxy for stages of the conversion funnel (our mapping, not shown):
    - **1s = Appeal:** Does the page grab attention?
    - **3s = Orientation:** Does the visitor find the key elements?
    - **7s = Comprehension:** Does the visitor understand the offer?
@@ -118,8 +118,8 @@ TRIBE was designed with subject-conditioned prediction (personalized to individu
 
 | Saliency misses | Brain encoding catches it |
 |-----------------|--------------------------|
-| Two sections have equal saliency but different cognitive impact | Different composite profiles reveal which engages vs. confuses |
-| A visually subtle section with high conversion value | Decision/reward composites reveal deliberation and valuation |
+| Two sections have equal saliency but different cognitive impact | Different composite profiles may indicate which engages vs. confuses (to test) |
+| A visually subtle section with high conversion value | Decision/reward composites may indicate deliberation and valuation (to test; reward is rated weak, §3.2) |
 | Temporal dynamics (when engagement rises or drops during scrolling) | Per-second cortical profiling across the scroll timeline |
 
 | Brain encoding misses | Saliency catches it |
