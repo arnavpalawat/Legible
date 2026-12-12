@@ -62,7 +62,7 @@ function HeroProof({ report, proof }: { report: Report; proof: Proof }) {
       <div className="lg:col-span-7">
         <Step n={1}>are you losing sales?</Step>
         <h1 className="mt-5 text-[clamp(40px,4.6vw,64px)] leading-[0.98] font-[600] tracking-[-0.05em] text-fg">
-          AI shoppers pick the wrong plan on your page: {proof.live.wrong} of {proof.live.runs} runs.
+          AI shoppers pick the wrong plan on your page.
         </h1>
         <p className="mt-6 max-w-[56ch] text-body text-fg-2">
           Asked for the lowest-cost plan with team seats for three people for a full year, the AI shopper (Claude,
@@ -215,7 +215,7 @@ function ChangeProof({ report, proof }: { report: Report; proof: Proof }) {
           </p>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:col-span-8 lg:gap-6">
-          {img(proof.images.before, "your page now", "The Pro Monthly and Pro Annual cards as they are now, with no mention of team seats in the summary")}
+          {img(proof.images.before, "original copy", "The Pro Monthly and Pro Annual cards as they are now, with no mention of team seats in the summary")}
           {img(proof.images.after, "with the fix", `The same two cards with “${proof.fix_text}” added to each summary`, true)}
           <Caption className="col-span-2">
             the two Pro cards, from the static copies of your page used in the rerun below. only the added line differs.

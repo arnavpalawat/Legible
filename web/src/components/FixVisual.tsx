@@ -49,6 +49,10 @@ export function EvidenceSource({ fix }: { fix: Fix }) {
 
 export function evidenceSentence(fix: Fix): string {
   // TRIBE findings name cortical regions; the owner gets what kind of evidence it is, the regions stay in details
+  // a fix tested by a rerun: lead with the rerun's result (its sentence-splitting breaks on the quoted edit)
+  const rerun = fix.verified?.split("): ").pop();
+  if (rerun && /before/.test(rerun))
+    return `Rerun with Claude on static copies of the page, wrong-plan rate: ${rerun}.`;
   if (/^Predicted activity:/i.test(fix.title))
     return "A model prediction of brain-region activity (TRIBE) for an average viewer, not a measurement of your visitors.";
   const sentences = fix.detail.match(/[^.!?]+(?:\.\d+[^.!?]*)*[.!?]+/g)?.map((x) => x.trim()) ?? [];

@@ -107,7 +107,8 @@ const IMPERATIVE = /^(Increase|Show|Add|Move|Cut|Put|Label|Use|Make|Reduce|Remov
 export function actionFor(f: { detail: string; fix: string }): string {
   const sentences = f.detail.match(/[^.!?]+[.!?]+/g)?.map((x) => x.trim()) ?? [];
   const own = [...sentences].reverse().find((x) => IMPERATIVE.test(x));
-  return own ?? f.fix ?? "";
+  const out = own ?? f.fix ?? "";
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
 /* ---------- runs ---------- */
