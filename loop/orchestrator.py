@@ -158,6 +158,8 @@ class Loop:
                                  "accepted": [a["task_id"] for a in self.history.accepted],
                                  "human_check_waived": [a["task_id"] for a in self.history.accepted
                                                         if a.get("human_check") == "waived"]})
+        if self.emitter:
+            self.emitter.on_stop(self.stop_reason or "unknown", self.stop_detail)
         return load_checkpoint(self.path)
 
     def _run(self) -> None:
@@ -325,6 +327,8 @@ class Loop:
         self.history.tasks[tid].pop("confirm_started", None)
         # The fix pass's own counts and p-values are not used; the decision's counts come from the raw rows.
         rec["confirm"] = {k: v for k, v in (res or {}).items() if k in ("accepted", "results_file", "checks")}
+        if self.emitter:
+            self.emitter.on_confirm(rec)
         decision = accept.evaluate(self.history.tasks[tid].get("prereg"), evidence, task_id=tid, patch=fx["patch"],
                                    control=fx["control"], engine_accepted=(res or {}).get("accepted") is True)
         rec["decision"] = decision
@@ -337,8 +341,12 @@ class Loop:
                        for p in ("main", "model2")}}, round_no, tid)
         if decision["accepted"]:
             self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
+            if self.emitter:
+                self.emitter.on_accept(rec)
             return done("accepted", ["human check waived"] if human_waived else [])
         self.history.set_state(tid, NOT_CONFIRMED)
+        if self.emitter:
+            self.emitter.on_accept(rec)
         return done("not_confirmed", decision["reasons"])
 
     def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict,
