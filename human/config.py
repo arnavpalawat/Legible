@@ -73,8 +73,14 @@ HEMODYNAMIC_DELAY = 5.0  # fMRI BOLD response lag in seconds
 # Weak moment detection
 # ---------------------------------------------------------------------------
 
-WEAK_MOMENT_THRESHOLD = -1.0  # z-score threshold
-WEAK_MOMENT_MIN_DURATION = 2.0  # minimum consecutive seconds below threshold
+WEAK_MOMENT_THRESHOLD = -1.5  # z-score threshold (was -1.0; reduces false rate from 16% to 6.7%)
+WEAK_MOMENT_HIGH_THRESHOLD = 1.0  # positive z-score for pattern classification (was 0.5 hardcoded)
+WEAK_MOMENT_MOD_THRESHOLD = -0.5  # moderate below-average threshold (was -0.3 hardcoded)
+WEAK_MOMENT_MIN_DURATION = 3.0  # minimum consecutive seconds below threshold (was 2.0)
+WEAK_MOMENT_DECISION_SPIKE_MIN_DURATION = 2.0  # retained shorter minimum for brief cognitive events
+WEAK_MOMENT_MERGE_GAP = 2.0  # merge same-pattern moments separated by <= 2s
+WEAK_MOMENT_MAX_SEVERITY_DURATION = 15.0  # soft cap for duration severity normalization
+WEAK_MOMENT_SYNTHETIC_THRESHOLD_OFFSET = 1.0  # raise thresholds by this on synthetic data
 
 # ---------------------------------------------------------------------------
 # Brain-related data models
@@ -205,6 +211,10 @@ class WeakMoment:
     section_idx: int | None  # which page section, if mapped
     diagnosis: str  # human-readable explanation
     composites: dict[CompositeName, float] = field(default_factory=dict)  # mean z-scores during the moment
+    severity_score: float = 0.0  # 0.0 to 1.0
+    severity_label: Literal["mild", "moderate", "severe"] = "mild"
+    synthetic: bool = False  # True if detected on synthetic data
+    confidence_label: Literal["tentative", "confirmed"] = "confirmed"  # based on duration
 
 
 # ---------------------------------------------------------------------------
