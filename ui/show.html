@@ -24,7 +24,11 @@
   .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .label { font: 12px/16px var(--mono); color: var(--muted); }
   .small { font-size: 13px; line-height: 20px; color: var(--muted); }
-  section { padding: clamp(96px, 12vw, 176px) var(--pad) 0; }
+  section { padding: clamp(96px, 12vw, 176px) var(--pad) 0; min-height: 90vh; }
+  header, section, footer { position: relative; z-index: 1; }  /* everything sits over the network */
+  /* The network stays on screen for the whole page. Each chapter keeps to one side and leaves it the other. */
+  #net { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .at-left { margin-right: 46%; } .at-right { margin-left: 46%; } .at-right.wide { margin-left: 28%; }
 
   /* Reading progress, and the gaze dot that trails the cursor. */
   .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent);
@@ -46,10 +50,9 @@
   /* --- Hero: a pinned scene. The brain network is the canvas; the headline sits over it and leaves as you scroll --- */
   .xv { position: relative; height: 560vh; padding: 0; }
   .xv.still { height: 100vh; }  /* no brain prediction to play: the scene is one screen */
-  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; cursor: grab; touch-action: pan-y;
-            background: radial-gradient(60% 55% at 55% 50%, #1e1e21, transparent 72%); }
+  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; cursor: grab; touch-action: pan-y; }
   .xv-pin.drag { cursor: grabbing; user-select: none; }
-  #net { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .hero { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; }
   .hero h1 { font-size: clamp(40px, 5.6vw, 88px); max-width: 11ch; }
   .brand { font-size: 20px; line-height: 24px; font-weight: 600; }
@@ -77,10 +80,8 @@
   .xv-tag b { display: block; font: 500 clamp(17px, 1.6vw, 24px)/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
   .xv-tag i { font-style: normal; color: var(--accent); }
 
-  /* --- Two-column sections: the words stay pinned while the page picture scrolls past --- */
-  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
-  .split.flip > .says { order: 2; }
-  .says { position: sticky; top: clamp(32px, 10vh, 96px); display: grid; gap: 24px; }
+  /* --- Chapters --- */
+  .says { display: grid; gap: 24px; margin-bottom: 40px; }
   .says p { max-width: 46ch; color: var(--text2); }
   .shot { position: relative; margin: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line);
           clip-path: inset(0 0 100% 0 round 12px); }
@@ -114,8 +115,8 @@
   .head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 40px; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
-  th { padding: 0 24px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
-  td { padding: 16px 24px 16px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { padding: 0 16px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
+  td { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th.n, td.n { text-align: right; }
   td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text2); }
   th:last-child, td:last-child { padding-right: 0; }
@@ -139,8 +140,9 @@
   .card h4 { margin: 0 0 4px; font: 12px/16px var(--sans); color: var(--muted); }
 
   /* --- Agent-ready --- */
-  .ready { padding-bottom: clamp(96px, 12vw, 176px); }
+  .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
   .ready h2 { max-width: 14ch; }
+  .endpoint { width: 100%; max-width: 760px; }
   .ready .lede { color: var(--text2); }
   .endpoint { display: block; margin: 48px 0 32px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
               font: clamp(14px, 1.6vw, 22px)/1.4 var(--mono); overflow-wrap: anywhere; min-height: 2.8em; }
@@ -153,9 +155,7 @@
   footer { padding: 32px var(--pad); border-top: 1px solid var(--line); }
 
   @media (max-width: 880px) {
-    .split { grid-template-columns: minmax(0, 1fr); }
-    .split.flip > .says { order: 0; }
-    .says { position: static; }
+    .at-left, .at-right, .at-right.wide { margin-inline: 0; }
     .xv-tag { right: auto; left: 0; width: 44%; text-align: left; white-space: normal; }
     .xv-tag b { font-size: 14px; line-height: 18px; }
     .bx-tag svg, .bx-tag span, .cue { display: none; }
@@ -179,9 +179,11 @@
 <div class="bar" id="bar"></div>
 <div class="dot" id="dot" aria-hidden="true"></div>
 
+<canvas id="net" role="img" aria-label="A brain drawn as a network of ten thousand points and their links, behind the whole page. Scrolling separates it into four region groups and plays the brain model's predicted activity for this page; the values are in the labels beside it."></canvas>
+
 <header class="xv" id="top">
   <div class="xv-pin" id="pin">
-    <canvas id="net" role="img" aria-label="A brain drawn as a network of points and links. Scrolling separates it into four region groups and plays the brain model's predicted activity for this page; the values are in the labels beside it."></canvas>
+    <canvas id="lead" aria-hidden="true"></canvas>
     <div class="hero reveal" id="hero">
       <p class="brand">Legible<span>.</span></p>
       <p class="cue label"><span id="cue">Scroll</span> <i aria-hidden="true"></i></p>
@@ -203,7 +205,7 @@
   </div>
 </header>
 
-<section class="split reveal" id="humans">
+<section class="at-left reveal" id="humans">
   <div class="says">
     <p class="label">01 · People</p>
     <h2>How humans see it</h2>
@@ -212,7 +214,7 @@
   <div id="humanshots"></div>
 </section>
 
-<section class="split flip reveal" id="agents">
+<section class="at-right reveal" id="agents">
   <div class="says">
     <p class="label">02 · AI shoppers</p>
     <h2>How AI shoppers see it</h2>
@@ -226,7 +228,7 @@
   <div id="agentshots"></div>
 </section>
 
-<section class="reveal" id="runs">
+<section class="at-right wide reveal" id="runs">
   <div class="head"><div><p class="label">03 · Benchmark</p><h2>Agent runs</h2></div></div>
   <div class="scroll"><table><thead id="runhead"></thead><tbody id="runrows"></tbody></table></div>
   <p class="small fade" style="margin-top: 16px; max-width: 80ch">Efficiency is the shortest known path divided by the turns taken,
@@ -234,7 +236,7 @@
   <div class="runs" id="runlist"></div>
 </section>
 
-<section class="reveal" id="fixes">
+<section class="at-left reveal" id="fixes">
   <div class="head"><div><p class="label">04 · What to change</p><h2>Fixes</h2></div><p class="small fade" id="noshared"></p></div>
   <div class="cards" id="cards"></div>
 </section>
@@ -339,28 +341,31 @@
     })();
   }
 
-  // --- The brain as a network: points and links in the shape of a brain, drawn in 3D on a canvas. Scrolling takes it
-  //     apart into the brain model's four region groups, then plays the scan: each group is tinted and fires by its
-  //     predicted activity. The points and signals are an illustration; only tint and firing rate come from the scan. ---
-  const xv = $('top'), pin = $('pin'), cv = $('net'), ctx = cv.getContext('2d');
+  // --- The network: ten thousand points in the shape of a brain, drawn in 3D behind the whole page (WebGL, no library).
+  //     Scrolling takes it apart into the brain model's four region groups and plays the scan: each group is tinted and
+  //     fires by its predicted activity. Later chapters move it aside, and for the AI shoppers it re-forms into sheets.
+  //     The points and signals are an illustration; only tint and firing rate come from the scan. ---
+  const xv = $('top'), pin = $('pin'), cv = $('net'), lead = $('lead'), pen = lead.getContext('2d');
+  const gl = cv.getContext('webgl', { alpha: false, antialias: true });
   const T = D.series?.seconds, names = D.series ? Object.keys(D.series).filter(k => k !== 'seconds') : [];
   const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
   // The region groups, in label order top to bottom. Each shows the series whose name starts with its key.
   const REG = ['fronto-parietal', 'lateral prefrontal', 'visual', 'orbitofrontal'].map(key => ({ name: names.find(n => n.startsWith(key)), v: 0, at: null }));
-  const S = { q: 0, live: 0, run: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0 };  // the scene, set from the scroll by scene()
+  const S = { q: 0, live: 0, run: 0, morph: 0, turn: 0, cx: 0, cy: 0, s: 1, dim: 1, tags: 0 };  // the scene, set from the scroll by scene()
   xv.classList.toggle('still', !D.series);
   if (D.series) $('cue').textContent = 'Scroll to take it apart · drag to turn';
 
   // Points: a few ellipsoids, sampled on their surface (some inside). x is front, y is up, z is the viewer's side.
+  const LAYERS = 6, SIDE = 41, PER = SIDE * SIDE, N = LAYERS * PER;  // 10,086 points, which also fill six sheets of 41 x 41
   const rand = (a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(11);
-  const SHAPES = [  // centre, radii, points, the side of the middle it keeps to
-    { c: [0, .06, .37], r: [1, .6, .4], n: 380, side: 1, hemi: true }, { c: [0, .06, -.37], r: [1, .6, .4], n: 380, side: -1, hemi: true },
-    { c: [.2, -.34, .52], r: [.52, .2, .22], n: 70, side: 1 }, { c: [.2, -.34, -.52], r: [.52, .2, .22], n: 70, side: -1 },  // temporal lobes
-    { c: [-.62, -.5, 0], r: [.32, .2, .48], n: 110, side: 0, part: 'cerebellum' }, { c: [-.3, -.74, 0], r: [.09, .3, .09], n: 28, side: 0, part: 'stem' },
+  const SHAPES = [  // centre, radii, share of the points, the side of the middle it keeps to
+    { c: [0, .06, .37], r: [1, .6, .4], share: .367, side: 1, hemi: true }, { c: [0, .06, -.37], r: [1, .6, .4], share: .367, side: -1, hemi: true },
+    { c: [.2, -.34, .52], r: [.52, .2, .22], share: .065, side: 1 }, { c: [.2, -.34, -.52], r: [.52, .2, .22], share: .065, side: -1 },  // temporal lobes
+    { c: [-.62, -.5, 0], r: [.32, .2, .48], share: .107, side: 0, part: 'cerebellum' }, { c: [-.3, -.74, 0], r: [.09, .3, .09], share: .029, side: 0, part: 'stem' },
   ];
   const inside = (o, p) => p.reduce((sum, v, j) => sum + ((v - o.c[j]) / o.r[j]) ** 2, 0) < .9;
   const pts = [], groups = [];  // a point is [x, y, z, region or -1, group]; a group moves as one piece
-  for (const s of SHAPES) for (let made = 0, tries = 0; made < s.n && tries < s.n * 30; tries++) {
+  for (const s of SHAPES) for (let made = 0, tries = 0, n = Math.round(N * s.share); made < n && tries < n * 30; tries++) {
     const d = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1], len = Math.hypot(...d);
     if (len > 1 || len < .2) continue;
     const deep = s.hemi && rand() < .16, k = (deep ? .3 + rand() * .55 : 1 - rand() * .05) / len;
@@ -376,42 +381,76 @@
     groups[g].n++; p.forEach((v, j) => groups[g].sum[j] += v);
     pts.push([...p, region, g]); made++;
   }
+  while (pts.length < N) pts.push([...pts[Math.floor(rand() * pts.length)]]);  // rounding, or a shape that ran out of tries
+  pts.length = N;
   groups.forEach(g => {  // each piece leaves along the line from the middle of the brain through its own middle
     g.c = g.sum.map(v => v / g.n);
     const len = Math.hypot(...g.c) || 1;
     g.off = g.name.startsWith('rest') ? [0, 0, Math.sign(g.c[2]) * .08] : g.c.map(v => v / len * (g.region >= 0 ? .34 : .2));
   });
-  const N = pts.length, px = new Float32Array(N), py = new Float32Array(N), pk = new Float32Array(N), bin = new Uint8Array(N), glow = new Float32Array(N);
-  const from = pts.map(p => [0, 1, 2].map(j => p[j] * (1.6 + rand()) + rand() - .5)), wait = pts.map(() => rand() * .9), size = pts.map(() => .9 + rand());
-  // Links: every point to its three nearest.
-  const edges = [], near = pts.map(() => []), linked = new Set();
+  const regOf = pts.map(p => p[3]), grpOf = pts.map(p => p[4]), waitOf = pts.map(() => rand());
+
+  // The second shape: the same points as six flat sheets, back to front. Each point goes to a nearby place in its sheet.
+  const NT = new Float32Array(N * 3), cellOf = new Int32Array(N), atCell = new Int32Array(N);
+  const byFront = pts.map((_, i) => i).sort((a, b) => pts[a][0] - pts[b][0]);
+  for (let L = 0; L < LAYERS; L++) {
+    const sheet = byFront.slice(L * PER, (L + 1) * PER).sort((a, b) => pts[a][1] - pts[b][1]);
+    for (let r = 0; r < SIDE; r++) sheet.slice(r * SIDE, (r + 1) * SIDE).sort((a, b) => pts[a][2] - pts[b][2]).forEach((i, c) => {
+      NT.set([(L - (LAYERS - 1) / 2) * .4, (r / (SIDE - 1) - .5) * 1.24, (c / (SIDE - 1) - .5) * 1.24], i * 3);
+      cellOf[i] = L * PER + r * SIDE + c; atCell[cellOf[i]] = i;
+    });
+  }
+  // Links. Brain: every point to its three nearest (found through a grid of buckets). Sheets: along each sheet and on to the next.
+  const slot = (x, y, z) => Math.floor(x * 10) + 32 + (Math.floor(y * 10) + 32) * 64 + (Math.floor(z * 10) + 32) * 4096, buckets = new Map();
+  pts.forEach((p, i) => { const k = slot(p[0], p[1], p[2]); buckets.has(k) ? buckets.get(k).push(i) : buckets.set(k, [i]); });
+  const near = pts.map(() => []), linked = new Set(), within = [], across = [], sheets = [];
   pts.forEach((a, i) => {
-    const best = [[9, -1], [9, -1], [9, -1]];
-    pts.forEach((b, j) => {
-      const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-      if (j !== i && d < best[2][0]) { best[2] = [d, j]; best.sort((u, v) => u[0] - v[0]); }
-    });
-    best.forEach(([d, j]) => {
+    const best = [[.01, -1], [.01, -1], [.01, -1]];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++)
+      for (const j of buckets.get(slot(a[0] + dx * .1, a[1] + dy * .1, a[2] + dz * .1)) || []) {
+        const d = (a[0] - pts[j][0]) ** 2 + (a[1] - pts[j][1]) ** 2 + (a[2] - pts[j][2]) ** 2;
+        if (j !== i && d < best[2][0]) { best[2] = [d, j]; best.sort((u, v) => u[0] - v[0]); }
+      }
+    for (const [, j] of best) {
       const key = Math.min(i, j) * N + Math.max(i, j);
-      if (d > .09 || linked.has(key)) return;
+      if (j < 0 || linked.has(key)) continue;
       linked.add(key); near[i].push(j); near[j].push(i);
-      edges.push([i, j, a[4] === pts[j][4] ? a[3] + 1 : 5]);  // class: 0 no region, 1-4 a region, 5 crosses two pieces
-    });
+      (grpOf[i] === grpOf[j] ? within : across).push(i, j);  // links between two pieces stretch thin when the brain comes apart
+    }
   });
+  for (let k = 0; k < N; k++) {
+    if (k + PER < N) sheets.push(atCell[k], atCell[k + PER]);
+    if (k % PER + SIDE < PER) sheets.push(atCell[k], atCell[k + SIDE]);
+    if (k % SIDE + 1 < SIDE) sheets.push(atCell[k], atCell[k + 1]);
+  }
 
   // Signals hop from point to point. A region above its average fires more and faster; one below it, less.
   const level = r => r < 0 ? .3 : S.live < .5 || !REG[r].name ? .5 : clamp(.5 + .5 * REG[r].v / peak);
-  const pulses = Array.from({ length: 90 }, () => ({ a: 0, b: 0, t: 1, life: 0, speed: 2 }));
+  const pulses = Array.from({ length: 700 }, () => ({ a: 0, b: 0, t: 1, life: 0, speed: 2 })), sparks = new Float32Array(pulses.length * 14);
   function hop(pl) {
-    const whole = S.q < .5;  // once apart, a signal stays inside its piece
-    let next = pl.life-- > 0 ? near[pl.b].filter(j => j !== pl.a && (whole || pts[j][4] === pts[pl.b][4])) : [];
-    if (next.length) pl.a = pl.b;
-    else for (let tries = 0; tries < 12 && !next.length; tries++) {
-      const i = Math.floor(Math.random() * N);
-      if (Math.random() < .1 + .9 * level(pts[i][3])) { pl.a = i; pl.life = 4 + Math.random() * 8; next = near[i].filter(j => whole || pts[j][4] === pts[i][4]); }
+    let next = [];
+    if (S.morph > .5) {  // as sheets, signals run forward from sheet to sheet
+      if (pl.life-- > 0 && cellOf[pl.b] + PER < N) pl.a = pl.b;
+      else { pl.a = atCell[Math.floor(Math.random() * PER)]; pl.life = LAYERS; }
+      next = [atCell[cellOf[pl.a] + PER]]; pl.speed = 1.2 + Math.random();
+    } else {
+      const whole = S.q < .5;  // once apart, a signal stays inside its piece
+      if (pl.life-- > 0) next = near[pl.b].filter(j => j !== pl.a && (whole || grpOf[j] === grpOf[pl.b]));
+      if (next.length) pl.a = pl.b;
+      else for (let tries = 0; tries < 12 && !next.length; tries++) {
+        const i = Math.floor(Math.random() * N);
+        if (Math.random() < .1 + .9 * level(regOf[i])) { pl.a = i; pl.life = 4 + Math.random() * 8; next = near[i].filter(j => whole || grpOf[j] === grpOf[i]); }
+      }
+      pl.speed = 1.4 + 2.2 * level(regOf[pl.a]);
     }
     if (!next.length) return pl.t = 1;
-    pl.b = next[Math.floor(Math.random() * next.length)]; pl.t = 0; pl.speed = 1.4 + 2.2 * level(pts[pl.a][3]);
+    pl.b = next[Math.floor(Math.random() * next.length)]; pl.t = 0;
+  }
+  const spot = [0, 0, 0];
+  function whereIs(i) {  // a point's place right now, before the view turns it: the same sum the shader does
+    const off = groups[grpOf[i]].off;
+    let m = clamp(S.morph * 1.6 - waitOf[i] * .6); m = m * m * (3 - 2 * m);
+    for (let j = 0; j < 3; j++) { const b = pts[i][j] + off[j] * S.q; spot[j] = b + (NT[i * 3 + j] - b) * m; }
   }
 
   // One label per predicted series: its line over the scroll and its value at the current second.
@@ -433,16 +472,33 @@
       ' The network is an illustration: its points and signals are not real neurons, regions are placed approximately, and ACC and vmPFC sit on the inner surface.';
   }
 
-  // The scroll sets the scene: the headline leaves, the brain moves to the middle and comes apart, then the scan plays.
+  // Where the network sits while each chapter is on screen: centre (share of the width), size, shape (0 brain, 1 sheets),
+  // brightness and turn. It keeps to the side the chapter leaves free; on a narrow screen it stays dim behind the words.
+  const POSES = [
+    ['humans', { x: .77, k: .85, morph: 0, dim: .9, turn: .5 }],
+    ['agents', { x: .23, k: .8, morph: 1, dim: .9, turn: -.75 }],
+    ['runs', { x: .05, k: .7, morph: 1, dim: .5, turn: -.35 }],
+    ['fixes', { x: .78, k: .72, morph: 0, dim: .8, turn: .3 }],
+    ['ready', { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }],
+  ];
+  // The scroll sets the scene: the headline leaves, the brain moves to the middle and comes apart, the scan plays,
+  // and then each chapter takes the network to its own pose.
   function scene(p) {
-    const W = pin.clientWidth, H = pin.clientHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
-    if (D.series) { S.q = smooth(clamp((p - .1) / .3)); S.live = smooth(clamp((p - .26) / .12)); S.run = clamp((p - .48) / .52); }
-    S.cx = W * (wide ? .68 - .24 * mid : .5); S.cy = H * (wide ? .47 : .42 - .06 * mid);
-    S.s = Math.min(W * (wide ? .24 : .4), H * (wide ? .36 : .22)) * (1 - .2 * S.q);
-    S.dim = wide ? 1 : .28 + .72 * out;  // on a narrow screen the headline sits over the network
+    const W = innerWidth, H = innerHeight, wide = W > 880, out = smooth(clamp(p / .09)), mid = smooth(clamp(p / .16));
+    S.run = D.series ? clamp((p - .48) / .52) : 0;
+    const pose = { x: wide ? .68 - .24 * mid : .5, y: wide ? .47 : .42 - .06 * mid, k: 1, morph: 0, dim: wide ? 1 : .28 + .72 * out, turn: -.3 * S.run,
+                   q: D.series ? smooth(clamp((p - .1) / .3)) : 0, live: D.series ? smooth(clamp((p - .26) / .12)) : 0 };
+    for (const [id, to] of POSES) {  // a chapter takes over as its top edge climbs the screen
+      const u = smooth(clamp((H * .9 - $(id).getBoundingClientRect().top) / (H * .7)));
+      const goal = { y: .5, q: 0, live: 0, ...to, ...(wide ? {} : { x: .5, k: .9, dim: Math.min(to.dim, .22) }) };
+      if (u) for (const key in goal) pose[key] += (goal[key] - pose[key]) * u;
+    }
+    Object.assign(S, { q: pose.q, live: pose.live, morph: pose.morph, dim: pose.dim, turn: pose.turn, cx: W * pose.x, cy: H * pose.y });
+    S.s = Math.min(W * (wide ? .24 : .4), H * (wide ? .36 : .22)) * (1 - .2 * S.q) * pose.k;
     $('hero').style.cssText = `opacity: ${1 - out}; transform: translateY(${-32 * out}px); visibility: ${out < 1 ? 'visible' : 'hidden'}`;
     if (D.series) {
-      $('bhead').classList.toggle('in', p > .1); $('bfoot').classList.toggle('in', p > .1);
+      S.stuck = pin.getBoundingClientRect().top > -8;
+      $('bhead').classList.toggle('in', p > .1 && S.stuck); $('bfoot').classList.toggle('in', p > .1 && S.stuck);
       const at = S.run * (T.length - 1), i0 = Math.floor(at), i1 = Math.min(T.length - 1, i0 + 1), f = at - i0, sec = T[i0] + (T[i1] - T[i0]) * f;
       tags.forEach((tag, row) => {
         const vals = D.series[tag.name], v = vals[i0] + (vals[i1] - vals[i0]) * f;
@@ -451,7 +507,7 @@
         tag.now.setAttribute('x1', tag.X(sec)); tag.now.setAttribute('x2', tag.X(sec));
         tag.y = wide ? H * .16 + row * Math.min(128, H * .68 / tags.length) : H * .52 + (row >> 1) * 72;
         tag.node.style.transform = `translate(${wide ? 0 : 24 + (row & 1) * (W - 24) / 2}px, ${tag.y}px)`;
-        tag.node.classList.toggle('on', S.live > .3);
+        tag.node.classList.toggle('on', S.live > .3 && S.stuck);
         tag.x = W - parseFloat(getComputedStyle(tag.node).right) - tag.node.offsetWidth - 12;
       });
       $('clock').classList.toggle('on', S.live > .5);
@@ -462,96 +518,132 @@
     if (calm) draw(performance.now());
   }
 
-  // Drawing. The view: a slow sway, the cursor's pull, and whatever the visitor has dragged it to.
+  // Drawing happens on the graphics card: one buffer of points, drawn as dots and, through lists of pairs, as links.
+  const VIEW = `uniform vec2 uRes, uCentre; uniform vec4 uRot; uniform float uScale, uPoint, uAlpha; varying vec4 vCol;
+    vec2 view(vec3 p) {  // turn, tilt, perspective; returns the scale and the depth
+      float x1 = p.x * uRot.x + p.z * uRot.y, z1 = p.z * uRot.x - p.x * uRot.y, z2 = p.y * uRot.w + z1 * uRot.z, k = 4.2 / max(1., 4.2 - z2);
+      vec2 at = (uCentre + vec2(x1, -(p.y * uRot.z - z1 * uRot.w)) * uScale * k) / uRes * 2. - 1.;
+      gl_Position = vec4(at.x, -at.y, 0., 1.); return vec2(k, z2); }`;
+  const POINTS = `attribute vec3 aBrain, aNet, aFrom, aOff, aMeta; uniform float uQ, uMorph, uAge; uniform vec3 uTint[5]; ${VIEW}
+    void main() {
+      float e = 1. - pow(1. - clamp((uAge - aMeta.y * .9) / 1.6, 0., 1.), 4.);  // points fall into place on load
+      float m = clamp(uMorph * 1.6 - aMeta.y * .6, 0., 1.); m = m * m * (3. - 2. * m);
+      vec2 v = view(mix(mix(aFrom, aBrain + aOff * uQ, e), aNet, m));
+      gl_PointSize = aMeta.z * v.x * uPoint;
+      vCol = vec4(uTint[int(aMeta.x + .5)], (.3 + .7 * clamp((v.y + 1.1) / 2.2, 0., 1.)) * uAlpha); }`;
+  const SPARKS = `attribute vec3 aPos; attribute vec4 aCol; ${VIEW}
+    void main() { vec2 v = view(aPos); gl_PointSize = 2.6 * v.x * uPoint; vCol = vec4(aCol.rgb, aCol.a * uAlpha); }`;
+  const INK = `precision mediump float; varying vec4 vCol; uniform float uRound;
+    void main() { float a = 1.; if (uRound > .5) a = smoothstep(1., .3, length(gl_PointCoord - .5) * 2.); gl_FragColor = vec4(vCol.rgb, vCol.a * a); }`;
+  let dots, glints, pointBuf, sparkBuf, lists = [];
+  const at = (pr, name) => pr[name] ??= gl.getUniformLocation(pr, name);
+  const set = (pr, name, ...v) => gl['uniform' + v.length + 'f'](at(pr, name), ...v);
+  function feed(pr, buf, stride, skip, fields) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    for (const [name, size] of fields) { const a = gl.getAttribLocation(pr, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, stride * 4, skip * 4); skip += size; }
+  }
+  if (gl) {
+    const program = vertex => {
+      const pr = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, INK]]) {
+        const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+        gl.attachShader(pr, sh);
+      }
+      gl.linkProgram(pr); return pr;
+    };
+    dots = program(POINTS); glints = program(SPARKS);
+    const data = new Float32Array(N * 15);  // per point: brain place, sheet place, where it starts, its piece's way out, then class, wait, size
+    pts.forEach((p, i) => data.set([p[0], p[1], p[2], NT[i * 3], NT[i * 3 + 1], NT[i * 3 + 2], ...[0, 1, 2].map(j => p[j] * (1.6 + rand()) + rand() - .5),
+                                     ...groups[p[4]].off, p[3] + 1, waitOf[i], .9 + rand()], i * 15));
+    pointBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pointBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    sparkBuf = gl.createBuffer();
+    lists = [within, across, sheets].map(pairs => {
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pairs), gl.STATIC_DRAW);
+      return [buf, pairs.length];
+    });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);  // light adds up where points and signals overlap
+  } else cv.hidden = true;
+
+  // The view: a slow sway, the cursor's pull, and whatever the visitor has dragged it to.
   const view = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, mx: 0, my: 0, toMx: 0, toMy: 0 };
-  const DEPTH = [.3, .5, .75, 1], GREY = [176, 176, 184], HOT = [255, 138, 61], COLD = [96, 150, 255];
-  const rgb = c => `rgb(${c.map(Math.round).join(' ')})`, blend = (a, b, u) => a.map((v, j) => v + (b[j] - v) * u);
-  let cy_, sy_, cp_, sp_, ox, oy, oz, ok, born = null, last = 0;
-  function place(x, y, z) {  // turn, tilt, then perspective; the result is left in ox, oy, oz (depth) and ok (scale)
-    const x1 = x * cy_ + z * sy_, z1 = z * cy_ - x * sy_;
-    oz = y * sp_ + z1 * cp_; ok = 4.2 / Math.max(1, 4.2 - oz);
-    ox = S.cx + x1 * S.s * ok; oy = S.cy - (y * cp_ - z1 * sp_) * S.s * ok;
+  const GREY = [176, 176, 184], WHITE = [226, 226, 232], HOT = [255, 138, 61], COLD = [96, 150, 255];
+  const blend = (a, b, u) => a.map((v, j) => v + (b[j] - v) * u);
+  let rot = [1, 0, 1, 0], ox, oy, oz, born = null, last = 0, inked = false;
+  function place(x, y, z) {  // the shader's view() on the CPU, for the label lines; leaves ox, oy and oz (depth)
+    const x1 = x * rot[0] + z * rot[1], z1 = z * rot[0] - x * rot[1];
+    oz = y * rot[3] + z1 * rot[2];
+    const k = 4.2 / Math.max(1, 4.2 - oz);
+    ox = S.cx + x1 * S.s * k; oy = S.cy - (y * rot[2] - z1 * rot[3]) * S.s * k;
   }
   function draw(ms) {
     const t = ms / 1000, dt = Math.min(.05, t - last); last = t;
     if (born === null) born = t;
-    const age = calm ? 9 : t - born, W = pin.clientWidth, H = pin.clientHeight;
+    const age = calm ? 9 : t - born, W = innerWidth, H = innerHeight;
     for (const k of ['yaw', 'pitch']) view[k] += (view['to' + k[0].toUpperCase() + k.slice(1)] - view[k]) * (calm ? 1 : .1);
     view.mx += (view.toMx - view.mx) * .05; view.my += (view.toMy - view.my) * .05;
-    const yaw = -.55 - .3 * S.run + (calm ? 0 : Math.sin(t * .3) * .14) + view.yaw + view.mx * .3, pitch = .16 + view.pitch + view.my * .2;
-    cy_ = Math.cos(yaw); sy_ = Math.sin(yaw); cp_ = Math.cos(pitch); sp_ = Math.sin(pitch);
-    ctx.clearRect(0, 0, W, H);
+    const yaw = -.55 + S.turn + (calm ? 0 : Math.sin(t * .3) * .14) + view.yaw + view.mx * .3, pitch = .16 + view.pitch + view.my * .2;
+    rot = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    // Tint: grey at its average, warm above, cool below; a signal takes its region's tint.
+    const amount = r => Math.min(1, Math.abs(r.v) / peak) ** .7 * S.live;
+    const tint = [GREY, ...REG.map(r => r.name ? blend(GREY, r.v >= 0 ? HOT : COLD, amount(r)) : GREY)];
+    const spark = r => S.live < .5 ? HOT : r < 0 || !REG[r].name ? WHITE : blend(WHITE, REG[r].v >= 0 ? HOT : COLD, amount(REG[r]));
 
-    for (let i = 0; i < N; i++) {
-      const p = pts[i], off = groups[p[4]].off, e = 1 - (1 - clamp((age - wait[i]) / 1.6)) ** 4;  // points fly in on load
-      let x = p[0] + off[0] * S.q, y = p[1] + off[1] * S.q, z = p[2] + off[2] * S.q;
-      if (e < 1) { x = from[i][0] + (x - from[i][0]) * e; y = from[i][1] + (y - from[i][1]) * e; z = from[i][2] + (z - from[i][2]) * e; }
-      place(x, y, z);
-      px[i] = ox; py[i] = oy; pk[i] = ok; bin[i] = oz < -.45 ? 0 : oz < 0 ? 1 : oz < .45 ? 2 : 3;
-      glow[i] *= .02 ** dt;
-    }
-    // Tint: grey at its average, warm above, cool below. Colour arrives once the brain is apart.
-    const tint = [GREY, ...REG.map(r => r.name ? blend(GREY, r.v >= 0 ? HOT : COLD, Math.min(1, Math.abs(r.v) / peak) ** .7 * S.live) : GREY), GREY].map(rgb);
-    const WHITE = [226, 226, 232], spark = r => S.live < .5 ? HOT : r < 0 || !REG[r].name ? WHITE :
-      blend(WHITE, REG[r].v >= 0 ? HOT : COLD, Math.min(1, Math.abs(REG[r].v) / peak) ** .7);
-    const wire = clamp((age - 1.1) / 1.2) * S.dim;
-    ctx.lineWidth = .7;
-    for (let c = 0; c < 6; c++) for (let b = 0; b < 4; b++) {
-      const fade = c === 5 ? 1 - .75 * S.q : 1;  // links between two pieces stretch thin as they part
-      if (fade < .02) continue;
-      ctx.strokeStyle = tint[c]; ctx.globalAlpha = .22 * DEPTH[b] * wire * fade;
-      ctx.beginPath();
-      for (const [i, j, cls] of edges) if (cls === c && bin[i] + bin[j] >> 1 === b) { ctx.moveTo(px[i], py[i]); ctx.lineTo(px[j], py[j]); }
-      ctx.stroke();
-    }
-    const dotSize = Math.max(1, S.s / 280);
-    for (let c = 0; c < 5; c++) for (let b = 0; b < 4; b++) {
-      ctx.fillStyle = tint[c]; ctx.globalAlpha = (.25 + .75 * DEPTH[b]) * S.dim;
-      ctx.beginPath();
-      for (let i = 0; i < N; i++) if (pts[i][3] + 1 === c && bin[i] === b) { const r = size[i] * pk[i] * dotSize; ctx.moveTo(px[i] + r, py[i]); ctx.arc(px[i], py[i], r, 0, 6.3); }
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'lighter';  // light adds up where signals meet
-    for (let i = 0; i < N; i++) if (glow[i] > .04) {
-      ctx.fillStyle = rgb(spark(pts[i][3])); ctx.globalAlpha = .3 * glow[i] * S.dim;
-      ctx.beginPath(); ctx.arc(px[i], py[i], (2.5 + 5 * glow[i]) * pk[i] * dotSize, 0, 6.3); ctx.fill();
-    }
-    if (!calm && age > 1.6) for (const pl of pulses) {
-      if (pl.t >= 1) { glow[pl.b] = 1; hop(pl); continue; }
-      pl.t += dt * pl.speed;
-      const u = Math.min(1, pl.t), v = Math.max(0, u - .4), a = pl.a, b = pl.b, x = px[a] + (px[b] - px[a]) * u, y = py[a] + (py[b] - py[a]) * u;
-      ctx.strokeStyle = ctx.fillStyle = rgb(spark(pts[a][3]));
-      ctx.globalAlpha = .55 * S.dim; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(px[a] + (px[b] - px[a]) * v, py[a] + (py[b] - py[a]) * v); ctx.lineTo(x, y); ctx.stroke();
-      ctx.globalAlpha = .2 * S.dim; ctx.beginPath(); ctx.arc(x, y, 5 * pk[a] * dotSize, 0, 6.3); ctx.fill();
-      ctx.globalAlpha = S.dim; ctx.beginPath(); ctx.arc(x, y, 1.5 * pk[a] * dotSize, 0, 6.3); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    if (gl) {
+      const dpr = cv.width / W, wire = clamp((age - 1.1) / 1.2) * S.dim;
+      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(20 / 255, 20 / 255, 21 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      for (const pr of [dots, glints]) {
+        gl.useProgram(pr);
+        set(pr, 'uRes', W, H); set(pr, 'uCentre', S.cx, S.cy); set(pr, 'uRot', ...rot); set(pr, 'uScale', S.s); set(pr, 'uPoint', dpr * Math.max(.7, S.s / 280) * (pr === dots ? 1.7 : 1));
+      }
+      gl.useProgram(dots);
+      feed(dots, pointBuf, 15, 0, [['aBrain', 3], ['aNet', 3], ['aFrom', 3], ['aOff', 3], ['aMeta', 3]]);
+      set(dots, 'uQ', S.q); set(dots, 'uMorph', S.morph); set(dots, 'uAge', age);
+      gl.uniform3fv(at(dots, 'uTint'), new Float32Array(tint.flat().map(v => v / 255)));
+      set(dots, 'uRound', 0);
+      [.2 * (1 - S.morph), .2 * (1 - S.morph) * (1 - .75 * S.q), .13 * S.morph].forEach((alpha, n) => {  // links inside a piece, between pieces, and the sheets'
+        if (alpha * wire < .004) return;
+        set(dots, 'uAlpha', alpha * wire); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lists[n][0]); gl.drawElements(gl.LINES, lists[n][1], gl.UNSIGNED_SHORT, 0);
+      });
+      set(dots, 'uRound', 1); set(dots, 'uAlpha', .9 * S.dim); gl.drawArrays(gl.POINTS, 0, N);
 
-    // A line from each label to its region group, on the side nearer the viewer.
-    S.tags += ((S.live > .3 ? 1 : 0) - S.tags) * (calm ? 1 : .12);
-    if (S.tags > .01) for (const tag of tags) {
-      const r = tag.reg, index = REG.indexOf(r);
+      if (!calm && age > 2.6) {
+        pulses.forEach((pl, n) => {
+          if (pl.t >= 1) hop(pl); else pl.t += dt * pl.speed;
+          const u = Math.min(1, pl.t), v = Math.max(0, u - .45), c = (S.morph > .5 ? HOT : spark(regOf[pl.a])).map(x => x / 255);
+          whereIs(pl.a); const a = [...spot]; whereIs(pl.b);
+          sparks.set([...a.map((x, j) => x + (spot[j] - x) * v), ...c, 0, ...a.map((x, j) => x + (spot[j] - x) * u), ...c, .9], n * 14);  // tail, then head
+        });
+        gl.useProgram(glints); gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuf); gl.bufferData(gl.ARRAY_BUFFER, sparks, gl.DYNAMIC_DRAW);
+        set(glints, 'uAlpha', S.dim);
+        feed(glints, sparkBuf, 7, 0, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 0); gl.drawArrays(gl.LINES, 0, pulses.length * 2);
+        feed(glints, sparkBuf, 14, 7, [['aPos', 3], ['aCol', 4]]); set(glints, 'uRound', 1); gl.drawArrays(gl.POINTS, 0, pulses.length);  // heads only
+      }
+    }
+
+    // A line from each label to its region group, on the side nearer the viewer (a number beside it on a narrow screen).
+    S.tags += ((S.live > .3 && S.stuck ? 1 : 0) - S.tags) * (calm ? 1 : .12);
+    if (S.tags > .01 || inked) pen.clearRect(0, 0, lead.clientWidth, lead.clientHeight);
+    inked = S.tags > .01;
+    if (inked) for (const tag of tags) {
+      const r = tag.reg, index = REG.indexOf(r), top = pin.getBoundingClientRect().top;
       let best = null;
-      for (const g of groups) if (g.region === index) { place(g.c[0] + g.off[0] * S.q, g.c[1] + g.off[1] * S.q, g.c[2] + g.off[2] * S.q); if (!best || oz > best[2]) best = [ox, oy, oz]; }
+      for (const g of groups) if (g.region === index) { place(g.c[0] + g.off[0] * S.q, g.c[1] + g.off[1] * S.q, g.c[2] + g.off[2] * S.q); if (!best || oz > best[2]) best = [ox, oy - top, oz]; }
       if (!best) continue;
       r.at = r.at && !calm ? [r.at[0] + (best[0] - r.at[0]) * .2, r.at[1] + (best[1] - r.at[1]) * .2] : best;
-      ctx.globalAlpha = S.tags; ctx.lineWidth = 1; ctx.strokeStyle = '#85858b'; ctx.fillStyle = '#ff8a3d';
-      if (W > 880) { ctx.beginPath(); ctx.moveTo(r.at[0], r.at[1]); ctx.lineTo(tag.x, tag.y + 36); ctx.stroke(); }
-      else { ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillText(tag.node.firstChild.textContent, r.at[0] + 8, r.at[1] + 4); }
-      ctx.beginPath(); ctx.arc(r.at[0], r.at[1], 3, 0, 6.3); ctx.fill();
+      pen.globalAlpha = S.tags; pen.lineWidth = 1; pen.strokeStyle = '#85858b'; pen.fillStyle = '#ff8a3d';
+      if (W > 880) { pen.beginPath(); pen.moveTo(r.at[0], r.at[1]); pen.lineTo(tag.x, tag.y + 36); pen.stroke(); }
+      else { pen.font = '12px ui-monospace, Menlo, monospace'; pen.fillText(tag.node.firstChild.textContent, r.at[0] + 8, r.at[1] + 4); }
+      pen.beginPath(); pen.arc(r.at[0], r.at[1], 3, 0, 6.3); pen.fill();
     }
-    ctx.globalAlpha = 1;
   }
   function fit() {
     const dpr = Math.min(2, devicePixelRatio || 1);
-    cv.width = pin.clientWidth * dpr; cv.height = pin.clientHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    lead.width = pin.clientWidth * dpr; lead.height = pin.clientHeight * dpr; pen.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  let onScreen = false, grab = null;
-  if (!calm) new IntersectionObserver(([e]) => {  // only animate while the scene is in view
-    const was = onScreen; onScreen = e.isIntersecting;
-    if (onScreen && !was) requestAnimationFrame(function loop(ms) { if (onScreen) { draw(ms); requestAnimationFrame(loop); } });
-  }).observe(pin);
+  if (!calm) requestAnimationFrame(function loop(ms) { draw(ms); requestAnimationFrame(loop); });
+  let grab = null;
   pin.addEventListener('pointerdown', e => {
     if (e.target.closest('a')) return;
     grab = [e.clientX, e.clientY, view.toYaw, view.toPitch]; pin.classList.add('drag');
@@ -575,7 +667,7 @@
       queued = false;
       const vh = innerHeight;
       $('bar').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
-      scene(clamp(-xv.getBoundingClientRect().top / Math.max(1, xv.offsetHeight - vh) / .94));
+      scene(D.series ? clamp(-xv.getBoundingClientRect().top / Math.max(1, xv.offsetHeight - vh) / .94) : 0);
       document.querySelectorAll('.lightup').forEach(p => {
         const r = p.getBoundingClientRect(), words = p.children, lit = clamp((vh * .9 - r.top) / (vh * .45 + r.height)) * words.length;
         for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit);
