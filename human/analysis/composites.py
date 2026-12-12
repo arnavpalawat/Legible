@@ -265,7 +265,8 @@ def extract_sub_composites(
             rh_mean = _two_stage_mean(vertices, [(n, i) for n, i in rh_groups if len(i) > 0])
 
             denom = np.abs(lh_mean) + np.abs(rh_mean)
-            lat = np.where(denom > 1e-10, (lh_mean - rh_mean) / denom, 0.0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                lat = np.where(denom > 1e-10, (lh_mean - rh_mean) / denom, 0.0)
             laterality[composite_name] = lat.astype(np.float32)
 
     return SubCompositeTimeseries(
