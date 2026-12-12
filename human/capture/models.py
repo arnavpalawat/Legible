@@ -68,9 +68,9 @@ class InteractiveElement:
     href: str | None  # for links
     bbox: BoundingBox
     section_idx: int | None  # index into sections list, or None if unmatched
-    source: Literal["detected", "whop_funnel", "d1_classified"] = "detected"
+    source: Literal["detected", "whop_funnel", "d1_classified", "d1_decision", "d1_ensemble"] = "detected"
     importance_prob: float = 0.0  # 0-1
-    conversion_score: int = 0  # 1-5 (0 means unscored)
+    conversion_score: float = 0.0  # 1.0-5.0 (0.0 means unscored)
 
 
 @dataclass(frozen=True)
