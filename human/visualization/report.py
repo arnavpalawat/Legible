@@ -30,6 +30,7 @@ from human.config import (
     UnifiedSectionProfile,
 )
 from human.inference.foveacast_runner import FoveacastRunner
+from human.output.scan_result import build_scan_result, write_scan_result
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,8 @@ class _NumpyEncoder(json.JSONEncoder):
     """JSON encoder that handles numpy types."""
 
     def default(self, obj):
+        if isinstance(obj, (np.bool_,)):
+            return bool(obj)
         if isinstance(obj, (np.integer,)):
             return int(obj)
         if isinstance(obj, (np.floating,)):
@@ -243,7 +246,6 @@ def generate_report(
     url: str,
     output_dir: str | Path,
     store_id: str | None = None,
-    use_claude: bool = True,
 ) -> PageBehaviorCompilation:
     """Run the full pipeline and produce all Phase 6 artifacts.
 
@@ -255,12 +257,10 @@ def generate_report(
         Directory for all output artifacts.
     store_id:
         Optional Whop store ID for enrichment.
-    use_claude:
-        Whether to enrich diagnoses with Claude API.
 
     Returns
     -------
-    PageBehaviorCompilation with all section profiles, scores, and diagnoses.
+    PageBehaviorCompilation with all section profiles and scores.
     """
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -297,27 +297,26 @@ def generate_report(
         section_means=tribe_data.get("section_means"),
     )
 
-    # --- Claude enrichment ---
-    if use_claude:
-        logger.info("Enriching diagnoses with Claude API")
-        from human.suggest.claude_fix import enrich_with_claude_diagnoses, generate_page_summary
-        compilation = enrich_with_claude_diagnoses(compilation)
-        compilation.behavior_summary = generate_page_summary(compilation)
-
     # --- Phase 6: Output artifacts ---
     logger.info("Phase 6: Generating output artifacts")
 
-    # JSON exports.
-    json_files = export_json(compilation, output)
+    # Unified scan result — single JSON with all layer data, no interpretation.
+    try:
+        import torch as _torch
+        gpu_available = _torch.cuda.is_available()
+    except ImportError:
+        gpu_available = False
 
-    # Composites JSON.
-    if tribe_data.get("timeseries"):
-        export_composites_json(
-            tribe_data["timeseries"],
-            tribe_data.get("section_means", {}),
-            capture.sections,
-            output,
-        )
+    scan_result = build_scan_result(
+        capture=capture,
+        saliency_results=saliency_results,
+        tribe_data=tribe_data,
+        scroll_behaviors=scroll_behaviors,
+        compilation=compilation,
+        gpu_available=gpu_available,
+        tribe_real=tribe_data.get("preds") is not None and gpu_available,
+    )
+    write_scan_result(scan_result, output / "scan_result.json")
 
     # Full-page heatmap overlays (all 3 windows).
     from human.visualization.page_overlay import save_fullpage_overlay
