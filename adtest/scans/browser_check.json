@@ -1,5 +1,5 @@
 {
-  "build": "c7e32994684fccab",
+  "build": "e36313cedc4e38fe",
   "visits": [
     {
       "path": "/?utm_source=check&utm_medium=modal&utm_campaign=adtest&fbclid=SECRET1",
@@ -27,7 +27,7 @@
       "third_party_requests": [],
       "records": [
         {
-          "active_ms": 5025,
+          "active_ms": 5061,
           "anchors_found": 63,
           "aux": [
             0,
@@ -36,45 +36,44 @@
             0
           ],
           "band_ms": [
-            4526,
-            1000,
+            4809,
+            751,
             0,
             0,
             0,
             0
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 1,
-          "fi_ms": 3611,
+          "fi_ms": 3824,
           "final": false,
           "forced": false,
           "fs_kind": -1,
           "fs_mask": 0,
           "fs_ms": -1,
-          "iat": 1797113167,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 1460,
           "order": [
-            0,
-            1
+            0
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:12Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:18:55Z",
           "seq": 1,
-          "t_ms": 5025,
+          "t_ms": 5061,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         },
         {
-          "active_ms": 10025,
+          "active_ms": 10059,
           "anchors_found": 63,
           "aux": [
             0,
@@ -83,27 +82,27 @@
             0
           ],
           "band_ms": [
-            4526,
+            4809,
             1750,
             2249,
             3000,
-            2500,
-            1999
+            2250,
+            1750
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 4,
-          "fi_ms": 3611,
+          "fi_ms": 3824,
           "final": false,
           "forced": false,
           "fs_kind": -1,
           "fs_mask": 0,
           "fs_ms": -1,
-          "iat": 1797113167,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 2774,
           "order": [
@@ -114,18 +113,18 @@
             4,
             5
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:17Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:19:00Z",
           "seq": 2,
-          "t_ms": 10025,
+          "t_ms": 10059,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         },
         {
-          "active_ms": 12049,
+          "active_ms": 12326,
           "anchors_found": 63,
           "aux": [
             0,
@@ -134,27 +133,27 @@
             0
           ],
           "band_ms": [
-            4526,
+            4809,
             1750,
-            2773,
-            4500,
-            4000,
-            3499
+            2765,
+            4751,
+            4001,
+            3501
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 2,
-          "fi_ms": 3611,
+          "fi_ms": 3824,
           "final": false,
           "forced": false,
           "fs_kind": 0,
           "fs_mask": 1,
-          "fs_ms": 12049,
-          "iat": 1797113167,
+          "fs_ms": 12325,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 2774,
           "order": [
@@ -165,18 +164,18 @@
             4,
             5
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:19Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:19:02Z",
           "seq": 3,
-          "t_ms": 12049,
+          "t_ms": 12326,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         },
         {
-          "active_ms": 12641,
+          "active_ms": 12951,
           "anchors_found": 63,
           "aux": [
             0,
@@ -185,27 +184,27 @@
             0
           ],
           "band_ms": [
-            4526,
+            4809,
             1750,
-            3365,
-            4500,
-            4000,
-            3499
+            3390,
+            4751,
+            4001,
+            3501
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 2,
-          "fi_ms": 3611,
+          "fi_ms": 3824,
           "final": false,
           "forced": false,
           "fs_kind": 0,
           "fs_mask": 3,
-          "fs_ms": 12049,
-          "iat": 1797113167,
+          "fs_ms": 12325,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 2774,
           "order": [
@@ -216,18 +215,18 @@
             4,
             5
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:20Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:19:03Z",
           "seq": 4,
-          "t_ms": 12641,
+          "t_ms": 12952,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         },
         {
-          "active_ms": 13277,
+          "active_ms": 13628,
           "anchors_found": 63,
           "aux": [
             0,
@@ -236,29 +235,29 @@
             0
           ],
           "band_ms": [
-            4526,
+            4809,
             1750,
+            4067,
+            4751,
             4001,
-            4500,
-            4000,
-            3499
+            3501
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 1,
           "cta": [
             1
           ],
           "cta_band": 2,
-          "cta_first_ms": 12642,
+          "cta_first_ms": 12953,
           "doc_h": 2775,
           "exit_band": 2,
-          "fi_ms": 3611,
+          "fi_ms": 3824,
           "final": false,
           "forced": false,
           "fs_kind": 0,
           "fs_mask": 7,
-          "fs_ms": 12049,
-          "iat": 1797113167,
+          "fs_ms": 12325,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 2774,
           "order": [
@@ -269,19 +268,19 @@
             4,
             5
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:20Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:19:04Z",
           "seq": 6,
-          "t_ms": 13277,
+          "t_ms": 13628,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         },
         {
-          "active_ms": 14500,
-          "anchors_found": 32,
+          "active_ms": 13628,
+          "anchors_found": 63,
           "aux": [
             0,
             0,
@@ -289,29 +288,29 @@
             0
           ],
           "band_ms": [
-            4526,
+            4809,
             1750,
+            4067,
+            4751,
             4001,
-            4500,
-            4000,
-            4722
+            3501
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 1,
           "cta": [
             1
           ],
           "cta_band": 2,
-          "cta_first_ms": 12642,
-          "doc_h": 800,
-          "exit_band": -1,
-          "fi_ms": 3611,
+          "cta_first_ms": 12953,
+          "doc_h": 2775,
+          "exit_band": 2,
+          "fi_ms": 3824,
           "final": true,
           "forced": false,
           "fs_kind": 0,
           "fs_mask": 7,
-          "fs_ms": 12049,
-          "iat": 1797113167,
+          "fs_ms": 12325,
+          "iat": 1797113930,
           "ip_loads_10min": 0,
           "max_y": 2774,
           "order": [
@@ -322,14 +321,14 @@
             4,
             5
           ],
-          "pv": "ac9352e816963edc",
-          "received": "2026-12-12T22:06:22Z",
+          "pv": "5a5ced4f3e6e5444",
+          "received": "2026-12-12T22:19:05Z",
           "seq": 7,
-          "t_ms": 14500,
+          "t_ms": 14874,
           "v": 1,
           "variant": "a",
           "vh": 800,
-          "vid": "a50707a0af2ca8d6bb12b02678c93d08",
+          "vid": "fd88fb8ff5fabc64319c514589d0e997",
           "vw": 1280
         }
       ],
@@ -342,20 +341,20 @@
       "meta": {
         "bot_ua": true,
         "browser": "chrome",
-        "build": "c7e32994684fccab",
+        "build": "e36313cedc4e38fe",
         "click_id": true,
         "device": "desktop",
         "forced": false,
-        "iat": 1797113167,
+        "iat": 1797113930,
         "kind": "meta",
         "nav": [
-          3,
-          96,
-          130
+          11,
+          269,
+          342
         ],
         "os": "linux",
-        "pv": "ac9352e816963edc",
-        "received": "2026-12-12T22:06:08Z",
+        "pv": "5a5ced4f3e6e5444",
+        "received": "2026-12-12T22:18:50Z",
         "ref_host": "",
         "returning": false,
         "screen_h": 800,
@@ -369,15 +368,15 @@
         },
         "v": 1,
         "variant": "a",
-        "vid": "a50707a0af2ca8d6bb12b02678c93d08"
+        "vid": "fd88fb8ff5fabc64319c514589d0e997"
       },
       "trace": {
         "batches": 10,
-        "pointer_samples": 54,
-        "scroll_samples": 12,
+        "pointer_samples": 53,
+        "scroll_samples": 11,
         "clicks": [
           [
-            3612,
+            3826,
             1200,
             700,
             0,
@@ -386,7 +385,16 @@
             "section"
           ],
           [
-            12642,
+            12325,
+            280,
+            1798,
+            2,
+            0,
+            0,
+            "Clip Set > select:Color"
+          ],
+          [
+            12953,
             280,
             1919,
             2,
@@ -395,7 +403,7 @@
             "Clip Set > button:Add to cart"
           ],
           [
-            13276,
+            13628,
             1070,
             2064,
             2,
@@ -406,87 +414,92 @@
         ],
         "hovers": [
           [
-            2905,
-            3611,
+            3113,
+            3823,
             "hero_shop_kits"
           ],
           [
-            3688,
-            4205,
+            3897,
+            4414,
             "hero_shop_kits"
           ],
           [
-            5905,
-            6472,
+            6140,
+            6704,
             "pack_clip_set"
           ],
           [
-            6472,
-            7038,
+            6704,
+            7272,
             "pack_clip_set"
           ],
           [
-            7038,
-            7605,
+            7272,
+            7830,
             "pack_clip_set"
           ],
           [
-            7038,
-            7605,
+            7272,
+            7830,
             "add_to_cart_clip_set"
           ],
           [
-            12042,
-            12121,
+            11862,
+            12306,
             "pack_clip_set"
           ],
           [
-            12121,
-            12654,
+            12307,
+            12429,
             "pack_clip_set"
           ],
           [
-            12121,
-            12654,
+            12429,
+            12971,
+            "pack_clip_set"
+          ],
+          [
+            12429,
+            12971,
             "add_to_cart_clip_set"
           ]
         ],
         "visibility": [],
         "units_last": [
           [
-            -1,
-            -1
+            155,
+            811
           ],
           [
-            -1,
-            -1
+            811,
+            1278
           ],
           [
-            -1,
-            -1
+            1278,
+            2105
           ],
           [
-            -1,
-            -1
+            2105,
+            2364
           ],
           [
-            -1,
-            -1
+            2364,
+            2571
           ],
           [
-            434,
-            638
+            2571,
+            2775
           ]
         ]
       },
       "replay": {
         "batches": 3,
-        "gz_bytes": 11200,
+        "gz_bytes": 11207,
         "event_types": {
           "0": 0,
           "1": 0,
           "2": 1,
-          "3": 68,
+          "3": 69,
           "4": 1,
           "5": 0,
           "6": 0
@@ -523,7 +536,7 @@
       "third_party_requests": [],
       "records": [
         {
-          "active_ms": 5023,
+          "active_ms": 5051,
           "anchors_found": 63,
           "aux": [
             0,
@@ -532,45 +545,44 @@
             0
           ],
           "band_ms": [
-            4523,
-            1000,
+            4801,
+            750,
             0,
             0,
             0,
             0
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 1,
-          "fi_ms": 3604,
+          "fi_ms": 3776,
           "final": false,
           "forced": true,
           "fs_kind": -1,
           "fs_mask": 0,
           "fs_ms": -1,
-          "iat": 1797113183,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 1460,
           "order": [
-            0,
-            1
+            0
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:28Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:12Z",
           "seq": 1,
-          "t_ms": 5023,
+          "t_ms": 5051,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         },
         {
-          "active_ms": 10023,
+          "active_ms": 10051,
           "anchors_found": 63,
           "aux": [
             0,
@@ -579,27 +591,27 @@
             0
           ],
           "band_ms": [
-            4523,
+            4801,
             1750,
-            2249,
-            3000,
-            2501,
-            2000
+            2250,
+            3001,
+            2500,
+            1750
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 4,
-          "fi_ms": 3604,
+          "fi_ms": 3776,
           "final": false,
           "forced": true,
           "fs_kind": -1,
           "fs_mask": 0,
           "fs_ms": -1,
-          "iat": 1797113183,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 2774,
           "order": [
@@ -610,18 +622,18 @@
             4,
             5
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:33Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:17Z",
           "seq": 2,
-          "t_ms": 10023,
+          "t_ms": 10051,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         },
         {
-          "active_ms": 12044,
+          "active_ms": 12270,
           "anchors_found": 63,
           "aux": [
             0,
@@ -630,27 +642,27 @@
             0
           ],
           "band_ms": [
-            4523,
+            4801,
             1750,
-            2771,
-            4499,
+            2969,
+            4501,
             4000,
-            3499
+            3250
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 2,
-          "fi_ms": 3604,
+          "fi_ms": 3776,
           "final": false,
           "forced": true,
           "fs_kind": 0,
           "fs_mask": 1,
-          "fs_ms": 12044,
-          "iat": 1797113183,
+          "fs_ms": 12270,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 2774,
           "order": [
@@ -661,18 +673,18 @@
             4,
             5
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:35Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:19Z",
           "seq": 3,
-          "t_ms": 12044,
+          "t_ms": 12270,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         },
         {
-          "active_ms": 12635,
+          "active_ms": 12902,
           "anchors_found": 63,
           "aux": [
             0,
@@ -681,27 +693,27 @@
             0
           ],
           "band_ms": [
-            4523,
+            4801,
             1750,
-            3362,
-            4499,
+            3601,
+            4501,
             4000,
-            3499
+            3250
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 0,
           "cta": [],
           "cta_band": -1,
           "cta_first_ms": -1,
           "doc_h": 2774,
           "exit_band": 2,
-          "fi_ms": 3604,
+          "fi_ms": 3776,
           "final": false,
           "forced": true,
           "fs_kind": 0,
           "fs_mask": 3,
-          "fs_ms": 12044,
-          "iat": 1797113183,
+          "fs_ms": 12270,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 2774,
           "order": [
@@ -712,18 +724,18 @@
             4,
             5
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:36Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:20Z",
           "seq": 4,
-          "t_ms": 12635,
+          "t_ms": 12903,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         },
         {
-          "active_ms": 13269,
+          "active_ms": 13570,
           "anchors_found": 63,
           "aux": [
             0,
@@ -732,29 +744,29 @@
             0
           ],
           "band_ms": [
-            4523,
+            4801,
             1750,
-            3996,
-            4499,
+            4269,
+            4501,
             4000,
-            3499
+            3250
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 1,
           "cta": [
             1
           ],
           "cta_band": 2,
-          "cta_first_ms": 12637,
+          "cta_first_ms": 12904,
           "doc_h": 2775,
           "exit_band": 2,
-          "fi_ms": 3604,
+          "fi_ms": 3776,
           "final": false,
           "forced": true,
           "fs_kind": 0,
           "fs_mask": 7,
-          "fs_ms": 12044,
-          "iat": 1797113183,
+          "fs_ms": 12270,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 2774,
           "order": [
@@ -765,19 +777,19 @@
             4,
             5
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:37Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:21Z",
           "seq": 6,
-          "t_ms": 13269,
+          "t_ms": 13570,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         },
         {
-          "active_ms": 14493,
-          "anchors_found": 32,
+          "active_ms": 13570,
+          "anchors_found": 63,
           "aux": [
             0,
             0,
@@ -785,29 +797,29 @@
             0
           ],
           "band_ms": [
-            4523,
+            4801,
             1750,
-            4009,
-            4499,
+            4269,
+            4501,
             4000,
-            4710
+            3250
           ],
-          "build": "c7e32994684fccab",
+          "build": "e36313cedc4e38fe",
           "checkout": 1,
           "cta": [
             1
           ],
           "cta_band": 2,
-          "cta_first_ms": 12637,
-          "doc_h": 800,
-          "exit_band": -1,
-          "fi_ms": 3604,
+          "cta_first_ms": 12904,
+          "doc_h": 2775,
+          "exit_band": 2,
+          "fi_ms": 3776,
           "final": true,
           "forced": true,
           "fs_kind": 0,
           "fs_mask": 7,
-          "fs_ms": 12044,
-          "iat": 1797113183,
+          "fs_ms": 12270,
+          "iat": 1797113947,
           "ip_loads_10min": 1,
           "max_y": 2774,
           "order": [
@@ -818,40 +830,40 @@
             4,
             5
           ],
-          "pv": "769affd29ef952f6",
-          "received": "2026-12-12T22:06:38Z",
+          "pv": "08ed4c2a58371710",
+          "received": "2026-12-12T22:19:22Z",
           "seq": 7,
-          "t_ms": 14493,
+          "t_ms": 14817,
           "v": 1,
           "variant": "b",
           "vh": 800,
-          "vid": "80eeee03d22db5d93afb0a06e5694ee5",
+          "vid": "54facceee58e7c58d43b616ce0ed88c7",
           "vw": 1280
         }
       ],
       "kinds": {
         "summary": 6,
-        "trace": 10,
+        "trace": 9,
         "meta": 1,
         "rr": 3
       },
       "meta": {
         "bot_ua": true,
         "browser": "chrome",
-        "build": "c7e32994684fccab",
+        "build": "e36313cedc4e38fe",
         "click_id": false,
         "device": "desktop",
         "forced": true,
-        "iat": 1797113183,
+        "iat": 1797113947,
         "kind": "meta",
         "nav": [
-          3,
-          89,
-          129
+          5,
+          207,
+          289
         ],
         "os": "linux",
-        "pv": "769affd29ef952f6",
-        "received": "2026-12-12T22:06:24Z",
+        "pv": "08ed4c2a58371710",
+        "received": "2026-12-12T22:19:07Z",
         "ref_host": "",
         "returning": false,
         "screen_h": 800,
@@ -865,15 +877,15 @@
         },
         "v": 1,
         "variant": "b",
-        "vid": "80eeee03d22db5d93afb0a06e5694ee5"
+        "vid": "54facceee58e7c58d43b616ce0ed88c7"
       },
       "trace": {
-        "batches": 10,
-        "pointer_samples": 54,
-        "scroll_samples": 12,
+        "batches": 9,
+        "pointer_samples": 51,
+        "scroll_samples": 11,
         "clicks": [
           [
-            3606,
+            3779,
             1200,
             700,
             0,
@@ -882,7 +894,7 @@
             "section"
           ],
           [
-            12637,
+            12904,
             280,
             1919,
             2,
@@ -891,7 +903,7 @@
             "Clip Set > button:Add to cart"
           ],
           [
-            13269,
+            13570,
             1070,
             2064,
             2,
@@ -902,82 +914,82 @@
         ],
         "hovers": [
           [
-            2898,
-            3604,
+            3063,
+            3776,
             "hero_shop_kits"
           ],
           [
-            3682,
-            4198,
+            3845,
+            4372,
             "hero_shop_kits"
           ],
           [
-            5899,
-            6466,
+            6074,
+            6629,
             "pack_clip_set"
           ],
           [
-            6466,
-            7032,
+            6629,
+            7202,
             "pack_clip_set"
           ],
           [
-            7032,
-            7598,
+            7202,
+            7765,
             "pack_clip_set"
           ],
           [
-            7032,
-            7598,
+            7202,
+            7765,
             "add_to_cart_clip_set"
           ],
           [
-            12036,
-            12115,
+            12254,
+            12362,
             "pack_clip_set"
           ],
           [
-            12115,
-            12647,
+            12362,
+            12921,
             "pack_clip_set"
           ],
           [
-            12115,
-            12647,
+            12362,
+            12921,
             "add_to_cart_clip_set"
           ]
         ],
         "visibility": [],
         "units_last": [
           [
-            -1,
-            -1
+            155,
+            811
           ],
           [
-            -1,
-            -1
+            811,
+            1278
           ],
           [
-            -1,
-            -1
+            1278,
+            2105
           ],
           [
-            -1,
-            -1
+            2105,
+            2364
           ],
           [
-            -1,
-            -1
+            2364,
+            2571
           ],
           [
-            434,
-            638
+            2571,
+            2775
           ]
         ]
       },
       "replay": {
         "batches": 3,
-        "gz_bytes": 11170,
+        "gz_bytes": 11145,
         "event_types": {
           "0": 0,
           "1": 0,
@@ -1050,5 +1062,5 @@
       }
     }
   ],
-  "all_records": 40
+  "all_records": 39
 }

@@ -86,6 +86,11 @@
   };
   var seq = 0, dirty = true, lastInput = Date.now(), lastTick = Date.now();
   var IDLE_MS = 30000, TICK_MS = 250, SEND_MS = 5000;
+  // The store is a single-page app: "Checkout" changes the URL without a page load. Measure
+  // the landing page only; once the URL leaves it, stop timing sections and tracing positions
+  // (they would belong to a different page), but keep the counts already made.
+  var LAND = location.pathname, lastUnits = null;
+  function onLanding() { return location.pathname === LAND; }
 
   function bucket(x) { return Math.max(0, Math.round(x / 32) * 32); }
   function scrollY() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
@@ -106,6 +111,7 @@
   function tick() {
     var t = Date.now(), dt = Math.min(t - lastTick, 2000);
     lastTick = t;
+    if (!onLanding()) return;
     var vh = window.innerHeight || 0, y = window.scrollY || window.pageYOffset || 0;
     var de = document.documentElement;
     S.doc_h = Math.max(de ? de.scrollHeight : 0, document.body ? document.body.scrollHeight : 0);
@@ -127,7 +133,7 @@
       }
     }
     S.exit_band = bandAt(y + vh / 2);  // the section at the middle of the screen
-    S.anchors_found = found;
+    S.anchors_found |= found;  // sections ever found on the landing page
     dirty = true;
   }
 
@@ -178,12 +184,12 @@
   var lastScroll = -1, scrollTimer = null;
 
   function pushM(t, x, y) {
-    if (TR.m.length >= 3 * 1150) return;
+    if (TR.m.length >= 3 * 1150 || !onLanding()) return;
     if (!lastM) TR.m.push(t, x, y); else TR.m.push(t - lastM[0], x - lastM[1], y - lastM[2]);
     lastM = [t, x, y];
   }
   function pushS(t, y) {
-    if (TR.s.length >= 2 * 1150) return;
+    if (TR.s.length >= 2 * 1150 || !onLanding()) return;
     if (!lastS) TR.s.push(t, y); else TR.s.push(t - lastS[0], y - lastS[1]);
     lastS = [t, y];
   }
@@ -244,10 +250,13 @@
     o.vw = bucket(window.innerWidth || 0); o.vh = bucket(window.innerHeight || 0);
     var de = document.documentElement;
     o.doc_h = Math.min(200000, Math.max(de ? de.scrollHeight : 0, document.body ? document.body.scrollHeight : 0));
-    o.units = units.map(function (u) {
-      var r = unitRect(u);
-      return r.found ? [clampPx(r.top), clampPx(r.bottom)] : [-1, -1];
-    });
+    if (onLanding() || !lastUnits) {
+      lastUnits = units.map(function (u) {
+        var r = unitRect(u);
+        return r.found ? [clampPx(r.top), clampPx(r.bottom)] : [-1, -1];
+      });
+    }
+    o.units = lastUnits;
     o.m = TR.m; o.s = TR.s; o.c = TR.c; o.h = TR.h; o.vis = TR.vis; o.final = !!final;
     TR.m = []; TR.s = []; TR.c = []; TR.h = []; TR.vis = [];
     lastM = null; lastS = null;
@@ -318,6 +327,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest || t.closest("[data-adtest-ignore]") || t.closest("#adtest-notice")) return;
+    if (!onLanding()) return;  // clicks on the store's checkout page aren't landing-page clicks
     var tm = now(), hit = false;
     var x = clampPx(e.pageX), y = clampPx(e.pageY);
     var fs = firstStepOf(t);

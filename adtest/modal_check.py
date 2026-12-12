@@ -15,6 +15,7 @@ pack to the cart, opens the store's checkout page, and checks what the server st
 
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import secrets
@@ -157,6 +158,10 @@ def browser_check() -> dict:
         report["visits"].append(visit(pw, "/?v=b"))
         report["visits"].append(visit(pw, "/?v=a", gpc=True, flow=False))
     report["all_records"] = len(store.records())
+    # raw copies for a local report check (written under adtest/data/, which is gitignored)
+    report["_raw"] = {"records": store.records(),
+                      "rr": {f"{pv}/{seq:04d}": base64.b64encode(blob).decode()
+                             for (pv, seq), blob in getattr(store, "rr_blobs", {}).items()}}
     return report
 
 
@@ -179,8 +184,15 @@ def scans(real_tribe: bool = False, out: str = "adtest/scans"):
 
 
 @app.local_entrypoint()
-def browser(out: str = "adtest/scans/browser_check.json"):
+def browser(out: str = "adtest/scans/browser_check.json", raw: str = "adtest/data/check"):
     rep = browser_check.remote()
+    r = rep.pop("_raw")
+    rd = Path(raw)
+    (rd / "rr").mkdir(parents=True, exist_ok=True)
+    (rd / "events.jsonl").write_text("".join(json.dumps(x) + "\n" for x in r["records"]))
+    for k, b in r["rr"].items():
+        (rd / "rr" / f"{k}.json.gz").parent.mkdir(parents=True, exist_ok=True)
+        (rd / "rr" / f"{k}.json.gz").write_bytes(base64.b64decode(b))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(rep, indent=2) + "\n")
     for v in rep["visits"]:
@@ -202,4 +214,4 @@ def browser(out: str = "adtest/scans/browser_check.json"):
                   f"clicks={[c[6] for c in t['clicks']]} hovers={[h[2] for h in t['hovers']]}")
         if v.get("replay"):
             print(f"   replay: {v['replay']}")
-    print(f"-> {out}")
+    print(f"-> {out}; raw records and replays -> {rd}")

@@ -1,5 +1,5 @@
 {
-  "build_id": "c7e32994684fccab",
+  "build_id": "e36313cedc4e38fe",
   "files": {
     "_m/img/clip-set.png": "dac892b8d031817acdc8d73bdc2aecf5858141731d5c97616e5d218c4d7a93a7",
     "_m/img/desk-kit.png": "04b4f18e68e60d2c49a6dc18abebd2604062ab20b36bf1336c7d54c55a5b91bc",
@@ -8,23 +8,23 @@
     "_t/privacy.html": "2220a86ddd9abad99d4230ff8ec82b43ac17a5bb462173bf04391e26e88d08ad",
     "_t/rrweb.js": "de68badde2dd798643356809cca6dbee6280a7096777f7f3c5239f7fff6bbbad",
     "_t/site_config.json": "8f8ac3173649f14bb355d1a13371a0040d9a868ff8e007f43833f824dea0bd4a",
-    "_t/tracker.js": "4646c9bc6324fdf13580b0f083af0b55f096f7beab91eeafa9ee90e1c06f1b08",
+    "_t/tracker.js": "586218fbe44b319c2f5348d2c691b92eba70c9cd18d5f0ea6df9ab7c2afc02c1",
     "a/_a/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
     "a/_a/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
     "a/_a/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
     "a/_a/assets/index-CfcTfuqM.js": "cf7613c2a708a96f7f3a1212e0688e698c9aa896dd8547fafffe613cc0db6185",
     "a/_a/assets/routes-C86ND5sh.js": "99e7f50c3d7024dc23a1c69e68472afa54d85e71275b60ac35a933d5b74d6aaa",
     "a/_a/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
-    "a/checkout/index.html": "1cbda33e441e9190872836133ed9150364fb4943fcc623abaf1f76b9ccee3f11",
-    "a/index.html": "531960fb2ec5a247d7a5e023c8a0b205d9bfe930121e4026d302d92e93ad3da1",
+    "a/checkout/index.html": "9812b5e259ef36eb32b953e913cee0ea25804d39759427ba6e87324a5a2fe610",
+    "a/index.html": "ac3817910009380f218757632365f02599537a0073feb6d7cd16da897d6bfba7",
     "b/_b/assets/checkout-CbM5lhgR.js": "616124d4946e20050a74c88bde7c07fca50c0fa865f950fee7ba2796a1b73856",
     "b/_b/assets/chrome-B7s7e3iN.css": "9cfcbb3f1728bfb63b97d173e04b5e2c9757d77f00ca036680005134a1715c69",
     "b/_b/assets/chrome-CL8Nr0LJ.js": "a216b36f9f3ff84a15a99e8ff37b207944696e4a0c9989dbae337b37e1b54ddf",
     "b/_b/assets/index-CfcTfuqM.js": "267795637e78c0b686c95579813e50edb87a2571d45d0c1f8c7919924d69c7ff",
     "b/_b/assets/routes-C86ND5sh.js": "02e3e635b299c83d6aa329521684eb61bba65d548e504e2b854e85a3d077d5cc",
     "b/_b/assets/styles-DjYB73Rm.css": "8a3844ef94fb1033e47759420dc30d97500f61ea8c9e989bfca034c1fe7f5ab6",
-    "b/checkout/index.html": "612c14fc6804c15eaf7087f24fc22b80279359bb31cb7a979b113fff48efdbc4",
-    "b/index.html": "fcb253af6380113eac46c3ff2449b27ef066a3123715eb1c0cd014d9795e085b"
+    "b/checkout/index.html": "a9fb5ec0adb6b9d99e3a6ecbc389f20cc6e7836b56204335c04a4f640d6575a3",
+    "b/index.html": "d698b1a3bdddf0e034d262a12d0415e10f471a9bfa8d5a44d02b44f3e7706c18"
   },
   "routes": [
     "/",
