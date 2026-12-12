@@ -7,6 +7,7 @@ This file holds Layer 3 (TRIBE v2 brain composites) and cross-layer settings.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from enum import Enum
 from typing import Literal
