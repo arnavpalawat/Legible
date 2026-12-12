@@ -1,12 +1,22 @@
 # mcp/: Legible's MCP servers (deliverable 3)
 
-**Live:** `https://legibleperi.netlify.app/mcp/<whop-store-slug>` (e.g. `/mcp/tpnetrading`, install guide at `/mcp/tpnetrading/agents.md`). Public, no sign-in. Netlify project `legibleperi`; redeploy with `npx netlify-cli deploy --prod --filter @legible/mcp` from the repo root.
+**Live:** `https://legibleperi.netlify.app/mcp/<store>`, where `<store>` is a whop.com route, a `<sub>.whop.site` host or a `biz_` id (e.g. `/mcp/tpnetrading`, `/mcp/glowup-fitness.whop.site`; install guide at `/mcp/<store>/agents.md`). Public, no sign-in. Netlify project `legibleperi`; redeploy with `npx netlify-cli deploy --prod --filter @legible/mcp` from the repo root.
 
 Node ≥ 23.6 runs the TypeScript directly; there is no build step. `npm install`, then `npm test`.
 
 ## Whop store MCP
 
-Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable HTTP, stateless), where the slug is the store's whop.com route, e.g. `tpnetrading`. It needs **no Whop API key**: it uses Whop's public products, variants, reviews and company endpoints, which were checked live on Dec 11. If `WHOP_API_KEY` is set, Whop returns more fields.
+Any public Whop store gets its own endpoint (Streamable HTTP, stateless). Name the store in any of three ways:
+
+| URL | Store | Example |
+|---|---|---|
+| `/mcp/<route>` | The whop.com route: the `<route>` in `whop.com/<route>/<product>` links | `/mcp/glowup-fitness-319b` |
+| `/mcp/<sub>.whop.site` | A creator's whop.site, by its full host | `/mcp/glowup-fitness.whop.site` |
+| `/mcp/biz_<id>` | A Whop company id | `/mcp/biz_KE4aDla9ydXmoe` |
+
+**Creators with a whop.site: use `/mcp/<sub>.whop.site`.** The subdomain is often *not* the route. `glowup-fitness.whop.site` sells under the route `glowup-fitness-319b`, while `whop.com/glowup-fitness` is a different, empty company. The server resolves a whop.site from the `whop.com/<route>/…` links on the page, then in its JS bundles (`assets/routes-*.js` first), then from the page's company id (`whop.setScope("biz_…")`). It resolves a `biz_` id with Whop's public `/companies/{id}`, with no key. Resolutions are cached for 10 minutes per warm instance. If a bare route 404s or has no products while `<route>.whop.site` sells under another route, the tools return an error that names the right endpoint instead of an empty store. `npm run smoke:resolve [origin]` checks all of this against Polly's four test stores.
+
+The server needs **no Whop API key**: it uses Whop's public products, variants, reviews and company endpoints, which were checked live on Dec 11. If `WHOP_API_KEY` is set, Whop returns more fields.
 
 | Tool | Source |
 |---|---|
@@ -18,9 +28,10 @@ Any public Whop store gets its own endpoint at `/mcp/<store-slug>` (Streamable H
 | `create_checkout_link(plan_id)` | The variant's own `purchase_url`. A person pays, never the agent |
 
 - Plans and products must belong to the store, so one store's MCP can't hand out another store's links.
-- `/mcp/<slug>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- `/mcp/<store>/agents.md` (also `/llms.txt`) holds the store description and install snippets for Claude Code, Claude, Cursor and ChatGPT.
+- **Per-call log:** send `x-run-id: <id>` (or `?run_id=<id>`) and every tool call writes one JSON line: `{ts, run_id, store, tool, args, result_bytes, latency_ms, error}`. On Netlify it goes to the function log as `MCPLOG {json}` (filter on the prefix). Locally, `npm run dev` prints the same lines and, if `MCP_LOG_FILE` is set, appends them to that JSONL file. Only the run id is taken from headers, and args are store queries and Whop ids.
 - **Local:** `npm run dev`, then `claude mcp add --transport http whop-tpnetrading http://localhost:8787/mcp/tpnetrading`.
-- **Live check:** `npm run smoke [slug]` runs every tool against the real store.
+- **Live check:** `npm run smoke [store]` runs every tool against the real store.
 - **Netlify:** the `mcp` package is its own Netlify site (`mcp/netlify.toml`, function in `mcp/netlify/functions/`). Local: `npx netlify-cli dev --filter @legible/mcp`. Deploy: `npx netlify-cli deploy --prod --filter @legible/mcp`. In the Netlify UI, set the package directory to `mcp`.
 
 ## Bilt record-and-replay MCP

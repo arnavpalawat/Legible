@@ -1,4 +1,4 @@
-// Hosted store MCP servers: https://<site>/mcp/<whop-store-slug>
+// Hosted store MCP servers: https://<site>/mcp/<store> (whop.com route, <sub>.whop.site, or biz_ id)
 import { handle } from "../../src/handler.ts";
 
 export default (req: Request) => handle(req);
