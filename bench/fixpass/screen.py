@@ -1,0 +1,107 @@
+"""Fix pass step 2: screen every task on the LIVE page (docs/fix-pass.md).
+
+20 runs per task, browser channel, claude-sonnet-5-5. A task is kept for a fix if it
+fails in >= 10% of runs (failure = wrong plan, gave up, lost, no checkout). Rates are
+reported with 95% Wilson intervals.
+
+    python -m bench.fixpass.screen --out test_output/fixpass/screen \
+        --summary bench/results/fixpass-screen
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+from bench.fixpass import runner, stats
+from bench.fixpass import taskgen as G
+
+REPO = G.REPO
+TASK_FILE = REPO / "bench" / "tasks" / "fixpass_v1.json"
+KEEP_AT = 0.10
+
+
+def plan_titles() -> dict[str, list[str]]:
+    """store -> every plan's display title (for plan-title grading)."""
+    return {c["store"]: [G.plan_label(p) for p in c["plans"]] for c in G.load_catalogs()}
+
+
+def load_task_file(path: Path = TASK_FILE, stores: list[str] | None = None, ids: list[str] | None = None) -> list[dict]:
+    tasks = json.loads(Path(path).read_text())["tasks"]
+    return [t for t in tasks if (not stores or t["store"] in stores) and (not ids or t["task_id"] in ids)]
+
+
+def summarize(rows: list[dict], tasks: list[dict], keep_at: float = KEEP_AT) -> list[dict]:
+    out = []
+    for t in tasks:
+        rs = [r for r in rows if r["task_id"] == t["task_id"]]
+        n = len(rs)
+        fails = [r for r in rs if not r["success"]]
+        k = len(fails)
+        lo, hi = stats.wilson(k, n)
+        out.append({
+            "task_id": t["task_id"], "store": t["store"], "fact_family": t.get("fact_family", ""),
+            "source": t.get("source", ""), "expected": f"{t.get('plan_title') or t['expected_plan']} {t['expected_price']}",
+            "runs": n, "failures": k, "failure_rate": round(k / n, 3) if n else None,
+            "ci95": [round(lo, 3), round(hi, 3)],
+            "failure_classes": dict(Counter(r["failure"] for r in fails)),
+            "wrong_plans": dict(Counter((r.get("plan_line") or r.get("checkout") or "")[:60] for r in fails
+                                        if r["failure"] == "wrong_plan")),
+            "median_turns": sorted(r.get("turns", 0) for r in rs)[n // 2] if n else None,
+            "kept": bool(n) and k / n >= keep_at,
+        })
+    return out
+
+
+def write_summary(summary: list[dict], stem: Path, meta: dict) -> None:
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    stem.with_suffix(".json").write_text(json.dumps({"meta": meta, "tasks": summary}, indent=1) + "\n")
+    lines = ["# Fix pass, step 2: screen on the live pages", ""]
+    lines += [f"- **{k}:** {v}" for k, v in meta.items()]
+    lines += ["", "Failure = the run did not end at the checkout for the expected plan (wrong plan, gave up, lost "
+                  "at the turn cap, tool error). 95% Wilson intervals. Kept for a fix if failure rate >= "
+                  f"{int(KEEP_AT * 100)}%. AI shoppers only; agents never pay.", "",
+              "| task | family | source | expected | failures | 95% CI | classes | wrong picks | median turns | kept |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    for s in sorted(summary, key=lambda s: -(s["failure_rate"] or 0)):
+        cls = ", ".join(f"{k} {v}" for k, v in s["failure_classes"].items()) or "—"
+        wp = "; ".join(f"{k} x{v}" for k, v in s["wrong_plans"].items()) or "—"
+        lines.append(f"| {s['task_id']} | {s['fact_family']} | {s['source']} | {s['expected']} | "
+                     f"{s['failures']}/{s['runs']} | {100 * s['ci95'][0]:.0f}-{100 * s['ci95'][1]:.0f}% | {cls} | "
+                     f"{wp.replace('|', '/')} | {s['median_turns']} | {'**yes**' if s['kept'] else 'no'} |")
+    kept = [s["task_id"] for s in summary if s["kept"]]
+    lines += ["", f"Kept ({len(kept)}): " + (", ".join(kept) or "none")]
+    stem.with_suffix(".md").write_text("\n".join(lines) + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m bench.fixpass.screen")
+    ap.add_argument("--task-file", default=str(TASK_FILE))
+    ap.add_argument("--stores", default="")
+    ap.add_argument("--tasks", default="")
+    ap.add_argument("--repeats", type=int, default=20)
+    ap.add_argument("--model", default="claude-sonnet-5-5")
+    ap.add_argument("--out", default=str(REPO / "test_output" / "fixpass" / "screen"))
+    ap.add_argument("--summary", default="")
+    ap.add_argument("--max-turns", type=int, default=30)
+    a = ap.parse_args(argv)
+    split = lambda s: [x for x in s.split(",") if x]
+    tasks = load_task_file(Path(a.task_file), split(a.stores), split(a.tasks))
+    rows = runner.run_grid(tasks, repeats=a.repeats, models=[a.model], out=Path(a.out), titles=plan_titles(),
+                           max_turns=a.max_turns)
+    summary = summarize(rows, tasks)
+    meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "model": a.model, "channel": "browser (live pages)",
+            "repeats per task": a.repeats, "max turns": a.max_turns, "task file": Path(a.task_file).name,
+            "runs": len(rows), "source": str(Path(a.out) / "runs.jsonl") + " (gitignored)"}
+    if a.summary:
+        write_summary(summary, Path(a.summary), meta)
+    for s in summary:
+        print(f"{s['task_id']:58s} {stats.rate(s['failures'], s['runs']):24s} {'KEEP' if s['kept'] else ''}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
