@@ -25,11 +25,14 @@ class Task:
     accept: list[str] = field(default_factory=list)  # strings that identify the right checkout (plan ids, checkout URL parts)
     shortest_turns: dict[str, int] = field(default_factory=dict)  # per channel, hand-counted minimum
     notes: str = ""  # where the ground truth came from
+    # Optional, per channel: the shortest path itself, as [{"tool": name, "args": {subset}}, ...].
+    # The grader uses it to find the first step that left the path. Order is not enforced.
+    shortest_path: dict[str, list[dict]] = field(default_factory=dict)
 
 
 @dataclass
 class Step:
-    n: int
+    n: int  # 1-based step number
     tool: str  # tool name as the agent called it
     args: dict
     result_chars: int = 0
@@ -54,13 +57,27 @@ class RunResult:
     cost_usd: float = 0.0
     seconds: float = 0.0
     error: str = ""
-    failure: str = ""  # first wrong step, classified: wrong_plan / lost / gave_up / tool_error / timeout
-    first_wrong_step: int | None = None  # index into steps (bench -> brain handoff)
+    failure: str = ""  # set by bench.grader: wrong_plan / lost / gave_up / tool_error / timeout / not_exposed
+    first_wrong_step: int | None = None  # 0-based index into steps (bench -> brain handoff)
+    shortest_turns: int = 0  # the task's hand-counted minimum for this channel
 
     @property
     def friction(self) -> float | None:
-        """actual turns / shortest-path turns, success first (docs/plans.md)."""
-        return None
+        """actual turns / shortest-path turns, success first (docs/plans.md).
+
+        None for a failed run (a fast failure does not count) or when the shortest
+        path is unknown. 1.0 is frictionless; above 1.0 is wasted turns."""
+        if not self.success or self.shortest_turns <= 0:
+            return None
+        return self.turns / self.shortest_turns
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        d["friction"] = self.friction
+        return d
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "RunResult":
+        d = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
+        d["steps"] = [Step(**s) if isinstance(s, dict) else s for s in d.get("steps", [])]
+        return cls(**d)
