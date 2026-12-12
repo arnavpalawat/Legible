@@ -1,5 +1,6 @@
 {
   "name": "@legible/mcp",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Legible MCP servers: per-store Whop MCP and Bilt record-and-replay MCP",

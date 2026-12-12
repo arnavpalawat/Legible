@@ -1,0 +1,23 @@
+{
+  "name": "@legible/bilt-assistant",
+  "private": true,
+  "type": "module",
+  "description": "Agentic shopping assistant for Bilt members, on the Bilt Member MCP + Checkout",
+  "scripts": {
+    "chat": "node src/cli.ts",
+    "test": "node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@legible/mcp": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  }
+}

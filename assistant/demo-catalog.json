@@ -1,0 +1,14 @@
+{
+  "_note": "DEMO DATA, not a real Bilt merchant. Replace with the pinned staging merchant's items from the Bilt track guide.",
+  "merchant": "Demo Home Goods (placeholder)",
+  "items": [
+    { "id": "pan-10", "name": "10-inch nonstick skillet", "price_cents": 3499 },
+    { "id": "knife-set", "name": "3-piece knife set", "price_cents": 5999 },
+    { "id": "cutting-board", "name": "Bamboo cutting board", "price_cents": 1899 },
+    { "id": "pot-5qt", "name": "5-quart stock pot", "price_cents": 4299 },
+    { "id": "utensils", "name": "Silicone utensil set (6)", "price_cents": 2499 },
+    { "id": "dish-set", "name": "Dinnerware set for 4", "price_cents": 6999 },
+    { "id": "glasses", "name": "Drinking glasses (8)", "price_cents": 2899 },
+    { "id": "kettle", "name": "Electric kettle", "price_cents": 3999 }
+  ]
+}
