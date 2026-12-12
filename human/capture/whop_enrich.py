@@ -90,7 +90,7 @@ def enrich_from_whop(
         if matched_url:
             el.source = "whop_funnel"
             el.importance_prob = 1.0
-            el.conversion_score = 5
+            el.conversion_score = 5.0
             # Find which plan this URL belongs to
             for product in store.products:
                 for plan in product.plans:
