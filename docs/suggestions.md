@@ -1,6 +1,6 @@
 # One suggestion layer (human + agent)
 
-**Status:** v1 built on branch `suggest/layer`. The agent side is wired in; the human side's adapter is Arnav's to write.
+**Status:** v1 is merged. Both sides are wired in: `human/findings.py` (human) and `bench/findings.py` (agent). `python -m suggest.build` writes `suggestions.json` for a page.
 
 ## The idea
 
@@ -30,7 +30,7 @@ Defined in `suggest/schema.py`.
 | `issue` | one of the shared issue types below; merging only joins the same type |
 | `title`, `detail` | the side's own words |
 | `severity` | `critical`, `warning` or `info` |
-| `claim` | `prediction` (Foveacast/TRIBE, a model of people), `behavior` (what an agent did), or `intervention` (we changed the page and measured) |
+| `claim` | `heuristic` (a D1 rule checked the page's structure), `prediction` (Foveacast/TRIBE, a model of people), `behavior` (what an agent did), or `intervention` (we changed the page and measured) |
 | `source` | `foveacast`, `tribe`, `d1_rule`, `bench`, `brain`, ... |
 | `anchor` | `page_url`, plus optional `bbox` [x, y, width, height] in **page CSS px**, `section_name`, `element_text` |
 | `summary` | the one line the UI shows as this side's evidence |
@@ -52,7 +52,7 @@ Defined in `suggest/schema.py`.
 | `agent_access` | — | store tools missing or erroring |
 | `other` | everything else (emotional_flatline, dmn_intrusion, optimal_page_length, ...) | — |
 
-The human column is a suggestion; the human side owns its mapping.
+The human mapping lives in `human/findings.py` (`ISSUE_OF`). TRIBE-based detections are dropped when TRIBE ran on synthetic data.
 
 ## Merge rules (`suggest/merge.py`)
 
@@ -105,14 +105,23 @@ Per suggestion:
 ## Wording rules for the UI (project-context §7)
 
 - `prediction` evidence is a model's prediction about people. Never call it eye-tracking or mind reading.
+- `heuristic` evidence is a rule about the page's structure, not a measurement of people.
 - `behavior` is what an agent did in runs. That holds for any model, Claude included.
 - `intervention` from the brain is about the **open model** (Qwen). Claude claims come only from behavior or reruns.
+
+## One command
+
+```bash
+python -m suggest.build --page https://glowup-fitness.whop.site/ \
+  --human-findings human_findings.json --bench-dir test_output/bench/<run> \
+  [--brain result.json --brain-snapshot snapshot.json --expected-choice B --verification v.json] \
+  --out suggestions.json
+```
 
 ## Who does what
 
 - **Agent side (Krish):**
   - `bench/findings.py`: `bench_findings(runs, tasks)` and `brain_findings(result, snapshot, verification=...)`.
   - `suggest/` itself.
-- **Human side (Arnav):**
-  - An adapter from `UxDetection` to `Finding`: map `detection_id` to `issue`, section bbox to `anchor.bbox`, and add `claim="prediction"`.
-  - Remove `human/suggest/` and the old recommendation list from the UI.
+- **Human side:** `human/findings.py` (`findings_from_pipeline`, `detections_to_findings`). The human scan writes `human_findings.json` next to `scan_result.json`. Arnav owns the mapping and can change it.
+  - Still to do: remove `human/suggest/` (empty) and any old recommendation list from the UI.
