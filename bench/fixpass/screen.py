@@ -29,6 +29,21 @@ def plan_titles() -> dict[str, list[str]]:
     return {c["store"]: [G.plan_label(p) for p in c["plans"]] for c in G.load_catalogs()}
 
 
+def product_titles() -> dict[str, list[str]]:
+    return {c["store"]: [p["title"] for p in c["products"]] for c in G.load_catalogs()}
+
+
+def regrade(rows: list[dict], tasks: list[dict]) -> list[dict]:
+    """Plan-title tasks are re-graded from the stored final answers with the current grader."""
+    by_id = {t["task_id"]: t for t in tasks}
+    pt, prod = plan_titles(), product_titles()
+    out = []
+    for r in rows:
+        t = by_id.get(r["task_id"]) or by_id.get(r.get("base_task", ""))
+        out.append(runner.regrade_row(r, t, pt.get(t["store"], []), prod.get(t["store"], [])) if t else r)
+    return out
+
+
 def load_task_file(path: Path = TASK_FILE, stores: list[str] | None = None, ids: list[str] | None = None) -> list[dict]:
     tasks = json.loads(Path(path).read_text())["tasks"]
     return [t for t in tasks if (not stores or t["store"] in stores) and (not ids or t["task_id"] in ids)]
@@ -91,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     split = lambda s: [x for x in s.split(",") if x]
     tasks = load_task_file(Path(a.task_file), split(a.stores), split(a.tasks))
     rows = runner.run_grid(tasks, repeats=a.repeats, models=[a.model], out=Path(a.out), titles=plan_titles(),
-                           max_turns=a.max_turns)
+                           product_titles=product_titles(), max_turns=a.max_turns)
+    rows = regrade(rows, tasks)
     summary = summarize(rows, tasks)
     meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "model": a.model, "channel": "browser (live pages)",
             "repeats per task": a.repeats, "max turns": a.max_turns, "task file": Path(a.task_file).name,

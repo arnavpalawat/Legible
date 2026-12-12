@@ -28,6 +28,19 @@ def test_plan_title_grading():
     assert lost.failure == "lost"
 
 
+def test_plan_title_head_not_later_words():
+    prods = ["Legible for Teams"]
+    pick = lambda line: runner.chosen_titles(line, TITLES, prods)
+    assert pick("Studio Annual ($390/year) — includes 3 team seats") == ["Studio Annual"]
+    assert pick("Legible for Teams — Studio, $39/month, includes 3 team seats") == ["Studio"]
+    assert pick("Legible for Teams / Team plan, $99/month") == ["Team"]
+    assert pick("**Studio** at $39 per month") == ["Studio"]
+    assert sorted(pick("Either Studio or Team")) == ["Studio", "Team"]
+    ok = runner.grade_plan_title(dict(TASK, plan_title="Studio Annual"),
+                                 _res("PLAN: Studio Annual ($390/year) - includes 3 team seats"), TITLES, prods)
+    assert ok.success
+
+
 def test_stats_match_hero_protocol():
     # bench/results/transfer-designforge-team-seats-v2.md: fix 0/45 vs original 19/45 p=3.4e-7; control 15/45 p=0.51
     assert abs(stats.fisher(0, 45, 19, 45) - 3.4e-7) < 0.1e-7

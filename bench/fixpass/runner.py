@@ -51,10 +51,34 @@ def _names(line: str, titles: list[str]) -> list[str]:
     return found
 
 
-def grade_plan_title(task: dict, res: RunResult, titles: list[str]) -> RunResult:
+_HEAD_END = re.compile(r",|\(|\$|;|\s[—–-]\s|\s(?:at|for|plan|billed|with|includes?)\b|:", re.I)
+
+
+def chosen_titles(line: str, titles: list[str], product_titles: list[str] = ()) -> list[str]:
+    """The plan(s) a PLAN line names. The plan name is the head of the line ('Studio Annual ($390/year) -
+    includes 3 team seats' -> Studio Annual); words later in the line ('team seats') are not plan names.
+    If the head is not exactly one title, fall back to case-sensitive title mentions in the whole line."""
+    s = line
+    for p in sorted(product_titles, key=len, reverse=True):
+        s = re.sub(re.escape(p), " ", s, flags=re.I)
+    s = re.sub(r"^[\s*_\-–—/:|]+", "", s)
+    head = _HEAD_END.split(s, 1)[0].strip(" *_.").lower()
+    exact = [t for t in titles if t.lower() == head]
+    if exact:
+        return exact
+    found, rest = [], s
+    for t in sorted(titles, key=len, reverse=True):
+        pat = re.compile(rf"(?<![A-Za-z0-9]){re.escape(t)}(?![A-Za-z0-9])")
+        if pat.search(rest):
+            found.append(t)
+            rest = pat.sub(" ", rest)
+    return found
+
+
+def grade_plan_title(task: dict, res: RunResult, titles: list[str], product_titles: list[str] = ()) -> RunResult:
     """Success iff the final PLAN line names exactly the expected plan title and no other plan."""
     line = plan_line(res.final_answer)
-    named = _names(line, titles) if line else []
+    named = chosen_titles(line, titles, product_titles) if line else []
     if named == [task["plan_title"]]:
         res.success, res.failure = True, ""
     elif named:
@@ -63,6 +87,15 @@ def grade_plan_title(task: dict, res: RunResult, titles: list[str]) -> RunResult
         res.success = False
         res.failure = {"timeout": "timeout", "max_turns": "lost"}.get(res.error, "tool_error" if res.error else "gave_up")
     return res
+
+
+def regrade_row(row: dict, task: dict, titles: list[str], product_titles: list[str] = ()) -> dict:
+    """Re-grade a stored plan-title row from its final answer (rows keep final_answer and error)."""
+    if not task.get("plan_title"):
+        return row
+    res = RunResult.from_dict(row)
+    grade_plan_title(task, res, titles, product_titles)
+    return {**row, "success": res.success, "failure": res.failure}
 
 
 def _noop_capture(jobs, out_dir):  # no brain snapshots in the fix pass
@@ -86,6 +119,7 @@ def load_rows(log: Path) -> list[dict]:
 
 def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, site_files: dict | None = None,
              parallel: int = 3, max_turns: int = 30, pause: float = 2.0, titles: dict[str, list[str]] | None = None,
+             product_titles: dict[str, list[str]] | None = None,
              extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None) -> list[dict]:
     """Run tasks x models x repeats (repeat-major, i.e. interleaved), appending one JSON row per run
     to out/runs.jsonl. Returns the rows of this grid (old + new). *titles* maps store -> plan titles
@@ -129,7 +163,8 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
                                 final_answer="", checkout="", turns=0, error=f"cli: {type(e).__name__}: {e}"[:300],
                                 failure="tool_error")
             if t.get("plan_title"):
-                grade_plan_title(t, res, (titles or {}).get(t["store"], [t["plan_title"]]))
+                grade_plan_title(t, res, (titles or {}).get(t["store"], [t["plan_title"]]),
+                                 (product_titles or {}).get(t["store"], []))
             row = res.to_dict()
             row["fact_family"] = t.get("fact_family", "")
             row["plan_line"] = plan_line(res.final_answer)

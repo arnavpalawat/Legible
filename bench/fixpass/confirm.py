@@ -72,7 +72,12 @@ def is_ours(task: dict) -> bool:
 
 
 def screen_rows(task_id: str) -> list[dict]:
-    return [r for r in runner.load_rows(SCREEN_LOG) if r["task_id"] == task_id]
+    rows = [r for r in runner.load_rows(SCREEN_LOG) if r["task_id"] == task_id]
+    return screen.regrade(rows, [task_by_id(task_id)])
+
+
+def _products(cat: dict) -> list[str]:
+    return [p["title"] for p in cat["products"]]
 
 
 def failure_class(task: dict, rows: list[dict], cat: dict) -> str:
@@ -81,7 +86,7 @@ def failure_class(task: dict, rows: list[dict], cat: dict) -> str:
     titles = [G.plan_label(p) for p in cat["plans"]]
     picks = Counter()
     for r in fails:
-        named = runner._names(r.get("plan_line", ""), titles) if r.get("plan_line") else []
+        named = runner.chosen_titles(r.get("plan_line", ""), titles, _products(cat)) if r.get("plan_line") else []
         if r["failure"] == "wrong_plan":
             picks[" or ".join(named) or (writer.plan_for_url(r.get("checkout", ""), cat) or "another plan")] += 1
     other = Counter(r["failure"] for r in fails if r["failure"] != "wrong_plan")
@@ -110,7 +115,7 @@ def _trace_rows(rows: list[dict], cat: dict) -> list[dict]:
             continue
         r = dict(r)
         if r.get("plan_line"):  # Whop-hosted page: the plan is only in the PLAN line; pass its catalog title only
-            named = runner._names(r["plan_line"], titles)
+            named = runner.chosen_titles(r["plan_line"], titles, _products(cat))
             r["checkout"] = r.get("checkout", "")
             r["_plan"] = " or ".join(named)
         out.append(r)
@@ -249,12 +254,12 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
         raise SystemExit(f"[confirm] the fix for {task_id} did not pass the code checks; nothing to confirm")
     urls, files, _ = _site(task, fx)
     out = OUT / "confirm" / slug(task_id)
-    titles = screen.plan_titles()
+    titles, ptitles = screen.plan_titles(), screen.product_titles()
     arms, extra = _arm_tasks(task, urls)
     want = parts.split(",")
     if "main" in want:
         runner.run_grid(arms, repeats=n_per_arm(task_id), models=[MODEL], out=out / "main", site_files=files,
-                        titles=titles, extra=extra)
+                        titles=titles, product_titles=ptitles, extra=extra)
     if "regression" in want:
         reg_tasks, reg_extra = [], {}
         for t in other_tasks(task):
@@ -263,10 +268,10 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
             reg_extra.update(ex)
         if reg_tasks:
             runner.run_grid(reg_tasks, repeats=N_REGRESSION, models=[MODEL], out=out / "regression",
-                            site_files=files, titles=titles, extra=reg_extra)
+                            site_files=files, titles=titles, product_titles=ptitles, extra=reg_extra)
     if "model2" in want:
         runner.run_grid([a for a in arms if a["task_id"].endswith(("~original", "~fix"))], repeats=N_MODEL2,
-                        models=[MODEL2], out=out / "model2", site_files=files, titles=titles, extra=extra)
+                        models=[MODEL2], out=out / "model2", site_files=files, titles=titles, product_titles=ptitles, extra=extra)
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +320,8 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
 def analyze(task_id: str) -> dict:
     task = task_by_id(task_id)
     out = OUT / "confirm" / slug(task_id)
-    rows = {k: runner.load_rows(out / k / "runs.jsonl") for k in ("main", "regression", "model2")}
+    rows = {k: screen.regrade(runner.load_rows(out / k / "runs.jsonl"), screen.load_task_file())
+            for k in ("main", "regression", "model2")}
     d = decide(rows["main"], rows["regression"], rows["model2"], live_rate(task_id),
                [t["task_id"] for t in other_tasks(task)])
     d["task_id"] = task_id
