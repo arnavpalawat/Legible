@@ -175,3 +175,67 @@ def test_quote_prefers_double_quotes():
     assert to_brain._quote("a/b.json") == "a/b.json"
     assert to_brain._quote("I'm here") == '"I\'m here"'
     assert to_brain._quote('say "$x"') == "'say \"$x\"'"
+
+
+# ---------------------------------------------------------------------------
+# A navigate to a link on the page is a decision (real designforge transcript)
+# ---------------------------------------------------------------------------
+
+DF_SITE = "https://designforge-pro.whop.site/"
+DF_SNAPSHOT = {  # trimmed shape of a brain Snapshot of the designforge purchase section
+    "snapshot_id": "step06", "url": DF_SITE, "screenshot_path": "step06.png", "page_size": [1280, 9000],
+    "sections": [{"idx": i, "name": f"Section {i}", "bbox": [0, 0, 1280, 100]} for i in range(20)],
+    "items": [
+        _item("el:0", "link", "Start Free Trial", 1, 500, True),
+        _item("el:1", "link", "See purchase options at the bottom", 12, 6000, True),
+        _item("text:16:0", "heading", "Free Tier", 16, 8000),
+        _item("el:2", "link", "Get Free Tier", 16, 8200, True),
+        _item("text:17:0", "heading", "Pro Annual", 17, 8000),
+        _item("text:17:1", "price", "$199 per year", 17, 8040),
+        _item("el:3", "link", "Get Pro Annual", 17, 8200, True),
+        _item("text:18:0", "heading", "Team", 18, 8000),
+        _item("text:18:1", "price", "$499 per year", 18, 8040),
+        _item("el:4", "link", "Get Team", 18, 8200, True),
+    ],
+}
+
+
+def test_navigate_decision_from_a_real_run_becomes_the_brain_job(tmp_path):
+    from bench import browser
+    from bench.harness import parse_stream
+    from bench.schema import RunResult
+    from bench.tasks import load_tasks
+
+    lines = (Path(__file__).parent / "fixtures" / "browser_designforge_team_navigate.jsonl").read_text()
+    agent = parse_stream(lines.splitlines())
+    steps, metas = browser.build_steps(browser.calls_from_run(agent))
+    out = tmp_path / "run"
+
+    def capture(jobs, snap_dir):
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        (snap_dir / "step06.json").write_text(json.dumps(DF_SNAPSHOT))
+        return {sid: str(snap_dir / f"{sid}.json") for _, sid in jobs}
+
+    browser.capture_decisions(steps, metas, out, capture)
+    task = {t.task_id: t for t in load_tasks()}["designforge-pro/team"]
+    result = RunResult(task_id=task.task_id, channel="browser", model="m", repeat=0, success=True,
+                       final_answer=agent.final_text, checkout="https://whop.com/designforge-pro-2627/team-bd",
+                       turns=len(steps), steps=steps)
+    out.mkdir(parents=True, exist_ok=True)
+    run_path = browser.save_run(result, task, metas, out)
+
+    job = to_brain.build_job(run_path, tmp_path / "job")
+    assert job["step_n"] == 6 and job["step_tool"] == "browser_navigate" and job["reason"] == "plan_selection"
+    assert job["clicked_text"] == "Get Team" and job["shopper_ref"] == "el:4"
+    assert job["page_url"] == DF_SITE and job["task"] == task.prompt
+    assert any("did not click" in n for n in job["notes"])
+
+
+def test_a_snapshot_on_a_non_choice_step_is_not_a_decision(tmp_path):
+    p = write_run(tmp_path)
+    data = json.loads(p.read_text())
+    data["steps"][2]["snapshot"] = ""
+    data["steps"][1]["snapshot"] = "snapshots/step03.json"  # a browser_snapshot read
+    p.write_text(json.dumps(data))
+    with pytest.raises(SystemExit, match="no decision step"):
+        to_brain.build_job(p, tmp_path / "job")

@@ -4,9 +4,14 @@ Picks the decision to explain (docs/workflows/swarm-orchestration.md §7,
 handoff to the agent brain):
 
 1. the grader's ``first_wrong_step``, if set (0-based index into steps);
-2. else the step that selected the plan: the click that led to the checkout
-   page the run reached (or, without one, the last click on a store page).
+2. else the step that selected the plan: the decision that led to the
+   checkout page the run reached (or, without one, the last decision on a
+   store page).
 
+A decision step is a click / select, or a ``browser_navigate`` to the href of
+a link on the page the shopper was on (it read the link off a snapshot or
+find result and opened it instead of clicking). ``bench.browser`` marks these
+and captures a page snapshot for each; here a decision is a step with one.
 If the picked step has no snapshot (e.g. the wrong step was a snapshot read),
 the nearest earlier decision step with a snapshot is used, and the job says so.
 
@@ -37,7 +42,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-CHOICE_TOOLS = {"browser_click", "browser_select_option"}
+# Tools a decision step can have (a navigate only when it opened a link on the page).
+CHOICE_TOOLS = {"browser_click", "browser_select_option", "browser_navigate"}
 MODAL_APP = "brain/modal_app.py"
 
 
@@ -103,7 +109,7 @@ class Pick:
 
 
 def _is_decision(step: dict) -> bool:
-    return bool(step.get("snapshot"))
+    return bool(step.get("snapshot")) and _short(step.get("tool", "")) in CHOICE_TOOLS
 
 
 def _norm_url(u: str) -> str:
@@ -124,15 +130,15 @@ def pick_decision(run: dict) -> Pick | None:
                 note = "" if i == fws else (
                     f"first wrong step {fws} (step n={steps[fws].get('n')}, "
                     f"{_short(steps[fws].get('tool', ''))}) has no page snapshot; "
-                    f"explaining the nearest earlier click, index {i}")
+                    f"explaining the nearest earlier decision, index {i}")
                 return Pick(i, "first_wrong_step", note)
-    # the click whose result is the checkout page the run reached
+    # the decision whose result is the checkout page the run reached
     checkout = _norm_url(run.get("checkout", ""))
     if checkout:
         for i, s in enumerate(steps):
             if _is_decision(s) and _norm_url(s.get("url", "")) == checkout:
                 return Pick(i, "plan_selection")
-        # else: the last click before the first step that showed the checkout
+        # else: the last decision before the first step that showed the checkout
         for j, s in enumerate(steps):
             if _norm_url(s.get("url", "")) == checkout:
                 for i in range(j, -1, -1):
@@ -141,7 +147,7 @@ def pick_decision(run: dict) -> Pick | None:
                 break
     for i in range(len(steps) - 1, -1, -1):
         if _is_decision(steps[i]):
-            return Pick(i, "last_decision", "no checkout page in the run; explaining the last click")
+            return Pick(i, "last_decision", "no checkout page in the run; explaining the last decision")
     return None
 
 
@@ -242,7 +248,8 @@ def build_job(run_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
     run, task, metas = load_run(run_path)
     pick = pick_decision(run)
     if pick is None:
-        raise SystemExit(f"{run_path}: no click step with a page snapshot to explain")
+        raise SystemExit(f"{run_path}: no decision step (click, or navigate to a link on the page) "
+                         f"with a page snapshot to explain")
     steps = run["steps"]
     step = steps[pick.index]
     meta = next((m for m in metas if m.get("n") == step.get("n")), {})
@@ -259,6 +266,9 @@ def build_job(run_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
         snap_arg, out_arg = str(snap_path), str(brain_out.resolve())
     prompt = task["prompt"]
     notes = [n for n in (pick.note, meta.get("state_note", "")) if n]
+    if _short(step.get("tool", "")) == "browser_navigate":
+        notes.append(f"the shopper did not click: it opened this link's URL directly (browser_navigate "
+                     f"{step.get('args', {}).get('url', '')}); shopper_ref is that link, matched by its text and card")
     if m.ref is None:
         notes.append(f"could not tell which snapshot item the shopper clicked ({m.method})")
     return {
