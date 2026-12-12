@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legible store report</title>
+<style>
+  :root { color-scheme: dark;
+          --bg: #141415; --card: #19191b; --raised: #232325; --line: rgb(237 237 237 / .08);
+          --text: #ededed; --text2: #a1a1a6; --muted: #85858b; --accent: #ff8a3d;
+          --ok: #4cc38a; --bad: #e5484d; --mixed: #e2a336; --signal: #a78bfa;
+          --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+          --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+          --ease: cubic-bezier(.22, 1, .36, 1); --pad: clamp(24px, 4vw, 64px); }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; overflow-anchor: none; }  /* anchoring fights the pinned view */
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/24px var(--sans);
+         -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  h1, h2, h3, p, ol, ul { margin: 0; }
+  h1 { font-size: clamp(44px, 7.2vw, 112px); line-height: .96; font-weight: 500; letter-spacing: -.035em; max-width: 14ch; }
+  h2 { font-size: clamp(32px, 4.4vw, 64px); line-height: 1.02; font-weight: 500; letter-spacing: -.03em; }
+  h3 { font-size: 18px; line-height: 24px; font-weight: 500; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .label { font: 12px/16px var(--mono); color: var(--muted); }
+  .small { font-size: 13px; line-height: 20px; color: var(--muted); }
+  section { padding: clamp(96px, 12vw, 176px) var(--pad) 0; }
+
+  /* Reading progress, and the gaze dot that trails the cursor. */
+  .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent);
+         transform: scaleX(0); transform-origin: 0 50%; }
+  .dot { position: fixed; left: -5px; top: -5px; width: 10px; height: 10px; z-index: 30; border-radius: 50%;
+         background: var(--accent); pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease); }
+  .dot.live { opacity: 1; }
+
+  /* --- Reveals: words rise out of masks, blocks fade up, all when scrolled into view --- */
+  .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .14em 0; margin-bottom: -.14em; }
+  .w > span { display: inline-block; transform: translateY(112%); }
+  .in .w > span { transform: none; transition: transform 1.1s var(--ease); transition-delay: calc(var(--i) * 70ms); }
+  .fade { opacity: 0; transform: translateY(24px); }
+  .in .fade, .in.fade { opacity: 1; transform: none; transition: opacity .9s var(--ease), transform 1.1s var(--ease);
+                        transition-delay: calc(var(--d, 0) * 80ms); }
+  .lightup span { color: var(--muted); transition: color 400ms var(--ease); }
+  .lightup span.lit { color: var(--text); }
+
+  /* --- Hero --- */
+  .hero { position: relative; min-height: 100vh; padding: var(--pad); display: flex; flex-direction: column; }
+  .brand { font-size: 20px; line-height: 24px; font-weight: 600; }
+  .brand span { color: var(--accent); }
+  .hero-main { margin: auto 0; padding: 64px 0 48px; }
+  .hero .label { margin-bottom: 24px; }
+  .lede { max-width: 56ch; margin-top: 32px; font-size: clamp(17px, 1.5vw, 22px); line-height: 1.45; }
+  .stats { display: flex; flex-wrap: wrap; gap: 24px 64px; padding-top: 32px; border-top: 1px solid var(--line); }
+  .stats dt { font-size: 13px; line-height: 20px; color: var(--text2); }
+  .stats dd { margin: 4px 0 0; font: 500 clamp(28px, 3vw, 44px)/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stats dd small { font: 400 14px/20px var(--sans); color: var(--muted); letter-spacing: 0; }
+  .stats dd.words { font: 500 clamp(18px, 1.6vw, 24px)/1.3 var(--sans); letter-spacing: 0; max-width: 24ch; }
+  .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px;
+         text-decoration: none; }
+  .cue i { position: relative; width: 1px; height: 40px; background: var(--line); overflow: hidden; }
+  .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
+                  animation: drip 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
+  @keyframes drip { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+
+  /* --- Exploded view: the store page comes apart into what each side saw, driven by the scroll --- */
+  .xv { position: relative; height: 420vh; padding: 0; }
+  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden;
+            background: radial-gradient(60% 55% at 45% 50%, #1e1e21, transparent 72%); }
+  .xv-head { position: absolute; left: var(--pad); top: clamp(32px, 6vh, 64px); z-index: 1; }
+  .xv-head h2 { font-size: clamp(24px, 2.6vw, 40px); max-width: 12ch; margin-top: 8px; }
+  .xv-scene { position: absolute; inset: 0 260px 0 0; perspective: 5000px; }
+  .plate { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; will-change: transform; }  /* centred by its margins, set with its size */
+  .layer { position: absolute; inset: 0; will-change: transform;
+           box-shadow: 0 0 0 2px rgb(237 237 237 / .18), 0 60px 120px rgb(0 0 0 / .45); }
+  .layer img { display: block; width: 100%; height: 100%; }
+  .layer.sheet { background: rgb(20 20 21 / .5); }
+  .layer.glass { background: rgb(20 20 21 / .18); }
+  .pbox { position: absolute; border: 4px solid rgb(237 237 237 / .55); }
+  .pbox b { position: absolute; left: -4px; bottom: 100%; padding: 4px 12px; background: var(--tone, var(--text));
+            color: #141415; font: 500 28px/36px var(--sans); white-space: nowrap; }
+  .pbox.ok { --tone: var(--ok); } .pbox.bad { --tone: var(--bad); } .pbox.mixed { --tone: var(--mixed); }
+  .pbox.signal { --tone: var(--signal); }
+  .pbox.ok, .pbox.bad, .pbox.mixed, .pbox.signal { border-color: var(--tone); border-width: 8px;
+                                                    background: color-mix(in srgb, var(--tone) 22%, transparent); }
+  .xv-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .xv-lines line { stroke: var(--muted); stroke-width: 1; }
+  .xv-lines circle { fill: var(--accent); }
+  .xv-lines g, .xv-tag { opacity: 0; transition: opacity 400ms var(--ease); }
+  .xv-lines g.on, .xv-tag.on { opacity: 1; }
+  .xv-tag { position: absolute; right: var(--pad); top: 0; text-align: right; white-space: nowrap;
+            font: 12px/16px var(--mono); color: var(--muted); }
+  .xv-tag b { display: block; font: 500 clamp(17px, 1.6vw, 24px)/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
+  .xv-tag i { font-style: normal; color: var(--accent); }
+
+  /* --- Two-column sections: the words stay pinned while the page picture scrolls past --- */
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
+  .split.flip > .says { order: 2; }
+  .says { position: sticky; top: clamp(32px, 10vh, 96px); display: grid; gap: 24px; }
+  .says p { max-width: 46ch; color: var(--text2); }
+  .shot { position: relative; margin: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line);
+          clip-path: inset(0 0 100% 0 round 12px); }
+  .in .shot, .shot.in { clip-path: inset(0 round 12px); transition: clip-path 1.6s var(--ease); }
+  .shot img { display: block; width: 100%; }
+  .shot + .small { margin-top: 12px; }
+  .mark { position: absolute; border: 2px solid var(--tone, var(--text2)); border-radius: 6px; opacity: 0; transform: scale(1.25); }
+  .mark.ok { --tone: var(--ok); } .mark.bad { --tone: var(--bad); } .mark.mixed { --tone: var(--mixed); } .mark.signal { --tone: var(--signal); }
+  .in .mark { opacity: 1; transform: none; transition: opacity 500ms var(--ease), transform 900ms var(--ease);
+              transition-delay: calc(1100ms + var(--d, 0) * 160ms); }
+  .mark b { position: absolute; left: -2px; bottom: calc(100% + 2px); padding: 0 6px; border-radius: 4px 4px 4px 0;
+            background: var(--tone, var(--text2)); color: #141415; font: 500 12px/20px var(--sans); white-space: nowrap; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; font-size: 13px; color: var(--text2); }
+  .key li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--tone); }
+
+  /* Brain model: one row per region on a shared scale; each line draws when it scrolls in. */
+  .line { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: 16px; height: 64px;
+          border-bottom: 1px solid var(--line); }
+  .line p { max-width: none; font-size: 13px; line-height: 16px; color: var(--text); }
+  .line p small { display: block; font: 12px/16px var(--mono); color: var(--muted); }
+  .line svg { display: block; width: 100%; height: 44px; overflow: visible; clip-path: inset(-4px 100% -4px 0); }
+  .in .line svg { clip-path: inset(-4px 0 -4px 0); transition: clip-path 1.8s var(--ease); transition-delay: calc(300ms + var(--d, 0) * 160ms); }
+  .line svg * { vector-effect: non-scaling-stroke; }
+  .line polyline { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+  .line line { stroke: var(--line); }
+  .axis { display: flex; justify-content: space-between; margin-left: 184px; padding-top: 8px; }
+
+  /* --- Runs and fixes --- */
+  .head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 40px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  th { padding: 0 24px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font: 12px/16px var(--sans); color: var(--muted); white-space: nowrap; }
+  td { padding: 16px 24px 16px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th.n, td.n { text-align: right; }
+  td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text2); }
+  th:last-child, td:last-child { padding-right: 0; }
+  .runs { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; margin-top: 32px; }
+  details { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; list-style: none; font-size: 14px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  details.failed summary::before { background: var(--bad); }
+  summary span { margin-left: auto; color: var(--muted); white-space: nowrap; font-size: 12px; }
+  details ol { margin: 0; padding: 4px 16px 16px 40px; font-size: 13px; line-height: 20px; color: var(--text2); }
+  details ol code { font: 12px/20px var(--mono); color: var(--text); }
+  details li { overflow-wrap: anywhere; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .card { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); display: grid; gap: 16px; align-content: start;
+          transition: opacity .9s var(--ease), transform 1.1s var(--ease), border-color 200ms var(--ease); }
+  .card:hover { border-color: rgb(237 237 237 / .2); }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--text2); }
+  .tags span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--tone, var(--muted)); vertical-align: 1px; }
+  .card ul { padding: 0 0 0 16px; color: var(--text2); font-size: 14px; line-height: 20px; }
+  .card h4 { margin: 0 0 4px; font: 12px/16px var(--sans); color: var(--muted); }
+
+  /* --- Agent-ready --- */
+  .ready { padding-bottom: clamp(96px, 12vw, 176px); }
+  .ready h2 { max-width: 14ch; }
+  .ready .lede { color: var(--text2); }
+  .endpoint { display: block; margin: 48px 0 32px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+              font: clamp(14px, 1.6vw, 22px)/1.4 var(--mono); overflow-wrap: anywhere; min-height: 2.8em; }
+  .endpoint::after { content: ""; display: inline-block; width: .55em; height: 1.1em; margin-left: 2px; background: var(--accent); vertical-align: -.2em; }
+  .endpoint.done::after { display: none; }
+  .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 10px; background: var(--text); color: var(--bg);
+         font-weight: 500; text-decoration: none; transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
+  .btn:hover { background: #fff; }
+  .btn:active { transform: scale(.98); }
+  footer { padding: 32px var(--pad); border-top: 1px solid var(--line); }
+
+  @media (max-width: 880px) {
+    .split { grid-template-columns: minmax(0, 1fr); }
+    .split.flip > .says { order: 0; }
+    .says { position: static; }
+    .xv-scene { inset: 0; }
+    .xv-tag b { font-size: 15px; }
+    .cue { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .w > span, .fade, .mark { transform: none; opacity: 1; transition: none; }
+    .shot, .line svg { clip-path: none; }
+    .lightup span { color: var(--text); }
+    .xv { height: 100vh; }
+    .cue i::after { animation: none; }
+    .dot, .bar { display: none; }
+  }
+</style>
+
+<body>
+<div class="bar" id="bar"></div>
+<div class="dot" id="dot" aria-hidden="true"></div>
+
+<header class="hero reveal">
+  <p class="brand">Legible<span>.</span></p>
+  <a class="cue label" href="#xv">Scroll <i aria-hidden="true"></i></a>
+  <div class="hero-main">
+    <p class="label fade" id="url"></p>
+    <h1>How people and AI shoppers see this store</h1>
+    <p class="lede lightup" id="note"></p>
+  </div>
+  <dl class="stats" id="stats"></dl>
+</header>
+
+<section class="xv" id="xv">
+  <div class="xv-pin" id="pin">
+    <div class="xv-head reveal"><p class="label">Exploded view</p><h2>One page, taken apart</h2></div>
+    <div class="xv-scene"><div class="plate" id="plate"></div></div>
+    <svg class="xv-lines" id="xvlines" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<section class="split reveal" id="humans">
+  <div class="says">
+    <p class="label">01 · People</p>
+    <h2>How humans see it</h2>
+    <p id="humansays"></p>
+    <div id="brain"></div>
+  </div>
+  <div id="humanshots"></div>
+</section>
+
+<section class="split flip reveal" id="agents">
+  <div class="says">
+    <p class="label">02 · AI shoppers</p>
+    <h2>How AI shoppers see it</h2>
+    <p>Where AI shoppers clicked on this page during benchmark runs. This is observed behavior, not a prediction.</p>
+    <ul class="key">
+      <li style="--tone: var(--ok)">clicked on successful runs</li>
+      <li style="--tone: var(--bad)">on failed runs</li>
+      <li style="--tone: var(--mixed)">on both</li>
+    </ul>
+  </div>
+  <div id="agentshots"></div>
+</section>
+
+<section class="reveal" id="runs">
+  <div class="head"><div><p class="label">03 · Benchmark</p><h2>Agent runs</h2></div></div>
+  <div class="scroll"><table><thead id="runhead"></thead><tbody id="runrows"></tbody></table></div>
+  <p class="small fade" style="margin-top: 16px; max-width: 80ch">Efficiency is the shortest known path divided by the turns taken,
+    on successful runs. MCP runs use the store's MCP server, which returns a checkout link. Agents never pay.</p>
+  <div class="runs" id="runlist"></div>
+</section>
+
+<section class="reveal" id="fixes">
+  <div class="head"><div><p class="label">04 · What to change</p><h2>Fixes</h2></div><p class="small fade" id="noshared"></p></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="ready reveal" id="ready">
+  <p class="label">05 · Next</p>
+  <h2>Make your store agent-ready</h2>
+  <p class="lede lightup">Give AI shoppers your store's own MCP server. They get your catalog, plans and policies, and come back with a checkout link for the buyer. Agents never pay.</p>
+  <code class="endpoint" id="endpoint" aria-label="Your store's MCP address"></code>
+  <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
+</section>
+
+<footer class="small">Gaze is predicted by Foveacast, trained on the UEyes dataset (CC BY 4.0). Brain-region activity is predicted by TRIBE v2 (CC BY-NC).
+  Agent results are benchmark runs on this store.</footer>
+
+<script>
+  const D = __DATA__;  // filled in by show.py from the same files ui/report.py reads
+  const $ = id => document.getElementById(id);
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
+  const svgEl = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = x => Math.min(1, Math.max(0, x)), smooth = x => x * x * (3 - 2 * x);
+  const [PW, PH] = D.page;
+  const pct = (v, of) => v / of * 100 + '%';
+
+  // --- Hero ---
+  $('url').textContent = D.url.replace(/^https?:\/\//, '').replace(/\/$/, '') || 'unknown page';
+  $('note').textContent = D.note;
+  const sum = D.summary;
+  const stat = (label, ...value) => $('stats').append(el('div', { className: 'fade', style: `--d: ${$('stats').children.length + 6}` }, el('dt', {}, label), el('dd', {}, ...value)));
+  const count = (v, digits = 0) => el('span', { className: 'count' }, (+v).toFixed(digits));
+  if (sum.runs) stat('AI shopper runs that succeeded', count(sum.succeeded), el('small', {}, ` of ${sum.runs}`));
+  else stat('AI shopper runs', el('small', {}, 'none yet'));
+  if (sum.median_turns != null) stat('Median turns per run', count(sum.median_turns, 1));
+  if (sum.agent_score != null) stat('Agent score', count(sum.agent_score, 1), el('small', {}, sum.agent_score_from ? ` ${sum.agent_score_from}` : ''));
+  $('stats').append(el('div', { className: 'fade', style: `--d: ${$('stats').children.length + 6}` }, el('dt', {}, 'Top fix'),
+                       el('dd', { className: 'words' }, D.fixes[0]?.title || 'No fixes found')));
+
+  // --- A picture of the page with boxes on it ---
+  function shot(src, boxes, caption) {
+    const fig = el('figure', { className: 'shot' }, el('img', { src, alt: caption }));
+    boxes.forEach((b, i) => fig.append(el('div', { className: 'mark ' + b.tone, style:
+      `left: ${pct(b.box[0], PW)}; top: ${pct(b.box[1], PH)}; width: ${pct(b.box[2], PW)}; height: ${pct(b.box[3], PH)}; --d: ${i}` },
+      b.label ? el('b', {}, b.label) : '')));
+    const wrap = el('div', { className: 'reveal', style: 'margin-bottom: 32px' }, fig, el('p', { className: 'small' }, caption));
+    return wrap;
+  }
+
+  // --- Humans ---
+  if (D.gaze.length) {
+    $('humansays').textContent = 'Where an average first-time viewer is predicted to look. Warm areas draw the eye; grey areas are predicted to be passed over.';
+    D.gaze.forEach(g => $('humanshots').append(shot(g.src, [], `${D.gaze_caption} (${g.label})`)));
+  } else if (D.shot) {
+    $('humansays').textContent = D.sections.length ? 'No predicted-gaze heatmap was saved with this scan. These are the page sections the human scan found.' : 'No human scan for this page yet.';
+    $('humanshots').append(shot(D.shot, D.sections, 'Page sections from the human scan'));
+  }
+  if (D.series) {
+    const T = D.series.seconds, names = Object.keys(D.series).filter(k => k !== 'seconds');
+    const peak = Math.max(1, ...names.flatMap(k => D.series[k].map(Math.abs)));
+    const X = v => T.length > 1 ? (v - T[0]) / (T.at(-1) - T[0]) * 100 : 50;
+    names.forEach((name, i) => {
+      const [region, parts] = name.replace(')', '').split(' (');
+      const chart = svgEl('svg', { viewBox: '0 0 100 44', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Predicted activity of ${name} over the scroll` });
+      chart.append(svgEl('line', { x1: 0, x2: 100, y1: 22, y2: 22 }),
+                   svgEl('polyline', { points: D.series[name].map((v, j) => `${X(T[j])},${22 - v / peak * 20}`).join(' ') }));
+      $('brain').append(el('div', { className: 'line', style: `--d: ${i}` }, el('p', {}, region, el('small', {}, parts || '')), chart));
+    });
+    $('brain').append(el('div', { className: 'axis label' }, el('span', {}, `${T[0]} s`), el('span', {}, `z-score, ±${peak.toFixed(1)} per row`), el('span', {}, `${T.at(-1)} s`)),
+      el('p', { className: 'small', style: 'margin-top: 16px' }, 'Predicted activity of these cortical regions for an average viewer over the scroll (TRIBE v2, z-scored over this scroll, 0 is its average). ' +
+        'A model prediction, not a brain measurement or an emotion.' + (D.stimulus ? ` Input was thin: ${D.stimulus}.` : '')));
+  }
+
+  // --- AI shoppers ---
+  if (D.shot) {
+    $('agentshots').append(shot(D.shot, D.clicks, D.clicks.length ? 'Where AI shoppers clicked' : 'No clicks were recorded on this page'));
+    if (D.brain) $('agentshots').append(shot(D.shot, D.brain.boxes,
+      `Open model (${D.brain.model}) only: the page elements that moved its choice most when removed. Its choice: ${D.brain.choice}; runner-up: ${D.brain.runner_up}. ` +
+      'Claude and other closed models are measured by behavior, not internals.'));
+  }
+
+  // --- Runs ---
+  if (D.rows.length) {
+    const cols = Object.keys(D.rows[0]), isNum = c => D.rows.every(r => r[c] == null || typeof r[c] === 'number' || /^\d+\/\d+$/.test(r[c]));
+    $('runhead').append(el('tr', {}, ...cols.map(c => el('th', { className: isNum(c) ? 'n' : '' }, c))));
+    D.rows.forEach((r, i) => $('runrows').append(el('tr', { className: 'fade', style: `--d: ${i + 2}` },
+      ...cols.map(c => el('td', { className: isNum(c) ? 'n' : '' }, r[c] == null || r[c] === '' ? '–' : String(r[c]))))));
+  } else {
+    $('runrows').append(el('tr', {}, el('td', {}, 'No agent runs for this page')));
+  }
+  D.runs.forEach((r, i) => $('runlist').append(el('details', { className: 'fade' + (r.ok ? '' : ' failed'), style: `--d: ${i % 6 + 3}` },
+    el('summary', {}, r.id.split('/').pop().split(':').filter((_, j) => j !== 2).join(' · '), el('span', { className: 'mono' }, `${r.ok ? 'succeeded' : 'failed' + (r.failure ? ` (${r.failure})` : '')} · ${r.turns} turns`)),
+    el('ol', {}, ...r.steps.map(s => el('li', {}, el('code', {}, s.Tool), s.Clicked ? ` “${s.Clicked}”` : '', s['URL after'] ? ` → ${s['URL after'].replace(/^https?:\/\//, '')}` : '')),
+       r.checkout ? el('li', { style: 'list-style: none; margin-top: 8px' }, `Checkout link reached: ${r.checkout.replace(/^https?:\/\//, '')}`) : ''))));
+
+  // --- Fixes ---
+  const TONE = { critical: 'var(--bad)', warning: 'var(--mixed)', Both: 'var(--signal)', Humans: 'var(--text2)', 'AI shoppers': 'var(--ok)' };
+  $('noshared').textContent = D.no_shared;
+  D.fixes.forEach((f, i) => $('cards').append(el('article', { className: 'card fade', style: `--d: ${i + 2}` },
+    el('p', { className: 'tags' }, ...[f.affects, f.severity].filter(Boolean).map(t => el('span', { style: `--tone: ${TONE[t] || 'var(--muted)'}` }, t)),
+       el('span', { className: 'mono' }, `priority ${f.priority}`)),
+    el('h3', {}, f.title),
+    f.fix ? el('p', {}, f.fix) : '',
+    f.where ? el('p', { className: 'small' }, `Where: ${f.where}`) : '',
+    ...Object.entries(f.evidence).map(([side, lines]) => el('div', {}, el('h4', {}, side), el('ul', {}, ...lines.map(x => el('li', {}, x))))),
+    f.verified ? el('div', {}, el('h4', {}, 'Checked by rerun'), el('p', { className: 'small' }, f.verified)) : '')));
+  if (!D.fixes.length) $('cards').append(el('p', { className: 'small' }, 'No fixes found for this page'));
+
+  // --- Agent-ready ---
+  $('buy').textContent = `Get Legible for your store, ${D.price} on Whop`;
+  $('buy').href = D.checkout;
+  function typeOut(node, text) {
+    if (calm) { node.textContent = text; return node.classList.add('done'); }
+    let i = 0;
+    (function tick() {
+      node.textContent = text.slice(0, ++i);
+      if (i < text.length) setTimeout(tick, 22); else setTimeout(() => node.classList.add('done'), 1200);
+    })();
+  }
+
+  // --- Exploded view: page, structure, predicted gaze and agent clicks lift apart as the pinned section scrolls ---
+  const xv = $('xv'), pin = $('pin'), plate = $('plate'), stack = [];
+  plate.style.cssText = `width: ${PW}px; height: ${PH}px; margin: ${-PH / 2}px 0 0 ${-PW / 2}px`;
+  function layer(node, title, sub) {
+    const tag = el('p', { className: 'xv-tag' }, el('i', {}, String(stack.length + 1).padStart(2, '0')), el('b', {}, title), sub);
+    const lead = svgEl('g', {});
+    lead.append(svgEl('line', {}), svgEl('circle', { r: 3 }));
+    plate.append(node); pin.append(tag); $('xvlines').append(lead);
+    stack.push({ node, tag, lead });
+  }
+  const sheet = (cls, boxes, labels) => el('div', { className: 'layer ' + cls }, ...boxes.map(b => el('div', { className: 'pbox ' + b.tone, style:
+    `left: ${b.box[0]}px; top: ${b.box[1]}px; width: ${b.box[2]}px; height: ${b.box[3]}px` }, labels && b.label ? el('b', {}, b.label) : '')));
+  if (D.shot) layer(el('div', { className: 'layer' }, el('img', { src: D.shot, alt: '' })), 'The page', 'as a visitor loads it');
+  if (D.sections.length) layer(sheet('sheet', D.sections, false), 'Its structure', `${D.sections.length} sections found by the human scan`);
+  if (D.gaze.length) layer(el('div', { className: 'layer' }, el('img', { src: D.gaze[0].src, alt: '' })), 'Where people look', 'predicted gaze, not eye-tracking');
+  if (D.clicks.length) layer(sheet('glass', D.clicks, true), 'Where AI shoppers click', 'observed in benchmark runs');
+  if (D.brain?.boxes.length) layer(sheet('glass', D.brain.boxes, true), 'What moved the open model', `${D.brain.model}, removal tests`);
+
+  const A = 34 * Math.PI / 180, B = 56 * Math.PI / 180;  // the plate's turn and tilt once apart
+  const wide = PW * Math.cos(A) + PH * Math.sin(A), tall = (PW * Math.sin(A) + PH * Math.cos(A)) * Math.cos(B);
+  function explode(p) {
+    const n = stack.length;
+    if (!n) return;
+    const W = pin.clientWidth, H = pin.clientHeight, room = W > 880 ? W - 380 : W - 32;
+    const gap = n > 1 ? Math.min(420, 1500 / (n - 1)) : 0, climb = (n - 1) * gap * Math.sin(B);
+    const tilt = smooth(clamp(p / .3));
+    const flat = Math.min(room / PW, H * .74 / PH), apart = Math.min(room / wide, H * .8 / (tall + climb)) * .78;
+    const k = flat + (apart - flat) * smooth(clamp(p / .5));
+    stack.forEach((l, i) => l.q = smooth(clamp((p - .22 - (n - 1 - i) * .08) / .4)));  // top layers lift first
+    const rise = climb * k * stack[n - 1].q;  // how far the top layer has climbed on screen
+    plate.style.transform = `translateY(${rise / 2 + 24 * tilt}px) scale(${k}) rotateX(${56 * tilt}deg) rotateZ(${-34 * tilt}deg)`;
+    stack.forEach((l, i) => l.node.style.transform = `translateZ(${i * gap * l.q}px)`);
+
+    // Labels down the right edge, each tied to its layer; pushed apart so they never overlap.
+    const frame = pin.getBoundingClientRect();
+    let floor = 96;
+    [...stack].reverse().forEach((l, j) => {
+      const r = l.node.getBoundingClientRect(), ax = r.right - frame.left, ay = r.top + r.height / 2 - frame.top;
+      const y = Math.max(floor, ay - 28), on = j === n - 1 ? tilt > .6 : l.q > .35;
+      floor = y + 72;
+      l.tag.style.transform = `translateY(${y}px)`;
+      l.tag.classList.toggle('on', on);
+      l.lead.classList.toggle('on', on);
+      const [line, dot] = l.lead.children, x2 = W - parseFloat(getComputedStyle(l.tag).right) - l.tag.offsetWidth - 12;
+      line.setAttribute('x1', ax); line.setAttribute('y1', ay); line.setAttribute('x2', x2); line.setAttribute('y2', y + 28);
+      dot.setAttribute('cx', ax); dot.setAttribute('cy', ay);
+    });
+  }
+
+  // --- Scroll: progress bar, the exploded view, and paragraphs whose words light up as they pass ---
+  document.querySelectorAll('.lightup').forEach(p => p.replaceChildren(...p.textContent.trim().split(/\s+/).flatMap(w => [el('span', {}, w), ' '])));
+  let queued = false;
+  function onScroll() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const vh = innerHeight;
+      $('bar').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
+      // Fully apart at 75% of the pinned scroll; the rest holds it there.
+      explode(calm ? 1 : clamp(-xv.getBoundingClientRect().top / (xv.offsetHeight - vh) / .75));
+      document.querySelectorAll('.lightup').forEach(p => {
+        const r = p.getBoundingClientRect(), words = p.children, lit = clamp((vh * .9 - r.top) / (vh * .45 + r.height)) * words.length;
+        for (let i = 0; i < words.length; i++) words[i].classList.toggle('lit', i < lit);
+      });
+    });
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  onScroll();
+
+  // --- Reveals: headings split into words; each block animates once when it scrolls into view ---
+  document.querySelectorAll('h1, h2').forEach(h => h.replaceChildren(...h.textContent.split(' ').flatMap((word, i) =>
+    [el('span', { className: 'w', style: `--i: ${i}` }, el('span', {}, word)), ' '])));
+  document.querySelectorAll('.says > p, .says > ul, .says > div, .head .label, .ready > .label, .endpoint').forEach((n, i) => { n.classList.add('fade'); n.style.setProperty('--d', i % 5 + 1); });
+  function countUp(node) {
+    const text = node.textContent, to = +text, digits = (text.split('.')[1] || '').length, t0 = performance.now();
+    if (calm || !isFinite(to)) return;
+    (function step(now) {
+      const u = clamp((now - t0 - 700) / 1400);
+      node.textContent = (to * (1 - Math.pow(1 - u, 4))).toFixed(digits);
+      if (u < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    e.target.classList.add('in');
+    e.target.querySelectorAll('.count').forEach(countUp);
+    if (e.target.id === 'ready') setTimeout(() => typeOut($('endpoint'), D.mcp_url), calm ? 0 : 900);
+  }), { threshold: .12 });
+  document.querySelectorAll('.reveal').forEach(n => io.observe(n));
+
+  // --- The gaze dot trails the cursor ---
+  if (!calm && matchMedia('(pointer: fine)').matches) {
+    const dot = $('dot'), at = { x: 0, y: 0 }, to = { x: 0, y: 0 };
+    addEventListener('pointermove', e => { to.x = e.clientX; to.y = e.clientY; dot.classList.add('live'); });
+    (function follow() {
+      at.x += (to.x - at.x) * .18; at.y += (to.y - at.y) * .18;
+      dot.style.transform = `translate(${at.x + 14}px, ${at.y + 14}px)`;
+      requestAnimationFrame(follow);
+    })();
+  }
+</script>
+</body>
+</html>
