@@ -27,6 +27,15 @@ const planInProduct = (v: Variant) => {
   return rest;
 };
 
+// fn over items with at most `n` calls in flight, results in input order.
+async function mapLimit<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
 // Lowercase words, punctuation dropped: "CodeMentor Elite's" -> ["codementor", "elite"].
 const wordsOf = (text: string | null | undefined) => (text ?? "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -34,10 +43,12 @@ const wordsOf = (text: string | null | undefined) => (text ?? "").toLowerCase().
 // Store-agnostic: the same two-call flow holds for any Whop store.
 export const instructions = (storeKey: string) =>
   `This is the store "${storeKey}" on Whop. You can read its catalog and get checkout links; you cannot pay.\n` +
-  "Shopping flow: call search_products once with no query. It returns the store's name and description and every " +
-  "product with all of its buyable plans (plan_id, price, billing period, trial, description), so you can compare " +
-  "prices and pick a plan from that one result. Then call create_checkout_link with the chosen plan_id and give " +
-  "the person the link; they open it and pay themselves.\n" +
+  "Shopping flow: call search_products with no query. It returns the store's name and description and its " +
+  "products (up to `limit`, default 20, max 50), each with all of its buyable plans (plan_id, price, billing period, " +
+  "trial, description), so you can compare prices and pick a plan from that one result. If total_matches is larger " +
+  "than the number of products returned, you have not seen the whole store: raise limit or narrow the query before " +
+  "saying a plan is the cheapest or best. Then call create_checkout_link with the chosen plan_id and give the person " +
+  "the link; they open it and pay themselves.\n" +
   "list_plans and get_plan return the same plan fields that search_products already includes. get_policies adds " +
   "only the refund policy; get_reviews adds customer reviews. Call them only when the person asks about those.";
 
@@ -127,9 +138,10 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
     title: "Browse the store: products with plans and prices",
     description: "Start here. One call returns this store's name and description and its products, each with every " +
       "buyable plan: plan_id, price, billing period, trial and description. That is enough to compare prices and " +
-      "choose a plan; then call create_checkout_link with its plan_id. Omit query to see the whole store (best for " +
-      "small stores and for 'cheapest' or 'best' questions). A query matches words in product titles and " +
-      "descriptions; if nothing matches, every product is returned with a note. " +
+      "choose a plan; then call create_checkout_link with its plan_id. Omit query to browse the whole store (best " +
+      "for 'cheapest' or 'best' questions); if total_matches exceeds returned, raise limit or narrow the query " +
+      "before comparing. A query matches words in product titles and descriptions; `match` says how the products " +
+      "relate to it, and if nothing matches, the whole store is returned with a note saying so. " +
       "Products with buyable_online: false have no public plan; send the person to the product page instead.",
     inputSchema: {
       query: z.string().optional().describe("Words to match in product titles or descriptions; omit to list every product"),
@@ -148,35 +160,48 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
     // Widen until something matches, and say so: all words, then without the store's name, then any word, then all.
     let hits = every(asked);
     let note: string | undefined;
+    // How the products relate to the query, so a widened result is never mistaken for a match.
+    let match = asked.length ? "all words" : "no query: whole store";
     if (!hits.length && asked.length) {
       if (words.length && (hits = every(words)).length) {
+        match = "all words except the store's name";
         note = `Ignored the store's own name in "${query}".`;
       } else if (words.length && (hits = some(words)).length) {
+        match = "any word";
         note = `No product matched every word of "${query}"; showing products that match any of them.`;
       } else {
         hits = products;
-        note = words.length ? `No product matched "${query}"; showing every product in the store.`
+        match = words.length ? "nothing matched: whole store" : "query is the store's name: whole store";
+        note = words.length ? `No product matched "${query}"; these are all of the store's products, not matches.`
           : `"${query}" is the store's own name; showing every product in the store.`;
       }
     }
     const shown = hits.slice(0, limit);
-    if (hits.length > limit) note = [note, `Showing ${limit} of ${hits.length}. Narrow the query or raise limit to see others.`].filter(Boolean).join(" ");
-    // Plans inline, so comparing prices takes one call, not one list_plans call per product. A product whose plans
-    // can't be read right now (e.g. Whop rate limiting) gets plans: null, and the rest of the store still comes back.
-    const plans = await Promise.all(shown.map((p) =>
-      p.default_variant ? whop.variants(p.id).catch(() => null) : Promise.resolve([])));
-    if (plans.includes(null)) {
-      note = [note, "Plans marked null could not be read just now; call list_plans for those products."].filter(Boolean).join(" ");
+    const notes = [note];
+    if (hits.length > limit) {
+      notes.push(`Showing ${limit} of ${hits.length}: you have not seen them all. Raise limit (max 50) or narrow the ` +
+        "query before calling any plan the cheapest or best.");
     }
+    // Plans inline, so comparing prices takes one call, not one list_plans call per product. At most 5 Whop reads
+    // at a time. A product whose plans can't be read right now (e.g. Whop rate limiting) gets plans: null and
+    // buyable_online: null (unknown), and the rest of the store still comes back.
+    const plans = await mapLimit(shown, 5, (p) =>
+      p.default_variant ? whop.variants(p.id).catch(() => null) : Promise.resolve([]));
+    if (plans.includes(null)) {
+      notes.push("Plans marked null could not be read just now; call list_plans for those products before choosing one.");
+    }
+    note = notes.filter(Boolean).join(" ") || undefined;
     return json({
       store: company.title,
       about: company.description,
+      match,
       total_matches: hits.length,
+      returned: shown.length,
       ...(note ? { note } : {}),
       products: shown.map((p, i) => ({
         product_id: p.id, title: p.title, headline: p.headline,
         description: p.description?.slice(0, 1000) ?? null,
-        buyable_online: plans[i] ? plans[i].length > 0 : p.default_variant !== null,
+        buyable_online: plans[i] ? plans[i].length > 0 : null,
         plans: plans[i]?.map(planInProduct) ?? null,
         url: productUrl(company.route, p.route),
         rating: p.published_reviews_count ? p.average_review_rating : null,

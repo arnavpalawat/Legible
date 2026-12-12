@@ -86,6 +86,8 @@ test("one search_products call is the whole store: about text, products, plans a
   assert.equal(store.store, "Acme");
   assert.equal(store.about, "We teach things.");
   assert.equal(store.total_matches, 2);
+  assert.equal(store.returned, 2);
+  assert.equal(store.match, "no query: whole store");
   const [course, coaching] = store.products;
   assert.deepEqual(course.plans.map((p: { plan_id: string; price: string; trial_days: number }) =>
     [p.plan_id, p.price, p.trial_days]), [["plan_1", "$10.00 / month", 7]]);
@@ -102,6 +104,7 @@ test("search widens instead of returning nothing, and says so", async () => {
   const video = await search("video");
   assert.deepEqual(ids(video), ["prod_1"]);
   assert.equal(video.note, undefined);
+  assert.equal(video.match, "all words");
   // The store's own name narrows nothing.
   const named = await search("Acme");
   assert.equal(named.total_matches, 2);
@@ -115,7 +118,8 @@ test("search widens instead of returning nothing, and says so", async () => {
   assert.match(loose.note, /any of them/);
   const none = await search("nothing-matches");
   assert.equal(none.total_matches, 2);
-  assert.match(none.note, /showing every product/);
+  assert.match(none.note, /all of the store.s products, not matches/);
+  assert.equal(none.match, "nothing matched: whole store");
 });
 
 test("a product whose plans can't be read still lists, with plans: null and a note", async () => {
@@ -124,7 +128,7 @@ test("a product whose plans can't be read still lists, with plans: null and a no
     const client = await connect("acme", createWhop(fakeFetch, undefined)); // fresh client: no cached plans
     const store = (await call(client, "search_products")).data;
     assert.equal(store.products[0].plans, null);
-    assert.equal(store.products[0].buyable_online, true);
+    assert.equal(store.products[0].buyable_online, null);
     assert.match(store.note, /call list_plans/);
   } finally {
     routes["/variants?product_ids=prod_1"] = { data: [variant("plan_1", "biz_acme")] };
@@ -137,4 +141,13 @@ test("the server tells agents the two-call flow at connect time", async () => {
   assert.match(text, /search_products/);
   assert.match(text, /create_checkout_link/);
   assert.match(text, /cannot pay/);
+});
+
+test("a partial page says so, so an agent doesn't call the cheapest of 1 product the cheapest", async () => {
+  const client = await connect("acme");
+  const page = (await call(client, "search_products", { limit: 1 })).data;
+  assert.equal(page.total_matches, 2);
+  assert.equal(page.returned, 1);
+  assert.match(page.note, /have not seen them all/);
+  assert.match(client.getInstructions() ?? "", /total_matches is larger/);
 });
