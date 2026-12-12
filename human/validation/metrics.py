@@ -82,7 +82,7 @@ def auc_judd(
     fp_rates = [0.0] + fp_rates + [1.0]
 
     # Trapezoidal integration.
-    auc = float(np.trapz(tp_rates, fp_rates))
+    auc = float(np.trapezoid(tp_rates, fp_rates))
     return auc
 
 
@@ -140,7 +140,7 @@ def sauc(
     tp_rates = [0.0] + tp_rates + [1.0]
     fp_rates = [0.0] + fp_rates + [1.0]
 
-    return float(np.trapz(tp_rates, fp_rates))
+    return float(np.trapezoid(tp_rates, fp_rates))
 
 
 def nss(
