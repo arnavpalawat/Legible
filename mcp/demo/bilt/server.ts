@@ -65,7 +65,7 @@ createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": card.csp });
       return res.end(card.html);
     }
-    if (!req.url?.startsWith("/mcp/")) return res.writeHead(404).end("Not found");
+    if (!req.url?.startsWith("/mcp/") && !req.url?.startsWith("/pay/")) return res.writeHead(404).end("Not found");
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
     const request = new Request(`http://localhost:${port}${req.url}`, {
       method: req.method,
