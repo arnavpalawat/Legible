@@ -38,3 +38,19 @@ The scan API needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` set on the Netlify 
 Turn scans off without a redeploy: `npx netlify-cli blobs:set legible-try off true` (`blobs:delete legible-try off` turns them back on).
 
 **Push your change to `main` before deploying,** or the team won't have the code that's live.
+
+## Local demo (the judges' run)
+
+The front page can hand Scan and its Demo tab to the loop dashboard on the presenting laptop:
+
+```sh
+(cd viz && npm ci && npm run dev -- --port 3000)        # the dashboard
+.venv/bin/python -m loop.server --port 8790              # the loop server (8765 is often taken)
+node site/src/build.ts -o mcp/site --scan-api /api --viz-url "http://localhost:3000/?ws=ws://localhost:8790/ws&url="
+python3 -m http.server -d mcp/site 8502                  # open http://localhost:8502
+```
+
+To put that page on Netlify, build as above (plus `node site/src/agent-replay/build.ts -o mcp/site` and the `/app/` build from
+`mcp/netlify.toml`), then deploy with **`--no-build`**, or the CLI rebuilds from `netlify.toml` and drops `--viz-url`:
+`npx netlify-cli deploy --prod --no-build --filter @legible/mcp --dir mcp/site`. Scan and Demo then work only on the laptop
+running the dashboard and loop server. Each Scan starts a real loop run on Modal.
