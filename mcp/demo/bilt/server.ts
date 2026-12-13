@@ -53,4 +53,4 @@ createServer(async (req, res) => {
     console.error(err);
     res.writeHead(500).end("Internal error");
   }
-}).listen(port, () => console.log(`Bilt demo on http://localhost:${port}  (store MCP: /mcp/${STORE})`));
+}).listen(port, "127.0.0.1", () => console.log(`Bilt demo on http://localhost:${port}  (store MCP: /mcp/${STORE})`));
