@@ -511,5 +511,50 @@
   "promoted_at": null,
   "rolled_back_at": null,
   "build_status": "draft"
+ },
+ {
+  "kind": "accept",
+  "app_id": "app_egcdMbRO3w8WBH",
+  "company_id": "biz_91ZZYV3TtsC33f",
+  "label": "accept designforge-demo",
+  "edits": [
+   {
+    "find": "The full asset library with a commercial-use license, month to month.",
+    "replace": "The full asset library with a commercial-use license, month to month. Includes 3 team seats."
+   },
+   {
+    "find": "The full asset library with a commercial-use license, paid yearly.",
+    "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats."
+   },
+   {
+    "find": "Everything in Pro, plus a shared workspace for your team.",
+    "replace": "Everything in Pro, plus a shared workspace for your team. Includes 10 team seats."
+   }
+  ],
+  "draft_created_at": "2026-12-13T12:41:10Z",
+  "before_build_id": "apbu_QHbY2klo0eDLm",
+  "after_build_id": "apbu_gxhdyTwNkljf7",
+  "status": "rolled_back",
+  "created_at": "2026-12-13T12:45:26Z",
+  "promoted_at": "2026-12-13T12:45:27Z",
+  "rolled_back_at": "2026-12-13T12:46:16Z",
+  "promote_requested_at": "2026-12-13T12:45:27Z",
+  "promote_http": 200,
+  "promote_seconds": 0.7,
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T12:45:53Z",
+  "rollback": {
+   "rolled_back_to": "apbu_QHbY2klo0eDLm",
+   "http": 200,
+   "seconds": 16.4,
+   "build_status": "approved",
+   "served": {
+    "served": "apbu_QHbY2klo0eDLm",
+    "seconds": 15.4,
+    "ok": true
+   },
+   "reason": "undo designforge-demo"
+  }
  }
 ]
