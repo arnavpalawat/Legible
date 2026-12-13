@@ -109,6 +109,7 @@ class Server:
                      ship=a.ship, dry_run=a.dry_run, resume=a.resume,
                      allow_unchecked_human=a.allow_unchecked_human,
                      relaxed_guardrails=getattr(a, 'relaxed_guardrails', False),
+                     skip_confirm=getattr(a, 'skip_confirm', False),
                      extra={"critic_model": a.critic_model})
 
         self.emitter = LoopEmitter(url, slug)

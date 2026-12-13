@@ -53,6 +53,7 @@ class Config:
     only_tasks: list = field(default_factory=list)  # pre-registered: fix only these tasks (others: regression)
     n_rule: str = "standard"  # bench/fixpass/nrule.py; "small-n" = small-n check for large planted effects
     parallel_attempts: bool = False  # run a round's attempts (and so their confirms) at the same time
+    skip_confirm: bool = False  # auto-accept patches that pass checks (no shopper confirm runs)
     extra: dict = field(default_factory=dict)
 
 
@@ -315,7 +316,7 @@ class Loop:
             human_waived = bool(started.get("human_waived"))
         else:
             prior = self.engine.prior_confirm(task)
-            if prior:  # a confirm already ran (or was pre-registered) for this task: never test it twice
+            if prior and not self.cfg.skip_confirm:
                 self.history.set_state(tid, NOT_CONFIRMED)
                 return done("not_confirmed", [f"a pre-registered confirm already exists for this task ({prior}); "
                                               "one confirm per task"])
@@ -327,6 +328,16 @@ class Loop:
             if fx is None:
                 return self.history.record(rec)
             human_waived = bool((rec.get("human") or {}).get("waived"))
+
+            # skip_confirm: auto-accept the patch without running shopper confirm tests
+            if self.cfg.skip_confirm:
+                patch = fx.get("patch") or []
+                self.history.accept(tid, round_no, patch,
+                                    human_check="waived" if human_waived else "skip_confirm")
+                if self.emitter:
+                    self.emitter.on_accept(rec)
+                return done("accepted", ["confirm skipped (--skip-confirm)"]
+                            + (["human check waived"] if human_waived else []))
             evidence_dir = self.engine.evidence_dir(task)
             # The loop's own pre-registration, hashed into trajectory.json BEFORE the confirm starts. A resume
             # finishes this confirm with this fix and this plan; accept.evaluate checks the evidence against it.

@@ -49,6 +49,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--rollback", metavar="TASK_ID", help="remove TASK_ID's accepted fix from the trajectory and exit")
     p.add_argument("--relaxed-guardrails", action="store_true",
                    help="skip fix pass's own code checks and loop guardrail blocks; let patches through to confirm")
+    p.add_argument("--skip-confirm", action="store_true",
+                   help="auto-accept patches that pass checks without running shopper confirm tests")
     p.add_argument("--dry-run", action="store_true", help="fakes end to end (no network, shoppers, GPU or claude -p)")
     p.add_argument("--only-tasks", default="", help="comma-separated task ids to fix (pre-registered scope); the "
                    "others still count for regression")
@@ -120,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
                       agent_run_limit=a.max_agent_runs)
     cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs, ship=a.ship,
                  dry_run=a.dry_run, resume=a.resume, allow_unchecked_human=a.allow_unchecked_human,
-                 relaxed_guardrails=a.relaxed_guardrails,
+                 relaxed_guardrails=a.relaxed_guardrails, skip_confirm=a.skip_confirm,
                  only_tasks=[t for t in (a.only_tasks or "").split(",") if t], n_rule=a.n_rule,
                  parallel_attempts=a.parallel_attempts, extra={"critic_model": a.critic_model})
     if a.dry_run:
