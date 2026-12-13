@@ -146,6 +146,7 @@ class ClaudeCritic:
         claude_bin = shutil.which("claude") or "claude"
         env = dict(os.environ)
         env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
+        env.pop("CLAUDECODE", None)  # prevent claude -p from refusing inside a Claude Code session
         cwd = tempfile.mkdtemp(prefix="loop-critic-")
         self.calls += 1
         try:
