@@ -102,9 +102,9 @@ def test_real_label_without_measurements_is_unchecked_not_pass():
     empty = {"meta": {"data_quality": {"gaze": "real_model", "brain": "synthetic"}},
              "capture": {"elements": []}, "gaze": {"sections": []}, "scores": {"per_section": []}}
     assert H.check(empty, empty, [{"find": "x", "replace": "y"}])["status"] == "unchecked"
-    no_values = scan()
-    no_values["gaze"]["sections"] = []
-    r = H.check(no_values, no_values, EDITS)
+    no_values, no_values_after = scan(), scan(text=AFTER_TEXT)
+    no_values["gaze"]["sections"] = no_values_after["gaze"]["sections"] = []
+    r = H.check(no_values, no_values_after, EDITS)
     assert r["status"] == "pass" and r["layers_used"]["brain"]  # real TRIBE measured both sections
     both_missing = scan(brain="synthetic_random")
     both_missing["gaze"]["sections"] = []
@@ -133,3 +133,70 @@ def test_non_finite_measurements_are_unmeasured_not_pass():
     bad_series = {**TS, "attention": [nan, 0.1]}
     assert H.real_layers(scan(timeseries=bad_series))["brain"] is False
     assert H.real_layers(scan(timeseries={**TS, "attention": [0.1]}))["brain"] is False  # length mismatch
+
+
+# --- Codex review of the real scanner (feat/loop-modal-scanner) ---------------------------------------------------
+
+def test_edited_scan_must_show_the_replacement():
+    """Finding the old text in the unedited scan is not enough: the edited scan must contain the replace text."""
+    r = H.check(scan(), scan(text="unrelated text"), EDITS)
+    assert r["status"] == "unchecked" and any("not found in the edited scan" in w for w in r["warnings"])
+    r = H.check(scan(text="something else"), scan(text=AFTER_TEXT), EDITS)
+    assert r["status"] == "unchecked" and any("not found in the unedited scan" in w for w in r["warnings"])
+
+
+def test_short_text_inside_a_needle_does_not_locate_the_edit():
+    b, a = scan(text="studios."), scan(text="studios.")
+    assert H.key_sections(b, EDITS) == set()
+
+
+def test_zero_cta_mean_is_no_measurement():
+    """saliency writes cta_mean 0.0 when it found no CTA: with synthetic brain that leaves the buy button unmeasured."""
+    b, a = scan(brain="synthetic_random", cta=0.0), scan(brain="synthetic_random", cta=0.0, text=AFTER_TEXT)
+    r = H.check(b, a, EDITS)
+    assert r["status"] == "unchecked" and any("buy" in w for w in r["warnings"])
+    # a measured CTA that reads 0.0 after the edit is a drop
+    r = H.check(scan(cta=0.5), scan(cta=0.0, text=AFTER_TEXT), EDITS)
+    assert r["status"] == "violation"
+
+
+def test_sections_must_line_up_between_scans():
+    def with_sections(sc, boxes):
+        sc["capture"]["sections"] = [{"idx": i, "bbox": dict(zip("xywh", b))} for i, b in enumerate(boxes)]
+        return sc
+    boxes = [(0, 0, 1280, 500), (0, 500, 1280, 400), (64, 600, 270, 300)]
+    ok = H.check(with_sections(scan(), boxes), with_sections(scan(text=AFTER_TEXT), boxes), EDITS)
+    assert ok["status"] == "pass"
+    grown = boxes[:2] + [(64, 620, 270, 330)]  # added text: a little lower and taller is fine
+    assert H.check(with_sections(scan(), boxes), with_sections(scan(text=AFTER_TEXT), grown), EDITS)["status"] == "pass"
+    swapped = boxes[:2] + [(946, 600, 270, 300)]
+    r = H.check(with_sections(scan(), boxes), with_sections(scan(text=AFTER_TEXT), swapped), EDITS)
+    assert r["status"] == "unchecked" and "moved" in r["warnings"][0]
+    fewer = H.check(with_sections(scan(), boxes), with_sections(scan(text=AFTER_TEXT), boxes[:2]), EDITS)
+    assert fewer["status"] == "unchecked"
+    one_side = H.check(with_sections(scan(), boxes), scan(text=AFTER_TEXT), EDITS)
+    assert one_side["status"] == "unchecked"
+
+
+def test_plan_phrase_is_a_buy_button_only_on_a_link():
+    sc = scan()
+    sc["capture"]["elements"] = [{"tag": "a", "text": "Choose plan", "href": "https://whop.com/x/pro-f7", "section_idx": 3},
+                                 {"tag": "button", "text": "Choose plan", "section_idx": 4},
+                                 {"tag": "a", "text": "Choose plan", "href": "", "section_idx": 5}]
+    assert H.buy_sections(sc) == {3}
+
+
+def test_text_blocks_locate_body_text():
+    b, a = scan(text="nothing"), scan(text="nothing")
+    b["capture"]["text_blocks"] = [{"tag": "p", "text": "For small studios.", "section_idx": 1}]
+    a["capture"]["text_blocks"] = [{"tag": "p", "text": AFTER_TEXT, "section_idx": 1}]
+    r = H.check(b, a, EDITS)
+    assert r["status"] == "pass" and r["sections"]["key"] == [1]
+
+
+def test_replacement_must_be_where_the_original_text_was():
+    """Codex re-review: the replace text found only in another section (edited occurrence not shown) is unchecked."""
+    b, a = scan(), scan(text="nothing")
+    a["capture"]["text_blocks"] = [{"tag": "p", "text": AFTER_TEXT, "section_idx": 7}]
+    r = H.check(b, a, EDITS)
+    assert r["status"] == "unchecked" and any("not in the section" in w for w in r["warnings"])

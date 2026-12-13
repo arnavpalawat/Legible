@@ -3,6 +3,7 @@
     python -m loop --url https://designforge-pro.whop.site/ --max-rounds 3 --budget-usd 20 --out loop_out/df
     python -m loop --url https://demo-studio.whop.site/ --dry-run --out /tmp/loop-dry
     python -m loop --url ... --out loop_out/df --rollback <task_id>     # drop an accepted fix from the trajectory
+    python -m loop --url https://designforge-pro.whop.site/ --human-scanner modal --out loop_out/df  # real human check
 
 --budget-usd caps the Modal estimate (browser containers + H100 scans). Agent runs, the fix writer and the
 critic are claude -p usage, capped by --max-agent-runs. --dry-run swaps in fakes for the fix pass, the critic
@@ -38,12 +39,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--allow-unchecked-human", action="store_true",
                    help="let fixes reach the confirm when no real-model human scan could check them (recorded in "
                         "the trajectory). Default: an unchecked human guardrail blocks the fix")
+    p.add_argument("--human-scanner", choices=("null", "modal"), default="null",
+                   help="human guardrail scans. null (default): none, so the guardrail is unchecked and blocks "
+                        "unless --allow-unchecked-human. modal: real Foveacast + TRIBE (H100) on static copies of the "
+                        "page (loop/modal_scanner.py), cached in OUT/human_scans; a failed scan counts as unchecked")
+    p.add_argument("--human-scan-timeout", type=float, default=None, metavar="SECONDS",
+                   help="per-scan timeout for --human-scanner modal (default 1500)")
     p.add_argument("--resume", action="store_true", help="continue from OUT/trajectory.json")
     p.add_argument("--rollback", metavar="TASK_ID", help="remove TASK_ID's accepted fix from the trajectory and exit")
     p.add_argument("--dry-run", action="store_true", help="fakes end to end (no network, shoppers, GPU or claude -p)")
     a = p.parse_args(argv)
     if a.max_rounds < 1 or a.screen_runs < 1 or a.budget_usd < 0:
         p.error("--max-rounds and --screen-runs must be >= 1, --budget-usd >= 0")
+    if a.human_scan_timeout is not None and a.human_scan_timeout <= 0:
+        p.error("--human-scan-timeout must be > 0")
     return a
 
 
@@ -86,6 +95,15 @@ def summary(t: dict) -> str:
     return "\n".join(lines)
 
 
+def make_scanner(a: argparse.Namespace):
+    if a.human_scanner == "modal":
+        from loop.modal_scanner import DEFAULT_TIMEOUT_S, ModalScanner  # noqa: PLC0415
+
+        return ModalScanner(cache_dir=a.out / "human_scans",
+                            timeout_s=a.human_scan_timeout if a.human_scan_timeout else DEFAULT_TIMEOUT_S)
+    return NullScanner()
+
+
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     if a.rollback:
@@ -100,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
 
         loop = Loop(cfg, FakeEngine(a.out), FakeCritic(), FakeScanner(), budget)
     else:
-        loop = Loop(cfg, FixPassEngine(), ClaudeCritic(model=a.critic_model), NullScanner(), budget)
+        loop = Loop(cfg, FixPassEngine(), ClaudeCritic(model=a.critic_model), make_scanner(a), budget)
     try:
         t = loop.run()
     except EngineUnavailable as e:

@@ -41,6 +41,16 @@ Both refuted the original accept rule and target. What changed, and why:
 the catalog, screen, fix writer with the checks above, confirm, ship via the Whop API + a Whop Experiment. `loop/`
 (this doc: orchestrator, critic, history, budget) calls those steps rather than reimplementing them. The human side is #55.
 
+**Human guardrail scanner (Dec 12).** `python -m loop ... --human-scanner modal` (`loop/modal_scanner.py`) gives the
+guardrail real data, so real runs no longer need `--allow-unchecked-human`. Each scan serves a static copy of the page
+(`bench.static_site`, as the confirm does; `edits=[]` is the unedited copy) at 127.0.0.1 inside one single-use Modal
+container, runs `human/modal_scan.py` unchanged with real TRIBE (H100), and reads the copy's visible text blocks to
+find the edited text. Only scans of the requested copy with real gaze and real TRIBE count. Anything else (failure,
+timeout, synthetic TRIBE, wrong copy) is `unchecked`, never `pass`. Results are cached in `OUT/human_scans/` by store
+URL, copy hash, edit hash and pipeline-code hash, so the original is scanned once. The guardrail compares sections by
+index, so it is `unchecked` when the two scans' sections do not line up. It still measures the whole section that holds
+the edited text, not the words alone.
+
 ---
 
 ## New Files

@@ -111,6 +111,7 @@ class Loop:
             "shipped": self.shipped,
             "human_check_waived": [a["task_id"] for a in self.history.accepted if a.get("human_check") == "waived"],
             "human_score": {"value": None, "note": "#55 hook (loop/human_guard.human_score_hook): not used yet"},
+            "human_scanner": {"type": type(self.scanner).__name__, "scans": getattr(self.scanner, "records", None)},
         })
         self._emit("budget", self.budget.to_dict())
         if self.emitter:
@@ -458,13 +459,21 @@ class Loop:
             ok, why = self.budget.can_afford(scans=1 + (self.baseline_scan is None))
             if not ok:
                 raise _Stop(STOP_BUDGET, f"before the human scan: {why}")
+        # A scanner that counts the GPU scans it actually starts (gpu_calls: loop.modal_scanner) is charged by that
+        # count, failed scans included and cache hits excluded; otherwise one scan per result.
+        counted = getattr(self.scanner, "gpu_calls", None)
+
+        def charge(result) -> None:
+            if gpu and counted is None and result is not None:
+                self.budget.charge(scans=1)
+
         if self.baseline_scan is None:
             self.baseline_scan = self.scanner.scan(self.cfg.url, [])
-            if gpu and self.baseline_scan is not None:
-                self.budget.charge(scans=1)
+            charge(self.baseline_scan)
         after = self.scanner.scan(self.cfg.url, patch)
-        if gpu and after is not None:
-            self.budget.charge(scans=1)
+        charge(after)
+        if gpu and counted is not None:
+            self.budget.charge(scans=max(0, int(self.scanner.gpu_calls) - int(counted)))
         result = human_guard.check(self.baseline_scan, after, patch)
         result["scan_sha256"] = {"before": scan_sha256(self.baseline_scan), "after": scan_sha256(after)}
         return result
