@@ -11,9 +11,16 @@ with failure "not_exposed" and no model call, never silently skipped.
 from __future__ import annotations
 
 import json
+import ssl
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = ssl.create_default_context()
 
 from bench import harness
 from bench.grader import is_checkout_like, whop_urls
@@ -36,7 +43,7 @@ def _rpc(url: str, method: str, params: dict, timeout: float = 30) -> dict:
         url, data=body,
         headers={"content-type": "application/json", "accept": "application/json, text/event-stream"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as r:
         raw = r.read().decode()
     if raw.lstrip().startswith("event:") or "\ndata:" in raw:  # SSE framing
         raw = next(l[5:].strip() for l in raw.splitlines() if l.startswith("data:"))

@@ -23,6 +23,7 @@ import json
 import os
 import re
 import secrets
+import ssl
 import sys
 import urllib.error
 import urllib.parse
@@ -30,6 +31,12 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = ssl.create_default_context()
 
 from bench.fixpass import catalog as catalog_mod
 
@@ -163,7 +170,7 @@ Transport = Callable[[str, str, dict, bytes | None], tuple[int, object]]
 def urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -> tuple[int, object]:
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=60, context=_SSL_CTX) as r:
             raw = r.read()
             status = r.status
     except urllib.error.HTTPError as e:

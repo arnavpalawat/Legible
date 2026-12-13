@@ -37,10 +37,17 @@ import argparse
 import hashlib
 import json
 import re
+import ssl
 import sys
 import urllib.request
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = ssl.create_default_context()
 
 UA = "Mozilla/5.0 (compatible; WhopBench static mirror)"
 # /assets/ bundles, plus images a bundle names by absolute path (/img/hero.png on the cart stores).
@@ -52,7 +59,7 @@ TEXT_EXT = {".html", ".js", ".css"}
 
 def _get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30, context=_SSL_CTX) as r:
         return r.read()
 
 

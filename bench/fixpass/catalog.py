@@ -30,9 +30,16 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = ssl.create_default_context()
 
 API = "https://api.whop.com/api/v1"
 API_VERSION = "2026-12-09-3"  # same pin as mcp/src/whop.ts
@@ -61,7 +68,7 @@ def _get(path: str, query: dict | None = None, api_key: str | None = None) -> di
                                                           "User-Agent": "WhopBench fixpass catalog"})
     if api_key:
         req.add_header("Authorization", f"Bearer {api_key}")
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30, context=_SSL_CTX) as r:
         return json.loads(r.read())
 
 
