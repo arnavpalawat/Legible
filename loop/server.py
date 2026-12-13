@@ -29,6 +29,9 @@ WebSocket protocol (server -> client):
 
 Client -> server:
     {"action": "ping"}  -> {"event": "pong"}
+
+Owner API (loop/owner_api.py): plain HTTP on 127.0.0.1:<--owner-port> (default --port + 1) for the store
+owner's Accept changes / Undo / Versions / Revert to. Local only; never on the public Modal server.
 """
 
 from __future__ import annotations
@@ -87,10 +90,11 @@ class _Session:
 
 
 class Server:
-    def __init__(self, port: int = 8765, relaxed: bool = False, skip_confirm: bool = False):
+    def __init__(self, port: int = 8765, relaxed: bool = False, skip_confirm: bool = False, ship: bool = False):
         self.port = port
         self.relaxed = relaxed
         self.skip_confirm = skip_confirm
+        self.ship = ship  # whop.site: accepted fixes become a DRAFT build; the owner accepts via loop/owner_api.py
         self._sessions: dict[str, _Session] = {}  # url -> session
         self._aio_loop: asyncio.AbstractEventLoop | None = None
 
@@ -130,7 +134,7 @@ class Server:
                 budget = B.Budget(usd_limit=budget_usd, agent_run_limit=None)
                 cfg = Config(
                     url=url, out_dir=out, max_rounds=max_rounds,
-                    screen_total=screen_total, ship=False, dry_run=False,
+                    screen_total=screen_total, ship=self.ship, dry_run=False,
                     resume=False, allow_unchecked_human=True,
                     relaxed_guardrails=self.relaxed,
                     skip_confirm=self.skip_confirm,
@@ -227,9 +231,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--relaxed-guardrails", action="store_true")
     p.add_argument("--skip-confirm", action="store_true")
+    p.add_argument("--ship", action="store_true",
+                   help="a *.whop.site store: ship accepted fixes as a DRAFT build (owner's own WHOP_API_KEY); the "
+                        "owner accepts it from the dashboard (owner API) or with `python -m loop accept OUT`")
+    p.add_argument("--owner-port", type=int, default=None,
+                   help="local owner API for accept/undo/history/revert (loop/owner_api.py; default: --port + 1 with --ship, "
+                        "else off; 0 turns it off). Binds 127.0.0.1 only")
+    p.add_argument("--runs-dir", default="/tmp/loop-out", help="where run out dirs live (default /tmp/loop-out)")
     a = p.parse_args(argv)
+    if a.ship and (a.relaxed_guardrails or a.skip_confirm):
+        p.error("--ship cannot be combined with --relaxed-guardrails or --skip-confirm")
 
-    server = Server(port=a.port, relaxed=a.relaxed_guardrails, skip_confirm=a.skip_confirm)
+    owner_port = (a.port + 1 if a.ship else 0) if a.owner_port is None else a.owner_port
+    if owner_port:
+        from loop.owner_api import OwnerAPI, serve as serve_owner  # noqa: PLC0415
+
+        serve_owner(OwnerAPI(a.runs_dir), owner_port)
+        print(f"Owner API (accept/undo/history/revert, local only): http://127.0.0.1:{owner_port}/runs")
+    server = Server(port=a.port, relaxed=a.relaxed_guardrails, skip_confirm=a.skip_confirm, ship=a.ship)
     try:
         asyncio.run(server.serve_forever())
     except KeyboardInterrupt:

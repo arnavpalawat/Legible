@@ -47,6 +47,7 @@ class Config:
     screen_runs: int = 20
     screen_total: int | None = None  # when set, the screen makes exactly this many runs (all at once), not per task
     ship: bool = False
+    ship_promote: bool = False  # whop.site only: promote the shipped build (live check, auto-rollback); default draft
     dry_run: bool = False
     resume: bool = False
     allow_unchecked_human: bool = False  # explicit, recorded waiver while no real-model scanner is wired in
@@ -82,8 +83,12 @@ WAIVER_WARNING = ("WARNING: --allow-unchecked-human is on. Fixes can be accepted
 
 class Loop:
     def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None,
-                 emitter=None):
+                 emitter=None, site_client=None, site_log=None):
         self.cfg, self.engine, self.critic = cfg, engine, critic
+        # whop.site shipping (loop/site_ship.py): a WhopSite client and ships log (defaults: the real ones;
+        # tests inject the in-memory Whop). A dry run ships to a whop.site only with an injected client.
+        self.site_client, self.site_log = site_client, site_log
+        self.catalog: dict | None = None
         self.scanner = scanner or human_guard.NullScanner()
         self.budget = budget or B.Budget(usd_limit=0.0)
         self.emitter = emitter  # optional LoopEmitter for live streaming
@@ -255,7 +260,7 @@ class Loop:
         if not self.history.tasks:
             raise _Stop(STOP_NOTHING_FAILING)
 
-        catalog = self.engine.catalog(url)
+        catalog = self.catalog = self.engine.catalog(url)
         page_files = self.engine.page_files(url)
         page_html = page_files["index.html"].decode("utf-8", "replace")
         page_text = guardrails.visible_text(page_html)
@@ -598,9 +603,40 @@ class Loop:
         return result
 
     # --- ship --------------------------------------------------------------------------------------------
+    def _ship_site(self) -> None:
+        """whop.site: ship every accepted fix as ONE build of the site's code (loop/site_ship.py). A DRAFT unless
+        ship_promote; the owner's patch goes to OUT/site_patch.json + site_patch.diff."""
+        from loop import site_ship  # noqa: PLC0415
+
+        tids = [a["task_id"] for a in self.history.accepted]
+        if any(s.get("kind") == "whopsite" and s.get("task_ids") == tids and (s.get("result") or {}).get("draft_build_id")
+               for s in self.shipped):
+            return  # resumed: this exact set of fixes already has its build
+        combined = self.history.combined_patch()
+        self._emit("ship.start", {"target": "whopsite", "patch": combined, "task_ids": tids,
+                                  "promote": self.cfg.ship_promote, "simulated": self.cfg.dry_run})
+        try:
+            catalog = self.catalog if self.catalog is not None else self.engine.catalog(self.cfg.url)
+            res = site_ship.ship(self.cfg.url, site_ship.fixes_from_history(self.history), catalog=catalog,
+                                 out_dir=Path(self.cfg.out_dir), promote=self.cfg.ship_promote,
+                                 client=self.site_client, log_path=self.site_log)
+            rec = {"kind": "whopsite", "task_ids": tids, "result": res}
+        except EngineUnavailable:
+            raise
+        except Exception as e:  # noqa: BLE001 - recorded; the confirmed fixes stay accepted
+            rec = {"kind": "whopsite", "task_ids": tids, "error": f"{type(e).__name__}: {str(e)[:200]}"}
+        self.shipped.append(rec)
+        self._emit("ship.result", {**site_ship.result_event(rec, Path(self.cfg.out_dir)), "simulated": self.cfg.dry_run})
+        self.checkpoint()
+
     def _ship(self) -> None:
-        """The fix pass's ship step (our own Whop store only; it refuses anything else) for each accepted fix
-        not shipped yet. Opt-in (ship=True)."""
+        """Opt-in (ship=True). A live *.whop.site store: the fixes ship into the site's code as a draft build
+        (``_ship_site``). Anything else: the fix pass's ship step (our own Whop store only; it refuses anything
+        else) for each accepted fix not shipped yet."""
+        from loop import site_ship  # noqa: PLC0415
+
+        if site_ship.applies(self.cfg.url) and (not self.cfg.dry_run or self.site_client is not None):
+            return self._ship_site()
         done = {s["task_id"] for s in self.shipped if "result" in s}
         for acc in list(self.history.accepted):
             tid = acc["task_id"]

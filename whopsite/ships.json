@@ -286,5 +286,90 @@
    },
    "reason": "live_check agent-ready"
   }
+ },
+ {
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "demo draft",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats."
+   }
+  ],
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "changed_files": [
+   "client/assets/index-T84ETUV6.js",
+   "client/assets/routes-Q0xQfxYb.js",
+   "server/assets/_tanstack-start-manifest_v-XcuN9G4t.js",
+   "server/assets/routes-DyvHmllp.js"
+  ],
+  "renames": {
+   "client/assets/index-zejW4541.js": "client/assets/index-T84ETUV6.js",
+   "client/assets/routes-KDtpwTc9.js": "client/assets/routes-Q0xQfxYb.js"
+  },
+  "source_synced": true,
+  "source_report": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "in_source": 1,
+    "visible": 1
+   }
+  ],
+  "warnings": [],
+  "checksum": "fbc391327468423c0281cee1193beb7a0947c23353b9c51cbf22e8feb94873ad",
+  "dry_run": false,
+  "promote": false,
+  "status": "draft",
+  "created_at": "2026-12-13T11:57:31Z",
+  "after_build_id": "apbu_JEdtGMfe1eQUp",
+  "promoted_at": null,
+  "rolled_back_at": null,
+  "build_status": "draft"
+ },
+ {
+  "kind": "accept",
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "accept legible-demo",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats."
+   }
+  ],
+  "draft_created_at": "2026-12-13T11:57:31Z",
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "after_build_id": "apbu_JEdtGMfe1eQUp",
+  "status": "live",
+  "created_at": "2026-12-13T11:57:45Z",
+  "promoted_at": "2026-12-13T11:57:46Z",
+  "rolled_back_at": null,
+  "promote_requested_at": "2026-12-13T11:57:45Z",
+  "promote_http": 200,
+  "promote_seconds": 0.7,
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T11:57:57Z"
+ },
+ {
+  "kind": "revert",
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "revert to apbu_Z5JbQwCZwtvrv",
+  "reason": "revert from legible-demo",
+  "edits": [],
+  "before_build_id": "apbu_JEdtGMfe1eQUp",
+  "after_build_id": "apbu_Z5JbQwCZwtvrv",
+  "status": "live",
+  "created_at": "2026-12-13T11:58:06Z",
+  "promoted_at": "2026-12-13T11:58:07Z",
+  "rolled_back_at": null,
+  "promote_requested_at": "2026-12-13T11:58:06Z",
+  "promote_http": 200,
+  "promote_seconds": 0.7,
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T11:58:18Z"
  }
 ]

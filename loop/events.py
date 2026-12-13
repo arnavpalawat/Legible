@@ -26,6 +26,10 @@ Event types, in the loop's order (docs/rl-loop.md, "Revision after adversarial r
     attempt.end       outcome, reasons
     budget            usage snapshot (claude -p runs and calls, Modal $ estimate, limits)
     ship.start / ship.result
+                      for a whop.site store (target "whopsite"): status (draft | live | refused | error), build_id
+                      (the DRAFT build on Whop), before_build_id, app_id, base_url, patch_path (OUT/site_patch.json)
+    site.accept / site.undo / site.revert
+                      the store owner's actions after the run (loop/site_ship.py): status, build_id, before_build_id
     loop.stop         stop reason, task states, accepted task ids
 
 Task prompts are never written: payloads are built from ids, fact families, failure classes and edits only, and
@@ -47,7 +51,9 @@ FILENAME = "events.jsonl"
 
 TYPES = ("loop.start", "tasks", "screen.start", "screen.run", "screen.task", "screen.done", "round.start",
          "attempt.start", "fix.proposed", "check", "prereg", "confirm.start", "confirm.run", "confirm.decision",
-         "attempt.end", "budget", "ship.start", "ship.result", "loop.stop")
+         "attempt.end", "budget", "ship.start", "ship.result", "loop.stop",
+         "site.accept", "site.undo", "site.revert")
+OWNER_TYPES = ("site.accept", "site.undo", "site.revert")  # after the run, by the store owner (loop/site_ship.py)
 
 # The code guardrails as the viewer shows them, in order. Each runs the same functions loop/guardrails.check_patch
 # runs (tests assert the union of their blocking problems equals check_patch's), split so each gate can be shown.
