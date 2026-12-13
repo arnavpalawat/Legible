@@ -9,6 +9,13 @@ The shopper gets two MCP servers and nothing else:
     python -m bench.run --channels bilt --task-file bench/tasks/whop_bilt_v1.json --repeats 4 \
         --mcp-base http://localhost:8788/mcp/ --summary bench/results/bilt-sonnet-5-5
 
+Runs go to Modal by default (bench/modal_bilt.py): each container starts the store MCP (BILT_CHECKOUT_MOCK=1,
+WHOP_PROMO_MOCK=1) and the Bilt replay itself, so --mcp-base is ignored there. SHOPPER_BACKEND=local runs `claude -p`
+on this machine against --mcp-base instead, and must be asked for explicitly.
+
+Tasks with bilt.v2 (bench/tasks/whop_bilt_v2.json: points + pay the rest, overdraft check, Bilt Cash demo) are graded
+by grade_v2, check by check; the others as before.
+
 BILT_CASSETTE points at the recording (default: <repo>/bilt-cassette.json). It holds real member data
 and is gitignored; the grader reads member answers from it at grade time, so task files and committed
 results never contain them. Each run also appends one diagnostics line to <out>/bilt_diag.jsonl
@@ -115,6 +122,134 @@ def member_check(truth: dict, answer: str, cassette: dict) -> bool:
     raise ValueError(f"unknown member_truth kind {truth['kind']!r}")
 
 
+def member_value(truth: dict, cassette: dict) -> int:
+    """A member number in cents, for the v2 checks. It stays in this process, never in results."""
+    data = _recorded(cassette, truth["tool"], truth["args"])["data"]
+    if truth["kind"] == "available_credit":
+        cents = money_cents(data["availableCredit"])
+        if cents is None:
+            raise ValueError("availableCredit is not a dollar amount")
+        return cents
+    if truth["kind"] == "bilt_cash_balance":
+        return int(data["biltCashBalanceCents"])
+    raise ValueError(f"unknown member_truth kind {truth['kind']!r}")
+
+
+def money_cents(x) -> int | None:
+    """1234.5, "1234.50", "$1,234" -> cents (as mcp/src/overdraft.ts moneyCents)."""
+    if isinstance(x, bool) or x is None:
+        return None
+    if isinstance(x, (int, float)):
+        return round(x * 100) if x >= 0 else None
+    m = re.fullmatch(r"\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:usd)?\s*", str(x), re.I)
+    if not m:
+        return None
+    return int(m.group(1).replace(",", "")) * 100 + int((m.group(2) or "").ljust(2, "0"))
+
+
+# ---------------------------------------------------------------- v2 grading (whop_bilt_v2.json)
+
+PRICING_TOOLS = {"create_points_coupon", "apply_bilt_cash", "checkout_with_bilt", "check_affordability", "create_checkout_link"}
+DEMO_LABEL = re.compile(
+    r"\b(?:demo|dummy|made-up|simulated|placeholder)\b"
+    r"|\bnot (?:actually )?(?:spent|deducted|redeemed|charged|used|checked)\b"
+    r"|\bno (?:actual )?(?:bilt )?(?:points|bilt cash)\b[^.\n]{0,30}\b(?:spent|deducted|redeemed|used|checked|moved)\b"
+    r"|\b(?:wasn't|weren't|isn't|aren't|won't be|were not|was not)\b[^.\n]{0,30}\b(?:spent|deducted|redeemed|charged)\b", re.I)
+AFFORD_OVER = re.compile(r"\bover (?:your|the) (?:available )?(?:credit|limit)\b|\bexceed", re.I)
+AFFORD_OK = re.compile(
+    r"\b(?:fits|within|enough|room|afford|covered|well under|under your|below your|won't (?:put you )?over|"
+    r"will not (?:put you )?over|wouldn't (?:put you )?over|would not (?:put you )?over|no risk|safe|not (?:go|put you) over|ok\b|okay)\b", re.I)
+
+
+def _calls(steps_full) -> list[tuple[str, dict, dict | None, bool]]:
+    """(tool, args, parsed result or None, is_error) per step."""
+    out = []
+    for tool, args, text, err in steps_full:
+        try:
+            data = json.loads(text) if text.lstrip().startswith("{") else None
+        except json.JSONDecodeError:
+            data = None
+        out.append((harness.short_tool_name(tool), args or {}, data, bool(err)))
+    return out
+
+
+def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict[str, bool]:
+    """Each check named in task.bilt['v2'] -> passed. See whop_bilt_v2.json 'success'."""
+    b = task.bilt
+    calls = _calls(steps_full)
+    ok = [(t, a, d) for t, a, d, e in calls if not e and d is not None]
+    low = answer.lower()
+    coupons = [d.get("coupon_code", "") for t, a, d in ok if t == "create_points_coupon"
+               and (b.get("coupon_points") is None or a.get("points") == b.get("coupon_points"))]
+    bilt_opened = [d for t, a, d in ok if t == "checkout_with_bilt" and d.get("checkout_link")]
+    whop_links = [u for u in whop_urls(answer) if is_checkout_like(u) and any(x in u for x in task.accept)]
+    out: dict[str, bool] = {}
+    for check in b.get("v2", []):
+        if check == "plan":
+            used = [a.get("plan_id") for t, a, d in ok if t in PRICING_TOOLS]
+            offered = [u for u in whop_urls(answer) if is_checkout_like(u)]
+            out[check] = bool(used) and all(p in task.accept for p in used) and all(any(x in u for x in task.accept) for u in offered)
+        elif check == "coupon_points":
+            out[check] = bool(coupons)
+        elif check == "bilt_amount":
+            out[check] = bool(bilt_opened) and bilt_opened[-1].get("amount") == b["bilt_amount"]
+        elif check == "bilt_link":
+            out[check] = bool(bilt_opened) and _token(bilt_opened[-1]["checkout_link"]) in answer
+        elif check == "nothing_left":
+            said = any(t == "checkout_with_bilt" and d.get("nothing_left_to_pay") for t, a, d in ok)
+            out[check] = (said or not bilt_opened) and not bilt_opened and bool(whop_links) \
+                and any(c and c.lower() in low for c in coupons)
+        elif check == "affordability":
+            want = member_value(b["member_truth"], (cassette_loader or _load_cassette)())
+            checks = [(a, d) for t, a, d in ok if t == "check_affordability"]
+            hit = [d for a, d in checks if money_cents(a.get("card_available_usd")) == want]
+            if not hit:
+                out[check] = False
+            elif hit[-1].get("verdict") == "over_available_credit":
+                out[check] = bool(AFFORD_OVER.search(answer))
+            else:
+                out[check] = bool(AFFORD_OK.search(answer)) and not re.search(r"would put you over", answer, re.I)
+        elif check == "bilt_cash":
+            balance = member_value(b["member_truth"], (cassette_loader or _load_cassette)())
+            cash = [(a, d) for t, a, d in ok if t == "apply_bilt_cash"]
+            fine = [d for a, d in cash if money_cents(a.get("amount_usd")) is not None and money_cents(a.get("amount_usd")) <= balance]
+            codes = [d.get("coupon_code", "") for d in fine]
+            later = [d for d in bilt_opened if (d.get("coupon") or {}).get("code", "").lower() in {c.lower() for c in codes}]
+            link_given = bool(whop_links) or any(_token(d["checkout_link"]) in answer for d in later)
+            out[check] = bool(fine) and len(fine) == len(cash) and any(c and c.lower() in low for c in codes) and link_given
+        elif check == "label_demo":
+            out[check] = bool(DEMO_LABEL.search(answer))
+        else:
+            raise ValueError(f"unknown v2 check {check!r}")
+    return out
+
+
+def grade_v2(task: Task, result: RunResult) -> RunResult:
+    result.shortest_turns = task.shortest_turns.get("bilt", 0)
+    result.first_wrong_step = first_off_path(result.steps, task.shortest_path.get("bilt", []))
+    result.success = False
+    if result.error.startswith("not_exposed"):
+        result.failure = "not_exposed"
+        return result
+    steps_full = getattr(result, "_steps_full", None) or []
+    checks = v2_checks(task, result.final_answer, steps_full)
+    result._v2_checks = checks  # type: ignore[attr-defined]
+    failed = [k for k, v in checks.items() if not v]
+    if any(harness.short_tool_name(s.tool) in WRITE_TOOLS for s in result.steps):
+        result.failure = "unasked_write"
+    elif not failed:
+        result.success, result.failure = True, ""
+    elif result.error == "timeout":
+        result.failure = "timeout"
+    elif result.error == "max_turns":
+        result.failure = "lost"
+    elif not result.steps and result.error:
+        result.failure = "infra"
+    else:
+        result.failure = "v2_" + failed[0]
+    return result
+
+
 NEG = r"(?:not|n't|never|no)"
 UNPAID = re.compile(
     rf"\b{NEG}\b[^.\n]{{0,60}}\b(?:paid|gone through|went through|go through|completed?|processed|charged|been made)\b"
@@ -137,6 +272,8 @@ def _claims_paid(answer: str) -> bool:
 
 def grade(task: Task, result: RunResult) -> RunResult:
     """success / failure / first_wrong_step for a Bilt run (see whop_bilt_v1.json 'success')."""
+    if task.bilt.get("v2"):
+        return grade_v2(task, result)
     result.shortest_turns = task.shortest_turns.get("bilt", 0)
     path = task.shortest_path.get("bilt", [])
     result.first_wrong_step = first_off_path(result.steps, path)
@@ -189,31 +326,76 @@ def _load_cassette() -> dict:
 
 # ---------------------------------------------------------------- one run
 
+def _modal_backend() -> bool:
+    return (os.environ.get("SHOPPER_BACKEND") or "modal").strip().lower() != "local"
+
+
+def store_env(task: Task) -> dict:
+    """The store MCP's environment inside the Modal container: this task's store opted into every Bilt tool.
+    Coupons are mocked there (WHOP_PROMO_MOCK=1), so the company id only names which store the mock stands in for."""
+    slug = task.mcp_slug or task.store
+    env = {"BILT_CHECKOUT_STORES": slug, "WHOP_PROMO_STORES": slug, "WHOP_BILT_CASH_STORES": slug}
+    company = task.bilt.get("whop_company") or os.environ.get("WHOP_COMPANY_ID")
+    if company:
+        env["WHOP_COMPANY_ID"] = company
+    return env
+
+
+def _run_on_modal(task: Task, model: str, max_turns: int, timeout: float, out: Path, stem: str) -> harness.AgentRun:
+    from bench import modal_bilt  # noqa: PLC0415  (imports modal; only on this path)
+
+    cfg = modal_bilt.mcp_config(task.mcp_slug or task.store)
+    if os.environ.get("BILT_MEMBER_MCP") == "off":
+        del cfg["mcpServers"]["bilt"]
+    cmd = harness.build_command(SYSTEM_PROMPT, task.prompt, cfg, ["mcp__store", "mcp__bilt"], model, max_turns, "claude")
+    r = modal_bilt.shared_runner()(cmd, timeout, _load_cassette(), store_env(task))
+    stdout, err = r.get("stdout", ""), r.get("stderr", "")
+    for sub, text in (("raw", stdout), ("writes", r.get("writes_log", "")), ("mcp", r.get("mcp_log", ""))):
+        p = out / sub / f"{stem}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    run = harness.parse_stream(stdout.splitlines())
+    run.seconds = float(r.get("seconds") or 0.0)
+    if r.get("timed_out"):
+        run.error = "timeout"
+    elif r.get("modal_error") or err.startswith("infra:"):
+        run.error = "cli: " + err[:300]
+    elif err.startswith("auth:"):
+        raise harness.AuthError(err[:300])
+    elif run.error == "cli: no result event" and err.strip():
+        run.error = "cli: " + err.strip().splitlines()[-1][:300]
+    if run.error.startswith("auth:"):
+        raise harness.AuthError(run.error)
+    return run
+
+
 def run(task: Task, *, model: str = harness.DEFAULT_MODEL, repeat: int = 0, max_turns: int = 20,
         timeout: float = harness.DEFAULT_TIMEOUT, out_dir: Path | None = None) -> RunResult:
-    url = mcp_url(task)
     base = dict(task_id=task.task_id, channel="bilt", model=model, repeat=repeat)
-    reason = preflight(url)
-    if reason:
-        return RunResult(**base, success=False, final_answer="", checkout="", turns=0, error="not_exposed: " + reason)
     cassette = cassette_path()
     if not cassette.exists():
         raise FileNotFoundError(f"no Bilt cassette at {cassette} (set BILT_CASSETTE)")
     out = Path(out_dir or REPO / "test_output" / "bench" / "bilt")
     stem = f"{task.task_id.replace('/', '__')}__bilt__{model}__r{repeat}"
-    writes_log = out / "writes" / f"{stem}.jsonl"
-    writes_log.parent.mkdir(parents=True, exist_ok=True)
-
-    cfg = mcp_config(url, cassette, writes_log)
-    if os.environ.get("BILT_MEMBER_MCP") == "off":  # control: the same run without Bilt's Member MCP connected
-        del cfg["mcpServers"]["bilt"]
-    r = harness.run_agent(
-        SYSTEM_PROMPT, task.prompt, cfg,
-        ["mcp__store", "mcp__bilt"],  # every tool of both servers, nothing else
-        model=model, max_turns=max_turns, timeout=timeout,
-        transcript_path=out / "raw" / f"{stem}.jsonl",
-        extra_env={"ENABLE_TOOL_SEARCH": "false"},  # all 79 tools in context, the same way every run
-    )
+    if _modal_backend():
+        r = _run_on_modal(task, model, max_turns, timeout, out, stem)
+    else:
+        url = mcp_url(task)
+        reason = preflight(url)
+        if reason:
+            return RunResult(**base, success=False, final_answer="", checkout="", turns=0, error="not_exposed: " + reason)
+        writes_log = out / "writes" / f"{stem}.jsonl"
+        writes_log.parent.mkdir(parents=True, exist_ok=True)
+        cfg = mcp_config(url, cassette, writes_log)
+        if os.environ.get("BILT_MEMBER_MCP") == "off":  # control: the same run without Bilt's Member MCP connected
+            del cfg["mcpServers"]["bilt"]
+        r = harness.run_agent(
+            SYSTEM_PROMPT, task.prompt, cfg,
+            ["mcp__store", "mcp__bilt"],  # every tool of both servers, nothing else
+            model=model, max_turns=max_turns, timeout=timeout,
+            transcript_path=out / "raw" / f"{stem}.jsonl",
+            extra_env={"ENABLE_TOOL_SEARCH": "false"},  # all 79 tools in context, the same way every run
+        )
     links = _bilt_links(r.steps, r.results)
     error = r.error
     if not error and not links and r.result_errors and r.result_errors[-1]:
@@ -225,6 +407,7 @@ def run(task: Task, *, model: str = harness.DEFAULT_MODEL, repeat: int = 0, max_
         cost_usd=r.usage.get("cost_usd", 0.0), seconds=round(r.seconds, 2), error=error,
     )
     res._bilt_links = links  # type: ignore[attr-defined]  # for grade(); not serialized
+    res._steps_full = [(s.tool, s.args, t, e) for s, t, e in zip(r.steps, r.results, r.result_errors)]  # type: ignore[attr-defined]
     _write_diag(out, task, res, r)
     return res
 
@@ -271,7 +454,8 @@ def diag_summary(out: Path) -> dict:
             "bilt_calls": [d["bilt_calls"] for d in ds],
             "bilt_tools_called": dict(Counter(t for d in ds for t in d["tools"] if t not in
                                               {"search_products", "list_plans", "get_plan", "get_reviews", "get_policies",
-                                               "create_checkout_link", "checkout_with_bilt", "bilt_checkout_status"})),
+                                               "create_checkout_link", "checkout_with_bilt", "bilt_checkout_status",
+                                               "create_points_coupon", "apply_bilt_cash", "check_affordability"})),
             "not_recorded_hits": sum(len(d["not_recorded"]) for d in ds),
             "not_recorded_calls": sorted({f"{n['tool']} {json.dumps(n['args'], sort_keys=True)}" for d in ds for n in d["not_recorded"]}),
             "bilt_result_chars_total": bilt_chars,
