@@ -58,12 +58,31 @@ def test_allowlist_refuses_other_companies_non_websites_and_bad_ids(fake):
 
 
 def test_empty_allowlist_refuses_everything(fake):
-    w = WhopSite(api_key=KEY, company_id="", transport=fake, sleep=lambda s: None)
-    with pytest.raises(GuardError):
-        w.allowed_app("app_ours1")
     w2 = WhopSite(api_key=KEY, company_id=OURS, allowed_companies=["not-a-biz"], transport=fake)
     with pytest.raises(GuardError):
         w2.allowed_app("app_ours1")
+    with pytest.raises(GuardError):
+        WhopSite(api_key="", company_id=OURS, transport=fake).allowed_app("app_ours1")
+    fake.key_company = None  # Whop names no company for the key: nothing is writable
+    w = WhopSite(api_key=KEY, company_id="", transport=fake, sleep=lambda s: None)
+    with pytest.raises(GuardError, match="company"):
+        w.allowed_app("app_ours1")
+
+
+def test_allowlist_is_the_key_s_own_company_read_from_whop(fake):
+    w = WhopSite(api_key=KEY, company_id="", transport=fake, sleep=lambda s: None)  # no WHOP_COMPANY_ID needed
+    assert w.allowed_app("app_ours1")["id"] == "app_ours1" and w.company_id == OURS
+    with pytest.raises(GuardError):
+        w.allowed_app("app_theirs1")
+    fake.key_company = THEIRS  # their key (a store owner running it on their own store): their apps, not ours
+    w = WhopSite(api_key=KEY, company_id="", transport=fake, sleep=lambda s: None)
+    assert w.allowed_app("app_theirs1")["id"] == "app_theirs1"
+    with pytest.raises(GuardError):
+        w.allowed_app("app_ours1")
+    # a WHOP_COMPANY_ID that is not the key's company refuses everything, including the key's own apps
+    w = WhopSite(api_key=KEY, company_id=OURS, transport=fake, sleep=lambda s: None)
+    with pytest.raises(GuardError, match="not the company that owns the API key"):
+        w.allowed_app("app_theirs1")
 
 
 def test_writes_to_another_company_send_nothing(fake):

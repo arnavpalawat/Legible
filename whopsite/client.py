@@ -1,8 +1,10 @@
 """A small Whop v1 API client for website apps: apps, app builds and files.
 
 Every write goes through ``WhopSite`` methods that first read the app back from Whop and refuse unless the
-app's owning company is in the allowlist (default: only ``WHOP_COMPANY_ID`` from the environment or
-.env.local). A build id is only promoted after Whop lists it under that same app, because a build does not
+app's owning company is the company that owns the API key, read from Whop (``GET /accounts/me``).
+Owner-only: whoever runs it writes only to their own company's sites, and nobody can write to a store their key
+does not own. ``WHOP_COMPANY_ID`` (environment or .env.local) is optional; when set it must name that same
+company, or every write is refused. A build id is only promoted after Whop lists it under that same app, because a build does not
 say which app it belongs to.
 
 - Key from the environment or .env.local, never printed; ``Api-Version-Date`` pinned.
@@ -107,20 +109,50 @@ class WhopSite:
             api_key = env["WHOP_API_KEY"] if api_key is None else api_key
             company_id = env["WHOP_COMPANY_ID"] if company_id is None else company_id
         self._key = api_key
-        self.company_id = company_id
-        # The trusted allowlist comes from configuration only: WHOP_COMPANY_ID plus WHOPSITE_ALLOWED_COMPANIES
-        # (comma-separated, for a creator who installed our app). ``allowed_companies`` can only narrow it.
-        trusted = {company_id, *[c.strip() for c in os.environ.get("WHOPSITE_ALLOWED_COMPANIES", "").split(",")]}
-        trusted = {c for c in trusted if c and c.startswith("biz_") and c[4:].isalnum()}
-        allowed = trusted if allowed_companies is None else set(allowed_companies) & trusted
-        self.allowed_companies = frozenset(allowed)
+        # Owner-only writes: the allowlist is the ONE company that owns the API key, read from Whop
+        # (GET /accounts/me) on first use. WHOP_COMPANY_ID is optional; when set it must name that same company
+        # (a mismatch refuses everything). ``allowed_companies`` can only narrow the allowlist, never widen it.
+        self._configured = (company_id or "").strip()
+        self._narrow = None if allowed_companies is None else frozenset(allowed_companies)
+        self._key_company: str | None = None
         self.transport = transport or urllib_transport
         self.sleep = sleep
         self.max_retries = max_retries
         self.writes: list[tuple[str, str]] = []  # (method, path) of every write sent to Whop
 
     def __repr__(self) -> str:  # never show the key
-        return f"WhopSite(company_id={self.company_id!r}, allowed={sorted(self.allowed_companies)})"
+        return f"WhopSite(configured_company={self._configured!r}, key_company={self._key_company!r})"
+
+    # -- whose key is this -------------------------------------------------------------------------
+
+    def key_company(self) -> str:
+        """The company that owns the API key, as Whop reports it (GET /accounts/me). Cached. Raises GuardError
+        when Whop does not name one (no key, a user token, an error): then nothing may be written."""
+        if self._key_company is None:
+            if not self._key:
+                raise GuardError("refusing: no WHOP_API_KEY, so no company to write for")
+            try:
+                me = self._request("GET", "/accounts/me")[1]
+            except WhopSiteError as e:
+                raise GuardError(f"refusing: could not read the API key's company from Whop ({e.status})") from e
+            cid = me.get("id")
+            if not isinstance(cid, str) or not cid.startswith("biz_") or not cid[4:].isalnum():
+                raise GuardError(f"refusing: Whop did not name a company for this key (got {cid!r})")
+            self._key_company = cid
+        return self._key_company
+
+    @property
+    def company_id(self) -> str:
+        """The key's own company: the only company this client writes for."""
+        return self.key_company()
+
+    @property
+    def allowed_companies(self) -> frozenset:
+        k = self.key_company()
+        if self._configured and self._configured != k:
+            raise GuardError(f"refusing: WHOP_COMPANY_ID {self._configured!r} is not the company that owns the "
+                             f"API key ({k!r}); fix the configuration")
+        return frozenset({k}) if self._narrow is None else frozenset({k}) & self._narrow
 
     # -- HTTP --------------------------------------------------------------------------------------
 
@@ -191,9 +223,10 @@ class WhopSite:
         return (app.get("account") or app.get("company") or {}).get("id")
 
     def check_company(self, company_id: str | None) -> None:
-        if not company_id or company_id not in self.allowed_companies:
-            raise GuardError(f"refusing: company {company_id!r} is not in the allowlist "
-                             f"{sorted(self.allowed_companies)}")
+        allowed = self.allowed_companies
+        if not company_id or company_id not in allowed:
+            raise GuardError(f"refusing: company {company_id!r} is not in the allowlist {sorted(allowed)} "
+                             "(only the company that owns the API key)")
 
     def allowed_app(self, app_id: str) -> dict:
         """Read the app back from Whop; refuse unless its owner is allowlisted and it is a website."""

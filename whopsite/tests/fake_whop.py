@@ -73,6 +73,7 @@ class FakeWhop:
         self.fail_next: list[int] = []  # statuses to return before the next API call succeeds
         self.n = 0
         self.mcp_docs: dict[str, str] = {}  # path on legibleperi.netlify.app -> body
+        self.key_company: str | None = OURS  # what GET /accounts/me says owns the key (None: an error)
 
     # -- setup -------------------------------------------------------------------------------------
     def add_app(self, app_id: str, owner: str, *, app_type: str = "website", name: str = "legible-test-x",
@@ -166,6 +167,14 @@ class FakeWhop:
             return status, {}, json.dumps(obj).encode()
 
         parts = path.strip("/").split("/")
+        if path == "/accounts/me" and method == "GET":
+            if not self.key_company:
+                return ok({"error": "unauthorized"}, 401)
+            return ok({"id": self.key_company, "title": "Key company"})
+        if path == "/apps" and method == "GET":  # a company's apps, filtered like Whop's list
+            rows = [a for a in self.apps.values() if a["account"]["id"] == q.get("company_id")
+                    and (not q.get("app_type") or a["app_type"] == q["app_type"])]
+            return ok({"data": rows, "page_info": {"has_next_page": False, "end_cursor": None}})
         if parts[0] == "apps" and len(parts) == 2:
             app = self.apps.get(parts[1])
             if not app:

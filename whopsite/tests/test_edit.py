@@ -180,15 +180,14 @@ def test_another_companys_site_is_refused_before_any_download(fake, log):
     assert fake.writes() == [] and not any("prod-whop-assets-1.s3.amazonaws.com" in u for _, u, _, _ in fake.calls)
 
 
-def test_code_cannot_widen_the_allowlist_only_trusted_config_can(fake, log, monkeypatch):
+def test_nothing_widens_the_allowlist_beyond_the_key_s_company(fake, log, monkeypatch):
     with pytest.raises(GuardError):  # a constructor argument only narrows
         edit.ship_fix("app_theirs1", FIX, catalog=CATALOG, client=client(fake, allowed_companies=[OURS, THEIRS]),
                       log_path=log)
-    monkeypatch.setenv("WHOPSITE_ALLOWED_COMPANIES", THEIRS)  # e.g. a creator who installed our app
-    assert edit.ship_fix("app_theirs1", FIX, catalog=CATALOG, client=client(fake), log_path=log)["status"] == "dry_run"
+    monkeypatch.setenv("WHOPSITE_ALLOWED_COMPANIES", THEIRS)  # the old widening env var no longer exists
     with pytest.raises(GuardError):
-        edit.ship_fix("app_theirs1", FIX, catalog=CATALOG, client=client(fake, allowed_companies=[OURS]),
-                      log_path=log)
+        edit.ship_fix("app_theirs1", FIX, catalog=CATALOG, client=client(fake), log_path=log)
+    assert not any("prod-whop-assets-1.s3.amazonaws.com" in u for _, u, _, _ in fake.calls)
 
 
 def test_a_copy_on_another_route_or_hidden_state_is_refused(fake, log):
