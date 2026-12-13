@@ -37,6 +37,7 @@ const STATUS_GRACE_S = 24 * 3600;  // status reads keep working a day past the l
 const LINK_TTL_MS = 60 * 60_000;   // a link works for at most an hour, or until Bilt's session expires if sooner
 const CLIENT_ID = "partner-bilt-hackathon";
 const ENVIRONMENT = "Bilt Checkout STAGING: test cards only, no real money moves";
+const MOCK_ENVIRONMENT = "MOCK (benchmark run): no Bilt session was opened";
 
 export const biltStores = (list = process.env.BILT_CHECKOUT_STORES) =>
   new Set((list ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
@@ -226,7 +227,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           amount: usd(price),
           plan_price: v.formatted_price,
           ...(coupon ? { first_payment: usd(cents), coupon } : {}),
-          environment: s.mock ? "MOCK (benchmark run): no Bilt session was opened" : ENVIRONMENT,
+          environment: s.mock ? MOCK_ENVIRONMENT : ENVIRONMENT,
           link_expires_at: new Date(e * 1000).toISOString(),
           status: "OPEN",
           paid: false,
@@ -260,8 +261,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         const paid = st.status === "COMPLETED";
         return json({
           plan_id: d.p, line_item: d.t, amount: usd(d.c), status: st.status, paid,
-          environment: ENVIRONMENT,
-          note: paid ? "Bilt reports this checkout COMPLETED (a staging test payment; no real money moved)."
+          environment: d.m ? MOCK_ENVIRONMENT : ENVIRONMENT,
+          note: d.m ? `MOCK (benchmark run): no Bilt session exists, so nothing can be paid; the mock reports ${st.status}.`
+            : paid ? "Bilt reports this checkout COMPLETED (a staging test payment; no real money moved)."
             : `Not paid: Bilt reports ${st.status}. Only COMPLETED means paid.`,
         });
       } catch (err) {

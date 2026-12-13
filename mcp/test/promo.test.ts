@@ -64,7 +64,7 @@ test("without a key it says not configured and calls nothing", async () => {
   const promo = fakePromo();
   const c = await connect("acme", { stores: new Set(["acme"]), apiKey: undefined, fetchImpl: promo.fetchImpl });
   const r = await call(c, { plan_id: "plan_1", points: 800 });
-  assert.ok(r.isError); assert.equal(r.text, PROMO_NOT_CONFIGURED);
+  assert.ok(r.isError); assert.ok(r.text.startsWith(PROMO_NOT_CONFIGURED)); assert.match(r.text, /DUMMY DATA/);
   assert.equal(promo.posts.length, 0);
 });
 
@@ -138,5 +138,14 @@ test("without WHOP_COMPANY_ID it is not configured", async () => {
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a); await client.connect(b);
   const r = await call(client, { plan_id: "plan_1", points: 800 });
-  assert.equal(r.text, PROMO_NOT_CONFIGURED); assert.equal(promo.posts.length, 0);
+  assert.ok(r.text.startsWith(PROMO_NOT_CONFIGURED)); assert.equal(promo.posts.length, 0);
+});
+
+test("refuses more points than the member's balance, when the agent passes it", async () => {
+  const promo = fakePromo();
+  const c = await connect("acme", { stores: new Set(["acme"]), apiKey: KEY, fetchImpl: promo.fetchImpl });
+  const r = await call(c, { plan_id: "plan_1", points: 800, available_points: 281 });
+  assert.ok(r.isError); assert.match(r.text, /NOT_ENOUGH_POINTS.*281/); assert.match(r.text, /DUMMY DATA/);
+  assert.equal(promo.posts.length, 0);
+  assert.ok(!(await call(c, { plan_id: "plan_1", points: 200, available_points: 281 })).isError);
 });

@@ -205,7 +205,8 @@ test("mock mode (benchmark runs) makes no Bilt call and the link says so", async
   assert.match(r.data.environment, /MOCK/);
   const page = await click(r.data.checkout_link);
   assert.equal(page.status, 200); assert.match(await page.text(), /Mock checkout/);
-  assert.equal((await s.call("bilt_checkout_status", { checkout_link: r.data.checkout_link })).data.paid, false);
+  const st = await s.call("bilt_checkout_status", { checkout_link: r.data.checkout_link });
+  assert.equal(st.data.paid, false); assert.match(st.data.environment, /MOCK/); assert.match(st.data.note, /MOCK/);
 });
 
 test("deployed config has no mock switch: BILT_CHECKOUT_MOCK without the secret still fails closed", async () => {

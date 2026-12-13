@@ -19,7 +19,8 @@ export const promoStores = (list = process.env.WHOP_PROMO_STORES) =>
   new Set((list ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
-const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
+// Errors carry the dummy label too: every result of this tool says the points value is made up.
+const fail = (text: string) => ({ content: [{ type: "text" as const, text: `${text} ${DUMMY_LABEL}` }], isError: true });
 
 // `store.key` is the name the MCP was opened with (checked against WHOP_PROMO_STORES); `store.company` loads the
 // Whop company it resolves to, so this works with whatever store resolution store-server.ts uses.
@@ -55,15 +56,22 @@ export function registerPromoTools(server: McpServer, store: PromoStore, whop: W
     description:
       `Make a one-time discount code for one plan in this store, worth the member's Bilt points at a DUMMY rate of ${DUMMY_CENTS_PER_POINT} cents per point ` +
       "(demo data: no points are checked or spent). Returns the code and the plan's checkout link; the person enters the code at checkout and pays. " +
-      "To pay the rest with Bilt instead, pass the code to checkout_with_bilt as coupon_code. " +
+      "Check the member's balance first (Bilt's get_loyalty_user, data.availablePoints) and pass it as available_points: " +
+      "never use more points than the member has. To pay the rest with Bilt, pass the code to checkout_with_bilt as coupon_code. " +
       "Single use, this plan only, first payment only, expires in 24 hours, at most $50.",
     inputSchema: {
       plan_id: z.string().describe("Plan ID from search_products, prefixed plan_"),
       points: z.number().int().min(1).max(10_000_000).describe("Bilt points to put toward the plan"),
+      available_points: z.number().int().min(0).max(100_000_000).optional()
+        .describe("The member's points balance from Bilt's get_loyalty_user (data.availablePoints); the tool refuses to use more"),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  }, async ({ plan_id, points }) => {
+  }, async ({ plan_id, points, available_points }) => {
     if (!backend.apiKey || !backend.ownCompany) return fail(PROMO_NOT_CONFIGURED);
+    if (available_points !== undefined && points > available_points) {
+      return fail(`[NOT_ENOUGH_POINTS] The member has ${available_points} points, fewer than the ${points} asked for. ` +
+        "Tell the person, and ask whether to use the points they have instead.");
+    }
     if (minted >= MAX_PER_PROCESS) return fail("[LIMIT] Too many coupons from this server right now. Try again later.");
 
     // The plan must belong to this store, as for create_checkout_link, and the store must be ours.
