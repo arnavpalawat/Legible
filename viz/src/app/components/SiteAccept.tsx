@@ -6,6 +6,7 @@
 // this only runs on the presenter's laptop and is never faked.
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 const RUN = "legible-demo"; // python -m loop.site_demo writes /tmp/loop-out/legible-demo
 const API = (process.env.NEXT_PUBLIC_OWNER_API || "http://127.0.0.1:8791").replace(/\/+$/, "");
@@ -68,7 +69,8 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
   const fix = live?.fixes[0];
   const note = !local || reachable === false ? "Runs on the presenter's laptop (local loop server). Disabled here." : null;
 
-  return (
+  // Portal to <body>: the demo's end card is animated (a transform), which would trap a fixed dialog inside it.
+  return createPortal(
     <div className="fixed inset-0 z-[85] bg-bg/95 flex items-start justify-center overflow-auto p-6" role="dialog" aria-modal="true">
       <div className="panel w-full max-w-[1100px] p-5 flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -131,6 +133,7 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
