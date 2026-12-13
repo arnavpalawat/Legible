@@ -114,5 +114,120 @@
    },
    "reason": "live_check"
   }
+ },
+ {
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "live_check",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats.",
+    "count": 2
+   }
+  ],
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "changed_files": [
+   "client/assets/index-eWpZjq0o.js",
+   "client/assets/routes-7jeWo2nY.js",
+   "server/assets/_tanstack-start-manifest_v-XcuN9G4t.js",
+   "server/assets/routes-DyvHmllp.js"
+  ],
+  "renames": {
+   "client/assets/index-zejW4541.js": "client/assets/index-eWpZjq0o.js",
+   "client/assets/routes-KDtpwTc9.js": "client/assets/routes-7jeWo2nY.js"
+  },
+  "source_synced": true,
+  "source_report": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "in_source": 1,
+    "visible": 1
+   }
+  ],
+  "warnings": [],
+  "checksum": "08ef55f03e357f8cb483a3a8f26b955144cd17720da3963cd545cef1acbc4153",
+  "dry_run": false,
+  "promote": true,
+  "status": "rolled_back",
+  "created_at": "2026-12-12T23:51:32Z",
+  "after_build_id": "apbu_xTj7EMEyNi3Tx",
+  "promoted_at": "2026-12-12T23:51:39Z",
+  "rolled_back_at": "2026-12-12T23:53:24Z",
+  "build_status": "approved",
+  "promote_requested_at": "2026-12-12T23:51:38Z",
+  "promote_http": 200,
+  "promote_seconds": 1.0,
+  "verify": [],
+  "verified_at": "2026-12-12T23:52:00Z",
+  "rollback": {
+   "rolled_back_to": "apbu_Z5JbQwCZwtvrv",
+   "http": 200,
+   "seconds": 6.7,
+   "build_status": "approved",
+   "served": {
+    "served": "apbu_Z5JbQwCZwtvrv",
+    "seconds": 5.5,
+    "ok": true
+   },
+   "reason": "live_check"
+  }
+ },
+ {
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "live_check agent-ready",
+  "kind": "agent_ready",
+  "edits": [],
+  "link_label": "Plans and checkout links for this store",
+  "endpoint": "https://legibleperi.netlify.app/mcp/legible-test-20261212.whop.site",
+  "added": [
+   "client/.well-known/ai-catalog.json",
+   "client/agents.md",
+   "client/llms.txt",
+   "server/legible-app.js"
+  ],
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "changed_files": [
+   "client/.well-known/ai-catalog.json",
+   "client/agents.md",
+   "client/llms.txt",
+   "server/index.js",
+   "server/legible-app.js"
+  ],
+  "renames": {},
+  "source_synced": false,
+  "source_report": [
+   {
+    "note": "the agent-ready wrapper and files live in the build only"
+   }
+  ],
+  "warnings": [],
+  "checksum": "332c501e95f4529c54e456f4c6ae384bef5b121b2faca09e5148d0805b7f129b",
+  "dry_run": false,
+  "promote": true,
+  "status": "rolled_back",
+  "created_at": "2026-12-12T23:53:28Z",
+  "after_build_id": "apbu_mEblfU1X11JJl",
+  "promoted_at": "2026-12-12T23:53:34Z",
+  "rolled_back_at": "2026-12-12T23:54:18Z",
+  "build_status": "approved",
+  "promote_requested_at": "2026-12-12T23:53:33Z",
+  "promote_http": 200,
+  "promote_seconds": 0.9,
+  "verify": [],
+  "verified_at": "2026-12-12T23:53:52Z",
+  "rollback": {
+   "rolled_back_to": "apbu_Z5JbQwCZwtvrv",
+   "http": 200,
+   "seconds": 17.9,
+   "build_status": "approved",
+   "served": {
+    "served": "apbu_Z5JbQwCZwtvrv",
+    "seconds": 16.7,
+    "ok": true
+   },
+   "reason": "live_check agent-ready"
+  }
  }
 ]

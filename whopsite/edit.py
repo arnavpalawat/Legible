@@ -88,8 +88,12 @@ def _now() -> str:
 # ---------------------------------------------------------------------------
 
 def _safe_rel(p: str) -> bool:
+    """A relative path with no '..', no backslash, no dotfile; the only dot directory allowed is .well-known."""
     pp = PurePosixPath(p)
-    return bool(p) and not pp.is_absolute() and ".." not in pp.parts and "\\" not in p and not p.startswith(".")
+    if not p or pp.is_absolute() or "\\" in p or any(part in ("", ".", "..") for part in p.split("/")):
+        return False
+    *dirs, name = pp.parts
+    return not name.startswith(".") and all(not d.startswith(".") or d == ".well-known" for d in dirs)
 
 
 def read_archive(data: bytes) -> tuple[dict, dict[str, bytes]]:
@@ -451,6 +455,19 @@ def ship_fix(app_id: str, edits, *, catalog: dict | None, page_html: str | None 
     if dry_run:
         return {**out, "status": "dry_run"}
 
+    def verify(html: str, served: str | None, build_id: str) -> list[str]:
+        return verify_live(html, edits, plan["protected"], served_build=served, expect_build=build_id)
+
+    return ship_plan(client, plan, out, verify, promote=promote, log_path=log_path, verify_timeout=verify_timeout)
+
+
+def ship_plan(client: WhopSite, plan: dict, out: dict, verify, *, promote: bool, log_path: Path,
+              verify_timeout: float = 180.0) -> dict:
+    """The write half shared by every kind of ship (text fixes, agent-ready files): log, upload a draft, and
+    with ``promote`` promote, verify with ``verify(html, served_build, new_build_id) -> problems`` and roll
+    back automatically when verification fails or promotion breaks."""
+    app_id = plan["app"]["id"]
+    before_id = plan["before_build"]["id"]
     log = _read_log(log_path)
     act = _active(log, app_id)
     if act and act.get("after_build_id") != before_id:
@@ -501,7 +518,7 @@ def ship_fix(app_id: str, edits, *, catalog: dict | None, page_html: str | None 
     while True:
         try:
             html, served = _live_page(client, plan["app"])
-            problems = verify_live(html, edits, plan["protected"], served_build=served, expect_build=build["id"])
+            problems = verify(html, served, build["id"])
         except WhopSiteError as e:
             problems = [str(e)]
         if not problems or time.monotonic() >= deadline:

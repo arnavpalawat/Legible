@@ -89,7 +89,7 @@ def test_promote_refuses_a_build_of_another_app(fake):
 
 def test_fetch_never_sends_the_key_and_refuses_the_api_host(fake):
     w = client(fake)
-    w.fetch("https://app_ours1.whop.site/")
+    w.fetch("https://app-ours1.whop.site/")
     assert "Authorization" not in fake.calls[-1][2]
     with pytest.raises(GuardError):
         w.fetch("https://api.whop.com/api/v1/apps/app_ours1")

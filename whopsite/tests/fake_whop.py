@@ -72,13 +72,14 @@ class FakeWhop:
         self.stale_edge = False  # when true the edge keeps serving the old build after a promote
         self.fail_next: list[int] = []  # statuses to return before the next API call succeeds
         self.n = 0
+        self.mcp_docs: dict[str, str] = {}  # path on legibleperi.netlify.app -> body
 
     # -- setup -------------------------------------------------------------------------------------
     def add_app(self, app_id: str, owner: str, *, app_type: str = "website", name: str = "legible-test-x",
                 archive: bytes | None = None, source: bytes | None = None) -> None:
         self.apps[app_id] = {"id": app_id, "name": name, "app_type": app_type,
                              "account": {"id": owner, "title": owner},
-                             "base_url": f"https://{app_id.lower()}.whop.site", "production_web_build": None}
+                             "base_url": f"https://{app_id.lower().replace('_', '-')}.whop.site", "production_web_build": None}
         if archive is not None:
             bid = self._new_build(app_id, archive, source)
             self._make_live(bid)
@@ -110,7 +111,20 @@ class FakeWhop:
         if not self.stale_edge:
             self.served[b["app_id"]] = bid
 
+    def _served_files(self, app_id: str) -> dict[str, bytes]:
+        with zipfile.ZipFile(io.BytesIO(self.blobs[self.builds[self.served[app_id]]["file_url"]])) as z:
+            return {n: z.read(n) for n in z.namelist()}
+
     def page(self, app_id: str) -> str:
+        html = self._page(app_id)
+        files = self._served_files(app_id)
+        if "server/legible-app.js" in files:  # emulate the agent-ready wrapper: its FOOTER before </body>
+            footer = json.loads(re.search(r"const FOOTER = (.*);\n", files["server/index.js"].decode()).group(1))
+            i = html.rfind("</body>")
+            html = html[:i] + footer + html[i:]
+        return html
+
+    def _page(self, app_id: str) -> str:
         bid = self.served[app_id]
         with zipfile.ZipFile(io.BytesIO(self.blobs[self.builds[bid]["file_url"]])) as z:
             route = next(z.read(n).decode() for n in z.namelist() if re.match(r"server/assets/routes-", n))
@@ -130,9 +144,16 @@ class FakeWhop:
                 self.blobs[url.split("?")[0]] = body
                 return 200, {}, b""
             return (200, {}, self.blobs[url]) if url in self.blobs else (404, {}, b"")
+        if u.hostname == "legibleperi.netlify.app":  # the store MCP's agents.md / llms.txt
+            doc = self.mcp_docs.get(u.path)
+            return (200, {"content-type": "text/markdown"}, doc.encode()) if doc is not None else (404, {}, b"")
         if u.hostname and u.hostname.endswith(".whop.site"):
             app_id = next(a for a, v in self.apps.items() if v["base_url"].endswith(u.hostname))
-            return 200, {"x-whop-build": self.served[app_id]}, self.page(app_id).encode()
+            hdr = {"x-whop-build": self.served[app_id]}
+            if u.path in ("", "/"):
+                return 200, hdr, self.page(app_id).encode()
+            f = self._served_files(app_id).get("client" + u.path)
+            return (200, hdr, f) if f is not None else (404, hdr, b"Not found")
         if self.fail_next:
             return self.fail_next.pop(0), {"Retry-After": "1"}, b'{"error":"busy"}'
         path = u.path.removeprefix("/api/v1")
