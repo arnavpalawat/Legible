@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, Suspense } from "react";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Header from "./components/Header";
 import PipelineStrip from "./components/PipelineStrip";
@@ -99,37 +100,53 @@ function Home() {
       : { title: "Loading recorded run", spin: true }
     : wsUrl
       ? { title: "Connecting to loop", spin: true }
-      : { title: "No loop connected", detail: "Open this page with ?ws=ws://localhost:8765/ws&url=<store URL>, or press Demo." };
+      : { title: "No loop connected", detail: "?ws=ws://localhost:8765/ws&url=<store URL>" };
+
+  // Each panel rises into place when the page opens, one after the other.
+  const rise = (i: number) => ({
+    initial: { opacity: 0, y: 12 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.4, delay: i * 0.06, ease: [0.2, 0.8, 0.2, 1] as const },
+  });
+  const scanning = isLive && (currentStage === "human_eval" || currentStage === "re_eval");
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-screen flex flex-col p-4 gap-3">
       {/* Header: the store and the stage, with the Demo button */}
-      <div className="flex items-center gap-4">
+      <motion.div {...rise(0)} className="flex items-center gap-4">
         <div className="flex-1 min-w-0">
           <Header url={effectiveUrl} stage={currentStage} connected={connected} />
         </div>
         <DemoTab active={isDemo} onClick={toggleDemo} />
-      </div>
+      </motion.div>
 
-      {isDemo && (
-        <DemoBanner
-          file={demo.file}
-          current={demo.current}
-          progress={demo.progress}
-          speed={demo.speed}
-          error={demo.error}
-          done={demo.done}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {isDemo && (
+          <motion.div key="banner" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.24 }}>
+            <DemoBanner file={demo.file} current={demo.current} progress={demo.progress} speed={demo.speed} error={demo.error} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex-1 flex gap-3 min-h-0">
         {/* Left: the pipeline */}
-        <div className="w-[184px] shrink-0 panel">
+        <motion.div {...rise(1)} className="w-[184px] shrink-0 panel">
           <PipelineStrip currentStage={currentStage as PipelineStage} />
-        </div>
+        </motion.div>
 
         {/* Center: the store page */}
-        <div className="flex-1 min-w-0 panel relative overflow-hidden">
+        <motion.div {...rise(2)} className="flex-1 min-w-0 panel relative overflow-hidden">
+          {/* While the page is being scanned, a line sweeps down it. */}
+          {scanning && (
+            <motion.div
+              className="absolute inset-0 z-20 pointer-events-none border-t border-accent"
+              style={{ background: "linear-gradient(to bottom, rgb(255 138 61 / .1), transparent 96px)" }}
+              initial={{ y: "-4%" }}
+              animate={{ y: "100%" }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: "linear" }}
+            />
+          )}
           {isLive ? (
             <>
               {!iframeLoaded && (
@@ -155,11 +172,11 @@ function Home() {
               {centerNote.detail && <p className="fig text-[12px] text-muted max-w-md break-words">{centerNote.detail}</p>}
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* Right: scores or brain, then the edits */}
         <div className="w-[340px] shrink-0 flex flex-col gap-3 min-h-0">
-          <div className="panel p-4 flex flex-col gap-4">
+          <motion.div {...rise(3)} className="panel p-4 flex flex-col gap-4">
             <div className="flex gap-1 p-1 rounded-lg bg-bg border border-line" role="tablist">
               {(["scores", "brain"] as const).map((tab) => (
                 <button
@@ -167,45 +184,51 @@ function Home() {
                   role="tab"
                   aria-selected={sidebarTab === tab}
                   onClick={() => setSidebarTab(tab)}
-                  className={`flex-1 h-7 rounded-md text-[12px] cursor-pointer transition-colors ${
-                    sidebarTab === tab ? "bg-raised text-text" : "text-muted hover:text-text2"
+                  className={`relative flex-1 h-7 rounded-md text-[12px] cursor-pointer transition-colors ${
+                    sidebarTab === tab ? "text-text" : "text-muted hover:text-text2"
                   }`}
                 >
-                  {tab === "scores" ? "Scores" : "Brain"}
+                  {sidebarTab === tab && (
+                    <motion.span layoutId="tab-active" className="absolute inset-0 rounded-md bg-raised" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
+                  )}
+                  <span className="relative">{tab === "scores" ? "Scores" : "Brain"}</span>
                 </button>
               ))}
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
             {sidebarTab === "scores" ? (
-              <div className="flex divide-x divide-line">
+              <motion.div key="scores" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="flex divide-x divide-line">
                 <ScoreGauge label="Human" score={currentIter?.humanScore ?? 0} delta={currentIter?.deltaHuman} loading={scoresLoading} />
                 <ScoreGauge label="Agent" score={currentIter?.agentScore ?? 0} delta={currentIter?.deltaAgent} loading={scoresLoading} />
                 <ScoreGauge label="Composite" score={currentIter?.composite ?? 0} loading={scoresLoading} />
-              </div>
+              </motion.div>
             ) : (
-              <div className="aspect-square relative">
+              <motion.div key="brain" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="aspect-square relative">
                 <BrainViz tribeData={isLive ? liveState.tribeData : undefined} autoAdvance={isLive} interactive />
                 {isLive && !hasTribe && (
-                  <span className="absolute inset-x-0 bottom-0 text-center text-[12px] text-muted pointer-events-none">Awaiting brain scan</span>
+                  <span className="absolute inset-x-0 bottom-0 text-center text-[12px] text-muted pointer-events-none live-dot">Awaiting brain scan</span>
                 )}
-              </div>
+              </motion.div>
             )}
-          </div>
+            </AnimatePresence>
+          </motion.div>
 
-          <div className="flex-1 min-h-0 panel p-4">
+          <motion.div {...rise(4)} className="flex-1 min-h-0 panel p-4">
             <EditCards edits={edits} loading={editsLoading} />
-          </div>
+          </motion.div>
         </div>
       </div>
 
       {/* Bottom: the rounds so far, the budget and the clock */}
-      <div className="panel px-4 py-3 flex flex-col gap-3">
+      <motion.div {...rise(5)} className="panel px-4 py-3 flex flex-col gap-3">
         <Timeline iterations={iterations} currentIteration={effectiveIteration} maxIterations={effectiveMaxIterations} />
         <BudgetBar used={effectiveBudgetUsed} total={effectiveBudgetTotal} timeElapsed={effectiveTimeElapsed} />
-      </div>
+      </motion.div>
 
       {isDemo && demo.done && demo.file && <DemoHandoff file={demo.file} onReplay={demo.restart} />}
     </div>
+    </MotionConfig>
   );
 }
 
