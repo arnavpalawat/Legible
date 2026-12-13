@@ -8,7 +8,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-const RUN = "legible-demo"; // python -m loop.site_demo writes /tmp/loop-out/legible-demo
+// python -m loop.site_demo writes /tmp/loop-out/legible-demo; with --store designforge, /tmp/loop-out/designforge-demo
+const RUN = process.env.NEXT_PUBLIC_DEMO_RUN || "legible-demo";
+const DF = RUN === "designforge-demo";
 const API = (process.env.NEXT_PUBLIC_OWNER_API || "http://127.0.0.1:8791").replace(/\/+$/, "");
 
 type Fix = { find: string; replace: string; visible?: boolean; excerpt?: string | null };
@@ -31,7 +33,7 @@ export function SiteAcceptButton({ tallies }: { tallies?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn">Accept on our store</button>
+      <button type="button" onClick={() => setOpen(true)} className="btn">{DF ? "Accept on DesignForge" : "Accept on our store"}</button>
       {open && <SiteAcceptPanel tallies={tallies} onClose={() => setOpen(false)} />}
     </>
   );
@@ -74,8 +76,8 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
     <div className="fixed inset-0 z-[85] bg-bg/95 flex items-start justify-center overflow-auto p-6" role="dialog" aria-modal="true">
       <div className="panel w-full max-w-[1100px] p-5 flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <p className="font-medium text-text">Live on our own store: the same fix</p>
-          <span className="text-[12px] text-text2">The replay was DesignForge (recorded). This writes to our Legible test store.</span>
+          <p className="font-medium text-text">{DF ? "Live on DesignForge: the accepted fix" : "Live on our own store: the same fix"}</p>
+          <span className="text-[12px] text-text2">{DF ? "Writes to designforge-pro.whop.site with its owner's Whop key." : "The replay was DesignForge (recorded). This writes to our Legible test store."}</span>
           <div className="flex-1" />
           <button type="button" className={`btn ${tab === "accept" ? "btn-primary" : ""}`} onClick={() => setTab("accept")}>Accept changes</button>
           <button type="button" className={`btn ${tab === "versions" ? "btn-primary" : ""}`} onClick={() => setTab("versions")}>Versions</button>
