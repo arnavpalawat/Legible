@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Points + pay with Bilt, through MCP</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #fff; --ink: #1b1b19; --muted: #6b6a64; --line: #e4e2da;
+    --bilt: #111; --store: #0b6b4f; --warn: #a3490b; --ok: #0b6b4f; --accent: #2f5bd3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .controls { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  select, button { font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid var(--line); padding: 7px 12px; background: #fff; color: var(--ink); }
+  button { cursor: pointer; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+  main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.25fr); gap: 0; height: calc(100vh - 66px); }
+  section { overflow-y: auto; padding: 22px 28px 60px; }
+  section + section { border-left: 1px solid var(--line); background: #fbfaf7; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+
+  .msg { max-width: 92%; margin: 0 0 14px; padding: 11px 14px; border-radius: 14px; white-space: pre-wrap; }
+  .msg.user { margin-left: auto; background: var(--ink); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.agent { background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.agent .who { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .msg.warn { border-color: #e9c3a6; background: #fff6ef; }
+  .msg .pay { display: inline-block; margin-top: 8px; background: var(--accent); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+  .typing { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+
+  .call { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; overflow: hidden; animation: in .25s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .call .top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: .03em; padding: 3px 8px; border-radius: 99px; color: #fff; white-space: nowrap; }
+  .badge.bilt { background: var(--bilt); }
+  .badge.store { background: var(--store); }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 7px; white-space: nowrap; }
+  .tool { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 600; }
+  .ms { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .call .body { display: grid; grid-template-columns: 1fr; }
+  .call .io { padding: 8px 14px 10px; border-top: 1px dashed var(--line); }
+  .call .io:first-child { border-top: 0; }
+  .call .io b { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  pre { margin: 4px 0 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+  .call.err .top { background: #fff1f0; }
+  .note { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 16px; font-size: 13px; color: var(--muted); align-items: center; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } section + section { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Points + pay the rest with Bilt, through two MCP servers</h1>
+    <div class="sub">An agent buys Legible Monthly ($19.00) from Momentum Labs, a Whop store. It never pays: you do, on Bilt's page.</div>
+  </div>
+  <div class="controls">
+    <select id="scenario" aria-label="Member scenario">
+      <option value="ok">Card has $1,250.00 available</option>
+      <option value="low">Card has $12.00 available (overdraft)</option>
+    </select>
+    <button id="reset">Reset</button>
+    <button id="all">Run all</button>
+    <button id="next" class="primary">Next step</button>
+  </div>
+</header>
+<main>
+  <section id="chat" aria-live="polite">
+    <h2>Conversation</h2>
+  </section>
+  <section>
+    <h2>MCP calls</h2>
+    <div class="legend">
+      <span><span class="badge bilt">Bilt Member MCP</span> mock member data in this demo (real tool names)</span>
+      <span><span class="badge store">Store MCP</span> live: real Whop coupon, real Bilt staging checkout</span>
+    </div>
+    <div id="calls"></div>
+  </section>
+</main>
+<script>
+const STORE = "momentum-labs-57cd";
+const FALLBACK_PLAN = "plan_HMWGCXGFB4syP"; // Legible Monthly, $19.00
+const POINTS = 200;
+const PROMPT = "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt.";
+const MEMBER = { points: 4210, tier: "Blue", cash: 15.0 };
+const $ = (id) => document.getElementById(id);
+const fmt = (o) => JSON.stringify(o, null, 2);
+let S, i, busy = false;
+
+function credit() { return $("scenario").value === "low" ? "$12.00" : "$1,250.00"; }
+
+async function storeCall(name, args) {
+  const r = await fetch(`/mcp/${STORE}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
+  });
+  const j = await r.json();
+  if (j.error) return { error: true, data: j.error.message };
+  const text = j.result?.content?.[0]?.text ?? "";
+  let data; try { data = JSON.parse(text); } catch { data = text; }
+  return { error: !!j.result?.isError, data };
+}
+
+function findPlan(o) {
+  // Legible Monthly's plan id, confirmed present in the store's search results.
+  if (JSON.stringify(o).includes(FALLBACK_PLAN)) return FALLBACK_PLAN;
+  let hit;
+  (function walk(x, ctx) {
+    if (!x || typeof x !== "object" || hit) return;
+    const id = x.plan_id || (typeof x.id === "string" && x.id.startsWith("plan_") ? x.id : null);
+    const label = `${ctx} ${x.name ?? ""} ${x.title ?? ""} ${x.description ?? ""}`;
+    if (id && /legible/i.test(label) && /month/i.test(label)) hit = id;
+    for (const v of Object.values(x)) walk(v, `${ctx} ${x.name ?? x.title ?? ""}`);
+  })(o, "");
+  return hit || FALLBACK_PLAN;
+}
+
+const STEPS = [
+  { server: "bilt", tool: "get_loyalty_user", args: () => ({}),
+    mock: () => ({ data: { availablePoints: MEMBER.points, tier: MEMBER.tier } }),
+    say: (r) => `You have ${r.data.availablePoints.toLocaleString()} Bilt points. Using ${POINTS}.` },
+  { server: "bilt", tool: "get_bilt_card_account_summary", args: () => ({}),
+    mock: () => ({ data: { availableCredit: credit() } }),
+    say: (r) => `Your Bilt Card has ${r.data.availableCredit} available.` },
+  { server: "store", tool: "search_products", args: () => ({ query: "Legible" }),
+    after: (r) => { S.plan = findPlan(r.data); },
+    say: () => `Found Legible Monthly at Momentum Labs (${S.plan}).` },
+  { server: "store", tool: "create_points_coupon", args: () => ({ plan_id: S.plan, points: POINTS, available_points: MEMBER.points }),
+    after: (r) => { S.coupon = r.data.coupon_code; },
+    say: (r) => `Turned ${POINTS} points into a coupon: ${r.data.discount}. (Points value is a demo rate.)` },
+  { server: "store", tool: "check_affordability", args: () => ({ plan_id: S.plan, card_available_usd: credit(), coupon_code: S.coupon }),
+    after: (r) => { S.stop = r.data.verdict !== "ok"; },
+    say: (r) => r.data.verdict === "ok"
+      ? `${r.data.amount_due} is due today, which fits your available credit.`
+      : `Heads up: ${r.data.amount_due} would go over your available credit. ${r.data.warning ?? ""}\nI won't open the checkout unless you tell me to.`,
+    warn: (r) => r.data.verdict !== "ok" },
+  { server: "store", tool: "checkout_with_bilt", args: () => ({ plan_id: S.plan, coupon_code: S.coupon }),
+    after: (r) => { S.link = r.data.checkout_link; },
+    say: (r) => `Here's your Bilt checkout for ${r.data.amount} (${r.data.first_payment} minus the ${r.data.coupon?.amount_off ?? "points"} coupon). I don't pay: you confirm on Bilt's page.`,
+    link: true },
+  { server: "store", tool: "bilt_checkout_status", args: () => ({ checkout_link: S.link }), user: "Did it go through?",
+    say: (r) => r.data.paid ? `Paid. Bilt reports the checkout ${r.data.status}.` : `Not yet: Bilt reports ${r.data.status}. Pay on Bilt's page, then press Next step again.`,
+    again: (r) => !r.data.paid },
+];
+
+function addMsg(kind, text, extra) {
+  const d = document.createElement("div");
+  d.className = `msg ${kind}${extra?.warn ? " warn" : ""}`;
+  if (kind === "agent") d.innerHTML = `<div class="who">Claude</div>`;
+  d.appendChild(document.createTextNode(text));
+  if (extra?.link) {
+    const a = document.createElement("a");
+    a.className = "pay"; a.href = extra.link; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "Pay with Bilt (staging) →";
+    d.appendChild(document.createElement("br")); d.appendChild(a);
+  }
+  $("chat").appendChild(d); d.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+
+function addCall(step, args, r, ms) {
+  const c = document.createElement("div");
+  c.className = `call${r.error ? " err" : ""}`;
+  const live = step.server === "store";
+  c.innerHTML = `<div class="top">
+      <span class="badge ${live ? "store" : "bilt"}">${live ? "Store MCP" : "Bilt Member MCP"}</span>
+      <span class="tool"></span><span class="tag">${live ? "live" : "mock"}</span><span class="ms">${ms} ms</span></div>
+    <div class="body"><div class="io"><b>Arguments</b><pre class="a"></pre></div><div class="io"><b>Result</b><pre class="r"></pre></div></div>`;
+  c.querySelector(".tool").textContent = step.tool;
+  c.querySelector(".a").textContent = fmt(args);
+  c.querySelector(".r").textContent = typeof r.data === "string" ? r.data : fmt(r.data);
+  $("calls").appendChild(c); c.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+
+function reset() {
+  S = { plan: null, coupon: null, link: null, stop: false }; i = 0;
+  $("chat").innerHTML = "<h2>Conversation</h2>"; $("calls").innerHTML = "";
+  addMsg("user", PROMPT);
+  $("next").disabled = false; $("all").disabled = false;
+}
+
+async function next() {
+  if (busy || i >= STEPS.length || S.stop) return false;
+  busy = true; $("next").disabled = true;
+  const step = STEPS[i];
+  if (step.user && !S.askedStatus) { addMsg("user", step.user); S.askedStatus = true; }
+  const typing = document.createElement("div"); typing.className = "typing"; typing.textContent = `Claude is calling ${step.tool}…`;
+  $("chat").appendChild(typing);
+  const args = step.args();
+  const t0 = performance.now();
+  const r = step.server === "bilt" ? (await new Promise((ok) => setTimeout(ok, 350)), step.mock()) : await storeCall(step.tool, args);
+  const ms = Math.round(performance.now() - t0);
+  typing.remove();
+  addCall(step, args, r, ms);
+  if (r.error) {
+    addMsg("agent", `That call failed: ${typeof r.data === "string" ? r.data : fmt(r.data)}`, { warn: true });
+    S.stop = true;
+  } else {
+    step.after?.(r);
+    addMsg("agent", step.say(r), { warn: step.warn?.(r), link: step.link ? S.link : undefined });
+    if (!step.again?.(r)) i++;
+  }
+  busy = false;
+  const done = i >= STEPS.length || S.stop;
+  $("next").disabled = done; $("all").disabled = done || i >= STEPS.length - 1;
+  return !done;
+}
+
+async function all() {
+  $("all").disabled = true;
+  while (i < STEPS.length - 1 && !S.stop) { if ((await next()) === false) break; await new Promise((ok) => setTimeout(ok, 500)); }
+}
+
+$("next").onclick = next; $("all").onclick = all; $("reset").onclick = reset; $("scenario").onchange = reset;
+reset();
+</script>
+</body>
+</html>
