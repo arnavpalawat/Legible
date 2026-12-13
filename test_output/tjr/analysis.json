@@ -1,0 +1,197 @@
+{
+  "url": "https://whop.com/tjr/",
+  "sections": [
+    {
+      "index": 0,
+      "name": "global-header",
+      "y": 0,
+      "height": 56,
+      "width": 1280
+    },
+    {
+      "index": 1,
+      "name": "banner",
+      "y": 56,
+      "height": 212.65625,
+      "width": 638
+    }
+  ],
+  "elements_summary": [
+    {
+      "tag": "a",
+      "text": "",
+      "href": "/",
+      "section_idx": 0,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "For Enterprise",
+      "href": "/network/",
+      "section_idx": 0,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "API",
+      "href": "https://docs.whop.com",
+      "section_idx": 0,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "Sign in",
+      "href": null,
+      "section_idx": 0,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "T\nTJR\n0 online",
+      "href": null,
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "Home",
+      "href": "/f6690c29-7f69-4779-aeb5-778118695848/",
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "Contact support",
+      "href": null,
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "",
+      "href": null,
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "Join",
+      "href": null,
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "Created by\nLuis Dominguez Calonge",
+      "href": "/@luisito112233/",
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "button",
+      "text": "Joined by Luis Dominguez Calonge",
+      "href": null,
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "Home",
+      "href": "/f6690c29-7f69-4779-aeb5-778118695848/",
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "Products",
+      "href": "/f6690c29-7f69-4779-aeb5-778118695848/products/",
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    },
+    {
+      "tag": "a",
+      "text": "Reviews",
+      "href": "/f6690c29-7f69-4779-aeb5-778118695848/reviews/",
+      "section_idx": null,
+      "source": "detected",
+      "importance": 0.0,
+      "conversion_score": 0
+    }
+  ],
+  "saliency": [
+    {
+      "section_idx": 0,
+      "appeal_score": 0.6651,
+      "windows": {
+        "1s": {
+          "mean": 0.067376,
+          "peak": 1.000358,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        },
+        "3s": {
+          "mean": 0.03386,
+          "peak": 1.00016,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        },
+        "7s": {
+          "mean": 0.045755,
+          "peak": 1.000111,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        }
+      }
+    },
+    {
+      "section_idx": 1,
+      "appeal_score": 0.5069,
+      "windows": {
+        "1s": {
+          "mean": 0.102013,
+          "peak": 1.000358,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        },
+        "3s": {
+          "mean": 0.016259,
+          "peak": 1.00016,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        },
+        "7s": {
+          "mean": 0.024621,
+          "peak": 1.000111,
+          "cta_mean": 0.0,
+          "gaze_hits_cta": false
+        }
+      }
+    }
+  ]
+}

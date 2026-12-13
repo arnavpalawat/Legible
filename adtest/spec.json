@@ -1,0 +1,61 @@
+{
+  "url": "https://desktangle-supply.whop.site/",
+  "routes": ["/checkout"],
+  "catalog": "adtest/catalog.json",
+  "variants": {
+    "a": {
+      "name": "current",
+      "edits": []
+    },
+    "b": {
+      "name": "gaze-guided-fix-round-1",
+      "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style.",
+      "loop_guardrails": true,
+      "edits": [
+        {
+          "find": "Shop kits",
+          "replace": "Shop kits: packs of 6, 12 or 24 clips",
+          "count": 2
+        }
+      ]
+    }
+  },
+  "tracker": {
+    "units": [
+      {"name": "hero", "sel": "section.hero", "scan_name": null},
+      {"name": "before_after", "sel": "section.hero + section.sec", "scan_name": null},
+      {"name": "packs", "sel": "#packs", "scan_name": "packs"},
+      {"name": "compare", "sel": "#compare", "scan_name": "compare"},
+      {"name": "guide", "sel": "#guide", "scan_name": "guide"},
+      {"name": "footer", "sel": "footer.foot", "scan_name": null}
+    ],
+    "cta": {"sel": ".card button.btn", "text": "Add to cart", "labels": ["Clip Set", "Desk Kit", "Studio Kit"]},
+    "checkout": {"sel": "a.co-btn"},
+    "aux": [
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
+      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]"},
+      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]"},
+      {"name": "cart_button", "sel": "button.cartbtn"}
+    ],
+    "first_step": [
+      {"name": "pack_color", "sel": "#packs .card select"},
+      {"name": "pack_quantity", "sel": "#packs .card input[type=\"number\"]"},
+      {"name": "add_to_cart", "sel": "#packs .card button.btn"},
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
+      {"name": "compare_table", "sel": "#compare table"}
+    ],
+    "hover": [
+      {"name": "pack_clip_set", "sel": "#packs .card", "nth": 0},
+      {"name": "pack_desk_kit", "sel": "#packs .card", "nth": 1},
+      {"name": "pack_studio_kit", "sel": "#packs .card", "nth": 2},
+      {"name": "add_to_cart_clip_set", "sel": "#packs .card button.btn", "nth": 0},
+      {"name": "add_to_cart_desk_kit", "sel": "#packs .card button.btn", "nth": 1},
+      {"name": "add_to_cart_studio_kit", "sel": "#packs .card button.btn", "nth": 2},
+      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]", "nth": 0},
+      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]", "nth": 0},
+      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]", "nth": 0},
+      {"name": "compare_table", "sel": "#compare table", "nth": 0},
+      {"name": "cart_button", "sel": "button.cartbtn", "nth": 0}
+    ]
+  }
+}

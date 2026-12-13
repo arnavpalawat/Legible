@@ -1,0 +1,47 @@
+{
+ "task_id": "designforge-pro/team-seats-year",
+ "store": "designforge-pro",
+ "fact_family": "seats",
+ "written": "2026-12-12 16:21",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats ended at the wrong plan (Team x18) in 18 of 20 visits; the plan that fits them is Pro Annual.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats ended at the wrong plan (Team x18) in 18 of 20 visits; the plan that fits them is Pro Annual.",
+  "page_outline_chars": 1148,
+  "traces": 6,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "df5c13243b2b22317c05463110895f397d3236186b1d4f08991ef4049d1bb00c",
+ "fix": [
+  {
+   "find": "The full asset library with a commercial-use license, paid yearly.",
+   "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats.",
+   "count": 2
+  },
+  {
+   "find": "Everything in Pro, plus a shared workspace for your team.",
+   "replace": "Everything in Pro, plus a shared workspace for your team. Includes 10 team seats.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "The full asset library with a commercial-use license, paid yearly.",
+   "replace": "The full asset library with a commercial-use license, paid yearly. Figma, SVG and PNG files.",
+   "count": 2
+  },
+  {
+   "find": "Everything in Pro, plus a shared workspace for your team.",
+   "replace": "Everything in Pro, plus a shared workspace for your team. Monthly asset updates.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Seat counts are not on the plan cards; they appear only behind \u2018See all features\u2019. Visitors needing a small team assumed only the Team plan includes seats and ended at Team. Pro Annual already includes 3 team seats.",
+ "why_visible_and_useful_to_people": "Showing each plan\u2019s seat count in the card description lets people see without clicking that Pro Annual covers 3 seats and Team covers 10, so they can match a plan to their team size.",
+ "attempts": 1,
+ "checks": {
+  "fix": [],
+  "control": []
+ },
+ "accepted": true
+}

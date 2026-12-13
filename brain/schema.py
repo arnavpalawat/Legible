@@ -34,6 +34,9 @@ class SnapshotSection:
     name: str
     bbox: tuple[float, float, float, float]
     parent: int | None = None  # enclosing section idx (e.g. a plan card's pricing section)
+    # Made by brain.snapshot for items outside every human.capture section
+    # ("header", "between A and B", "footer"). Always top level, never a parent.
+    synthetic: bool = False
 
 
 @dataclass

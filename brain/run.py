@@ -29,6 +29,11 @@ result.json is ``BrainResult.to_dict()`` plus keys the schema has no field for:
 - ``shuffles``: per shuffle seed, the unedited choice/margin/valid_mass and
   the hero and control edits' edited choice/margin/valid_mass.
 - ``task_ablation`` (with --ablate-task): the hero edit re-run on a shorter task.
+- ``scope`` (when the map ran): which items the removal map tested and which
+  it did not, with the rule and each tested item's reason
+  (``brain.removal.select_scope``; ``--scope auto|all|local``). Untested items
+  are greyed out on effect_map.png, distinct from below-noise (uncolored).
+- ``timing``: seconds per stage and query tokens computed.
 """
 
 from __future__ import annotations
@@ -45,6 +50,8 @@ from brain.gate import shuffle_gate
 from brain.removal import (
     LOW_VALID_MASS,
     NOISE_NATS,
+    SCOPE_MAX_ALL,
+    select_scope,
     build_recommendations,
     edit_by_role,
     find_hero,
@@ -65,7 +72,8 @@ def _snapshot_from_dict(d: dict) -> Snapshot:
         url=d.get("url", ""),
         screenshot_path=d.get("screenshot_path", ""),
         page_size=tuple(int(x) for x in d.get("page_size", (0, 0))),
-        sections=[SnapshotSection(s["idx"], s["name"], t4(s["bbox"]), s.get("parent"))
+        sections=[SnapshotSection(s["idx"], s["name"], t4(s["bbox"]), s.get("parent"),
+                                  bool(s.get("synthetic", False)))
                   for s in d.get("sections", [])],
         items=[
             Item(
@@ -96,13 +104,14 @@ def load(path: str | Path) -> Snapshot:
 CAP_NATS = 8.0  # the signed map saturates here
 
 
-def _shuffle_records(gate, hero_edit, control_edit) -> list[dict]:
+def _shuffle_records(gate, hero_edit, control_edit, contrast: str | None = None) -> list[dict]:
     """Per-shuffle audit: unedited scoring plus the hero and control edits.
     ``unedited_margin`` is logp(choice) - logp(runner_up) for the unshuffled
-    choice and runner-up (by ref) under that shuffle."""
+    choice and runner-up (by ref) under that shuffle; with ``contrast``, the
+    margin is over that ref instead, matching the edited margins."""
     from brain.scorer import margin_between
 
-    c, ru = gate.base.choice, gate.base.runner_up
+    c, ru = gate.base.choice, contrast or gate.base.runner_up
     out = []
     for n, (p, s0) in enumerate(zip(gate.permutations, gate.shuffled)):
         rec = {
@@ -196,6 +205,8 @@ def explain(
     edits: dict | None = None,
     contrast: str | None = None,
     log=print,
+    scope: str = "auto",
+    scope_max_all: int = SCOPE_MAX_ALL,
 ) -> tuple[BrainResult, dict]:
     """Run the whole pipeline. Returns (result, extras for result.json).
 
@@ -232,7 +243,7 @@ def explain(
         "low_valid_mass_shuffles": low_vm,
         "pairwise": [],
         "hero_edits": [],
-        "shuffles": _shuffle_records(gate, None, None),
+        "shuffles": _shuffle_records(gate, None, None, contrast),
     }
     rmap = hero = None
     tried: list = []
@@ -240,9 +251,17 @@ def explain(
     if not explained:
         log("not explained: " + ("gate failed" if not gate.gate.passed else
                                  f"valid_mass {base.valid_mass:.3f} < {min_valid_mass}"))
+    timing = {"gate": time.perf_counter() - t0}
+    extras["timing"] = timing
     if explained:
+        sc = select_scope(snapshot, task, base.choice, base.runner_up, scope, scope_max_all, contrast=contrast)
+        extras["scope"] = sc.to_dict()
+        log(f"scope {sc.mode}: testing {len(sc.tested)} of {len(sc.tested) + len(sc.untested)} items"
+            + (f" (task words {sc.task_words}, skipped as common {sc.common_words})" if sc.local else ""))
+        t1 = time.perf_counter()
         rmap = removal_map(scorer, snapshot, task, gate, n_pairs=n_pairs, threshold_nats=threshold_nats,
-                           min_valid_mass=min_valid_mass, contrast=contrast)
+                           min_valid_mass=min_valid_mass, scope=sc, contrast=contrast)
+        timing["removal_map_and_pairs"] = time.perf_counter() - t1
         if contrast:
             extras["contrast"] = contrast  # every Δ (map, hero, control) is the lead of choice over this ref
         n_sig = len(rmap.context_signal())
@@ -260,6 +279,7 @@ def explain(
             for a, b, c in zip(rmap.sections, rmap.sections_signed, rmap.sections_raw)
         ]
         extras["pairwise"] = pairs_to_dicts(rmap.pairs)
+        t1 = time.perf_counter()
         hero, tried = find_hero(scorer, snapshot, task, gate, rmap, top_n=hero_top_n,
                                 min_valid_mass=min_valid_mass)
         if edits:
@@ -270,10 +290,11 @@ def explain(
             tried = proposed + tried
             extras["auto_hero"] = asdict(auto) if auto else None
             extras["proposed_edits"] = edits
+        timing["hero"] = time.perf_counter() - t1
         result.hero = hero
         extras["hero_edits"] = [e.summary() for e in tried]
         h, c = edit_by_role(tried, "hero"), edit_by_role(tried, "control")
-        extras["shuffles"] = _shuffle_records(gate, h, c)
+        extras["shuffles"] = _shuffle_records(gate, h, c, contrast)
         if hero and h:
             extras["hero_audit"] = {
                 "flips": h.flips, "eligible": h.eligible, "k": h.k,
@@ -292,6 +313,8 @@ def explain(
                     f"({ab['unedited']['shuffles_choosing_original']}/{k} shuffles on the original choice); "
                     f"hero edit Δ={he['delta_margin']:+.3f} flips {he['flips']}/{he['eligible']} eligible "
                     f"({time.perf_counter() - t0:.1f}s)")
+    timing["total"] = time.perf_counter() - t0
+    timing["query_tokens_computed"] = getattr(scorer, "tokens_computed", None)
     result.recommendations = build_recommendations(
         snapshot, task, scorer.model_id, base, k, gate.gate.consistent, gate.gate.passed, rmap, hero,
         min_valid_mass=min_valid_mass, tried=tried,
@@ -347,16 +370,18 @@ def write_outputs(
     from brain.viz import render_effect_map, render_signed_effect_map
 
     signal = {e["ref"]: bool(e.get("signal")) for e in d["elements"]}
+    untested = set((extras.get("scope") or {}).get("untested", []))
     labels = {it.ref: it.text for it in snapshot.items}
     png = out / "effect_map.png"
     try:
         render_signed_effect_map(
             snapshot, result.elements, None, png,
-            chosen_ref=result.choice, runner_up_ref=result.runner_up, include_own_label=False,
-            cap_nats=cap_nats, signal=signal, legend=True,
+            chosen_ref=result.choice, runner_up_ref=extras.get("contrast") or result.runner_up,
+            include_own_label=False, cap_nats=cap_nats, signal=signal, legend=True,
             choice_label=labels.get(result.choice, result.choice),
             threshold_nats=extras.get("noise_threshold_nats", NOISE_NATS),
             k=result.shuffle_gate.k if result.shuffle_gate else None,
+            untested=untested,
         )
         log(f"wrote {png}")
     except Exception as e:  # the PNG is optional; never lose result.json over it
@@ -367,12 +392,84 @@ def write_outputs(
             try:
                 render_effect_map(
                     snapshot, result.elements, baseline, png,
-                    chosen_ref=result.choice, runner_up_ref=result.runner_up, include_own_label=False,
+                    chosen_ref=result.choice, runner_up_ref=extras.get("contrast") or result.runner_up,
+                    include_own_label=False,
                 )
                 log(f"wrote {png}")
             except Exception as e:
                 log(f"unsigned effect map PNG ({baseline}) skipped: {e!r}")
     return path
+
+
+def diagnose(scorer: Scorer, snapshot: Snapshot, task: str, steps: int = 8, top: int = 8, log=print) -> list[dict]:
+    """Where does the next-action mass go? Greedy-decode ``steps`` tokens from
+    the unedited prompt (no forced prefix) and log the top tokens at each step.
+    For checking a low valid_mass; not part of the result."""
+    import torch
+
+    from brain.prompt import prompt_text, render
+
+    r = render(snapshot, task, scorer.identity(snapshot))
+    ids = scorer.tokenizer(prompt_text(scorer.tokenizer, r, ""), add_special_tokens=False)["input_ids"]
+    out = []
+    for _ in range(steps):
+        lp = scorer._forward_ids([ids], [len(ids) - 1])[0]
+        p, t = torch.topk(lp.exp(), top)
+        row = [(scorer.tokenizer.decode([int(i)]), float(x)) for x, i in zip(p, t)]
+        log("  " + "  ".join(f"{tok!r}:{x:.3f}" for tok, x in row))
+        out.append({"top": row})
+        ids = ids + [int(t[0])]
+    log("greedy: " + repr(scorer.tokenizer.decode(ids[-steps:])))
+    return out
+
+
+def check_prefix(scorer: Scorer, snapshot: Snapshot, task: str, log=print,
+                 backends: tuple[str, ...] = ("", "efficient", "math", "cudnn")) -> dict:
+    """Score a few renderings of the real page with the shared-prefix path
+    under each SDPA kernel in ``backends`` ("" = PyTorch's default) and with
+    the reference (``exact_heads``: each job's own prompt as a plain causal
+    forward; only the label tokens use the mask), and log the largest
+    |difference| in top-5 candidate log-prob and in log valid_mass."""
+    import math
+
+    from brain.gate import make_shuffles
+    from brain.removal import select_scope
+    from brain.scorer import Job
+
+    p = make_shuffles(scorer, snapshot, 1)[0]
+    saved = (scorer.prefix_cache, scorer.attn_backend)
+    scorer.attn_backend = None
+    base = scorer.score(snapshot, task)
+    sc = select_scope(snapshot, task, base.choice, base.runner_up, "local", 0)
+    near = [r for r in sc.tested if r != base.choice][:2]
+    jobs = [Job(snapshot, task), Job(snapshot, task, p)] + [
+        Job(snapshot, task, p, neutralize=[r], baseline="blank") for r in near]
+    rows = []
+    try:
+        scorer.prefix_cache, scorer.exact_heads = True, True
+        ref = scorer.score_many(jobs)  # each job's own head, plain causal forward
+        scorer.exact_heads = False
+        for be in backends:
+            scorer.attn_backend = be or None
+            try:
+                got = scorer.score_many(jobs)
+            except Exception as e:  # a pinned kernel may not support the mask
+                log(json.dumps({"backend": be or "default", "error": repr(e)[:300]}))
+                continue
+            for j, a, b in zip(jobs, got, ref):
+                la = {c.ref: c.logp for c in a.candidates}
+                row = {
+                    "backend": be or "default",
+                    "job": f"perm={'id' if j.permutation is None else j.permutation.seed} neutralize={j.neutralize}",
+                    "valid_mass": [a.valid_mass, b.valid_mass], "margin": [a.margin, b.margin],
+                    "max_abs_dlogp_top5": max(abs(c.logp - la[c.ref]) for c in b.candidates[:5]),
+                    "abs_dlog_valid_mass": abs(math.log(a.valid_mass) - math.log(b.valid_mass)),
+                }
+                log(json.dumps(row))
+                rows.append(row)
+    finally:
+        (scorer.prefix_cache, scorer.attn_backend), scorer.exact_heads = saved, False
+    return {"rows": rows}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -398,6 +495,19 @@ def main(argv: list[str] | None = None) -> int:
                          "right answer) instead of over the runner-up")
     ap.add_argument("--unsigned-maps", action="store_true",
                     help="also write the max-normalized unsigned maps (not the default)")
+    ap.add_argument("--scope", default="auto", choices=["auto", "all", "local"],
+                    help="removal map items: all, or local (near the choice/runner-up + task words); "
+                         f"auto = all up to --scope-max-all rendered items")
+    ap.add_argument("--scope-max-all", type=int, default=SCOPE_MAX_ALL)
+    ap.add_argument("--no-prefix-cache", action="store_true",
+                    help="score every rendering with a full forward (reference path; slow on long pages)")
+    ap.add_argument("--pack-tokens", type=int, default=3072, help="query tokens per packed forward")
+    ap.add_argument("--attn-backend", default=None,
+                    help="pin the SDPA kernel: efficient, math, flash, cudnn (comma list); default PyTorch's choice")
+    ap.add_argument("--diagnose", type=int, default=0,
+                    help="only greedy-decode this many tokens from the unedited prompt and log the top tokens")
+    ap.add_argument("--check-prefix", action="store_true",
+                    help="only compare shared-prefix vs reference scoring on this page and exit")
     ap.add_argument("--device", default=None)
     ap.add_argument("--dtype", default="float32", choices=["float32", "bfloat16", "float16"])
     ap.add_argument("--batch-size", type=int, default=8)
@@ -405,17 +515,26 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     snapshot = load(a.snapshot)
-    scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size)
+    scorer = Scorer(a.model, device=a.device, dtype=a.dtype, batch_size=a.batch_size,
+                    prefix_cache=not a.no_prefix_cache, pack_tokens=a.pack_tokens,
+                    attn_backend=a.attn_backend)
     print(f"model {a.model} on {scorer.device}; label scheme {scorer.scheme_for(snapshot).mode}")
+    if a.check_prefix:
+        check_prefix(scorer, snapshot, a.task)
+        return 0
+    if a.diagnose:
+        diagnose(scorer, snapshot, a.task, a.diagnose)
+        return 0
     result, extras = explain(
         scorer, snapshot, a.task, k=a.k, seed=a.seed, n_pairs=a.pairs, min_valid_mass=a.min_valid_mass,
-        threshold_nats=a.noise_nats, ablate_task=a.ablate_task,
+        threshold_nats=a.noise_nats, ablate_task=a.ablate_task, scope=a.scope, scope_max_all=a.scope_max_all,
         edits=json.loads(Path(a.edits).read_text()) if a.edits else None, contrast=a.contrast,
     )
     write_outputs(result, extras, snapshot, Path(a.out), cap_nats=a.cap_nats, unsigned_maps=a.unsigned_maps)
     n = sum(b for b, _ in scorer.forward_times)
     secs = sum(t for _, t in scorer.forward_times)
-    print(f"{n} renderings scored in {secs:.1f}s ({secs / max(n, 1) * 1000:.0f} ms each)")
+    print(f"{n} renderings scored in {secs:.1f}s ({secs / max(n, 1) * 1000:.0f} ms each); "
+          f"{scorer.tokens_computed} query tokens computed")
     return 0
 
 

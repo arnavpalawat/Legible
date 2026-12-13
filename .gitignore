@@ -11,8 +11,9 @@ __pycache__/
 # Bilt recordings hold real member data: never commit
 *cassette*.json
 *.writes.jsonl
-test_output/
 *.gateway.jsonl
+# ad test: exported visitor events and analysis outputs stay local
+adtest/data/
 
 # the published folder, assembled by `python3 -m ui.show -o mcp/site` (see mcp/netlify.toml)
 mcp/site/

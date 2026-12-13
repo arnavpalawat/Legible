@@ -73,6 +73,9 @@ Per suggestion:
   - +10 if any evidence is measured (behavior or intervention)
   - up to +10 for more findings
   - +10 if a before/after check shows the fix worked and a control edit was also run and did less than half as well
+- **TRIBE predictions (source `tribe` / `tribe_cross`) are hypotheses, not recommendations.** The reward composite is rated weak and nothing yet shows higher predicted activity means a page sells more (`docs/research/00-why-saliency-and-tribe-work.md` §6). So:
+  - in a group that also has gaze, page-structure or agent findings, title, fix, sides, severity and priority come from those; the TRIBE findings stay in `why`;
+  - a group of TRIBE findings only gets `to_test: true`, a fix prefixed `To test: `, severity `info`, priority at most 10, and sorts after every other suggestion.
 
 ## SuggestionReport (what the UI reads)
 

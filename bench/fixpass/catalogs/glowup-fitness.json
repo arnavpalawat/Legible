@@ -1,0 +1,100 @@
+{
+ "store": "glowup-fitness",
+ "source": "whop_api",
+ "company_id": "biz_tKP1VFYpSfXTn1",
+ "company_route": "glowup-fitness-319b",
+ "site_url": "https://glowup-fitness.whop.site/",
+ "fetched_at": "2026-12-12T20:11:16Z",
+ "products": [
+  {
+   "id": "prod_YEmPOAPOjh29K",
+   "title": "Endurance Plan",
+   "route": "endurance-plan",
+   "headline": "",
+   "description": "An endurance workout program with three weekly workouts, exercise guides and a progress tracker."
+  },
+  {
+   "id": "prod_dR1qvMYZAghq5",
+   "title": "Strength Plan",
+   "route": "strength-plan",
+   "headline": "",
+   "description": "A strength workout program with three weekly workouts, exercise guides and a progress tracker."
+  },
+  {
+   "id": "prod_oFAkxodT8fPli",
+   "title": "Premium Transformation",
+   "route": "premium-transformation",
+   "headline": "",
+   "description": "A complete workout program with three weekly workouts, exercise guides, a progress tracker and monthly routine updates."
+  },
+  {
+   "id": "prod_cw2CGYgqdWw5Q",
+   "title": "Starter Plan",
+   "route": "starter-plan-cb-baf1",
+   "headline": "",
+   "description": "A beginner workout program with three weekly workouts, exercise guides and a progress tracker."
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "plan_24p1WgRNLDZEB",
+   "product_id": "prod_YEmPOAPOjh29K",
+   "product_title": "Endurance Plan",
+   "plan_title": "",
+   "description": "",
+   "price": 39.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_24p1WgRNLDZEB",
+   "product_url": "https://whop.com/glowup-fitness-319b/endurance-plan"
+  },
+  {
+   "plan_id": "plan_4RxtJJunsmnN4",
+   "product_id": "prod_dR1qvMYZAghq5",
+   "product_title": "Strength Plan",
+   "plan_title": "",
+   "description": "",
+   "price": 29.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_4RxtJJunsmnN4",
+   "product_url": "https://whop.com/glowup-fitness-319b/strength-plan"
+  },
+  {
+   "plan_id": "plan_bR5Q7boMUp7Ob",
+   "product_id": "prod_oFAkxodT8fPli",
+   "product_title": "Premium Transformation",
+   "plan_title": "",
+   "description": "",
+   "price": 49.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_bR5Q7boMUp7Ob",
+   "product_url": "https://whop.com/glowup-fitness-319b/premium-transformation"
+  },
+  {
+   "plan_id": "plan_sB4o2dIUETeHb",
+   "product_id": "prod_cw2CGYgqdWw5Q",
+   "product_title": "Starter Plan",
+   "plan_title": "",
+   "description": "",
+   "price": 19.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_sB4o2dIUETeHb",
+   "product_url": "https://whop.com/glowup-fitness-319b/starter-plan-cb-baf1"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+# Look of the Streamlit demo (human/app.py). The report page inside it uses the same colours.
+[theme]
+base = "dark"
+primaryColor = "#ff8a3d"
+backgroundColor = "#141415"
+secondaryBackgroundColor = "#19191b"
+textColor = "#ededed"
+borderColor = "#2a2a2c"
+baseRadius = "8px"
+font = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
+codeFont = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+
+[theme.sidebar]
+backgroundColor = "#0f0f10"
+
+[client]
+toolbarMode = "minimal"

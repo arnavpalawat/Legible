@@ -320,25 +320,25 @@ def log_composite_snr(
         logger.warning("SNR: fewer than 2 sections, cannot compute F-ratio.")
         return {}
 
+    assignments_valid = section_assignments[valid]
+    # Remap section indices to contiguous range for np.bincount.
+    max_idx = int(unique_sections.max()) + 1
+
     ratios: dict[CompositeName, float] = {}
     for name in ("attention", "engagement", "reward", "decision"):
         signal = np.asarray(getattr(timeseries, name), dtype=np.float32)
         signal_valid = signal[valid]
-        assignments_valid = section_assignments[valid]
-
-        grand_mean = signal_valid.mean()
         n_total = len(signal_valid)
+        grand_mean = float(signal_valid.mean())
 
-        # Between-group sum of squares.
-        ss_between = 0.0
-        ss_within = 0.0
-        for sec_idx in unique_sections:
-            group_mask = assignments_valid == sec_idx
-            group = signal_valid[group_mask]
-            n_g = len(group)
-            group_mean = group.mean()
-            ss_between += n_g * (group_mean - grand_mean) ** 2
-            ss_within += ((group - group_mean) ** 2).sum()
+        # Vectorized one-way ANOVA via np.bincount.
+        counts = np.bincount(assignments_valid, minlength=max_idx).astype(np.float64)
+        sums = np.bincount(assignments_valid, weights=signal_valid, minlength=max_idx)
+        # Only compute for sections that actually appear.
+        active = counts > 0
+        group_means = np.where(active, sums / np.maximum(counts, 1), 0.0)
+        ss_between = float(np.sum(counts[active] * (group_means[active] - grand_mean) ** 2))
+        ss_within = float(np.sum((signal_valid - group_means[assignments_valid]) ** 2))
 
         df_between = n_groups - 1
         df_within = n_total - n_groups

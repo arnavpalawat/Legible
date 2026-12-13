@@ -1,0 +1,103 @@
+{
+ "original": [
+  5,
+  45
+ ],
+ "fix": [
+  0,
+  45
+ ],
+ "control": [
+  9,
+  45
+ ],
+ "p_fix": 0.05559860519178613,
+ "p_control": 0.38367832592853446,
+ "batches": {
+  "original": [
+   "2/15",
+   "1/15",
+   "2/15"
+  ],
+  "fix": [
+   "0/15",
+   "0/15",
+   "0/15"
+  ],
+  "control": [
+   "2/15",
+   "2/15",
+   "5/15"
+  ]
+ },
+ "regression": [
+  {
+   "task_id": "legible-teams/billing-studio-or-studio-annual-9mo",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  },
+  {
+   "task_id": "legible-teams/seats_period-3-seats-8mo",
+   "original": [
+    3,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 0.21052631578947367,
+   "regression": false
+  },
+  {
+   "task_id": "legible-teams/billing-studio-or-studio-annual-11mo",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  }
+ ],
+ "model2": {
+  "original": [
+   16,
+   30
+  ],
+  "fix": [
+   1,
+   30
+  ],
+  "p": 2.315180345921523e-05
+ },
+ "live": [
+  4,
+  20
+ ],
+ "p_parity": 0.4398086678432133,
+ "parity_gap": false,
+ "checks": {
+  "fix_beats_original": false,
+  "control_not_significant": true,
+  "no_regression": true,
+  "model2_not_worse": true,
+  "planned_n_reached": true
+ },
+ "accepted": false,
+ "task_id": "legible-teams/seats_period-3-seats-12mo",
+ "fix_sha256": "12241ca7c2dea28b235a67128711cc67bd92d83834223e058d9fdcfa51293112",
+ "infra_excluded": {},
+ "planned_n_short": []
+}

@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
 from bench import browser
-from bench.harness import AgentRun
+from bench.harness import AgentRun, parse_stream
 from bench.schema import Step
 from bench.tasks import load_tasks
 
@@ -330,6 +331,130 @@ def test_fallback_grade_without_grader(monkeypatch, task):
     r2 = RunResult(task_id=task.task_id, channel="browser", model="m", repeat=0, success=False,
                    final_answer="", checkout="", turns=3)
     assert browser.grade(task, r2).failure == "gave_up"
+
+
+# ---------------------------------------------------------------------------
+# Navigate to a link read off a browser_find result (real transcript)
+# ---------------------------------------------------------------------------
+# browser_designforge_team_navigate.jsonl: a real designforge-pro/team run
+# (trimmed, local paths and ids stripped). The snapshot was too big for the
+# CLI, so the shopper read the plan links from two browser_find results and
+# called browser_navigate on the Team link's href instead of clicking it.
+
+FIXTURES = Path(__file__).parent / "fixtures"
+DF_SITE = "https://designforge-pro.whop.site/"
+DF_TEAM = "https://whop.com/designforge-pro-2627/team-bd"
+
+
+def _designforge_calls():
+    lines = (FIXTURES / "browser_designforge_team_navigate.jsonl").read_text().splitlines()
+    return lines, browser.calls_from_run(parse_stream(lines))
+
+
+def test_real_transcript_navigate_to_an_href_from_find_is_the_decision():
+    _, calls = _designforge_calls()
+    steps, metas = browser.build_steps(calls)
+    assert [browser.short_tool(s.tool) for s in steps] == [
+        "browser_navigate", "browser_snapshot", "browser_find", "browser_evaluate",
+        "browser_find", "browser_navigate"]
+    assert [m.decision for m in metas] == [False] * 5 + [True]
+    s, m = steps[5], metas[5]
+    assert s.clicked_text == "Get Team" and m.aria_ref == "e2060" and m.href == DF_TEAM
+    assert m.page_url == DF_SITE and s.url == DF_TEAM + "/"
+    # the Team card (its heading came from one find block, the link from the next)
+    assert "Team" in m.context and "$499 per year" in m.context and "One plan for a group" in m.context
+    assert "Pro Annual" not in m.context and m.reproducible
+
+
+def test_extract_calls_skips_events_whose_message_is_a_string():
+    lines, calls = _designforge_calls()
+    events = [json.loads(l) for l in lines]
+    assert any(isinstance(e.get("message"), str) for e in events)  # the permission-denial event
+    got = browser.extract_calls(events)
+    assert [(c.name, c.result, c.is_error) for c in got] == [(c.name, c.result, c.is_error) for c in calls]
+    assert got[3].is_error  # browser_evaluate was denied
+
+
+def test_real_transcript_schedules_a_capture_of_the_page_it_navigated_from(tmp_path):
+    _, calls = _designforge_calls()
+    steps, metas = browser.build_steps(calls)
+    batches = []
+
+    def capture(jobs, out_dir):
+        batches.append(jobs)
+        return {sid: str(out_dir / f"{sid}.json") for _, sid in jobs}
+
+    assert browser.capture_decisions(steps, metas, tmp_path, capture) == 1
+    assert batches == [[(DF_SITE, "step06")]]
+    assert steps[5].snapshot == str(tmp_path / "snapshots" / "step06.json")
+
+
+FIND = f"""### Result
+Found 3 matches for /Starter|Buy/i:
+
+- generic [ref=e2]:
+  - main [ref=e7]:
+    - generic [ref=e26]:
+      - article [ref=e27]:
+        - heading "Starter Plan" [level=3] [ref=e28]
+        - paragraph [ref=e29]:
+          ...
+
+----
+
+- generic [ref=e2]:
+  - main [ref=e7]:
+    - generic [ref=e26]:
+      - article [ref=e27]:
+        ...
+        - link "Buy Now" [ref=e33] [cursor=pointer]:
+          - /url: {STARTER}?_swuid=abc
+      - 'link "Next: Plans" [ref=e50] [cursor=pointer]':
+        - /url: "#plans"
+"""
+
+
+def test_find_blocks_merge_into_one_tree():
+    aria = browser.AriaIndex()
+    aria.update_find(FIND)
+    assert aria.nodes["e27"].children == ["e28", "e29", "e33"]
+    assert "Starter Plan" in aria.context("e33")
+    assert aria.nodes["e50"].label == "Next: Plans" and aria.nodes["e50"].url == "#plans"
+
+
+def test_find_link_ignores_query_and_slash_but_prefers_exact():
+    aria = browser.AriaIndex()
+    aria.update_find(FIND)
+    assert aria.find_link(STARTER + "/", SITE).ref == "e33"  # href has ?_swuid=abc
+    aria.update('- link "Exact" [ref=e60]:\n  - /url: ' + STARTER + "\n")
+    assert aria.find_link(STARTER, SITE).ref == "e60"
+
+
+def test_navigate_after_find_is_a_decision_and_unrelated_navigate_is_not():
+    calls = [
+        call("browser_navigate", {"url": SITE}, NAV),
+        call("browser_find", {"regex": "Buy"}, FIND),
+        call("browser_navigate", {"url": STARTER}, click_result(STARTER)),
+    ]
+    steps, metas = browser.build_steps(calls)
+    assert metas[2].decision and steps[2].clicked_text == "Buy Now" and metas[2].aria_ref == "e33"
+    assert "Starter Plan" in metas[2].context
+
+    calls[2] = call("browser_navigate", {"url": "https://example.com/elsewhere"}, NAV)
+    _, metas = browser.build_steps(calls)
+    assert not metas[2].decision
+
+
+def test_links_are_looked_up_on_the_page_the_shopper_is_on():
+    # a link read on the store page does not make a navigate from another page a choice
+    calls = [
+        call("browser_navigate", {"url": SITE}, NAV),
+        call("browser_snapshot", {}, SNAP),
+        call("browser_navigate", {"url": STARTER}, click_result(STARTER)),
+        call("browser_navigate", {"url": PREMIUM}, click_result(PREMIUM)),
+    ]
+    _, metas = browser.build_steps(calls)
+    assert metas[2].decision and not metas[3].decision
 
 
 def test_navigate_to_a_link_seen_in_an_unfenced_find_result_is_a_decision():

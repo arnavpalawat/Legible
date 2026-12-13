@@ -17,6 +17,15 @@ The parent link of each section is derived from the section boxes
 (``brain.prompt.section_parents``) and also written to the JSON as
 ``parent`` for readers; loading ignores it.
 
+The brain's reading order must not depend on the human segmenter's
+thresholds (its minimum section height decides whether a nav bar, footer or
+small FAQ block gets a section at all). So every item left outside all
+sections is placed by page position among the top-level sections, and each
+run of such items between two top-level sections becomes one synthetic
+top-level section (``synthetic_sections``): ``header`` above the first,
+``footer`` below the last, ``between <A> and <B>`` otherwise. The nav reads
+first and the footer last either way.
+
 String stealth browser is used automatically when ``STRING_API_KEY`` is set.
 Otherwise ``browser_context`` falls back to local Chromium.
 
@@ -37,7 +46,13 @@ from typing import Any
 
 from PIL import Image
 
-from brain.prompt import innermost_section, ordered_items, section_parents
+from brain.prompt import (
+    innermost_section,
+    layout_items,
+    ordered_items,
+    reading_order,
+    section_parents,
+)
 from brain.schema import Item, Snapshot, SnapshotSection
 from human.capture.browser import browser_context
 from human.capture.crops import capture_screenshot
@@ -178,19 +193,76 @@ def _snapshot_sections(sections: list[Section]) -> list[SnapshotSection]:
     return [SnapshotSection(idx=s.index, name=s.name, bbox=_bbox_tuple(s.bbox)) for s in sections]
 
 
+def synthetic_sections(items: list[Item], sections: list[SnapshotSection]) -> list[SnapshotSection]:
+    """Give every item with no section a synthetic top-level section.
+
+    Items are placed by page position (``reading_order``: y, then x) among
+    the top-level section blocks. Each run of unsectioned items between two
+    consecutive blocks becomes one section: ``header`` before the first,
+    ``footer`` after the last, ``between <A> and <B>`` otherwise (``page``
+    when there are no sections). Sets ``section_idx`` on those items and
+    returns the new sections; idx continue after the largest existing one.
+    """
+    loose = [i for i in items if i.section_idx is None]
+    if not loose:
+        return []
+    roots = layout_items([i for i in items if i.section_idx is not None], sections)
+    names = {s.idx: s.name for s in sections}
+    seq = [e for _b, e in reading_order([(n.box, n) for n in roots] + [(i.bbox, i) for i in loose])]
+
+    runs: list[tuple[Any, list[Item], Any]] = []  # (block before, items, block after)
+    prev: Any = None
+    cur: list[Item] = []
+    for e in seq:
+        if isinstance(e, Item):
+            cur.append(e)
+            continue
+        if cur:
+            runs.append((prev, cur, e))
+            cur = []
+        prev = e
+    if cur:
+        runs.append((prev, cur, None))
+
+    next_idx = max((s.idx for s in sections), default=-1) + 1
+    out: list[SnapshotSection] = []
+    for before, run, after in runs:
+        if before is None and after is None:
+            name = "page"
+        elif before is None:
+            name = "header"
+        elif after is None:
+            name = "footer"
+        else:
+            name = f"between {names.get(before.idx, before.idx)} and {names.get(after.idx, after.idx)}"
+        x1 = min(i.bbox[0] for i in run)
+        y1 = min(i.bbox[1] for i in run)
+        x2 = max(i.bbox[0] + i.bbox[2] for i in run)
+        y2 = max(i.bbox[1] + i.bbox[3] for i in run)
+        bbox = (round(x1, 2), round(y1, 2), round(x2 - x1, 2), round(y2 - y1, 2))
+        out.append(SnapshotSection(idx=next_idx, name=name, bbox=bbox, synthetic=True))
+        for i in run:
+            i.section_idx = next_idx
+        next_idx += 1
+    return out
+
+
 def build_items(
     elements: list[InteractiveElement],
     text_blocks: list[dict],
     sections: list[SnapshotSection] | None = None,
-) -> list[Item]:
+) -> tuple[list[Item], list[SnapshotSection]]:
     """Merge elements and text blocks into reading order and assign refs.
 
-    With ``sections``, every item is (re)assigned to its innermost section
-    and ordered depth first over the section tree (module docstring);
-    without, the given ``section_idx`` values are kept. Elements get
-    ``el:N`` and text blocks ``text:S:N`` (S = section_idx or ``x`` if
-    unmatched, N = block number within that section), both numbered in
-    reading order, 0-based.
+    With ``sections``, every item is (re)assigned to its innermost section,
+    items outside every section get a synthetic section
+    (``synthetic_sections``), and items are ordered depth first over the
+    section tree (module docstring); without, the given ``section_idx``
+    values are kept. Elements get ``el:N`` and text blocks ``text:S:N``
+    (S = section_idx or ``x`` if unmatched, N = block number within that
+    section), both numbered in reading order, 0-based.
+
+    Returns the items and the sections (the given ones plus any synthetic).
     """
     staged: list[Item] = []  # temporary refs until the order is known
     for n, el in enumerate(elements):
@@ -220,7 +292,10 @@ def build_items(
                 clickable=False,
             )
         )
-    ordered = ordered_items(staged, sections or [])
+    all_sections = list(sections or [])
+    if sections is not None:
+        all_sections += synthetic_sections(staged, all_sections)
+    ordered = ordered_items(staged, all_sections)
 
     items: list[Item] = []
     el_n = 0
@@ -235,7 +310,7 @@ def build_items(
             text_n[s] = n + 1
             it.ref = f"text:{s}:{n}"
         items.append(it)
-    return items
+    return items, all_sections
 
 
 async def capture_snapshot(
@@ -267,14 +342,14 @@ async def capture_snapshot(
     with Image.open(shot) as img:
         page_size = (int(img.width), int(img.height))
 
-    snap_sections = _snapshot_sections(sections)
+    items, snap_sections = build_items(elements, text_blocks, _snapshot_sections(sections))
     snap = Snapshot(
         snapshot_id=snapshot_id,
         url=url,
         screenshot_path=str(shot),
         page_size=page_size,
         sections=snap_sections,
-        items=build_items(elements, text_blocks, snap_sections),
+        items=items,
     )
     logger.info(
         "Snapshot %s: %d sections, %d items (%d clickable).",
@@ -326,7 +401,10 @@ def load_snapshot(path: str | Path) -> Snapshot:
         screenshot_path=str(shot),
         page_size=(int(data["page_size"][0]), int(data["page_size"][1])),
         sections=[
-            SnapshotSection(idx=s["idx"], name=s["name"], bbox=_tuple4(s["bbox"]))
+            SnapshotSection(
+                idx=s["idx"], name=s["name"], bbox=_tuple4(s["bbox"]),
+                synthetic=bool(s.get("synthetic", False)),
+            )
             for s in data["sections"]
         ],
         items=[

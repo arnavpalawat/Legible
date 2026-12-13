@@ -43,9 +43,11 @@ async def browser_context(
 
     api_key = _string_api_key()
     if api_key:
-        cdp_url = f"{STRING_CDP_URL}?api_key={api_key}"
         try:
-            browser = await pw.chromium.connect_over_cdp(cdp_url)
+            browser = await pw.chromium.connect_over_cdp(
+                STRING_CDP_URL,
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
             logger.info("Connected to String stealth browser via CDP.")
         except Exception:
             logger.warning(

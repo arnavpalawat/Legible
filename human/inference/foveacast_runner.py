@@ -155,14 +155,38 @@ class FoveacastRunner:
         (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
         return heatmap[0, 0]  # raw values, not min-max scaled
 
+    def _run_preprocessed(
+        self,
+        x: NDArray[np.float32],
+        window: TimeWindow,
+        *,
+        calibrate: bool = False,
+    ) -> NDArray[np.float32]:
+        """Run inference on an already-preprocessed (1, 3, H, W) array."""
+        sess = self._get_session(window)
+        (heatmap,) = sess.run(["output"], {"input": x})  # type: ignore[union-attr]
+        result = heatmap[0, 0]  # (1, 1, H, W) → (H, W)
+
+        if calibrate:
+            from human.inference.calibration import calibrate_heatmap
+            params = self._get_calibration_params().get(window)
+            if params is not None:
+                result = calibrate_heatmap(result, params)
+
+        return result
+
     def predict_all(
         self,
         image: Image.Image,
         *,
         calibrate: bool = False,
     ) -> dict[TimeWindow, NDArray[np.float32]]:
-        """Run all 3 time windows and return ``{window: heatmap}``."""
-        return {w: self.predict(image, w, calibrate=calibrate) for w in _WINDOWS}
+        """Run all 3 time windows and return ``{window: heatmap}``.
+
+        Preprocesses the image once and reuses across all sessions.
+        """
+        x = self._preprocess(image)
+        return {w: self._run_preprocessed(x, w, calibrate=calibrate) for w in _WINDOWS}
 
     @property
     def windows(self) -> tuple[TimeWindow, ...]:

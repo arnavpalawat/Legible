@@ -1,0 +1,56 @@
+{
+ "store": "codementor-elite",
+ "source": "whop_api",
+ "company_id": "biz_ACRKy2S75qpQAG",
+ "company_route": "codementor-elite",
+ "site_url": "https://codementor-elite.whop.site/",
+ "fetched_at": "2026-12-12T20:11:16Z",
+ "products": [
+  {
+   "id": "prod_sgVG7O9vMJvhA",
+   "title": "Pro Plus",
+   "route": "plan-b-17",
+   "headline": "",
+   "description": "Two mentoring sessions each month. Weekly progress check-ins. A personalized learning plan. Project guidance. 1:1 code review."
+  },
+  {
+   "id": "prod_tjwRIlchMZDzq",
+   "title": "Pro",
+   "route": "plan-a-52",
+   "headline": "",
+   "description": "Two mentoring sessions each month. Weekly progress check-ins. A personalized learning plan. Project guidance. Group code review."
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "plan_64jDLeWPKlQjk",
+   "product_id": "prod_sgVG7O9vMJvhA",
+   "product_title": "Pro Plus",
+   "plan_title": "",
+   "description": "",
+   "price": 199.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_64jDLeWPKlQjk",
+   "product_url": "https://whop.com/codementor-elite/plan-b-17"
+  },
+  {
+   "plan_id": "plan_HklmsWo7bM4fR",
+   "product_id": "prod_tjwRIlchMZDzq",
+   "product_title": "Pro",
+   "plan_title": "",
+   "description": "",
+   "price": 99.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_HklmsWo7bM4fR",
+   "product_url": "https://whop.com/codementor-elite/plan-a-52"
+  }
+ ]
+}

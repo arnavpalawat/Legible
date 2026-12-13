@@ -203,16 +203,26 @@ def parse_stream(lines: Iterable[str]) -> AgentRun:
 
 def _spawn(cmd: list[str], cwd: str, env: dict, timeout: float) -> tuple[str, str, bool]:
     """Run the CLI; returns (stdout, stderr, timed_out). Partial output survives a timeout."""
+    # Own process group, so a timeout kills the CLI and everything it started (MCP clients etc.). Killing only
+    # the CLI left children holding the pipes open, and the follow-up communicate() hung for an hour (fix pass).
     proc = subprocess.Popen(
         cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
     )
     try:
         out, err = proc.communicate(timeout=timeout)
         return out, err, False
     except subprocess.TimeoutExpired:
-        proc.kill()
-        out, err = proc.communicate()
+        import signal  # noqa: PLC0415
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            out, err = "", ""
         return out or "", err or "", True
 
 

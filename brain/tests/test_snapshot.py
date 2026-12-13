@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from brain.prompt import reading_order, section_parents
+from brain.prompt import (
+    DEFAULT_ALPHABET,
+    identity_permutation,
+    ordered_items,
+    reading_order,
+    render_page,
+    section_parents,
+)
 from brain.schema import Item, Snapshot
 from brain.snapshot import (
     capture_snapshot,
@@ -87,24 +94,90 @@ def test_refs(snap: Snapshot) -> None:
             assert sec == ("x" if i.section_idx is None else str(i.section_idx))
 
 
+NAV = ["Fernwood Study Club", "How it works", "Plans", "FAQ", "Journal", "Sign in"]
+FOOTER = ["© 2026 Fernwood Study Club (fictional)", "Terms", "Privacy", "Refunds", "Contact", "Careers"]
+FAQ = [
+    "Can I get a refund?",
+    "Monthly plans can be cancelled anytime but are not refunded. "
+    "Annual plans are fully refundable within 14 days of purchase.",
+    "Can I switch plans later?",
+    "Yes. Switching from monthly to annual credits your current month.",
+    "Is there a free trial?",
+    "New members get a 7-day free trial on either plan.",
+]
+
+
 def test_sections_mapped(snap: Snapshot) -> None:
-    """Every item sits in its innermost section; parents link back out."""
-    names = {s.idx: s.name for s in snap.sections}
-    sec = lambda text: names[_by_text(snap, text).section_idx]  # noqa: E731
-    assert sec("Join monthly - $29/mo") == "Monthly"
-    assert sec("$29/mo") == "Monthly"
-    assert sec("Join annual - $279/yr") == "Annual"
-    assert sec("Two accountability pods") == "Annual"
-    assert sec("Students save 50% with code STUDENT") == "Choose your plan"
-    assert sec("Can I get a refund?") == "Can I get a refund?"
-    assert sec("New members get a 7-day free trial on either plan.") == "Is there a free trial?"
-    assert sec("Careers") == "site-footer"
+    """Every item has a section whatever human.capture's segmenter finds:
+    each plan card is its own innermost section, nested under the pricing
+    block, and the nav and footer are each one top-level section (real or
+    synthetic). Exact section names and counts are the segmenter's business."""
+    assert all(i.section_idx is not None for i in snap.items)
+    sec = lambda text: _by_text(snap, text).section_idx  # noqa: E731
+    # Plan cards: a card's price and bullets share the card button's section.
+    assert sec("$29/mo") == sec("Join monthly - $29/mo")
+    assert sec("Two accountability pods") == sec("Join annual - $279/yr")
+    assert sec("Join monthly - $29/mo") != sec("Join annual - $279/yr")
     parents = section_parents(snap.sections)
-    by_name = {s.name: s.idx for s in snap.sections}
-    assert parents[by_name["Annual"]] == by_name["Choose your plan"]
-    assert parents[by_name["Monthly"]] == by_name["Choose your plan"]
-    assert parents[by_name["Choose your plan"]] == by_name["Pricing"]
-    assert parents[by_name["Pricing"]] is None
+
+    def ancestors(idx: int | None) -> list[int]:
+        out = []
+        while idx is not None:
+            out.append(idx)
+            idx = parents[idx]
+        return out
+
+    pricing = sec("Choose your plan")
+    assert pricing in ancestors(sec("Join monthly - $29/mo"))[1:]
+    assert pricing in ancestors(sec("Join annual - $279/yr"))[1:]
+    assert sec("Students save 50% with code STUDENT") == pricing
+    # Nav and footer: one section each, top level.
+    assert {sec(t) for t in NAV} == {sec(NAV[0])}
+    assert {sec(t) for t in FOOTER} == {sec(FOOTER[0])}
+    assert sec(NAV[0]) != sec(FOOTER[0])
+    assert parents[sec(NAV[0])] is None and parents[sec(FOOTER[0])] is None
+
+
+def test_synthetic_sections_by_position() -> None:
+    """Unsectioned items become top-level sections named by where they sit."""
+    from brain.schema import SnapshotSection
+    from brain.snapshot import synthetic_sections
+
+    sections = [
+        SnapshotSection(0, "Hero", (0, 100, 1000, 200)),
+        SnapshotSection(1, "Pricing", (0, 400, 1000, 300)),
+        # A real section that a loose run's union box below would contain.
+        SnapshotSection(2, "Card", (400, 450, 200, 100)),
+    ]
+
+    def item(ref: str, x: float, y: float, sec: int | None) -> Item:
+        return Item(ref, "text", "text", ref, (x, y, 50, 20), sec, False)
+
+    items = [
+        item("nav-r", 800, 10, None), item("nav-l", 10, 12, None),
+        item("hero", 100, 150, 0),
+        item("gap", 10, 330, None),
+        item("price", 100, 420, 1), item("card", 450, 470, 2),
+        item("side-l", 5, 455, None), item("side-r", 950, 520, None),
+        item("foot", 10, 900, None),
+    ]
+    new = synthetic_sections(items, sections)
+    assert [s.name for s in new] == [
+        "header", "between Hero and Pricing", "footer",
+    ]
+    assert [s.idx for s in new] == [3, 4, 5] and all(s.synthetic for s in new)
+    by_ref = {i.ref: i.section_idx for i in items}
+    assert by_ref["nav-l"] == by_ref["nav-r"] == 3
+    assert by_ref["gap"] == 4
+    # Items beside the last block sort after it, so they read with the footer.
+    assert by_ref["side-l"] == by_ref["side-r"] == by_ref["foot"] == 5
+    # The footer's union box covers "Card", but a synthetic section is never
+    # a parent and always top level.
+    parents = section_parents(sections + new)
+    assert parents[2] == 1 and parents[5] is None
+    order = [i.ref for i in ordered_items(items, sections + new)]
+    assert order[:2] == ["nav-l", "nav-r"] and order[-1] == "foot"
+    assert synthetic_sections(items, sections + new) == []
 
 
 MONTHLY_CARD = [
@@ -128,8 +201,13 @@ def _assert_card_by_card(snap: Snapshot) -> None:
 
 
 def test_reading_order(snap: Snapshot) -> None:
-    nav = [i.text for i in snap.items if i.section_idx == 0]
-    assert nav[0] == "Fernwood Study Club" and nav[-1] == "Sign in"
+    """Reading order follows the page, not the segmenter: nav first, footer
+    last, FAQ in page order, plan cards card by card."""
+    texts = [i.text for i in snap.items]
+    assert texts[: len(NAV)] == NAV
+    assert texts[-len(FOOTER):] == FOOTER
+    faq_pos = [texts.index(t) for t in FAQ]
+    assert faq_pos == sorted(faq_pos)
     # Side-by-side plan cards read card by card, not row by row.
     _assert_card_by_card(snap)
     # Top-level sections stay top to bottom.
@@ -138,6 +216,11 @@ def test_reading_order(snap: Snapshot) -> None:
     assert pos["Questions"] < pos["Start 7-day free trial"] < pos["Careers"]
     el_refs = [i.ref for i in snap.items if i.kind == "element"]
     assert el_refs == [f"el:{n}" for n in range(len(el_refs))]
+    # The prompt the model reads: nav brand is the first option, Careers the last.
+    page = render_page(snap, identity_permutation(snap, DEFAULT_ALPHABET)).splitlines()
+    options = [ln for ln in page if ln.startswith("[")]
+    assert options[0].endswith('"Fernwood Study Club"') and options[-1].endswith('"Careers"')
+    assert "## Other" not in page
 
 
 def test_reading_order_groups_lines() -> None:
