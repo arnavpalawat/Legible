@@ -1,6 +1,7 @@
 // Web-standard request handler: /mcp/<store> (Streamable HTTP) and /mcp/<store>/agents.md.
 // <store> is a whop.com route, a <sub>.whop.site host, or a biz_ company id (see resolve.ts).
 // Used by both the Netlify function and the local dev server.
+import { mintLimited } from "./mint-limit.ts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createStoreServer, loadStore } from "./store-server.ts";
 import { agentsMd } from "./agents-md.ts";
@@ -56,6 +57,9 @@ export async function handle(req: Request, whop: Whop = sharedWhop, { log, bilt 
       return new Response(`Couldn't load the store: ${e instanceof Error ? e.message : e}`, { status: 502 });
     }
   }
+
+  const limited = await mintLimited(req);
+  if (limited) return limited;
 
   // Stateless: a fresh server and transport per request, so it runs in serverless functions.
   const server = createStoreServer(ref, whop, { resolver, base, runId: runIdFrom(req, url), log, bilt });
