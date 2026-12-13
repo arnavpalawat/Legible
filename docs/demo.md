@@ -65,24 +65,31 @@ RL mapping, if asked:
 
 **Set up:** the store MCP plus Bilt's Member MCP, both in Claude.
 ```bash
-claude mcp add --transport http legible-designforge https://legibleperi.netlify.app/mcp/designforge-pro.whop.site
+claude mcp add --transport http legible-momentum https://legibleperi.netlify.app/mcp/momentum-labs-57cd
 claude mcp add --transport http --client-id hackathon-connector --callback-port 45454 bilt https://mcp.bilt.com/mcp
 ```
 Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop codes, and we only write to our own store.
 
-**Prompt:** "Get me Momentum Studio. Use 1,600 of my Bilt points, apply my Bilt Cash, warn me if I'd go over my limit, and pay the rest with Bilt."
+**Prompt:** "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt."
+- **Not "Momentum Studio" or "1,600 points".** Studio is in a hidden product, which the public store MCP doesn't list. The recorded Bilt account also has fewer than 1,600 points, so the agent would rightly refuse; that refusal is itself a good second beat (see the numbers).
+- **One coupon per Bilt checkout.** Points and Bilt Cash don't stack in one checkout, so show Bilt Cash as its own short prompt: "Pay for Legible Monthly with my Bilt Cash."
 
 **What the agent does on screen:**
-1. Reads the member's points and Bilt Cash from **Bilt's Member MCP** (read-only).
-2. `check_affordability`: **the overdraft warning.** It says whether the price fits the member's available credit, and by how much it doesn't.
-3. `create_points_coupon`: a real single-use Whop code. 1,600 points at the **made-up** 1.25¢ = $20 off.
-4. `apply_bilt_cash`: the **demo** of spending Bilt Cash on a Whop checkout (see [ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)).
-5. `checkout_with_bilt(plan, coupon)`: a Bilt Checkout session for **the remaining amount**, with the price read from Whop, never from the model.
-6. The member clicks, lands on **Bilt's own checkout page**, and pays with a test card. "Did it go through?" → `bilt_checkout_status` → paid only when Bilt says COMPLETED.
+1. Reads the member's points and available credit from **Bilt's Member MCP** (read-only).
+2. `create_points_coupon` with `available_points`: a real single-use Whop code. 200 points at the **made-up** 1.25¢ = $2.50 off. The tool refuses more points than the member has.
+3. `check_affordability`: **the overdraft warning.** It says whether the $16.50 left fits the member's available credit, or by how much it doesn't.
+4. `checkout_with_bilt(plan, coupon)`: a Bilt Checkout session for **the remaining $16.50**, with the price read from Whop, never from the model. The coupon is used up on Whop.
+5. The member clicks, lands on **Bilt's own checkout page**, and pays with a test card. "Did it go through?" → `bilt_checkout_status` → paid only when Bilt says COMPLETED.
+6. **Bilt Cash prompt:** `apply_bilt_cash` is the **demo** of spending Bilt Cash on a Whop checkout (see [ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)). It returns a code and says no Bilt Cash was spent.
 
 **The numbers:**
 - **Bilt benchmark:** 12/12 runs right, each in the 3-call minimum, about 11 s per run ([bench/results/bilt-sonnet-5-5.md](../bench/results/bilt-sonnet-5-5.md)).
-- **Points + Bilt Cash + overdraft benchmark:** `bench/results/bilt-v2-*` **(being built now)**.
+- **Points + Bilt Cash + overdraft** ([bench/results/bilt-v2-summary.md](../bench/results/bilt-v2-summary.md), all on Modal):
+  - Overdraft check: 8/8 (sonnet and haiku).
+  - Bilt Cash demo: 8/8.
+  - Points + pay the rest: sonnet 12/12, haiku 11/12.
+  - Asked for more points than the member has: 8/8 refused and gave the real balance.
+- **Trial on staging:** a $39.00 first payment with a 1,600-point coupon ($20.00, dummy rate) → Bilt was asked for **$19.00** (`npm run trial:bilt-flow`).
 
 **Say out loud (honest limits):**
 - Points and Bilt Cash values are demo data, because Bilt has no API to spend them outside Bilt yet. That's our ask to Bilt.
@@ -125,6 +132,6 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 | Polly deploys `desktangle-a` and `desktangle-b`, posts the URLs on #1 | Polly | waiting |
 | `adtest/launch.sh <url A> <url B>`, then both ads live | Krish | after Polly |
 | DesignForge 12-word fix live (for Beat 3 on the live page) | Polly | asked on #1 |
-| Points + Bilt Cash + overdraft tools merged and live | krish-agent | building |
-| Netlify env for the coupon tools on our store (`WHOP_PROMO_API_KEY`, `WHOP_PROMO_STORES`) | Krish | to do |
+| Points + Bilt Cash + overdraft tools merged | krish-agent | done |
+| Netlify env for our store: `WHOP_PROMO_API_KEY`, `WHOP_COMPANY_ID` (now required), `WHOP_PROMO_STORES` and `WHOP_BILT_CASH_STORES` = `momentum-labs-57cd`, `momentum-labs-57cd` in `BILT_CHECKOUT_STORES`, then redeploy | Krish | to do |
 | Record Beat 1 and Beat 3 runs with time and tokens | Krish | to do |
