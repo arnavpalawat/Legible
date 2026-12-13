@@ -78,11 +78,11 @@ class History:
         return sorted(set(probs))
 
     def accept(self, task_id: str, round_no: int, patch: list[dict], human_check: str = "pass",
-               confirmed: bool = True) -> None:
+               confirmed: bool = True, guardrails: str = "pass") -> None:
         """*human_check*: "pass", or "waived" when --allow-unchecked-human let an unchecked fix through.
         *confirmed*: False when --skip-confirm applied the patch with no shopper confirm ("not tested")."""
         self.accepted.append({"task_id": task_id, "round": round_no, "patch": patch, "human_check": human_check,
-                              "confirmed": confirmed, "at": _now()})
+                              "confirmed": confirmed, "guardrails": guardrails, "at": _now()})
         self.set_state(task_id, CONFIRMED if confirmed else UNCONFIRMED)
 
     def rollback(self, task_id: str, reason: str) -> dict | None:

@@ -121,7 +121,6 @@ def web():
         max_rounds: int = Query(MAX_ROUNDS_CAP, alias="max-rounds"),
         budget_usd: float = Query(BUDGET_USD_CAP, alias="budget-usd"),
         screen_runs: int = Query(5, alias="screen-runs"),
-        relaxed: str = Query("0", description="1 to relax guardrails"),
     ):
         await websocket.accept()
 
@@ -175,7 +174,7 @@ def web():
                     url=url, out_dir=out, max_rounds=max_rounds,
                     screen_runs=screen_runs, ship=False, dry_run=is_dry,
                     resume=False, allow_unchecked_human=True,
-                    relaxed_guardrails=(relaxed == "1"),
+                    relaxed_guardrails=False,  # never on the public server
                     skip_confirm=False,  # never on the public server
                 )
                 if is_dry:

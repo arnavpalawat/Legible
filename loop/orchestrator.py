@@ -49,7 +49,7 @@ class Config:
     dry_run: bool = False
     resume: bool = False
     allow_unchecked_human: bool = False  # explicit, recorded waiver while no real-model scanner is wired in
-    relaxed_guardrails: bool = False  # skip the fix pass's own checks only; loop guardrails always apply
+    relaxed_guardrails: bool = False  # DEMO ONLY: guardrail-failing fixes continue, labelled, and never ship
     only_tasks: list = field(default_factory=list)  # pre-registered: fix only these tasks (others: regression)
     n_rule: str = "standard"  # bench/fixpass/nrule.py; "small-n" = small-n check for large planted effects
     parallel_attempts: bool = False  # run a round's attempts (and so their confirms) at the same time
@@ -177,6 +177,8 @@ class Loop:
         if self.cfg.ship and self.history.accepted:
             if self.cfg.skip_confirm:  # never ship a fix no shopper run has confirmed
                 print("  ship refused: --skip-confirm accepts unconfirmed fixes", file=sys.stderr)
+            elif self.cfg.relaxed_guardrails or any(a.get("guardrails") == "overridden" for a in self.history.accepted):
+                print("  ship refused: a fix that failed the loop guardrails never ships", file=sys.stderr)
             else:
                 self._ship()
         self.checkpoint("stopped")
@@ -337,7 +339,8 @@ class Loop:
             if self.cfg.skip_confirm:
                 patch = fx.get("patch") or []
                 self.history.accept(tid, round_no, patch,
-                                    human_check="waived" if human_waived else "pass", confirmed=False)
+                                    human_check="waived" if human_waived else "pass", confirmed=False,
+                                    guardrails="overridden" if rec.get("guardrails_overridden") else "pass")
                 if self.emitter:
                     self.emitter.on_accept(rec)
                 return done("unconfirmed", ["not tested: confirm skipped (--skip-confirm)"]
@@ -412,9 +415,15 @@ class Loop:
             return done("not_confirmed", ["confirmed alone, but " + "; ".join(overlap)
                                           + " (accepted first in this parallel round)"])
         if decision["accepted"]:
-            self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
+            overridden = bool(rec.get("guardrails_overridden"))
+            self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass",
+                                guardrails="overridden" if overridden else "pass")
             if self.emitter:
                 self.emitter.on_accept(rec)
+            if overridden:  # its own outcome: confirmed by shoppers, but it FAILED the hard-rule guardrails
+                return done("accepted_guardrails_overridden",
+                            ["FAILED loop guardrails (--relaxed-guardrails demo override); never ships"]
+                            + (["human check waived"] if human_waived else []))
             return done("accepted", ["human check waived"] if human_waived else [])
         self.history.set_state(tid, NOT_CONFIRMED)
         if self.emitter:
@@ -470,7 +479,8 @@ class Loop:
         self._emit_gates(rec, patch, control, catalog, page_html, page_files, blocking)
         if blocking and not self.cfg.relaxed_guardrails:
             return reject("rejected", blocking)
-        elif blocking:
+        elif blocking:  # demo-only override: recorded, labelled, never shipped (see _ship and the CLI)
+            rec["guardrails_overridden"] = blocking
             self._emit_check(rec, "guardrails", "Loop guardrails", "warn",
                              f"guardrails failed but relaxed: {'; '.join(blocking)[:200]}")
 
