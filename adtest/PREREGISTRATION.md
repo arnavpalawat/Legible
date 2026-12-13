@@ -308,8 +308,11 @@ Recorded before any traffic:
   result says nothing about improving the real store.
 - **B is agent-designed, not the loop's output**, and much bigger than one loop fix. A result
   is about this redesign, not about the optimisation loop.
-- **The pages are the owner's deployments.** `verify_deployed.py` checks their visible text
-  against our builds before launch; changes the owner makes later would be deviations.
+- **The pages are the owner's deployments.** `verify_deployed.py` checks their server-rendered
+  visible text, that checkout is unavailable and the tracker tag against our builds before
+  launch. It does not compare scripts or styles, so a layout difference would pass; we also
+  compare both sites by eye against `deploy/compare.png` before launch. Changes the owner makes
+  later would be deviations.
 - Foveacast saliency is computed per section crop and normalised within the crop. A
   section's mean predicts how much of it draws the eye, not its share of the whole page.
 - Time on screen depends on position: everyone sees the top. That's why S2b exists.

@@ -52,7 +52,7 @@ PACK_STEPS = ("pack_color", "pack_quantity", "add_to_cart")  # first-step kinds 
 PLAN = {
     "unit_of_analysis": "visitor: the first page view of each random visitor id",
     "include": [
-        "page view not forced (no ?v= in the URL), assigned by the 50/50 split",
+        "page view not forced (no ?v= in the URL); variant from the assignment below",
         "event build id equals the pre-registered site build",
         "received after predictions.json was created",
         "all logged page sections were found on the page (anchors_found == all)",
@@ -281,7 +281,8 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "b_is": (spec.get("design") or {}).get("b_is") or (
                 "one round of a gaze-guided fix under the loop's edit rules (loop.guardrails.check_patch), "
                 "not a full optimisation loop"),
-            "split": "50/50 at random on the first visit, sticky via a signed first-party cookie",
+            "split": (spec.get("design") or {}).get("assignment")
+            or "50/50 at random on the first visit, sticky via a signed first-party cookie",
             "buy_action": ("'Add to cart' (the store is a product preview: its checkout page says "
                            "'Checkout unavailable ... No payment was taken')"),
         },
@@ -333,7 +334,8 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "With a $50-100 budget, expect roughly 50-300 visitors in total. Add-to-cart differences "
             "are not detectable at that size, and the first-step test needs about "
             f"{ab['first_step']['min_n_per_arm']} visitors per arm for a 10% -> 20% effect.",
-            "B is one text-only edit (the loop may not restyle or add prices); a small effect is likely.",
+            *([(spec.get("design") or {})["limit"]] if (spec.get("design") or {}).get("limit") else
+              ["B is one text-only edit (the loop may not restyle or add prices); a small effect is likely."]),
             "TRIBE composites are z-scored within each page: we do not predict which page drives a "
             "higher cortical response.",
             "Paid traffic includes bots and accidental clicks; automated browsers are not logged, "

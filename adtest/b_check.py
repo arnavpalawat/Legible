@@ -82,6 +82,10 @@ def run() -> None:
 
     from bench.fixpass import runner, screen  # noqa: PLC0415
 
+    from bench import modal_shopper  # noqa: PLC0415
+
+    if modal_shopper.backend() != "modal":
+        raise SystemExit("REFUSED: the B check runs its shoppers in Modal containers only (unset SHOPPER_BACKEND)")
     pr = json.loads((OUT / "prereg.json").read_text())
     assert pr["plan"]["b_design_sha256"] == hashlib.sha256((ROOT / "adtest/b_design.json").read_bytes()).hexdigest()
     files = site_files()

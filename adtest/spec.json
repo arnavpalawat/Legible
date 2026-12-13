@@ -165,7 +165,9 @@
   "design": {
     "b_is": "an agent-designed full fix of seeded copy A (Claude, on Krish's instruction; not the loop's output): the planted problems undone plus a visible pack-section redesign from catalog facts",
     "first_step_basis": "A is a seeded copy with planted problems that hide what each pack contains; B undoes them and makes clip counts and price per clip the most prominent text on each card.",
-    "packs_reach_basis": "B makes the packs' clip counts and price per clip prominent, and the hero link names the pack sizes"
+    "packs_reach_basis": "B makes the packs' clip counts and price per clip prominent, and the hero link names the pack sizes",
+    "assignment": "by ad, not randomized: the store owner deploys A and B as two Whop sites; two ads, one per site, same audience, budget and creative, started together. The variant comes from each site's tracker tag and the collector checks it against the site's origin. Each ad platform picks who sees each ad, so A and B visitors can differ.",
+    "limit": "Assignment is by ad, not a randomized split, so A and B visitors can differ. A is seeded with planted problems; B is an agent-designed full fix (not the optimisation loop's output). A result is about fixing planted problems on a copy of a real store, never about the real store or the loop."
   },
   "guardrails_catalog": "bench/fixpass/catalogs/desktangle-seeded.json"
 }
