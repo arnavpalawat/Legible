@@ -67,12 +67,14 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
   const local = isLocal();
   const [reachable, setReachable] = useState<boolean | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Live | null> => {
     try {
       const [l, h] = await Promise.all([call<Live>("/live"), call<History>("/history")]);
       setLive(l); setHist(h); setReachable(true); setFrameKey((k) => k + 1);
+      return l;
     } catch (e) {
       setReachable(false); setErr(String((e as Error).message || e));
+      return null;
     }
   }, []);
 
@@ -80,8 +82,14 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
 
   const act = async (label: string, path: string, body: object) => {
     setBusy(label); setErr(null);
-    try { await call(path, body); } catch (e) { setErr(String((e as Error).message || e)); }
-    await refresh();
+    let target: string | undefined;
+    try { target = (await call<{ build_id?: string }>(path, body)).build_id; } catch (e) { setErr(String((e as Error).message || e)); }
+    // Whop's edge takes a few seconds to serve a promoted build: re-check the live page until it does (up to ~45 s).
+    for (let i = 0; i < 15; i++) {
+      const l = await refresh();
+      if (!target || !l || l.served_build === target) break;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
     setBusy(null);
   };
 
