@@ -108,7 +108,7 @@ We built the flow anyway, as the slice Bilt could ship: **points or Bilt Cash, t
 
 **Observed:**
 - **No redemption tool.** None of the 71 Member MCP tools redeems points or spends Bilt Cash outside Bilt (same list as gap 1). `get_bilt_cash_info` describes Bilt Cash use cases inside Bilt only.
-- **No points value.** Nothing in the Member MCP or the Checkout spec says what a point is worth at a merchant. Our coupon uses a made-up 1.25 cents per point, and every result says "DUMMY DATA".
+- **No points value.** None of the 71 tool descriptions gives a value per point (we searched them for "per point", "point value" and "worth"), and the Checkout session request has no rewards field (gap 1). Our coupon uses a made-up 1.25 cents per point, and every result says "DUMMY DATA".
 - **So the discount is a Whop coupon on our own store,** not a Bilt redemption. Our server checks the coupon on Whop and asks Bilt for the rest. Trial on Dec 12: a $39.00 first payment, a 1,600-point coupon worth $20.00 (dummy rate), and Bilt staging was asked for **$19.00**.
 - **Bilt Cash is a labelled demo.** `apply_bilt_cash` checks and spends nothing at Bilt. Every result says "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet."
 
