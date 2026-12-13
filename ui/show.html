@@ -274,8 +274,10 @@
       e.preventDefault();
       const st = storeOf($('store').value);
       if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
-      const vizBase = (TRY && TRY.vizUrl) || 'http://localhost:3000';
-      window.open(vizBase + '?url=' + encodeURIComponent(st.url), '_blank', 'noopener');
+      // The viz dashboard only when a public address is configured; otherwise the built-in scan page.
+      const vizBase = TRY && TRY.vizUrl;
+      window.open(vizBase ? vizBase + '?url=' + encodeURIComponent(st.url)
+                          : '?scan=new&url=' + encodeURIComponent(st.url), '_blank', 'noopener');
     });
     // Pasting a store address starts the scan; the paste lands in the box first.
     $('store').addEventListener('paste', () => setTimeout(() => storeOf($('store').value) && $('try').requestSubmit()));
