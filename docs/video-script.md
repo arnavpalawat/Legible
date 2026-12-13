@@ -26,8 +26,12 @@ Spoken lines are in quotes. **Show** is what's on screen. Every number has a sou
 "Both feed one loop. A model proposes a small, visible fix, kept only if it beats the original and nothing else gets worse. You get patches shipped to your Whop site through Whop's app-build API, each one a build you can roll back."
 **Show:** the loop page (screen → fix → confirm → accepted), then the build list.
 
-**1:22 · Is it real?**
-"Fair question: are these changes real? Foveacast is trained on real eye-tracking from 62 people on almost 2,000 interfaces. TRIBE v2 is Meta's, trained on 450 hours of brain scans, and won the 2025 Algonauts competition. Brain response is known to predict which ads work better than people's own ratings. Whether it predicts sales, we tested ourselves."
+**1:22 · Does this predict buying?**
+"Does any of this predict buying? Where people look predicts what they choose: gaze alone predicted shoppers' choices up to 72% of the time. Brain response predicted which ads drove real sales, beating surveys, eye-tracking and biometrics. And TRIBE v2 placed first of 267 teams at predicting brain response. The last link, from predicted brain response to sales, we tested ourselves."
+**Show** (one citation on screen per sentence):
+- Gidlöf et al., "The gaze path to purchase", *PLOS ONE* (2020)
+- Venkatraman et al., "Predicting Advertising Success Beyond Traditional Measures", *Journal of Marketing Research* (2015)
+- Meta FAIR, "TRIBE v2" (2026); winner, Algonauts 2025 challenge
 
 **1:45 · Proof**
 "People: $10 of Whop ads to each of two copies of a store, original and fixed. On the fixed page three times as many visitors started buying, 13% to 39%."
@@ -50,10 +54,10 @@ Spoken lines are in quotes. **Show** is what's on screen. Every number has a sou
 | Ad test: first step 13.2% → 39.0%, bounce 63% → 44% | `docs/ad-test-results.md` (Whop's own tracking on the two whop.site pages) |
 | DesignForge 8/45 → 0/45, control 9/45, p = 0.0056 | `docs/fix-pass.md` |
 | MCP vs browser: 2 vs 4.5 steps, 7.4 s vs 14.3 s, 11.8k vs 78.9k tokens, 22/22 each | `bench/results/mcp-vs-browser-sonnet-5-5-prod.json` (deployed Netlify server) |
-| Foveacast: MSI-Net trained on UEyes, 62 people, 1,980 interfaces | `human/research/saliency-tribe-consumer-behavior.docx` §1.3–1.4 |
-| TRIBE v2: Meta FAIR, 451.6 h fMRI, Algonauts 2025 winner of 267 teams | same doc, §2.1–2.2 |
-| Brain response beats self-report at predicting ad success | Venkatraman et al. 2015, same doc §2.3 |
-| Nobody has validated predicted brain response against sales | same doc, §2.5 |
+| Gaze predicted choice with 38–72% accuracy (depending on display size and pricing) | Gidlöf et al. 2020, *PLOS ONE*, doi:10.1371/journal.pone.0240179; research doc §1.5 |
+| TRIBE v2 placed 1st of 267 teams, Algonauts 2025 | Meta FAIR 2026, arXiv 2605.04326; research doc §2.1 |
+| Ventral-striatum fMRI was the strongest predictor of ad sales elasticities, beyond self-report, EEG, eye-tracking and biometrics | Venkatraman et al. 2015, *Journal of Marketing Research*; research doc §2.3 |
+| Nobody has validated predicted (TRIBE) brain response against sales | research doc §2.5 |
 | Patches ship as whop.site builds with rollback | `whopsite/client.py`, `whopsite/edit.py`, `whopsite/ships.json` |
 | Bilt points on any Whop store (staging, demo points value) | `mcp/src/bilt-store-checkout.ts`, PR #110 |
 
