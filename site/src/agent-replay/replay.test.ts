@@ -94,13 +94,13 @@ test("the standalone build puts the page, the script, the data and the checkout 
   assert.ok(existsSync(join(out, "agent-replay", "data", "bilt-mcp.json")), "the Pay with Bilt run");
 });
 
-test("Pay with Bilt: a recorded run with both MCP servers, each call in order, ending in the inline Bilt card with the points line", () => {
+test("Pay with Bilt: a recorded run with both MCP servers, each call in order, ending in the inline Bilt card with the points and Bilt Cash lines", () => {
   const B: BiltRun = json(join(DATA, "bilt-mcp.json"));
   assert.equal(B.label, "Recorded");
   const tools = B.steps.map(s => s.tool);
   assert.equal(tools[0], "search_products");
   assert.equal(tools.at(-1), "checkout_with_bilt");
-  for (const t of ["get_loyalty_user", "get_bilt_card_account_summary", "check_affordability"]) assert.ok(tools.includes(t), t);
+  assert.ok(tools.includes("get_bilt_cash_info"), "the Bilt Cash balance is read from the Bilt Member MCP");
   assert.ok(B.steps.some(s => s.server === "bilt") && B.steps.some(s => s.server === "store"));
   assert.equal(B.steps.length, B.run.steps);
   const card = B.card!, res = JSON.parse(card.result);
@@ -108,6 +108,10 @@ test("Pay with Bilt: a recorded run with both MCP servers, each call in order, e
   assert.equal(res.plan_id, B.plan.plan_id);
   assert.equal(res.paid, false);
   assert.ok(res.coupon?.points > 0 || res.points_applied?.points > 0, "a points line");
+  assert.equal(res.bilt_cash_applied?.amount_off, "$5.00", "a Bilt Cash line");
+  assert.equal(res.amount, "$11.50");
+  assert.match(res.line_item, /− 200 Bilt points \(\$2\.50\) − \$5\.00 Bilt Cash \(demo, nothing deducted\)$/);
+  assert.match(res.note, /no points or Bilt Cash are actually deducted/);
   assert.ok(isRecordedMock(res.checkout_link), "the dead mock link is a marked placeholder");
   assert.equal(payHref(B.pay), `https://legibleperi.netlify.app/pay/${B.pay.store}/${B.pay.plan_id}`);
 });
@@ -118,10 +122,16 @@ test("Pay with Bilt: no member values (balances, credit, ids) in the public data
     assert.equal(s.masked, true);
     assert.ok(s.summary.every(x => x.startsWith("success:") || /hidden$/.test(x)), s.tool);
   }
-  for (const s of B.steps) for (const k of ["available_points", "card_available_usd", "bilt_cash_usd"]) if (k in s.args) assert.equal(s.args[k], "hidden", `${s.tool} ${k}`);
-  // Only the plan's price, the points' demo value and the amount due: any other dollar figure would be the member's.
-  assert.deepEqual([...new Set(text.match(/\$\d[\d,]*(?:\.\d+)?/g))].sort(), ["$16.50", "$19.00", "$2.50"]);
+  for (const s of B.steps) for (const k of ["available_points", "available_bilt_cash_usd", "card_available_usd"]) if (k in s.args) assert.equal(s.args[k], "hidden", `${s.tool} ${k}`);
+  // check_affordability's bilt_cash_usd is the balance; checkout_with_bilt's is the $5 the person asked to use.
+  for (const s of B.steps) if (s.tool === "check_affordability" && "bilt_cash_usd" in s.args) assert.equal(s.args.bilt_cash_usd, "hidden");
+  const co = B.steps.find(s => s.tool === "checkout_with_bilt")!;
+  assert.equal(co.args.bilt_cash_usd, 5);
+  assert.equal(co.args.available_bilt_cash_usd, "hidden");
+  // Only the plan's price, the points' demo value, the Bilt Cash asked for and the amount due: any other dollar figure would be the member's.
+  assert.deepEqual([...new Set(text.match(/\$\d[\d,]*(?:\.\d+)?/g))].sort(), ["$11.50", "$19", "$19.00", "$2.50", "$5", "$5.00"]);
   assert.doesNotMatch(text, /loyaltyId|accountId|availableCredit"|creditLimit"|lastFour|last4|@[a-z0-9-]+\.[a-z]{2,}/i);
-  assert.match(B.final, /\[hidden\]/);
+  // The agent named both balances on the way; they were redacted, and neither reached the public file.
+  assert.ok(B.steps.some(s => /Bilt Cash \[hidden\]/.test(s.say)) && B.steps.some(s => /Points available: \[hidden\]/.test(s.say)));
   assert.equal(DEMO_POINTS, "demo points value, Bilt staging, nothing deducted");
 });

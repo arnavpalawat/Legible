@@ -247,7 +247,9 @@ def main() -> None:
                    "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": "bench/replay_bilt_export.py"},
     }
     text = json.dumps(out, indent=1, ensure_ascii=False)
-    leaked = sorted(v for v in secret if re.search(r"(?<![\w.,])" + re.escape(v) + r"(?![\w]|[.,]\d)", text))
+    # The export's own timestamp isn't member data, and its minutes/seconds would match small member numbers at random.
+    checked = text.replace(out["source"]["exported"], "")
+    leaked = sorted(v for v in secret if re.search(r"(?<![\w.,])" + re.escape(v) + r"(?![\w]|[.,]\d)", checked))
     if leaked:
         raise SystemExit(f"refusing to write {a.out}: {len(leaked)} member value(s) still in the export")
     Path(a.out).write_text(text + "\n")
