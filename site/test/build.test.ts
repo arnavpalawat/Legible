@@ -26,6 +26,8 @@ test("the scan button is on only while a scan API is named", () => {
   const out = mkdtempSync(join(tmpdir(), "site-"));
   assemble(out, DATA, "/api/");
   assert.deepEqual(json(join(out, "data", "try.json")), { api: "/api" });
+  assemble(out, DATA, "", "http://localhost:3000/?ws=ws://localhost:8765/ws&url=");  // a local demo: the dashboard only
+  assert.deepEqual(json(join(out, "data", "try.json")), { vizUrl: "http://localhost:3000/?ws=ws://localhost:8765/ws&url=" });
   assemble(out);
   assert.equal(existsSync(join(out, "data", "try.json")), false);
 });

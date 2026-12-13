@@ -149,7 +149,7 @@ const startScan = (host: string, url: string) => {
 if (D.checkout) { $('buy').textContent = `Get Legible for your store${D.price ? ', ' + D.price : ''} on Whop`; $<HTMLAnchorElement>('buy').href = D.checkout; } else $('buy').remove();
 if (D.slug && D.mcp_url) $('mcp').replaceChildren("This store's MCP server: ", el('code', {}, D.mcp_url)); else $('mcp').remove();
 const say = (text: string) => { $('live').textContent = text; };
-if (TRY?.api) {
+if (TRY?.api || TRY?.vizUrl) {
   // --- Typing animation: cycles through example Whop URLs when the input is idle ---
   const DEMO_URLS = ['yourstore.whop.site', 'whop.com/designforge', 'glowup-fitness.whop.site', 'whop.com/codementor', 'cryptovault.whop.site'];
   const demoEl = $('typedemo'), storeInput = $<HTMLInputElement>('store');
@@ -183,6 +183,8 @@ if (TRY?.api) {
     e.preventDefault();
     const st = storeOf($<HTMLInputElement>('store').value);
     if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
+    // A local demo: the loop dashboard (viz/ + loop/server.py) scans the store in its own tab.
+    if (TRY?.vizUrl) return void window.open(TRY.vizUrl + encodeURIComponent(st.url), '_blank', 'noopener');
     demoHide();
     job = { status: 'starting', host: st.key, url: st.url };
     document.body.classList.add('scanmode');

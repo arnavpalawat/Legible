@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DATA = resolve(SITE, "..", "web", "public", "data");
 
-export function assemble(out: string, data: string = DATA, scanApi = ""): string {
+export function assemble(out: string, data: string = DATA, scanApi = "", vizUrl = ""): string {
   if (!existsSync(join(data, "index.json"))) throw new Error(`No index.json in ${data}. Run web/build_data.py first.`);
   mkdirSync(join(out, "data"), { recursive: true });
   copyFileSync(join(SITE, "index.html"), join(out, "index.html"));
@@ -28,7 +28,8 @@ export function assemble(out: string, data: string = DATA, scanApi = ""): string
     }
   }
   const tryFile = join(out, "data", "try.json");
-  if (scanApi) writeFileSync(tryFile, JSON.stringify({ api: scanApi.replace(/\/+$/, "") }));
+  // vizUrl: the loop dashboard address, ending where the store URL goes (a local demo; see POLLY_LOOK_HERE.md).
+  if (scanApi || vizUrl) writeFileSync(tryFile, JSON.stringify({ ...(scanApi && { api: scanApi.replace(/\/+$/, "") }), ...(vizUrl && { vizUrl }) }));
   else rmSync(tryFile, { force: true });  // an old folder must not keep a button that leads nowhere
   return out;
 }
@@ -38,6 +39,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     out: { type: "string", short: "o", default: "site-out" },
     data: { type: "string", default: DATA },
     "scan-api": { type: "string", default: process.env.LEGIBLE_SCAN_API ?? "" },
+    "viz-url": { type: "string", default: process.env.LEGIBLE_VIZ_URL ?? "" },
   } });
-  console.log(assemble(resolve(a.out), resolve(a.data), a["scan-api"]));
+  console.log(assemble(resolve(a.out), resolve(a.data), a["scan-api"], a["viz-url"]));
 }
