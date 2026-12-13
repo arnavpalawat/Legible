@@ -6,7 +6,7 @@
 //   get_bilt_card_account_summary -> data.availableCredit, a display string such as "$1,234" (also creditLimit,
 //                                    currentBalance); its outputSchema is untyped, so the field isn't documented
 //   get_bilt_cash_info {balance_only: true} -> data.biltCashBalanceCents, an integer in cents
-// Opt-in with pay with Bilt (BILT_CHECKOUT_STORES).
+// Offered with pay with Bilt (every store unless BILT_CHECKOUT_OFF is set).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Variant } from "./whop.ts";

@@ -61,8 +61,10 @@ export const biltInstructions =
   "\nPay with Bilt: if the person wants to pay with Bilt, call checkout_with_bilt with the chosen plan_id instead of " +
   "create_checkout_link and give them that link. It is Bilt Checkout staging (test cards only); they pay on Bilt's " +
   "hosted page, never you. It is not paid until bilt_checkout_status says COMPLETED. If you have the member's " +
-  "available credit from Bilt, call check_affordability first. To use points or Bilt Cash, get a coupon code " +
-  "(create_points_coupon or apply_bilt_cash, where offered) and pass it to checkout_with_bilt as coupon_code.";
+  "available credit from Bilt, call check_affordability first. To use Bilt points, read the member's balance from the " +
+  "Bilt Member MCP (get_loyalty_user, data.availablePoints), ASK the member how many points to use, and pass points and " +
+  "available_points to checkout_with_bilt (demo points value, Bilt staging; points are not actually deducted). For Bilt " +
+  "Cash, get a coupon code with apply_bilt_cash (where offered) and pass it to checkout_with_bilt as coupon_code.";
 
 export interface Store { company: Company; products: Product[] }
 
@@ -311,7 +313,7 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
   // Only on stores listed in WHOP_PROMO_STORES (by the name the MCP was opened with), and only with WHOP_PROMO_API_KEY.
   registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);
 
-  // Only on stores listed in BILT_CHECKOUT_STORES; fails closed without BILT_CHECKOUT_CLIENT_SECRET.
+  // On every store unless the kill switch is on (BILT_CHECKOUT_OFF); fails closed without BILT_CHECKOUT_CLIENT_SECRET.
   bilt.register(server, { key: ref.key, linkBase: base, company: async () => (await load()).company, ownPlan });
 
   // Only on stores listed in WHOP_BILT_CASH_STORES; a demo that spends no Bilt Cash (bilt-cash.ts).

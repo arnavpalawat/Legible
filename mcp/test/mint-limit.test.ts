@@ -20,6 +20,15 @@ test("coupon-minting tools are limited per IP; other tools and other IPs are not
   assert.equal(await mintLimited(call("create_points_coupon", "5.6.7.8")), undefined, "other IPs pass");
 });
 
+test("checkout_with_bilt has its own per-IP bucket, separate from coupon minting", async () => {
+  resetMintLimit();
+  for (let i = 0; i < 10; i++) assert.equal(await mintLimited(call("checkout_with_bilt")), undefined);
+  const refused = await mintLimited(call("checkout_with_bilt"));
+  assert.match(((await refused!.json()) as { result: { content: { text: string }[] } }).result.content[0].text, /^\[LIMIT\] Too many Bilt checkouts/);
+  assert.equal(await mintLimited(call("create_points_coupon")), undefined, "coupon bucket untouched");
+  assert.equal(await mintLimited(call("checkout_with_bilt", "5.6.7.8")), undefined, "other IPs pass");
+});
+
 test("the request body is still readable after the check", async () => {
   resetMintLimit();
   const req = call("create_points_coupon");

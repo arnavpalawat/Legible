@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -6,8 +6,12 @@ import { handle } from "../src/handler.ts";
 import { createWhop } from "../src/whop.ts";
 import type { CallLog } from "../src/log.ts";
 import { biltCheckout, mockCheckout } from "../../assistant/src/checkout.ts";
-import { BILT_CASH_LABEL, BILT_NOT_CONFIGURED, biltFromEnv, createBiltStoreCheckout, firstPaymentCents } from "../src/bilt-store-checkout.ts";
+import { BILT_CASH_LABEL, BILT_NOT_CONFIGURED, biltFromEnv, biltStores, createBiltStoreCheckout, firstPaymentCents } from "../src/bilt-store-checkout.ts";
+import { BILT_POINTS_NOTE } from "../src/points-dummy.ts";
 import { mintPromo, mockPromoBackend, type PromoBackend } from "../src/whop-promo.ts";
+import { resetMintLimit } from "../src/mint-limit.ts";
+
+beforeEach(() => resetMintLimit()); // the per-IP checkout_with_bilt cap is per process; every call here comes from "local"
 
 const SECRET = "bilt-client-secret-never-shown";
 const due = (amount: string, currency = "usd") => ({ currency, amount, decimals: 2 });
@@ -28,6 +32,8 @@ const routes: Record<string, unknown> = {
   "/variants/plan_trial": variant("plan_trial", "biz_acme", { trial_period_days: 7, initial_price_due: due("0.00") }),
   "/variants/plan_eur": variant("plan_eur", "biz_acme", { initial_price_due: due("10.00", "eur") }),
   "/variants/plan_other": variant("plan_other", "biz_other"),
+  "/variants/plan_big": variant("plan_big", "biz_acme", { initial_price_due: due("50.00") }),
+  "/variants/plan_cheap": variant("plan_cheap", "biz_acme", { initial_price_due: due("1.00") }),
 };
 const whop = createWhop((async (input: string | URL) => {
   const u = new URL(String(input));
@@ -84,7 +90,8 @@ test("the Bilt tools and instructions appear only on opted-in stores", async () 
   assert.match(on.getInstructions() ?? "", /checkout_with_bilt/);
   const tool = (await on.listTools()).tools.find((t) => t.name === "checkout_with_bilt")!;
   for (const words of [/STAGING/, /test cards/, /hosted checkout page/, /never pay/, /not from you/, /COMPLETED/]) assert.match(tool.description!, words);
-  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id", "coupon_code"], "the model can't pass a price or title");
+  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id", "points", "available_points", "coupon_code"], "the model can't pass a price or title");
+  for (const words of [/get_loyalty_user/, /ASK the member/, /not actually deducted/, /demo/, /any store/]) assert.match(tool.description!, words);
 
   const off = (await connect("other")).client;
   assert.ok(!(await off.listTools()).tools.some((t) => t.name.includes("bilt")));
@@ -194,7 +201,8 @@ test("Bilt errors come back as codes only, and sessions are capped per instance"
   assert.ok(!r.text.includes("lc_leak") && !r.text.includes(SECRET));
 
   const s = await setup({ provider: fakeBilt().provider }).connect("acme");
-  for (let i = 0; i < 25; i++) assert.ok(!(await s.call("checkout_with_bilt", { plan_id: "plan_1" })).isError);
+  for (let i = 0; i < 25; i++) { resetMintLimit(); assert.ok(!(await s.call("checkout_with_bilt", { plan_id: "plan_1" })).isError); }
+  resetMintLimit();
   assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1" })).text, /^\[LIMIT\]/);
 });
 
@@ -325,4 +333,132 @@ test("coupons are refused when unknown, for another product, expired, or on a st
   const unconfigured = await setup({ provider: bilt.provider, promo: { fetchImpl: fetch, base: "x" } }).connect("acme");
   assert.match((await unconfigured.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-PROD" })).text, /NOT_CONFIGURED/);
   assert.equal(bilt.posts.length, 0);
+});
+
+// Points applied on the Bilt side (checkout_with_bilt(points)): no Whop write, any store.
+
+// Every Whop request a test makes, by method, so a test can assert the store was never written to.
+function recordingWhop() {
+  const calls: { method: string; path: string }[] = [];
+  const w = createWhop((async (input: string | URL, init: RequestInit = {}) => {
+    const u = new URL(String(input));
+    calls.push({ method: (init.method ?? "GET").toUpperCase(), path: u.pathname });
+    const q = [...u.searchParams].filter(([k]) => !["first", "order"].includes(k)).map(([k, v]) => `${k}=${v}`).join("&");
+    const key = u.pathname.replace("/api/v1", "") + (q ? `?${q}` : "");
+    return key in routes ? Response.json(routes[key]) : new Response("not found", { status: 404 });
+  }) as typeof fetch, undefined);
+  return { calls, whop: w };
+}
+// A promo backend that records every call: Bilt-side points must never touch it.
+function recordingPromo() {
+  const calls: string[] = [];
+  const b: PromoBackend = { apiKey: "whop_promo_key", ownCompany: "biz_acme", base: "https://promo.test",
+    fetchImpl: (async (u: string | URL) => { calls.push(String(u)); return new Response("no", { status: 500 }); }) as typeof fetch };
+  return { calls, b };
+}
+
+async function connectWith(w: ReturnType<typeof createWhop>, bilt: ReturnType<typeof createBiltStoreCheckout>, slug: string, ip = "198.51.100.9") {
+  const client = new Client({ name: "agent", version: "0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://legible.test/mcp/${slug}`), {
+    fetch: ((url: string | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      headers.set("x-nf-client-connection-ip", ip);
+      return handle(new Request(url, { ...init, headers }), w, { log: () => {}, bilt });
+    }) as typeof fetch,
+  }));
+  return async (name: string, args: Record<string, unknown> = {}) => {
+    const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+    return { isError: !!r.isError, text: r.content[0].text, data: r.isError ? undefined : JSON.parse(r.content[0].text) };
+  };
+}
+
+test("points reduce the amount Bilt is asked for, and the line item says so (demo value, staging, not deducted)", async () => {
+  const bilt = fakeBilt();
+  const { connect, click } = setup({ provider: bilt.provider });
+  const s = await connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 200, available_points: 5000 });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.amount, "$7.50");
+  assert.equal(r.data.first_payment, "$10.00");
+  assert.deepEqual(r.data.points_applied, { points: 200, amount_off: "$2.50", cents_per_point: 1.25, dummy_data: true,
+    label: r.data.points_applied.label, note: BILT_POINTS_NOTE });
+  assert.match(r.data.note, /points are not actually deducted \(needs Bilt's redemption API\)/);
+  assert.match(r.data.note, /Bilt staging/);
+  assert.equal(r.data.coupon, undefined);
+  assert.deepEqual(bilt.posts[0].body.lineItems, [{ integratorSkuId: "plan_1",
+    title: "Acme: Course - Monthly $10.00 − 200 Bilt points ($2.50, demo points value)",
+    lineItemType: "PRODUCT", quantity: 1, unitPriceCents: 750, amountCents: 750, currency: "USD" }]);
+  // The click re-mints the same discounted session; the amount is sealed in the link, not taken from the URL.
+  assert.equal((await click(r.data.checkout_link)).status, 302);
+  assert.equal(bilt.posts[1].body.lineItems[0].amountCents, 750);
+  const st = await s.call("bilt_checkout_status", { checkout_link: r.data.checkout_link });
+  assert.equal(st.data.amount, "$7.50");
+});
+
+test("points over the member's balance are refused, and no checkout opens", async () => {
+  const bilt = fakeBilt();
+  const s = await setup({ provider: bilt.provider }).connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 300, available_points: 200 });
+  assert.ok(r.isError);
+  assert.match(r.text, /^\[NOT_ENOUGH_POINTS\]/);
+  assert.match(r.text, /ask how many/);
+  assert.equal(bilt.posts.length, 0);
+  assert.ok(!(await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 200, available_points: 200 })).isError, "exactly the balance is fine");
+});
+
+test("points work on a store that isn't ours, with zero Whop writes and no promo backend at all", async () => {
+  const bilt = fakeBilt();
+  const rec = recordingWhop();
+  const promo = recordingPromo();
+  // Default store set: every store (no BILT_CHECKOUT_STORES list needed).
+  const b = createBiltStoreCheckout({ stores: biltStores(undefined, undefined), provider: bilt.provider, secret: SECRET, now: () => NOW, promo: promo.b });
+  const call = await connectWith(rec.whop, b, "other");
+  const r = await call("checkout_with_bilt", { plan_id: "plan_other", points: 400, available_points: 1000 });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.amount, "$5.00");
+  assert.match(r.data.checkout_link, /^http:\/\/legible\.test\/mcp\/other\/bilt-checkout\//);
+  assert.equal(bilt.posts[0].body.lineItems[0].amountCents, 500);
+  assert.match(bilt.posts[0].body.lineItems[0].title, /^Other: Course - Monthly \$10\.00 − 400 Bilt points \(\$5\.00, demo points value\)$/);
+  assert.ok(rec.calls.length > 0);
+  assert.deepEqual(rec.calls.filter((c) => c.method !== "GET"), [], "the store was never written to");
+  assert.ok(!rec.calls.some((c) => c.path.includes("promo")), "no promo endpoint was read either");
+  assert.deepEqual(promo.calls, [], "no Whop promo call");
+});
+
+test("points caps: at most 1,000 per checkout, never the whole first payment, not with a coupon", async () => {
+  const bilt = fakeBilt();
+  const s = await setup({ provider: bilt.provider }).connect("acme");
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_big", points: 1001 })).text, /^\[TOO_MANY_POINTS\] At most 1,000/);
+  const big = await s.call("checkout_with_bilt", { plan_id: "plan_big", points: 1000 });
+  assert.equal(big.data.amount, "$37.50");
+  // $10.00 first payment: at least $1.00 stays for Bilt, so 720 points ($9.00) at most.
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 721 })).text, /^\[TOO_MANY_POINTS\] At most 720 points on this plan/);
+  assert.equal((await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 720 })).data.amount, "$1.00");
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_cheap", points: 1 })).text, /Points can't be used on this plan/);
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 10, coupon_code: "BILT-X" })).text, /not both/);
+  for (const bad of [0, -5, 1.5]) assert.ok((await s.call("checkout_with_bilt", { plan_id: "plan_1", points: bad })).isError, String(bad));
+  assert.equal(bilt.posts.length, 2, "only the two valid checkouts reached Bilt");
+});
+
+test("checkout_with_bilt is limited per IP on the public MCP; another IP still works", async () => {
+  const bilt = fakeBilt();
+  const b = createBiltStoreCheckout({ stores: biltStores(undefined, undefined), provider: bilt.provider, secret: SECRET, now: () => NOW });
+  const one = await connectWith(whop, b, "acme", "203.0.113.50");
+  for (let i = 0; i < 10; i++) assert.ok(!(await one("checkout_with_bilt", { plan_id: "plan_1", points: 100 })).isError, `call ${i}`);
+  const over = await one("checkout_with_bilt", { plan_id: "plan_1" });
+  assert.ok(over.isError); assert.match(over.text, /^\[LIMIT\] Too many Bilt checkouts from this connection/);
+  assert.equal(bilt.posts.length, 10);
+  const two = await connectWith(whop, b, "acme", "203.0.113.51");
+  assert.ok(!(await two("checkout_with_bilt", { plan_id: "plan_1" })).isError);
+});
+
+test("Pay with Bilt is on every store by default; the kill switch turns it off everywhere", async () => {
+  assert.deepEqual([...biltStores(undefined, undefined)], ["*"]);
+  assert.deepEqual([...biltStores("momentum-labs-57cd", undefined)], ["*"], "an old store list no longer limits");
+  for (const off of ["off", "none", "0", "false", " OFF "]) assert.deepEqual([...biltStores(off, undefined)], [], off);
+  for (const off of ["1", "true", "yes"]) assert.deepEqual([...biltStores(undefined, off)], [], off);
+  const killed = createBiltStoreCheckout({ stores: biltStores(undefined, "1"), provider: fakeBilt().provider, secret: SECRET });
+  const call = await connectWith(whop, killed, "other");
+  const r = await call("checkout_with_bilt", { plan_id: "plan_other" });
+  assert.ok(r.isError); assert.match(r.text, /not found/i);
 });

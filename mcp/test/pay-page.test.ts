@@ -1,13 +1,13 @@
 // The public pay page (/pay/<store>/<plan_id>): Whop or Pay with Bilt (staging) for people, with no agent. It reuses
-// the store MCP tools, so the allowlists, caps and coupon rules hold; and, being public, it caps points, rate-limits
-// per IP, never returns the coupon code, never leaves a usable code behind, and never pays.
+// the store MCP tools, so the kill switch, caps and points rules hold; and, being public, it caps points, rate-limits
+// per IP, never writes to the store (points come off the Bilt amount), and never pays.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { handle } from "../src/handler.ts";
 import { createWhop } from "../src/whop.ts";
 import { biltCheckout } from "../../assistant/src/checkout.ts";
 import { createBiltStoreCheckout } from "../src/bilt-store-checkout.ts";
-import { findPromo, mockPromoBackend, setPromoBackend } from "../src/whop-promo.ts";
+import { mockPromoBackend, setPromoBackend } from "../src/whop-promo.ts";
 import { LIMITS, PAY_CSP, resetPayLimits } from "../src/pay-page.ts";
 
 const SECRET = "bilt-client-secret-never-shown";
@@ -88,7 +88,7 @@ test("the page is static HTML with a strict CSP and the chooser", async () => {
   assert.match(html, /How do you want to pay\?/);
   assert.match(html, /Pay with Whop/);
   assert.match(html, /Pay with Bilt \(staging\)/);
-  assert.match(html, /not checked against your Bilt balance/);
+  assert.match(html, /Not checked against your Bilt balance, and points are not actually deducted/);
   for (const sink of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("]) assert.ok(!html.includes(sink), sink);
   assert.ok(!html.includes("Acme"), "the page carries no store data; it reads /info");
   assert.equal((await go("/pay/acme/plan_1", { method: "POST" })).status, 405);
@@ -111,7 +111,7 @@ test("info: plan, price, which options this store offers, and the points cap", a
   assert.equal(off.points, false);
 });
 
-test("Pay with Bilt with points: one checkout, coupon used up, code never sent to the browser, nothing paid", async () => {
+test("Pay with Bilt with points: Bilt is asked for less, no Whop code is minted, nothing paid", async () => {
   const { pay, posts } = site();
   const r = await pay({ points: 200 }, { origin: "https://legible.test" });
   assert.equal(r.status, 200);
@@ -119,30 +119,46 @@ test("Pay with Bilt with points: one checkout, coupon used up, code never sent t
   const d = JSON.parse(text);
   assert.match(d.checkout_link, /^https:\/\/legible\.test\/mcp\/acme\/bilt-checkout\/[A-Za-z0-9_-]+$/);
   assert.equal(d.amount, "$7.50");
-  assert.deepEqual(d.coupon, { kind: "points", points: 200, amount_off: "$2.50", label: d.coupon.label });
-  assert.match(d.coupon.label, /DUMMY DATA/);
+  assert.equal(d.first_payment, "$10.00");
+  assert.deepEqual(d.points_applied, { points: 200, amount_off: "$2.50", label: d.points_applied.label, note: d.points_applied.note });
+  assert.match(d.points_applied.label, /DUMMY DATA/);
+  assert.match(d.points_applied.note, /not actually deducted/);
+  assert.match(d.line_item, /\$10\.00 − 200 Bilt points \(\$2\.50, demo points value\)$/);
+  assert.equal(d.coupon, undefined);
   assert.equal(d.paid, false);
-  assert.ok(!/bilt-[0-9a-f]{10}/i.test(text), "coupon code leaked");
   for (const s of NO_SECRETS) assert.ok(!text.includes(s), s);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].lineItems[0].amountCents, 750);
-  // The single coupon minted is archived.
   const all = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
-  assert.equal(all.data.length, 1);
-  assert.equal(all.data[0].status, "archived");
+  assert.equal(all.data.length, 0, "no Whop code: points come off the Bilt amount");
+});
+
+test("points work on a store that isn't ours, with no promo stores configured", async () => {
+  process.env.WHOP_PROMO_STORES = "";
+  const { go, pay, posts } = site({ stores: ["*"] });
+  const info = await (await go("/pay/other/plan_9/info")).json();
+  assert.equal(info.bilt, true);
+  assert.equal(info.points, true);
+  assert.match(info.points_note, /not actually deducted/);
+  const r = await pay({ points: 400 }, { path: "/pay/other/plan_9/bilt" });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.amount, "$5.00");
+  assert.match(d.checkout_link, /\/mcp\/other\/bilt-checkout\//);
+  assert.equal(posts[0].lineItems[0].amountCents, 500);
 });
 
 test("without points: a plain Bilt checkout; no coupon is minted", async () => {
   const { pay } = site();
   const d = await (await pay({})).json();
   assert.equal(d.amount, "$10.00");
-  assert.equal(d.coupon, undefined);
+  assert.equal(d.points_applied, undefined);
   const all = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
   assert.equal(all.data.length, 0);
 });
 
 test("refuses bad input, too many points, cross-site posts and stores without Bilt", async () => {
-  const { pay } = site();
+  const { pay, posts } = site();
   assert.equal((await pay({ points: 721 })).status, 400, "over the cap for this plan");
   assert.equal((await pay({ points: -5 })).status, 400);
   assert.equal((await pay({ points: 1.5 })).status, 400);
@@ -150,41 +166,29 @@ test("refuses bad input, too many points, cross-site posts and stores without Bi
   assert.equal((await pay({ points: 10 }, { origin: "https://evil.example" })).status, 403);
   assert.equal((await pay("points=10", { type: "application/x-www-form-urlencoded" })).status, 415);
   assert.equal((await site({ stores: [] }).pay({})).status, 404);
-  process.env.WHOP_PROMO_STORES = "";
-  assert.equal((await site().pay({ points: 100 })).status, 400, "points only where the store takes them");
-  const all = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
-  assert.equal(all.data.length, 0, "no coupon was minted by any refused request");
+  assert.equal(posts.length, 0, "no refused request reached Bilt");
 });
 
-test("per-IP rate limits on checkouts and points coupons", async () => {
+test("per-IP rate limits on checkouts and points checkouts", async () => {
   const { pay } = site();
-  for (let i = 0; i < LIMITS.coupon.n; i++) assert.equal((await pay({ points: 100 })).status, 200);
-  assert.equal((await pay({ points: 100 })).status, 429, "coupon limit");
-  for (let i = LIMITS.coupon.n; i < LIMITS.checkout.n; i++) assert.equal((await pay({})).status, 200);
+  for (let i = 0; i < LIMITS.points.n; i++) assert.equal((await pay({ points: 100 })).status, 200);
+  assert.equal((await pay({ points: 100 })).status, 429, "points limit");
+  for (let i = LIMITS.points.n; i < LIMITS.checkout.n; i++) assert.equal((await pay({})).status, 200);
   assert.equal((await pay({})).status, 429, "checkout limit");
   assert.equal((await pay({ points: 100 }, { ip: "198.51.100.2" })).status, 200, "another IP is fine");
 });
 
-test("if Bilt fails after the coupon was minted, the coupon is archived", async () => {
-  const { pay } = site({ fail: true });
-  const r = await pay({ points: 200 });
+test("if Bilt fails, or Pay with Bilt isn't configured, nothing is left behind on Whop", async () => {
+  const r = await site({ fail: true }).pay({ points: 200 });
   assert.equal(r.status, 502);
-  const all = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
-  assert.equal(all.data.length, 1);
-  assert.equal(all.data[0].status, "archived");
-  assert.equal(await findPromo(promo, "biz_acme", "nope"), undefined);
-});
-
-test("if checkout_with_bilt refuses before using the coupon (not configured), the pay page archives it", async () => {
   const bilt = createBiltStoreCheckout({ stores: new Set(["acme"]), provider: undefined, secret: SECRET, now: () => NOW });
-  const r = await handle(new Request("https://legible.test/pay/acme/plan_1/bilt", {
+  const r2 = await handle(new Request("https://legible.test/pay/acme/plan_1/bilt", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ points: 200 }),
   }), whop, { log: () => {}, bilt });
-  assert.equal(r.status, 502);
-  assert.match((await r.json()).error, /NOT_CONFIGURED/);
+  assert.equal(r2.status, 502);
+  assert.match((await r2.json()).error, /NOT_CONFIGURED/);
   const all = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
-  assert.equal(all.data.length, 1);
-  assert.equal(all.data[0].status, "archived");
+  assert.equal(all.data.length, 0);
 });
 
 test("status reads Bilt; paid only on COMPLETED", async () => {

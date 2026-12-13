@@ -128,7 +128,7 @@ export const PAY_PAGE = `<!DOCTYPE html>
     if (info.points) {
       $("pointsbox").hidden = false;
       $("points").placeholder = "0 to " + Number(info.max_points).toLocaleString("en-US");
-      $("pointshelp").textContent = "Demo points value (" + info.cents_per_point + " cents per point); not checked against your Bilt balance, and no points are spent. Up to " +
+      $("pointshelp").textContent = "Demo points value (" + info.cents_per_point + " cents per point), Bilt staging. Not checked against your Bilt balance, and points are not actually deducted. Up to " +
         Number(info.max_points).toLocaleString("en-US") + " points.";
     }
     $("chooser").hidden = false;
@@ -167,7 +167,7 @@ export const PAY_PAGE = `<!DOCTYPE html>
     document.head.appendChild(s);
   }
 
-  // Bilt: the server opens a staging checkout (with the points coupon, if any) and returns our pay link.
+  // Bilt: the server opens a staging checkout (points, if any, come off the Bilt amount) and returns our pay link.
   $("continue").onclick = function () {
     var raw = String($("points").value || "").trim();
     if (raw && !/^\\d{1,6}$/.test(raw)) { showErr("Points must be a whole number."); return; }
@@ -180,8 +180,8 @@ export const PAY_PAGE = `<!DOCTYPE html>
         if (!link) { showErr("No usable checkout link came back."); $("continue").disabled = false; return; }
         $("lines").textContent = "";
         if (d.first_payment) line("First payment", d.first_payment);
-        if (d.coupon) line(d.coupon.kind === "points" && d.coupon.points ? Number(d.coupon.points).toLocaleString("en-US") + " Bilt points" : "Coupon",
-          "\\u2212" + d.coupon.amount_off + (d.coupon.kind === "points" ? " (demo points value)" : ""), "coupon");
+        if (d.points_applied) line(Number(d.points_applied.points).toLocaleString("en-US") + " Bilt points",
+          "\\u2212" + String(d.points_applied.amount_off) + " (demo points value)", "coupon");
         line("Amount due", d.amount, "due");
         $("biltlink").href = link;
         $("summary").hidden = false;

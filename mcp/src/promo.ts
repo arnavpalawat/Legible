@@ -3,6 +3,8 @@
 // checkout and pays; the agent never pays. No Bilt points are checked or spent: Bilt has no redemption API.
 // Opt-in per store: the tool exists only on stores listed in WHOP_PROMO_STORES, and it works only on our own store
 // (WHOP_COMPANY_ID) with WHOP_PROMO_API_KEY set (whop-promo.ts). All of it comes from the server environment only.
+// Kept for backward compatibility on our own store. Points on any store go through checkout_with_bilt(points), which
+// applies them on the Bilt side with no Whop write (bilt-store-checkout.ts).
 import { randomBytes, randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -61,7 +63,9 @@ export function registerPromoTools(server: McpServer, store: PromoStore, whop: W
       "(demo data: no points are checked or spent). Returns the code and the plan's checkout link; the person enters the code at checkout and pays. " +
       "Check the member's balance first (Bilt's get_loyalty_user, data.availablePoints) and pass it as available_points: " +
       "never use more points than the member has. To pay the rest with Bilt, pass the code to checkout_with_bilt as coupon_code. " +
-      "Single use, this plan only, first payment only, expires in 24 hours, at most $50.",
+      "Single use, this plan only, first payment only, expires in 24 hours, at most $50. " +
+      "Simpler, and the way on every other store: pass points straight to checkout_with_bilt (checkout_with_bilt(points=...)), " +
+      "which takes them off the Bilt amount without writing a code to the store.",
     inputSchema: {
       plan_id: z.string().describe("Plan ID from search_products, prefixed plan_"),
       points: z.number().int().min(1).max(10_000_000).describe("Bilt points to put toward the plan"),

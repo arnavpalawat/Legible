@@ -137,6 +137,17 @@ test("checkout_with_bilt text keeps its fields and order; the card's names ride 
     ["checkout_link", "plan_id", "line_item", "amount", "plan_price", "first_payment", "coupon", "environment", "link_expires_at", "status", "paid", "note"]);
   assert.equal(d.amount, "$7.50");
   assert.deepEqual({ kind: d.coupon.kind, points: d.coupon.points, off: d.coupon.amount_off }, { kind: "points", points: 200, off: "$2.50" });
+
+  // Points on the Bilt side: the card reads points_applied (and renders it as text, like the rest).
+  const withPoints = await call(client, "checkout_with_bilt", { plan_id: "plan_1", points: 200 });
+  assert.ok(!withPoints.isError, withPoints.content[0].text);
+  const p = JSON.parse(withPoints.content[0].text);
+  assert.deepEqual(Object.keys(p),
+    ["checkout_link", "plan_id", "line_item", "amount", "plan_price", "first_payment", "points_applied", "environment", "link_expires_at", "status", "paid", "note"]);
+  assert.equal(p.amount, "$7.50");
+  assert.deepEqual({ points: p.points_applied.points, off: p.points_applied.amount_off }, { points: 200, off: "$2.50" });
+  assert.match(cardHtml("bilt"), /points_applied/);
+  assert.match(cardHtml("bilt"), /not actually deducted/);
 });
 
 test("the card opens only our own Bilt links and whop.com links", () => {

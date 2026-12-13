@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { handle } from "../src/handler.ts";
+
+// Pay with Bilt is on every store by default (bilt-store-checkout.test.ts covers that); this file tests the base tools.
+process.env.BILT_CHECKOUT_OFF = "1";
 import { createWhop } from "../src/whop.ts";
 
 // Fake Whop API: one store (acme) with one product and one plan, plus another store's plan.
