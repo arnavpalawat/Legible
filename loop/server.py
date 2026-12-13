@@ -52,7 +52,7 @@ from loop.emitter import LoopEmitter
 from loop.orchestrator import Config, Loop
 
 MAX_ROUNDS_CAP = 10
-BUDGET_USD_CAP = 50.0
+BUDGET_USD_CAP = 200.0  # each H100 scan costs ~$0.79; increased for real pipeline
 
 
 class _Session:
@@ -120,10 +120,14 @@ class Server:
                     relaxed_guardrails=self.relaxed,
                     skip_confirm=self.skip_confirm,
                 )
-                from loop.qwen_critic import QwenCritic
+                from loop.d1_critic import D1Critic
                 from loop.engine import FixPassEngine
-                from loop.human_guard import NullScanner
-                loop = Loop(cfg, FixPassEngine(), QwenCritic(), NullScanner(),
+                from loop.modal_scanner import ModalScanner
+                scanner = ModalScanner(
+                    cache_dir=f"{out}/human_scans",
+                    real_tribe=True,
+                )
+                loop = Loop(cfg, FixPassEngine(), D1Critic(), scanner,
                             budget, emitter=emitter)
                 t = loop.run()
                 print(f"[{slug}] loop finished: {t.get('stop_reason', '?')}")

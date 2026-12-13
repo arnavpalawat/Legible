@@ -2,16 +2,16 @@
  "task_id": "designforge-pro/seats_period-3-seats-8mo",
  "store": "designforge-pro",
  "fact_family": "seats",
- "written": "2026-12-12 22:47",
+ "written": "2026-12-13 02:42",
  "writer_model": "Qwen/Qwen2.5-32B-Instruct",
- "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x50) in 50 of 50 visits; the plan that fits them is Pro Monthly.",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x20) in 20 of 20 visits; the plan that fits them is Pro Monthly.",
  "writer_saw": {
-  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x50) in 50 of 50 visits; the plan that fits them is Pro Monthly.",
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x20) in 20 of 20 visits; the plan that fits them is Pro Monthly.",
   "page_outline_chars": 1148,
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "9f7ebc99089377234e801cfdd147b10ca71e6e9e65ac3d1ca2025fb902cd12bd",
+ "page_sha256": "f43857c0c9075a7a3040e8968cca4075f23022a7728124098efbf15e1360c3c6",
  "fix": [
   {
    "find": "Pro Monthly\n$24/month",

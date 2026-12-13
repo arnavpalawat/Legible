@@ -16,6 +16,7 @@
    - The Checkout client secret lives only in `.env.local`, on the server.
    - Don't confuse Bilt Rewards (bilt.com) with bilt.me.
 6. **Ask the human** about anything listed under open questions (§10) instead of guessing.
+6b. **No mock data.** Never use hardcoded/mock/fake data for TRIBE, Foveacast, agent scores, or any pipeline output. All data shown in the viz dashboard and site must come from the real pipeline (Modal scans, live WebSocket events, real agent runs). If the pipeline hasn't produced data yet, show an empty/loading state — do not invent placeholder values. Remove any existing mock data constants you encounter (e.g. `MOCK_TRIBE_DATA`, `MOCK_ITERATIONS`, `MOCK_ACTIVE_EDITS`) and replace their consumers with real data sources or empty-state handling.
 7. **Secrets:** never commit API keys (Whop, String, Anthropic, Bilt, GPU provider). Use `.env.local`, which is gitignored.
 8. **Commit after every small feature.** Each discrete, working piece of functionality gets its own commit immediately after completion — do not accumulate uncommitted work. This applies to all agents working in this repo. A "small feature" includes: a new function, a bug fix, a config change, a docs update, a test addition, or any self-contained unit of progress. Verify the change works, then commit before moving on.
 9. **Workflow playbooks (mandatory).** Before writing any code or making any decisions related to the agentic benchmarking system, **you must read the relevant playbook first**:

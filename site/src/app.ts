@@ -534,6 +534,8 @@ function draw(ms) {
     for (const g of groups) if (g.region === index) { place(g.c[0] + g.off[0] * S.q, g.c[1] + g.off[1] * S.q, g.c[2] + g.off[2] * S.q); if (!best || oz > best[2]) best = [ox, oy - top, oz]; }
     if (!best) continue;
     r.at = r.at && !calm ? [r.at[0] + (best[0] - r.at[0]) * .2, r.at[1] + (best[1] - r.at[1]) * .2] : best;
+    r.at[0] = Math.max(3, Math.min(lead.clientWidth - 3, r.at[0]));
+    r.at[1] = Math.max(3, Math.min(lead.clientHeight - 3, r.at[1]));
     pen.globalAlpha = S.tags; pen.lineWidth = 1; pen.strokeStyle = '#85858b'; pen.fillStyle = '#ff8a3d';
     if (W > 880) { pen.beginPath(); pen.moveTo(r.at[0], r.at[1]); pen.lineTo(tag.x, tag.y + 15); pen.stroke(); }
     else { pen.font = '12px ui-monospace, Menlo, monospace'; pen.fillText(tag.node.firstChild.textContent, r.at[0] + 8, r.at[1] + 4); }

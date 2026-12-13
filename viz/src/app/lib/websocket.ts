@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { PipelineStage, EditCard, IterationData, LoopState } from "./mock-data";
+import type { PipelineStage, EditCard, IterationData, LoopState, TribeData } from "./mock-data";
 
 // --- Event-to-stage mapping ---
 
 const EVENT_STAGE_MAP: Record<string, PipelineStage> = {
   round: "mirroring",
+  human_scan_start: "human_eval",
+  human_scan_done: "human_eval",
   screen: "agent_eval",
+  "screen.start": "agent_eval",
+  "screen.done": "agent_eval",
+  analysis: "suggesting",
   fix: "suggesting",
   guardrails: "policy",
   critic: "critic",
@@ -17,9 +22,17 @@ const EVENT_STAGE_MAP: Record<string, PipelineStage> = {
   stop: "complete",
 };
 
-function eventToStage(event: string, payload: Record<string, unknown>): PipelineStage {
+function eventToStage(event: string, payload: Record<string, unknown>, report?: Record<string, unknown>): PipelineStage {
   if (event === "accept") {
     return payload.outcome === "accepted" ? "accept" : "reject";
+  }
+  // On init/reconnect, derive stage from the report's loop status
+  if (event === "init") {
+    const loop = (report?.loop as Record<string, unknown>) || {};
+    if (loop.status === "stopped") return "complete";
+    const round = (loop.round as number) || 0;
+    if (round > 0) return "mirroring"; // mid-loop
+    return "agent_eval"; // screen pass starting
   }
   return EVENT_STAGE_MAP[event] ?? "idle";
 }
@@ -162,9 +175,24 @@ function mapReportToState(
   const loopData = loop as Record<string, unknown>;
   const maxRounds = (loopData.max_rounds as number) || 10;
 
+  // Extract TRIBE brain timeseries if available (from human scan)
+  let tribeData: TribeData | undefined;
+  const tribe = human.tribe as Record<string, number[]> | null;
+  if (tribe && tribe.timestamps?.length) {
+    tribeData = {
+      seconds: tribe.timestamps,
+      regions: [
+        { name: "fronto-parietal attention", values: tribe.attention || [] },
+        { name: "lateral prefrontal decision", values: tribe.decision || [] },
+        { name: "visual processing", values: tribe.engagement || [] },
+        { name: "orbitofrontal valuation", values: tribe.reward || [] },
+      ],
+    };
+  }
+
   return {
     url: store.url || "",
-    currentStage: eventToStage(event, payload),
+    currentStage: eventToStage(event, payload, report),
     currentIteration: round,
     maxIterations: maxRounds,
     budgetUsed: budget.usd_used || 0,
@@ -172,6 +200,7 @@ function mapReportToState(
     timeElapsed: Math.round(budget.elapsed_sec || 0),
     iterations,
     activeEdits,
+    tribeData,
   };
 }
 
@@ -190,11 +219,19 @@ export function useLoopSocket(wsUrl: string | null): {
   const [error, setError] = useState<string | null>(null);
   const retriesRef = useRef(0);
   const wsRef = useRef<WebSocket | null>(null);
+  const doneRef = useRef(false); // stop reconnecting after loop completes
 
   const connect = useCallback(() => {
-    if (!wsUrl) return;
+    if (!wsUrl || doneRef.current) return;
 
-    const ws = new WebSocket(wsUrl);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(wsUrl);
+    } catch (e) {
+      setError(`Invalid WebSocket URL: ${wsUrl}`);
+      console.error("WebSocket URL rejected:", wsUrl, e);
+      return;
+    }
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -211,6 +248,11 @@ export function useLoopSocket(wsUrl: string | null): {
         if (!report) return; // pong or other non-report messages
 
         setState(mapReportToState(report, event, data));
+
+        // Stop reconnecting once the loop is done
+        if (event === "stop") {
+          doneRef.current = true;
+        }
       } catch {
         // ignore parse errors
       }
@@ -223,6 +265,9 @@ export function useLoopSocket(wsUrl: string | null): {
     ws.onclose = () => {
       setConnected(false);
       wsRef.current = null;
+
+      // Don't reconnect if the loop finished
+      if (doneRef.current) return;
 
       // Reconnect with exponential backoff
       const delay = Math.min(RECONNECT_BASE * 2 ** retriesRef.current, RECONNECT_MAX);
