@@ -28,3 +28,10 @@ def test_clamps_spend_rounds_and_output_path():
     assert rounds == ms.MAX_ROUNDS_CAP and budget == ms.BUDGET_USD_CAP
     assert out.startswith("/tmp/loop-out/") and ".." not in out and out.count("/") == 3
     assert ms.clamp_request(0, -5, "")[0:2] == (1, 0.0)
+
+
+def test_total_spend_is_bounded_and_token_not_in_url():
+    src = open(ms.__file__).read()
+    assert "max_containers=1" in src            # one container
+    assert "real_run_lock" in src               # one real run at a time
+    assert 'Query("", description="required for a real run")' not in src  # no token query param
