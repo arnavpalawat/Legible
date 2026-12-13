@@ -95,7 +95,11 @@ export function safeReturnTo(raw: string | null | undefined): string {
     const base = "https://return.invalid";
     const u = new URL(raw, base);
     if (u.origin !== base) return "/";
-    return `${u.pathname}${u.search}${u.hash}`;
+    const out = `${u.pathname}${u.search}${u.hash}`;
+    // Re-check AFTER normalising: "/.//evil.com" parses on our origin with pathname "//evil.com", which a browser
+    // resolves to another host.
+    if (!out.startsWith("/") || out.startsWith("//") || out.startsWith("/\\")) return "/";
+    return out;
   } catch { return "/"; }
 }
 function withFlag(path: string, flag: string) {
