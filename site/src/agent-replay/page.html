@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent replay · Legible</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #141415; color: #ededed;
+         font: 15px/24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; padding: 32px; text-align: center; display: grid; gap: 16px; justify-items: center; }
+  h1 { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 500; letter-spacing: -.02em; }
+  p { margin: 0; color: #a1a1a6; }
+  a { color: inherit; }
+</style>
+<body>
+<main>
+  <h1>Agent replay</h1>
+  <p id="lede">Replays of real recorded AI agent runs on a store, on its web page and through its MCP server. Anything that is not from a recording is labelled as an illustration.</p>
+  <div id="mount"></div>
+  <p id="none" hidden>No recorded replay for this store.</p>
+</main>
+<script type="module">
+  // The standalone page for the agent replay: agent-replay.html?store=<slug>[&open=1]. The same mount call works on any page.
+  import { mountAgentReplay } from './agent-replay/replay.js';
+  const q = new URLSearchParams(location.search);
+  const store = q.get('store') || '';
+  const opener = store && await mountAgentReplay(document.getElementById('mount'), { store, open: q.get('open') === '1', name: q.get('name') || '' });
+  if (!opener) document.getElementById('none').hidden = false;
+</script>
+</body>
+</html>

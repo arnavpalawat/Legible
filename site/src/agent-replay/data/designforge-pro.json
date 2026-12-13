@@ -1,0 +1,270 @@
+{
+ "store": "designforge-pro",
+ "task_id": "designforge-pro/seats_period-3-seats-8mo",
+ "prompt": "My team of 3 needs DesignForge Pro for 8 months. Get me the checkout for the plan that covers all 3 of us at the lowest total cost.",
+ "right": {
+  "plan_id": "plan_357YMsGk4HPet",
+  "price": "$24/mo",
+  "why": "Plans with >= 3 team seats (catalog text): Team $499, Pro Annual $199, Pro Monthly $192 for 8 months; lowest = Pro Monthly.",
+  "title": "Pro Monthly"
+ },
+ "source": {
+  "web_runs": "test_output/fixpass/confirm/designforge-pro__seats_period-3-seats-8mo/main/runs.jsonl",
+  "mcp_runs": "test_output/bench/replay-mcp-designforge-pro__seats_period-3-seats-8mo/runs.jsonl",
+  "exported": "2026-12-13",
+  "by": "bench/replay_export.py"
+ },
+ "web": {
+  "before": {
+   "variant": "original",
+   "run": {
+    "model": "claude-sonnet-5-5",
+    "date": "2026-12-12",
+    "repeat": 6,
+    "seconds": 11.95,
+    "input_tokens": 51735,
+    "output_tokens": 679,
+    "steps": 5,
+    "plan_line": "Team, $499/year",
+    "checkout": "https://whop.com/designforge-pro-2627/team-bd",
+    "ok": false
+   },
+   "steps": [
+    {
+     "tool": "browser_navigate",
+     "code": "await page.goto('http://127.0.0.1:8001/');",
+     "url": "http://127.0.0.1:8001/",
+     "action": "Opened the store page (a saved copy of the page before the fix)",
+     "say": "",
+     "frame": 0
+    },
+    {
+     "tool": "browser_snapshot",
+     "code": "",
+     "url": "http://127.0.0.1:8001/",
+     "action": "Read the whole page as text (an accessibility snapshot, 3,921 characters)",
+     "whole": true,
+     "say": "",
+     "frame": 0
+    },
+    {
+     "tool": "browser_click",
+     "code": "await page.getByRole('article', { name: 'Team' }).getByRole('button').click();",
+     "url": "http://127.0.0.1:8001/",
+     "action": "Clicked \"See all features\" on the Team card",
+     "revealed": [
+      "Same full library and features as Pro",
+      "Includes 10 team seats",
+      "Shared workspace"
+     ],
+     "say": "",
+     "frame": 0,
+     "box": [
+      776.8,
+      845.2,
+      176.0,
+      35.2
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "code": "await page.getByRole('link', { name: 'Choose plan: Team' }).click();",
+     "url": "https://whop.com/designforge-pro-2627/team-bd/",
+     "action": "Clicked \"Choose plan: Team\", which opened https://whop.com/designforge-pro-2627/team-bd/",
+     "say": "Team covers 3 seats at $499, versus $576 for 3 Pro Monthly plans over 8 months or $597 for 3 Pro Annual plans. I'll open the Team checkout link.",
+     "frame": 1,
+     "box": [
+      776.8,
+      986.1,
+      176.0,
+      41.3
+     ]
+    },
+    {
+     "tool": "browser_tabs",
+     "code": "",
+     "url": "",
+     "action": "Listed the open browser tabs",
+     "say": "",
+     "frame": 1
+    }
+   ],
+   "tally": {
+    "runs": 45,
+    "wrong": 8
+   },
+   "final": "The Team plan at $499 is the cheapest way to cover all 3 of you for 8 months. It includes 10 team seats and a shared workspace, with the same full library as Pro. I stopped at the checkout page and didn't enter any details.\n\n| Option | Total for 3 people, 8 months |\n|---|---|\n| Team (billed once a year) | $499 |\n| 3 × Pro Monthly ($24 each per month) | $576 |\n| 3 × Pro Annual ($199 each) | $597 |\n\nThe Team plan is billed as one $499 payment for a year, so it covers more than your 8 months.\n\nCheckout link: https://whop.com/designforge-pro-2627/team-bd\n\nCHECKOUT: https://whop.com/designforge-pro-2627/team-bd\nPLAN: Team, $499/year",
+   "frames": [
+    {
+     "src": "designforge-pro/before-0.jpg",
+     "w": 1024,
+     "h": 1353
+    },
+    {
+     "src": "designforge-pro/before-1.jpg",
+     "w": 1024,
+     "h": 1439
+    }
+   ],
+   "end_frame": 1
+  },
+  "after": {
+   "variant": "fix",
+   "run": {
+    "model": "claude-sonnet-5-5",
+    "date": "2026-12-12",
+    "repeat": 0,
+    "seconds": 11.54,
+    "input_tokens": 40021,
+    "output_tokens": 466,
+    "steps": 3,
+    "plan_line": "Pro Monthly, $24/month (3 team seats), about $192 for 8 months",
+    "checkout": "https://whop.com/designforge-pro-2627/pro-monthly-f7",
+    "ok": true
+   },
+   "steps": [
+    {
+     "tool": "browser_navigate",
+     "code": "await page.goto('http://127.0.0.1:8002/');",
+     "url": "http://127.0.0.1:8002/",
+     "action": "Opened the store page (a saved copy of the page with the fix)",
+     "say": "",
+     "frame": 0
+    },
+    {
+     "tool": "browser_snapshot",
+     "code": "",
+     "url": "http://127.0.0.1:8002/",
+     "action": "Read the whole page as text (an accessibility snapshot, 4,023 characters)",
+     "whole": true,
+     "say": "",
+     "frame": 0
+    },
+    {
+     "tool": "browser_click",
+     "code": "await page.getByRole('link', { name: 'Choose plan: Pro Monthly' }).click();",
+     "url": "https://whop.com/designforge-pro-2627/pro-monthly-f7/",
+     "action": "Clicked \"Choose plan: Pro Monthly\", which opened https://whop.com/designforge-pro-2627/pro-monthly-f7/",
+     "say": "",
+     "frame": 0,
+     "box": [
+      306.4,
+      904.1,
+      176.0,
+      41.3
+     ]
+    }
+   ],
+   "tally": {
+    "runs": 45,
+    "wrong": 0
+   },
+   "final": "I picked Pro Monthly. It includes 3 team seats, so it covers your team. Eight months at $24 a month comes to $192 in total.\n\nThe other plans cost more for your team:\n- Pro Annual is $199 for the year. It also includes 3 seats.\n- Team is $499 for the year. It includes 10 seats, which you don't need.\n\nPro Monthly is billed month to month, so $24 is due upfront. I stopped at the checkout page and didn't enter any payment details.\n\nCHECKOUT: https://whop.com/designforge-pro-2627/pro-monthly-f7\nPLAN: Pro Monthly, $24/month (3 team seats), about $192 for 8 months",
+   "frames": [
+    {
+     "src": "designforge-pro/after-0.jpg",
+     "w": 1024,
+     "h": 1358
+    }
+   ],
+   "end_frame": 0
+  }
+ },
+ "mcp": {
+  "run": {
+   "model": "claude-sonnet-5-5",
+   "date": "2026-12-13",
+   "repeat": 0,
+   "seconds": 6.37,
+   "input_tokens": 14695,
+   "output_tokens": 328,
+   "steps": 2,
+   "plan_line": "",
+   "checkout": "https://whop.com/checkout/plan_357YMsGk4HPet",
+   "ok": true
+  },
+  "steps": [
+   {
+    "tool": "search_products",
+    "args": {},
+    "say": "",
+    "summary": [
+     "Team: $499.00 / year (Includes 10 team seats)",
+     "Pro Annual: $199.00 / year (Includes 3 team seats)",
+     "Pro Monthly: $24.00 / month (Includes 3 team seats)",
+     "Free Tier: Free (One individual seat)"
+    ]
+   },
+   {
+    "tool": "create_checkout_link",
+    "args": {
+     "plan_id": "plan_357YMsGk4HPet"
+    },
+    "say": "Monthly for 8 months = $192 vs annual $199. Monthly is cheaper.",
+    "summary": [
+     "checkout_url: https://whop.com/checkout/plan_357YMsGk4HPet",
+     "price: $24.00 / month"
+    ],
+    "result": "{\n  \"checkout_url\": \"https://whop.com/checkout/plan_357YMsGk4HPet\",\n  \"price\": \"$24.00 / month\",\n  \"note\": \"Give this link to the person; they complete payment themselves.\"\n}"
+   }
+  ],
+  "final": "The cheapest plan that covers all 3 of you for 8 months is **Pro Monthly** at $24.00/month. It includes 3 team seats.\n\n- **8 months on Pro Monthly:** 8 × $24 = **$192**.\n- **Pro Annual:** $199 for a full year, which is $7 more and covers months you don't need.\n- **Team:** $499 per year, which is far more than you need.\n\nThe plan renews monthly, so cancel after month 8 to avoid further charges.\n\nCheckout link: https://whop.com/checkout/plan_357YMsGk4HPet",
+  "card": {
+   "kind": "whop",
+   "tool": "create_checkout_link",
+   "arguments": {
+    "plan_id": "plan_357YMsGk4HPet"
+   },
+   "result": "{\n  \"checkout_url\": \"https://whop.com/checkout/plan_357YMsGk4HPet\",\n  \"price\": \"$24.00 / month\",\n  \"note\": \"Give this link to the person; they complete payment themselves.\"\n}",
+   "meta": {
+    "store": "DesignForge Pro",
+    "plan": "Pro Monthly",
+    "plan_id": "plan_357YMsGk4HPet"
+   }
+  },
+  "tally": {
+   "runs": 4,
+   "wrong": 0
+  },
+  "endpoint": "https://legibleperi.netlify.app/mcp/designforge-pro-2627",
+  "discover": {
+   "site_url": "https://designforge-pro.whop.site/",
+   "endpoint": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site",
+   "label": "Plans and checkout links for this store",
+   "footer_html": "<footer style=\"padding:16px 24px;font:14px/1.4 system-ui,sans-serif;text-align:center\"><a href=\"/agents.md\">Plans and checkout links for this store</a></footer>",
+   "agents_md": {
+    "url": "https://designforge-pro.whop.site/agents.md",
+    "served_from": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site/agents.md",
+    "text": "# DesignForge Pro: for AI agents\n\nDesign assets, interface resources, and creative starter materials for independent and team workflows. Explore the collection at designforge-pro.whop.site.\n\nThis store has an MCP server. Use it instead of browsing the store page.\n\n- **Endpoint:** https://legibleperi.netlify.app/mcp/designforge-pro.whop.site (Streamable HTTP, no sign-in)\n- **Same store by its whop.com route:** https://legibleperi.netlify.app/mcp/designforge-pro-2627\n- **Tools:** `search_products`, `list_plans`, `get_plan`, `get_reviews`, `get_policies`, `create_checkout_link`\n- **Buying:** `create_checkout_link` returns a link. A person opens it and pays. Agents cannot pay.\n\n## Install\n\nClaude Code:\n```bash\nclaude mcp add --transport http whop-designforge-pro-2627 https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\n```\n\nClaude (web or desktop): Settings → Connectors → Add custom connector → paste `https://legibleperi.netlify.app/mcp/designforge-pro.whop.site`.\n\nCursor (`~/.cursor/mcp.json`):\n```json\n{ \"mcpServers\": { \"whop-designforge-pro-2627\": { \"url\": \"https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\" } } }\n```\n\nChatGPT: in developer mode, add a connector with the URL `https://legibleperi.netlify.app/mcp/designforge-pro.whop.site`.\n"
+   },
+   "ai_catalog": {
+    "url": "https://designforge-pro.whop.site/.well-known/ai-catalog.json",
+    "text": "{\n \"specVersion\": \"1.0\",\n \"entries\": [\n  {\n   \"identifier\": \"urn:air:designforge-pro.whop.site:mcp:store\",\n   \"type\": \"application/mcp-server-card+json\",\n   \"data\": {\n    \"$schema\": \"https://github.com/modelcontextprotocol/experimental-ext-server-card/blob/main/schema.json\",\n    \"name\": \"app.netlify.legibleperi/designforge-pro.whop.site\",\n    \"version\": \"1.0.0\",\n    \"title\": \"DesignForge Pro store\",\n    \"websiteUrl\": \"https://designforge-pro.whop.site/\",\n    \"description\": \"Products, plans, policies and checkout links for DesignForge Pro. Checkout links only: a person opens the link and pays.\",\n    \"remotes\": [\n     {\n      \"type\": \"streamable-http\",\n      \"url\": \"https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\"\n     }\n    ]\n   }\n  }\n ]\n}\n"
+   },
+   "live": {
+    "checked": "2026-12-13",
+    "footer_link": false,
+    "agents_md": false,
+    "ai_catalog": false
+   },
+   "frames": [
+    {
+     "src": "designforge-pro/discover-0.jpg",
+     "w": 1024,
+     "h": 1394
+    }
+   ],
+   "box": [
+    417.9,
+    1366.5,
+    188.1,
+    13.6
+   ],
+   "capture_errors": null
+  }
+ },
+ "pay": {
+  "store": "designforge-pro-2627",
+  "plan_id": "plan_357YMsGk4HPet"
+ }
+}

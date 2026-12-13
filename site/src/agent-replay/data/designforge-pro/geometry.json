@@ -1,0 +1,82 @@
+{
+ "before": {
+  "frames": [
+   {
+    "src": "designforge-pro/before-0.jpg",
+    "w": 1024,
+    "h": 1353
+   },
+   {
+    "src": "designforge-pro/before-1.jpg",
+    "w": 1024,
+    "h": 1439
+   }
+  ],
+  "boxes": {
+   "2": [
+    776.8,
+    845.2,
+    176.0,
+    35.2
+   ],
+   "3": [
+    776.8,
+    986.1,
+    176.0,
+    41.3
+   ]
+  },
+  "frame_of": {
+   "2": 0,
+   "3": 1
+  },
+  "after": {
+   "2": 1
+  },
+  "errors": {}
+ },
+ "after": {
+  "frames": [
+   {
+    "src": "designforge-pro/after-0.jpg",
+    "w": 1024,
+    "h": 1358
+   }
+  ],
+  "boxes": {
+   "2": [
+    306.4,
+    904.1,
+    176.0,
+    41.3
+   ]
+  },
+  "frame_of": {
+   "2": 0
+  },
+  "after": {},
+  "errors": {}
+ },
+ "discover": {
+  "frames": [
+   {
+    "src": "designforge-pro/discover-0.jpg",
+    "w": 1024,
+    "h": 1394
+   }
+  ],
+  "boxes": {
+   "0": [
+    417.9,
+    1366.5,
+    188.1,
+    13.6
+   ]
+  },
+  "frame_of": {
+   "0": 0
+  },
+  "after": {},
+  "errors": {}
+ }
+}
