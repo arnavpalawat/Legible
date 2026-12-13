@@ -33,7 +33,12 @@ card. A section gets a heading only if it holds items itself; nested
 headings get one more ``#`` per level (``## Choose your plan`` then
 ``### Monthly``). When the walk returns from a child to the parent's own
 items, the parent heading is repeated so no line reads as part of the
-child.
+child. Items outside every human.capture section get a synthetic top-level
+section at capture time (``## header``, ``## between A and B``,
+``## footer``; snapshot.py), so the site nav reads first and the footer
+last whatever the segmenter's thresholds. Only older snapshots still hold
+items with no section; those render last under ``## Other``, as they were
+scored.
 
 Permutations (shuffle gate, §5). ``shuffled_permutation`` applies, by default:
   1. letters: all labels are reassigned over the clickable elements at random;
@@ -265,14 +270,18 @@ def innermost_section(bbox: Box, sections: Iterable[SnapshotSection]) -> int | N
 
 
 def section_parents(sections: list[SnapshotSection]) -> dict[int, int | None]:
-    """Parent link per section: the smallest larger section containing it."""
+    """Parent link per section: the smallest larger section containing it.
+
+    Synthetic sections (brain.snapshot) are always top level and never a
+    parent: their box is just the union of the stray items they hold.
+    """
     out: dict[int, int | None] = {}
     for s in sections:
         a = _area(s.bbox)
         best: SnapshotSection | None = None
-        if a > 0:
+        if a > 0 and not s.synthetic:
             for t in sections:
-                if t.idx == s.idx or _size_key(t) <= _size_key(s):
+                if t.idx == s.idx or t.synthetic or _size_key(t) <= _size_key(s):
                     continue
                 if _overlap(s.bbox, t.bbox) >= CONTAIN_FRACTION * a:
                     if best is None or _size_key(t) < _size_key(best):
