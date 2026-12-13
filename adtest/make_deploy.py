@@ -39,6 +39,34 @@ SOURCE_PLANTS = [
 ]
 
 
+HELPER = "Need more than 24 clips? Set Quantity to 2 or more on any pack."
+
+
+def source_design(design: dict) -> list[dict]:
+    """adtest/b_design.json (written against the built page and its compiled script) as source-level edits on the
+    ORIGINAL React source: the same visible text, written the way it appears once in the source."""
+    css = next(e for e in design["edits"] if e["find"].startswith(".price{"))
+    rules = css["replace"][len(css["find"]):]
+    return [
+        {"id": "hero-names-pack-sizes", "find": "Shop kits", "replace": "Shop kits: packs of 6, 12 or 24 clips",
+         "count": 1},
+        {"id": "card-clip-count-price-per-clip-badge", "regex": True, "count": 1,
+         "find": r'(<h3>\{(\w+)\.name\}</h3>)(\s*)(<div className="price">\{(\w+)\(\2\.price\)\}</div>)',
+         "replace": ('{\\2.name === "Studio Kit" && <div className="badge">Best value per clip</div>}\\3\\1\\3'
+                     '<div className="clips-big">{`${\\2.clips} clips`}</div>\\3\\4\\3'
+                     '<div className="perclip">{`${\\5(\\2.price / \\2.clips)} per clip`}</div>'),
+         "note": ("the pack card's name and price, e.g. <h3>{p.name}</h3> <div className=\"price\">{money(p.price)}"
+                  "</div>; adds the badge (Studio Kit is the cheapest per clip: $1.63 vs $2.00 and $2.33), the "
+                  "clip count headline and the price per clip")},
+        {"id": "helper-under-packs", "regex": True, "count": 1,
+         "find": r'(<div className="grid">[\s\S]*?</div>)(\s*</section>)',
+         "replace": f'\\1\n<p className="helper">{HELPER}</p>\\2',
+         "note": "right after the packs grid, inside the packs section"},
+        {"id": "styles", "append_css": ".price", "text": rules.replace("}", "}\n").strip(),
+         "note": "appended to the stylesheet that styles .price"},
+    ]
+
+
 def checks(seed: dict, traj: dict) -> list[dict]:
     from loop.seeded import desktangle  # noqa: PLC0415
 
@@ -104,15 +132,19 @@ never by us; your live store stays as it is.
 
 def main() -> int:
     seed, traj = json.loads(SEED.read_text()), json.loads(TRAJ.read_text())
-    fixes = checks(seed, traj)
+    fixes = checks(seed, traj)  # the loop's accepted fix: recorded (round 1), not deployed
+    design = json.loads((ROOT / "adtest" / "b_design.json").read_text())
     variants = {
         "a": {"what": ("A = your DeskTangle page with the four planted problems of our seeded copy (each only removes "
                        "or vaguens text your page shows): " + "; ".join(p["what"] for p in seed["planted"]) + "."),
               "edits": SOURCE_PLANTS},
-        "b": {"what": ("B = A plus exactly the fix the optimisation loop accepted on A (one 'N magnetic clips.' "
-                       "sentence on each pack card), applied from your ORIGINAL source: the four planted problems, "
-                       "then the fix."),
-              "edits": SOURCE_PLANTS + fixes},
+        "b": {"what": ("B = the AGENT-DESIGNED FULL FIX (written by Claude on Krish's instruction; not the loop's "
+                       "output): your original page, so none of the four planted problems, plus a visible redesign "
+                       "of the packs built only from your catalog: the hero link says 'Shop kits: packs of 6, 12 or "
+                       "24 clips'; each card shows its clip count as a large headline and its price per clip under "
+                       "the price; a 'Best value per clip' badge on the Studio Kit (the cheapest per clip); and a "
+                       "line under the packs: '" + HELPER + "'"),
+              "edits": source_design(design)},
     }
     texts = {}
     for v, d in variants.items():
@@ -121,7 +153,8 @@ def main() -> int:
         (f / "edits.json").write_text(json.dumps({
             "variant": v, "store": seed["base_url"], "what": d["what"], "applies_to": "the ORIGINAL DeskTangle source",
             "planted_problems": [{k: p[k] for k in ("id", "kind", "what")} for p in seed["planted"]],
-            "loop_trajectory": "adtest/loop_run/trajectory.json" if v == "b" else None,
+            "design": "adtest/b_design.json (agent-designed full fix)" if v == "b" else None,
+            "loop_round_1_fix_not_deployed": fixes if v == "b" else None,
             "edits": d["edits"]}, indent=2, ensure_ascii=False) + "\n")
         shutil.copyfile(ROOT / "adtest" / "deploy_apply_edits.py", f / "apply_edits.py")
         (f / "tracker.html").write_text(
@@ -130,16 +163,16 @@ def main() -> int:
         texts[v] = visible(preview(v, f / "preview"))
     diff = [ln for ln in difflib.unified_diff(texts["a"], texts["b"], lineterm="", n=0)
             if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
-    want = {e["replace"] for e in fixes}
-    added = [ln[1:] for ln in diff if ln.startswith("+")]
-    removed = [ln[1:] for ln in diff if ln.startswith("-")]
-    ok = len(added) == len(fixes) == len(removed) and all(any(r in a for r in want) for a in added)
     (OUT / "preview_diff.txt").write_text("\n".join(diff) + "\n")
     print("\n".join(diff))
-    if not ok:
-        print("REFUSED: preview A -> B is not exactly the loop's accepted sentences", file=sys.stderr)
+    added = " ".join(ln[1:] for ln in diff if ln.startswith("+"))
+    want = ["Shop kits: packs of 6, 12 or 24 clips", "Best value per clip", "$1.63 per clip", "24 clips", HELPER,
+            "Kraft box · 24 clips · Graphite or Sand"]
+    miss = [w for w in want if w not in added]
+    if miss:
+        print(f"REFUSED: preview B lacks {miss}", file=sys.stderr)
         return 2
-    print(f"wrote {OUT}/desktangle-a and desktangle-b; preview A -> B differs by exactly {len(fixes)} sentences")
+    print(f"wrote {OUT}/desktangle-a and desktangle-b")
     return 0
 
 

@@ -5,8 +5,13 @@
 # It refuses to start unless predictions.json still hashes to the value in
 # predictions.sha256, that hash was posted on GitHub issue #1 (the timestamped
 # witness), the site build is the pre-registered one, and the tests pass.
-# It deploys to Krish's Modal workspace (a public URL) and costs a little Modal CPU time.
+# It also checks the owner's two deployed sites (verify_deployed.py) and only allows those two
+# origins. It deploys to the current Modal workspace (a public URL); a little Modal CPU time.
+# Usage: adtest/launch.sh https://<site A> https://<site B>
 set -euo pipefail
+[ $# -eq 2 ] || { echo "usage: adtest/launch.sh https://<site A> https://<site B>"; exit 1; }
+URL_A=${1%/}
+URL_B=${2%/}
 PY=.venv/bin/python
 MODAL=.venv/bin/modal
 PRED=adtest/prereg/predictions.json
@@ -37,11 +42,18 @@ if dev:
 print(f"preflight ok: predictions {pred['created_at']}, site build {got}")
 EOF
 "$PY" -m pytest adtest/tests -q -p no:cacheprovider
+"$PY" -m adtest.verify_deployed "$URL_A" "$URL_B" \
+  || { echo "REFUSED: the deployed sites do not match the pre-registered A and B"; exit 1; }
+origin() { echo "$1" | sed -E 's#^(https?://[^/]+).*#\1#'; }
+export ADTEST_ORIGINS="a=$(origin "$URL_A"),b=$(origin "$URL_B")"
 
 "$MODAL" deploy adtest/collector.py
 "$MODAL" run adtest/collector.py::switch --no-off
 url=$("$PY" -c "import modal; print(modal.Cls.from_name('legible-adtest', 'Site')().web.get_web_url())" 2>/dev/null || true)
 echo
-echo "Collecting. Point the ad at: ${url:-the https://...--legible-adtest.modal.run URL printed by the deploy above}"
+echo "Collecting from $ADTEST_ORIGINS (collector: ${url:-the URL printed by the deploy above})."
+echo "Ad 1 -> $URL_A"
+echo "Ad 2 -> $URL_B"
+echo "Same audience, budget and creative; start both ads at the same time."
 echo "Stop collecting:  $MODAL run adtest/collector.py::switch --off"
 echo "Take it down:     $MODAL app stop legible-adtest"

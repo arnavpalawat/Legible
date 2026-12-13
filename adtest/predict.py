@@ -233,22 +233,28 @@ def ab_predictions(pa: dict, pb: dict, design: dict | None = None) -> dict:
 
 
 def _seeded_study(spec: dict, manifest: dict) -> dict | None:
-    """A seeded study: A is a copy of the store with planted problems; B is A + the loop's accepted fixes."""
+    """A seeded study: A is a copy of the store with planted problems; B is an agent-designed full fix of A."""
     if not spec.get("seed"):
         return None
     sp = Path(spec["seed"]["spec"])
     s = json.loads(sp.read_text())
-    b = manifest.get("variants", {}).get("b", {}).get("loop_output") or {}
-    return {"a_is": "a static copy of the live page with the planted problems below (the live store is never "
-                    "changed)",
-            "b_is": "A plus every fix the optimisation loop accepted, nothing else",
-            "disclosure": s["disclosure"], "seed_spec": str(sp), "seed_spec_sha256": sha256_file(sp),
-            "planted": [{k: p[k] for k in ("id", "kind", "what", "why_realistic", "breaks_tasks")}
-                        for p in s["planted"]],
-            "loop_trajectory": b.get("trajectory"), "loop_trajectory_sha256": b.get("trajectory_sha256"),
-            "accepted": b.get("accepted"),
-            "claim_scope": ("the loop fixed planted problems on a copy of a real store; never 'we improved a real "
-                            "store'")}
+    bv = manifest.get("variants", {}).get("b", {})
+    lo, ad = bv.get("loop_output") or {}, bv.get("agent_design") or {}
+    out = {"a_is": "a static copy of the live page with the planted problems below (the live store is never changed)",
+           "b_is": ((spec.get("design") or {}).get("b_is") or "A plus every fix the optimisation loop accepted"),
+           "disclosure": s["disclosure"], "seed_spec": str(sp), "seed_spec_sha256": sha256_file(sp),
+           "planted": [{k: p[k] for k in ("id", "kind", "what", "why_realistic", "breaks_tasks")}
+                       for p in s["planted"]],
+           "claim_scope": ("fixing planted problems on a copy of a real store; never 'we improved a real store'")}
+    if lo:
+        out.update(loop_trajectory=lo.get("trajectory"), loop_trajectory_sha256=lo.get("trajectory_sha256"),
+                   accepted=lo.get("accepted"))
+    if ad:
+        out.update(b_design=ad["file"], b_design_sha256=ad["sha256"], b_label=ad["label"])
+    for k, f in (("loop_trajectory", "adtest/loop_run/trajectory.json"), ("b_check_result", "adtest/b_check/result.json")):
+        if k not in out and Path(f).exists():
+            out[k], out[f"{k}_sha256"] = f, sha256_file(Path(f))
+    return out
 
 
 def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, site_dir: Path,

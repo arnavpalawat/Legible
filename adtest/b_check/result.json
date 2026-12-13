@@ -1,0 +1,95 @@
+{
+  "prereg_sha256": "d400dcc56212a44f0c4eba17c9f14683470594fbc1b6d9223afec2446a43bd65",
+  "main": {
+    "per_task_failures": {
+      "desktangle-seeded/unit_count-10": {
+        "a": [
+          8,
+          8
+        ],
+        "b": [
+          0,
+          8
+        ]
+      },
+      "desktangle-seeded/unit_count-20": {
+        "a": [
+          8,
+          8
+        ],
+        "b": [
+          0,
+          8
+        ]
+      },
+      "desktangle-seeded/quantity-48": {
+        "a": [
+          8,
+          8
+        ],
+        "b": [
+          0,
+          8
+        ]
+      }
+    },
+    "pooled_failures": {
+      "a": [
+        24,
+        24
+      ],
+      "b": [
+        0,
+        24
+      ]
+    },
+    "fisher_p": 6.202011224319716e-14
+  },
+  "model2": {
+    "per_task_failures": {
+      "desktangle-seeded/unit_count-10": {
+        "a": [
+          5,
+          5
+        ],
+        "b": [
+          0,
+          5
+        ]
+      },
+      "desktangle-seeded/unit_count-20": {
+        "a": [
+          5,
+          5
+        ],
+        "b": [
+          0,
+          5
+        ]
+      },
+      "desktangle-seeded/quantity-48": {
+        "a": [
+          5,
+          5
+        ],
+        "b": [
+          3,
+          5
+        ]
+      }
+    },
+    "pooled_failures": {
+      "a": [
+        15,
+        15
+      ],
+      "b": [
+        3,
+        15
+      ]
+    },
+    "fisher_p": 1.0521055261842763e-05
+  },
+  "primary_met": true,
+  "second_model_not_worse": true
+}

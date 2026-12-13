@@ -228,10 +228,12 @@ def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None)
     sd = (pred.get("study") or {}).get("seeded")
     if sd:  # seeded study: the planted problems (A) and the loop run that produced B
         check("seed spec", Path(sd["seed_spec"]), sd["seed_spec_sha256"])
-        if sd.get("loop_trajectory"):
-            check("loop trajectory", Path(sd["loop_trajectory"]), sd["loop_trajectory_sha256"])
-        else:
-            dev.append("seeded study without a loop trajectory for B")
+        for label, k in (("loop trajectory", "loop_trajectory"), ("B design", "b_design"),
+                         ("B shopper check", "b_check_result")):
+            if sd.get(k):
+                check(label, Path(sd[k]), sd[f"{k}_sha256"])
+        if not (sd.get("loop_trajectory") or sd.get("b_design")):
+            dev.append("seeded study without a recorded source for B")
     if not site_dir or not (site_dir / "manifest.json").exists():
         dev.append(f"site build missing: {site_dir}")
     else:
@@ -530,8 +532,9 @@ def _label_verdicts(node) -> None:
 
 
 SEEDED_SCOPE = ("A is a seeded copy of DeskTangle Supply with planted problems (listed in the pre-registration); "
-                "B is A plus the fixes the optimisation loop accepted. Any result is about the loop fixing planted "
-                "problems on a copy of a real store, never about improving the real store.")
+                "B is an agent-designed full fix of A (written by Claude, not the optimisation loop's output). Any "
+                "result is about fixing planted problems on a copy of a real store, never about improving the real "
+                "store.")
 
 
 def claims(res: dict) -> list[str]:
@@ -541,8 +544,8 @@ def claims(res: dict) -> list[str]:
     p1 = res["P1_first_step"]
     lvl = lambda r: f"{r['ci_level']:.1%} CI"  # noqa: E731
     if p1["verdict"] == "matched":
-        what = ("B is A plus the loop's accepted fixes; this is evidence that those fixes, of problems we planted "
-                "on a copy of the store, changed what visitors did on this copy." if seeded else
+        what = ("B is an agent-designed full fix of problems we planted on a copy of the store; this is evidence "
+                "that the fix changed what visitors did on this copy, not that the loop or the real store did." if seeded else
                 "B is one text-only edit chosen from the gaze findings; this is evidence for that edit on this page.")
         out.append(f"More visitors took a first step toward buying on B than on A: {p1['a']} vs {p1['b']}, "
                    f"difference {lvl(p1)} {_fmt_ci(p1['ci'])}, Fisher p = {p1['fisher_p']:.3f}. {what}")
@@ -550,7 +553,7 @@ def claims(res: dict) -> list[str]:
             out.append("The gaze model did not predict the direction of B vs A, so this result supports the "
                        "fix, not the gaze model's prediction.")
     elif p1["verdict"] == "contradicted":
-        worse = ("the loop's fixes, accepted on AI-shopper runs, made things worse for people on this copy."
+        worse = ("the agent-designed fix, which AI shoppers did better on, made things worse for people on this copy."
                  if seeded else "this round of the fix made things worse.")
         out.append(f"Fewer visitors took a first step on B than on A: {p1['a']} vs {p1['b']}, difference "
                    f"{lvl(p1)} {_fmt_ci(p1['ci'])}. Say so: {worse}")
