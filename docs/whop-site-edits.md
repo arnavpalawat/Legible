@@ -39,7 +39,7 @@ reasoned from docs and the permission catalog, not tested end to end. Code: `who
 product Whop auto-created with the app, `prod_k9ioSfqCxXxCV`; builds `apbu_YRzGltmwlzZeJ` (v1),
 `apbu_Z5JbQwCZwtvrv` (base, live), `apbu_Bdkuwp3u36ERg`, `apbu_aHU3x1EfCZsHt`, `apbu_PMvv8w4RFo4o7`,
 `apbu_xTj7EMEyNi3Tx` (text fixes, rolled back), `apbu_UOOI72FVGoLuY` (static-file probe, rolled back),
-`apbu_mEblfU1X11JJl` (agent-ready, rolled back); uploaded files for each build plus `file_13oCxQ4sZRHNI` (the rejected static archive). Nothing on
+`apbu_mEblfU1X11JJl`, `apbu_4M4Ayn2Vr4svD` (agent-ready, rolled back); uploaded files for each build plus `file_13oCxQ4sZRHNI` (the rejected static archive). Nothing on
 any other company was written. No payment, checkout, promo or plan was created or changed.
 
 **Tooling note:** the API cannot produce a TanStack build, so building the test site used npm packages
@@ -117,7 +117,7 @@ edit.rollback(app_id)                                                          #
   the build that was live before. No promote happens if production moved since planning. A crash or timeout
   while promoting rolls back if the new build went live. A rollback only counts once the edge serves the old
   build (`x-whop-build`).
-- Tests: `python -m pytest whopsite/tests` (mocked Whop, 71 tests). Live: `python -m whopsite.live_check
+- Tests: `python -m pytest whopsite/tests` (mocked Whop, 74 tests). Live: `python -m whopsite.live_check
   [--agent-ready]` (our test site only, not in pytest).
 - **Known limits (Codex review, not fixed, by design or no Whop primitive):** Whop has no compare-and-swap on
   promote, so a creator deploy landing between our production check and our promote can be overwritten (the
@@ -147,17 +147,30 @@ through the shared `edit.ship_plan`):
   we do not write it.
 - One visible footer link on every HTML page, `<footer><a href="/agents.md">{label}</a></footer>`, centred,
   14px. It is added by a 20-line wrapper that becomes the server entry (`server/index.js`) and imports the
-  site's own entry, renamed `server/legible-app.js` and byte-identical. The wrapper appends the footer before
-  `</body>` of GET HTML responses. No bundle is edited. React hydration leaves the extra trailing body tag alone
+  site's own entry, renamed `server/legible-app.js` and byte-identical. For GET HTML responses it appends the
+  footer at the end of `<body>` with Cloudflare's streaming `HTMLRewriter` (whop.site runs on Workers), and
+  drops `content-length`/`etag`/`content-md5`/`digest`. Encoded bodies, other methods and other types pass
+  through untouched; without `HTMLRewriter` there is no footer, verify fails, and the ship rolls back. No bundle
+  is edited. React hydration leaves the extra trailing body tag alone
   (verified live: the link stayed).
 - **The label goes through `loop.guardrails.check_patch`** as an addition next to the page's main heading. So
   Krish's example "Shop with your AI assistant →" is **refused** (agent words "AI", "assistant"; "shop" not in
   the catalog). The label must use words the store already uses. On our test site, "Plans and checkout links
   for this store" passes. The fix pass should pick the label per store from its catalog wording.
-- **Verified live (Dec 12):** `apbu_mEblfU1X11JJl` promoted over the base; `GET /agents.md` 200 `text/plain`,
+- **Verified live (Dec 12):** `apbu_mEblfU1X11JJl` (first wrapper) and `apbu_4M4Ayn2Vr4svD` (streaming
+  `HTMLRewriter` wrapper) each promoted over the base; `GET /agents.md` 200 `text/plain`,
   `/llms.txt` 200, `/.well-known/ai-catalog.json` 200 `application/json`; the home page carried the footer link;
   rolled back in 18 s, then footer gone and `/agents.md` 404. Whop serves extra `client/*` files (including the
   `.well-known/` dir) at the site root; the agents.md is served as `text/plain`, not markdown.
+- **Codex review (round 3, agent-ready):** fixed: buffered SSR and stale `content-encoding`/`etag` headers
+  (now streaming, encoded bodies untouched), the deployed `ai-catalog.json` is parsed during verify, and fetched
+  agents.md/llms.txt are refused if they contain steering words. Not fixed, with reasons: the agents.md quotes the
+  creator's own public store title and description (same text as their Whop store page, served as `text/plain`
+  on their own site), so a creator injecting into it only affects their own store; rollback can fail (network,
+  edge timeout, or someone else's build went live) and then raises and logs `rollback_edge_unverified` instead
+  of retrying forever; drafts left by a failed upload are not visible to anyone; the wrapper is not executed in
+  a Workers runtime in tests (the live check covers it); the footer is not browser-tested against site CSS that
+  could hide `footer` elements (browsers run on VMs, not here).
 - **Pay with Bilt link: skipped.** Our MCP's Bilt links (`/mcp/<store>/bilt-checkout/<token>`) are sealed per
   Bilt session with an expiry, minted when an agent calls `checkout_with_bilt`. A link fixed in page code would
   need a new MCP endpoint that opens a Bilt staging session on every GET: any visitor or crawler could open

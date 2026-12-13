@@ -43,6 +43,8 @@ FOOTER_STYLE = "padding:16px 24px;font:14px/1.4 system-ui,sans-serif;text-align:
 
 WRAPPER = """// Added by Legible (whopsite.agent_ready): the site's own server entry is ./legible-app.js, unchanged.
 // This wrapper appends one visible footer link to HTML pages. Remove by rolling back to the previous build.
+// Streaming: Cloudflare's HTMLRewriter rewrites the body as it streams. Without it, or for an encoded body,
+// the response passes through untouched (no footer; verification then fails and the ship rolls back).
 import app from "./legible-app.js";
 export * from "./legible-app.js";
 const FOOTER = __FOOTER__;
@@ -51,13 +53,15 @@ export default {
   async fetch(request, env, ctx) {
     const res = await app.fetch(request, env, ctx);
     const type = res.headers.get("content-type") || "";
-    if (request.method !== "GET" || !type.includes("text/html")) return res;
-    const html = await res.text();
-    const i = html.lastIndexOf("</body>");
-    const headers = new Headers(res.headers);
-    headers.delete("content-length");
-    const body = i < 0 ? html : html.slice(0, i) + FOOTER + html.slice(i);
-    return new Response(body, { status: res.status, statusText: res.statusText, headers });
+    if (request.method !== "GET" || !type.includes("text/html") || !res.body ||
+        res.headers.has("content-encoding") || typeof HTMLRewriter === "undefined") return res;
+    let added = false;
+    const out = new HTMLRewriter().on("body", {
+      element(el) { if (!added) { added = true; el.append(FOOTER, { html: true }); } },
+    }).transform(res);
+    const headers = new Headers(out.headers);
+    for (const h of ["content-length", "etag", "content-md5", "digest"]) headers.delete(h);
+    return new Response(out.body, { status: out.status, statusText: out.statusText, headers });
   },
 };
 """
@@ -102,6 +106,8 @@ def _doc(client: WhopSite, url: str, endpoint: str) -> bytes:
         raise GuardError(f"{url} does not name the store endpoint {endpoint}")
     if re.search(r"<\s*(script|iframe|style|object|embed)\b", text, re.I):
         raise GuardError(f"{url} contains active HTML")
+    if edit._STEERING.search(text):
+        raise GuardError(f"{url} contains steering words ({edit._STEERING.search(text).group(0)!r})")
     return raw
 
 
@@ -193,6 +199,12 @@ def verify_agent_ready(client: WhopSite, plan: dict, link_label: str, well_known
             st, _, raw = client.fetch(base + p)
             if st != 200 or plan["endpoint"].encode() not in raw:
                 probs.append(f"{p} returned {st} or does not name {plan['endpoint']}")
+            elif p.endswith(".json"):
+                try:
+                    card = json.loads(raw)["entries"][0]["data"]
+                    assert card["remotes"][0]["url"] == plan["endpoint"] and card["name"] and card["version"]
+                except Exception:
+                    probs.append(f"{p} is not a valid AI catalog for {plan['endpoint']}")
         return probs
 
     return verify
