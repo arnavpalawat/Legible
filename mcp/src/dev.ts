@@ -22,7 +22,10 @@ if (process.env.WHOP_PROMO_MOCK === "1") {
 createServer(async (req, res) => {
   try {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
-    const request = new Request(`http://localhost:${port}${req.url}`, {
+    // Behind the web app's vite proxy (xfwd), keep the browser's origin, so pay links and same-origin checks match it.
+    const fwd = req.headers["x-forwarded-host"];
+    const host = typeof fwd === "string" && /^(localhost|127\.0\.0\.1):\d{2,5}$/.test(fwd) ? fwd : `localhost:${port}`;
+    const request = new Request(`http://${host}${req.url}`, {
       method: req.method,
       headers: req.headers as Record<string, string>,
       body: hasBody ? (Readable.toWeb(req) as ReadableStream) : undefined,

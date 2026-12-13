@@ -18,6 +18,8 @@ import {
   WhopElements,
 } from "@whop/elements-react";
 import { ExternalLink, Icon, Skeleton, cx } from "./ui";
+import BiltPay from "./BiltPay";
+import { payInfo, type PayInfo } from "../pay";
 
 type Theme = "dark" | "light";
 
@@ -243,6 +245,20 @@ function CheckoutBody({
   );
 }
 
+function PayOption({ title, detail, onClick, disabled }: { title: string; detail: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex min-h-24 cursor-pointer flex-col items-start gap-1 rounded-[12px] bg-raise p-4 text-left ring-1 ring-line transition-colors duration-150 hover:ring-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:cursor-default disabled:opacity-50 disabled:hover:ring-line motion-reduce:transition-none"
+    >
+      <span className="text-ui font-[650] text-fg">{title}</span>
+      <span className="text-cap text-fg-3">{detail}</span>
+    </button>
+  );
+}
+
 export default function CheckoutModal(props: {
   open: boolean;
   onClose: () => void;
@@ -255,8 +271,28 @@ export default function CheckoutModal(props: {
   metadata?: Record<string, string>;
   /** The buyer paid inside the element. Start waiting for the server-side unlock; don't unlock from this. */
   onComplete?: () => void;
+  /**
+   * Offer Pay with Bilt (staging) next to Whop: the dialog opens on "How do you want to pay?" with two equal options.
+   * `store` is the store MCP name the plan is sold from (/pay/<store>/<plan_id>, mcp/src/pay-page.ts).
+   */
+  bilt?: { store: string };
 }) {
-  const { open, onClose, planId, fallbackUrl, price, theme, environment, metadata, onComplete } = props;
+  const { open, onClose, planId, fallbackUrl, price, theme, environment, metadata, onComplete, bilt } = props;
+  const [method, setMethod] = useState<"choose" | "whop" | "bilt">(bilt ? "choose" : "whop");
+  const [info, setInfo] = useState<PayInfo | "unavailable" | null>(null);
+
+  // Every opening starts at the chooser (nobody is pushed into either option); Bilt's availability comes from the server.
+  useEffect(() => {
+    if (!open) return;
+    setMethod(bilt ? "choose" : "whop");
+    if (!bilt) return;
+    let live = true;
+    setInfo(null);
+    void payInfo(bilt.store, planId).then((r) => {
+      if (live) setInfo(r.ok && r.data.bilt ? r.data : "unavailable");
+    });
+    return () => { live = false; };
+  }, [open, bilt?.store, planId]);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -382,7 +418,7 @@ export default function CheckoutModal(props: {
               id={titleId}
               className="text-h3 font-[650] text-fg"
             >
-              Checkout
+              {method === "choose" ? "How do you want to pay?" : method === "bilt" ? "Pay with Bilt (staging)" : "Checkout"}
             </h2>
 
             <p
@@ -405,28 +441,61 @@ export default function CheckoutModal(props: {
         </header>
 
         <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-5 [scrollbar-gutter:stable] sm:p-6">
-          <CheckoutBody
-            key={planId}
-            planId={planId}
-            fallbackUrl={fallbackUrl}
-            theme={theme}
-            environment={environment}
-            metadata={metadata}
-            onComplete={onComplete}
-          />
+          {bilt && method !== "choose" && (
+            <button
+              type="button"
+              onClick={() => setMethod("choose")}
+              className="mb-4 -ml-2 inline-flex min-h-10 cursor-pointer items-center rounded-full px-2 text-ui text-fg-2 hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+            >
+              ← Choose another way to pay
+            </button>
+          )}
+
+          {method === "choose" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <PayOption title="Pay with Whop" detail="Card, Apple Pay and more, on Whop’s checkout" onClick={() => setMethod("whop")} />
+              <PayOption
+                title="Pay with Bilt (staging)"
+                detail={info === "unavailable" ? "Not available right now" : "Bilt Checkout staging: test cards only, no real money"}
+                disabled={info === "unavailable"}
+                onClick={() => setMethod("bilt")}
+              />
+            </div>
+          )}
+
+          {method === "whop" && (
+            <CheckoutBody
+              key={planId}
+              planId={planId}
+              fallbackUrl={fallbackUrl}
+              theme={theme}
+              environment={environment}
+              metadata={metadata}
+              onComplete={onComplete}
+            />
+          )}
+
+          {method === "bilt" && bilt && (
+            info && info !== "unavailable"
+              ? <BiltPay store={bilt.store} info={info} />
+              : <p role="status" className="text-body text-fg-2">{info === "unavailable" ? "Pay with Bilt isn’t available right now." : "Loading…"}</p>
+          )}
         </div>
 
-        <footer
-          ref={footerRef}
-          className="flex shrink-0 items-center justify-center border-t border-line px-5 py-3 sm:px-6"
-        >
-          <ExternalLink
-            href={fallbackUrl}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-ui font-[600] text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+        {/* Whop's own page as the fallback, only once Whop is chosen: the chooser stays even-handed. */}
+        {method === "whop" && (
+          <footer
+            ref={footerRef}
+            className="flex shrink-0 items-center justify-center border-t border-line px-5 py-3 sm:px-6"
           >
-            Open checkout on Whop
-          </ExternalLink>
-        </footer>
+            <ExternalLink
+              href={fallbackUrl}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-ui font-[600] text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+            >
+              Open checkout on Whop
+            </ExternalLink>
+          </footer>
+        )}
       </div>
     </dialog>,
     document.body,
