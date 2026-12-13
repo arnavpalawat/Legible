@@ -2,7 +2,7 @@
  "task_id": "designforge-pro/team-seats-year",
  "store": "designforge-pro",
  "fact_family": "seats",
- "written": "2026-12-13 01:23",
+ "written": "2026-12-13 02:38",
  "writer_model": "Qwen/Qwen2.5-32B-Instruct",
  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x15) in 15 of 15 visits; the plan that fits them is Pro Annual.",
  "writer_saw": {
@@ -11,7 +11,7 @@
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "01762b04d8683d8badb6de53fde23d7a81c21916e4992b23b05acb3c43fc235f",
+ "page_sha256": "e37194067e137eca26a146e1fc68fe9fd81423ff574f65f71916b0d198bca16d",
  "fix": [
   {
    "find": "Pro Annual\n$199/year",
