@@ -1,5 +1,9 @@
 # Legible
 
+[![Legible demo video](https://img.youtube.com/vi/FmQnL2u06YQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=FmQnL2u06YQ)
+
+**[Watch the demo video](https://www.youtube.com/watch?v=FmQnL2u06YQ)**
+
 **Lighthouse for agentic commerce.** A benchmark for how well people and AI agents can shop online stores.
 
 Stores now have two kinds of visitors — humans and AI agents. Legible measures how both experience a store, explains why each gets stuck, and fixes it for both. Whop is the flagship platform. On Bilt, we build an agentic shopping assistant on the Bilt Member MCP and Checkout, and benchmark agents against it.
