@@ -9,8 +9,9 @@
   command = "python3 -m ui.show -o mcp/site"
   publish = "mcp/site" # relative to the base directory (repo root)
 
-# [build.environment]
-#   LEGIBLE_SCAN_API = "https://<workspace>--legible-try-web.modal.run"
+[build.environment]
+  # the try-it scan service (human/modal_web.py), deployed in Arnav S.'s Modal workspace
+  LEGIBLE_SCAN_API = "https://arnavprshah--legible-try-web.us-east.modal.run"
 
 [functions]
   node_bundler = "esbuild"

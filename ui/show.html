@@ -75,12 +75,7 @@
   .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
   .ready h2 { max-width: 14ch; }
   .endpoint { width: 100%; max-width: 760px; }
-  #live { min-height: 20px; }
-  #live.ok::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: #4ade80; vertical-align: 2px; }
-  .acts { display: flex; gap: 24px; justify-content: center; min-height: 24px; margin: 8px 0 32px; font-size: 14px; line-height: 24px; }
-  .acts[hidden] + .btn { margin-top: 64px; }  /* keeps the button where it sits once the links appear */
-  .acts button, .acts a { padding: 0; border: 0; background: none; color: var(--text2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .acts button:hover, .acts a:hover { color: var(--text); }
+  #live { min-height: 20px; margin-bottom: 32px; }
   [hidden] { display: none !important; }  /* sections set their own display, which would otherwise win over hidden */
   .nodata #ready, .scanmode #top, .scanmode #story, .scanmode #ready, .scanmode footer { display: none; }
   footer a, #scan a { color: var(--text2); } footer p + p { margin-top: 8px; }
@@ -88,7 +83,6 @@
   .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin: 48px 0 16px; padding: 12px 12px 12px 24px; border: 1px solid var(--line); border-radius: 12px;
               background: var(--card); font: 15px/24px var(--mono); text-align: left; transition: border-color 200ms var(--ease); }
   .endpoint:focus-within { border-color: rgb(237 237 237 / .28); }
-  .endpoint label { color: var(--muted); }
   .endpoint input { flex: 1 1 14ch; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
   .endpoint button { height: 40px; margin-left: 12px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #141415; font: 500 14px/20px system-ui, sans-serif; cursor: pointer; }
   .endpoint button:active { transform: scale(.98); }
@@ -140,11 +134,10 @@
 <section class="ready reveal" id="ready">
   <h2>Make your store agent-ready</h2>
   <form class="endpoint fade" id="try">
-    <label for="store" id="pre"></label><input id="store" name="store" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="live">
-    <button id="scanbtn" hidden>Scan this store</button>
+    <input id="store" name="store" aria-label="Your Whop store URL" placeholder="Paste your Whop store URL" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="live">
+    <button id="scanbtn">Scan</button>
   </form>
   <p class="small fade" id="live" aria-live="polite"></p>
-  <p class="acts" id="acts" hidden><button type="button" id="copy">Copy address</button><a id="guide" target="_blank" rel="noopener">How to connect an AI agent</a></p>
   <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
 </section>
 
@@ -201,7 +194,11 @@
     D = fromReport(R, stores.flatMap(st => { const r = reports.find(x => x.store.slug === st.slug); return r ? [{ ...st, brain: !!r.human?.tribe }] : []; }));
     TRY = await get('try.json').catch(() => null);
     if (scanId === 'preview') { job = { status: 'preview', host: 'yourstore.whop.site' }; document.body.classList.add('scanmode'); }  // the scanning screen on its own, to look at
-    else if (scanId && TRY?.api) {
+    else if (scanId === 'new' && TRY?.api) {  // opened by the Scan button: this page starts the scan itself, so the click lands here at once
+      const st = storeOf(new URLSearchParams(location.search).get('url') || '');
+      job = st ? { status: 'starting', host: st.key, url: st.url } : { status: 'failed', detail: 'Paste a Whop store: yourstore.whop.site or whop.com/yourstore' };
+      document.body.classList.add('scanmode');
+    } else if (scanId && TRY?.api) {
       job = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => ({ status: 'failed' }));
       const res = job.status === 'done' && job.result;
       if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
@@ -242,47 +239,16 @@
   // The box holds this store's MCP address with the store part editable. Changing it asks that store's endpoint on the
   // backend (it only answers where the page is served by the backend, same origin). With a scan service deployed, the
   // button starts a real scan of the typed store and this page reopens as that scan.
-  const say = (text, ok = false) => { $('live').textContent = text; $('live').classList.toggle('ok', ok); if (!ok) $('acts').hidden = true; };
-  const mcpBase = D.mcp_url ? D.mcp_url.replace(/[^/]*$/, '') : '';
-  let asked = 0;
-  // Any public Whop store has an endpoint on the backend the moment it is named, so "your store" works as soon as it is typed.
-  async function askBackend(raw) {
-    const st = storeOf(raw), mine = ++asked;
-    if (!st) return say(raw.trim() ? 'Type a Whop store: yourstore.whop.site or whop.com/yourstore' : '');
-    say('Checking ' + st.key);
-    const j = await fetch(new URL(mcpBase).pathname + st.key, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_products', arguments: {} } }) }).then(r => r.json()).catch(() => null);
-    if (mine !== asked) return;  // the visitor has typed something else since
-    let got = null;
-    try { if (!j.result.isError) got = JSON.parse(j.result.content[0].text); } catch { /* not an answer */ }
-    if (!got) return say(j ? 'No public Whop store was found at that address.' : '');
-    const names = (got.products || []).slice(0, 3).map(x => x.title).filter(Boolean).join(', ');
-    say(`Live now: ${got.store} · ${got.total_matches} product${got.total_matches === 1 ? '' : 's'}${names ? ` (${names}${got.total_matches > 3 ? ', …' : ''})` : ''}`, true);
-    if ($('store').value !== st.key) $('store').value = st.key;  // a pasted link becomes the store's own part, so the address shown is the real one
-    $('guide').href = new URL(mcpBase).pathname + st.key + '/agents.md';
-    $('copy').textContent = 'Copy address'; $('copy').dataset.url = mcpBase + st.key;
-    $('acts').hidden = false;
-  }
-  if (D.mcp_url) {
-    $('pre').textContent = mcpBase;
-    $('store').value = D.mcp_url.slice(mcpBase.length);
-    $('scanbtn').hidden = !TRY?.api;
-    let typing = 0;
-    $('store').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => askBackend($('store').value), 600); });
-    $('copy').addEventListener('click', () => navigator.clipboard?.writeText($('copy').dataset.url).then(() => { $('copy').textContent = 'Copied'; }, () => {}));
-    $('try').addEventListener('submit', async e => {
+  const say = text => { $('live').textContent = text; };
+  if (TRY?.api) {
+    $('try').addEventListener('submit', e => {
       e.preventDefault();
       const st = storeOf($('store').value);
-      if (!st) return say('Type a Whop store: yourstore.whop.site or whop.com/yourstore');
-      if (!TRY?.api) return void (clearTimeout(typing), askBackend($('store').value));
-      const known = D.stores.find(x => x.host === st.key && x.brain);  // its stored report already has the brain model's result: open that, no new scan
-      if (known) return void (location.search = '?store=' + encodeURIComponent(known.slug));
-      say('Starting the scan');
-      const r = await fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: st.url }) }).catch(() => null);
-      const j = r && await r.json().catch(() => null);
-      if (!r?.ok || !j?.id) return say(typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.');
-      location.search = '?scan=' + encodeURIComponent(j.id);
+      if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
+      window.open('?scan=new&url=' + encodeURIComponent(st.url), '_blank', 'noopener');
     });
+    // Pasting a store address starts the scan; the paste lands in the box first.
+    $('store').addEventListener('paste', () => setTimeout(() => storeOf($('store').value) && $('try').requestSubmit()));
   } else $('try').remove();
 
   // --- Scanning: this page was opened for a scan that is still running. Ask every few seconds; reopen when it is done. ---
@@ -293,6 +259,7 @@
     const show = j => {
       $('scanhost').textContent = j.host || 'This scan';
       if (j.status === 'preview') $('scanstage').textContent = 'A preview of the scanning screen. No scan is running.';
+      else if (j.status === 'starting') $('scanstage').textContent = 'Starting the scan';
       else if (j.status === 'running') {
         $('scanstage').replaceChildren(el('b', {}, clock(j.elapsed || 0)), ' · ' + (STAGE[j.stage] || 'Running'));
         $('scannote').textContent = 'A scan takes several minutes. You can leave: this address reopens it.';
@@ -303,14 +270,20 @@
       }
     };
     $('scan').hidden = false; show(job);
-    if (job.status === 'running') (function poll() {
-      setTimeout(async () => {
-        const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(scanId)}`).then(r => r.json()).catch(() => null);
-        if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(scanId)}&play=1`);
-        if (j) show(j);
-        if (!j || j.status === 'running') poll();
-      }, 5000);
-    })();
+    const poll = (id, wait = 5000) => setTimeout(async () => {
+      const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(id)}`).then(r => r.json()).catch(() => null);
+      if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(id)}&play=1`);
+      if (j) show(j);
+      if (!j || j.status === 'running') poll(id);
+    }, wait);
+    if (job.status === 'running') poll(scanId);
+    if (job.status === 'starting') fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: job.url }) })
+      .then(async r => ({ ok: r.ok, j: await r.json().catch(() => null) }), () => ({}))
+      .then(({ ok, j }) => {
+        if (!ok || !j?.id) return show({ host: job.host, status: 'failed', detail: typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.' });
+        history.replaceState(null, '', '?scan=' + encodeURIComponent(j.id));  // a reload reopens this scan instead of starting another
+        poll(j.id, 0);
+      });
   }
 
   // --- The network: ten thousand points in the shape of a brain, drawn in 3D behind the whole page (WebGL, no library).
@@ -685,7 +658,7 @@
     });
   }
   addEventListener('scroll', onScroll, { passive: true });
-  if (params.get('play') && D.series && !calm) {
+  if (params.get('play') && D.series && !calm && !SCAN) {
     history.replaceState(null, '', '?scan=' + encodeURIComponent(scanId));  // a reload or a shared link does not replay
     let mine = true; const t0 = performance.now();
     for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, () => { mine = false; }, { once: true, passive: true });
@@ -706,7 +679,6 @@
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
     e.target.classList.add('in');
-    if (e.target.id === 'ready' && D.mcp_url) askBackend($('store').value);
   }), { threshold: .12 });
   document.querySelectorAll('.reveal').forEach(n => io.observe(n));
 

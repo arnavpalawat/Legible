@@ -8,8 +8,8 @@ GET  /scan/<id> says where the scan is and, when it is done, returns the brain m
 it, so a result is shown only when the scan's meta.tribe_real is true.
 
 Every scan rents an H100 and the page is public, so:
-- Demo stores only: the stores listed in web/public/data/index.json. What a caller sends is parsed as a Whop store,
-  rebuilt from its host, and must be one of those; it is never passed through.
+- Whop stores only. What a caller sends is parsed as a Whop store and rebuilt from its host or route; it is never
+  passed through.
 - One scan at a time, DAILY_CAP new scans a day, and no new scan once the day's scans have cost about DAILY_USD.
   Starts go through one single-slot function (start_scan), so two visitors cannot both pass the checks.
 - A store already scanned today gets that scan back.
@@ -47,7 +47,6 @@ image = (
     .add_local_dir(ROOT / "human", "/root/repo/human", ignore=_IGNORE)
     .add_local_dir(ROOT / "suggest", "/root/repo/suggest", ignore=_IGNORE)
     .add_local_file(ROOT / "ui" / "report_lib.py", "/root/repo/ui/report_lib.py")
-    .add_local_file(ROOT / "web" / "public" / "data" / "index.json", "/root/repo/web/public/data/index.json")
 )
 app = modal.App("legible-try")
 jobs = modal.Dict.from_name("legible-try-jobs", create_if_missing=True)
@@ -62,12 +61,6 @@ def store_url(raw: str) -> str | None:
     if re.fullmatch(r"[a-z0-9-]+\.whop\.site", host):
         return f"https://{host}/"
     return f"https://whop.com/{route}/" if host == "whop.com" and route else None
-
-
-def demo_stores() -> set[str]:
-    """The addresses that may be scanned: the stores the site already reports on (the same list the page reads)."""
-    index = next(p for p in (ROOT, Path("/root/repo")) if (p / "web/public/data/index.json").is_file())
-    return {f"https://{st['host']}/" for st in json.loads((index / "web/public/data/index.json").read_text())["stores"]}
 
 
 def stage(graph: list) -> str:
@@ -166,13 +159,12 @@ def web():
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.add_middleware(CORSMiddleware, allow_origin_regex=ORIGINS, allow_methods=["GET", "POST"],
                        allow_headers=["content-type"])
-    allowed = demo_stores()
 
     @api.post("/scan")
     def start(body: dict) -> dict:
         url = store_url(str(body.get("url", ""))[:300])
-        if url not in allowed:
-            raise HTTPException(400 if not url else 403, "Only Legible's demo stores can be scanned for now.")
+        if not url:
+            raise HTTPException(400, "Only Whop stores can be scanned: yourstore.whop.site or whop.com/yourstore.")
         got = start_scan.remote(url)
         if "refused" in got:
             raise HTTPException(*got["refused"])

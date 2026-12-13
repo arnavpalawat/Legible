@@ -58,9 +58,3 @@ def test_spend_counts_finished_scans_and_the_one_still_running():
     assert mw.spent(day, now=1300) == pytest.approx(15 * mw.USD_PER_MINUTE)
     assert mw.DAILY_USD / mw.USD_PER_MINUTE < mw.DAILY_CAP * 50  # the budget, not the count, stops a day of worst-case (50 min) scans
 
-
-def test_only_the_stores_the_site_reports_on_may_be_scanned():
-    allowed = mw.demo_stores()
-    assert "https://designforge-pro.whop.site/" in allowed and len(allowed) >= 4
-    assert mw.store_url("https://someone-else.whop.site/") not in allowed  # a real Whop address, but not a demo store
-    assert mw.store_url("glowup-fitness.whop.site") in allowed
