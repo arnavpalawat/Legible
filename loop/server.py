@@ -119,6 +119,7 @@ class Server:
                     resume=False, allow_unchecked_human=True,
                     relaxed_guardrails=self.relaxed,
                     skip_confirm=self.skip_confirm,
+                    parallel_attempts=True,  # a round's attempts write fixes and run confirms at the same time
                 )
                 from loop.d1_critic import D1Critic
                 from loop.engine import FixPassEngine
