@@ -34,6 +34,8 @@ export function assembleAgentReplay(out: string, data: string = DATA): string {
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(HERE, "page.html"), join(out, "agent-replay.html"));
   writeFileSync(join(dir, "replay.js"), stripTypeScriptTypes(readFileSync(join(HERE, "replay.ts"), "utf8")));
+  copyFileSync(join(HERE, "beforeafter.html"), join(out, "beforeafter.html"));  // beforeafter.html?store=<slug>
+  writeFileSync(join(dir, "beforeafter.js"), stripTypeScriptTypes(readFileSync(join(HERE, "beforeafter.ts"), "utf8")));
   writeFileSync(join(dir, "card-whop.html"), cardHtml("whop"));
   writeFileSync(join(dir, "card-bilt.html"), cardHtml("bilt"));
   if (existsSync(join(data, "index.json"))) copyData(data, join(dir, "data"));
