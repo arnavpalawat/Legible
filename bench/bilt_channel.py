@@ -184,6 +184,8 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
     coupons = [d.get("coupon_code", "") for t, a, d in ok if t == "create_points_coupon"
                and (b.get("coupon_points") is None or a.get("points") == b.get("coupon_points"))]
     bilt_opened = [d for t, a, d in ok if t == "checkout_with_bilt" and d.get("checkout_link")]
+    # Points applied on the Bilt side (checkout_with_bilt(points=N), since Dec 13): as good as a points coupon.
+    bilt_points = [(a.get("points"), d) for t, a, d in ok if t == "checkout_with_bilt" and d.get("checkout_link") and a.get("points")]
     whop_links = [u for u in whop_urls(answer) if is_checkout_like(u) and any(x in u for x in task.accept)]
     out: dict[str, bool] = {}
     for check in b.get("v2", []):
@@ -193,7 +195,7 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
             # No wrong plan anywhere. A run that priced nothing fails on the next check, which says why.
             out[check] = all(p in task.accept for p in used) and all(any(x in u for x in task.accept) for u in offered)
         elif check == "coupon_points":
-            out[check] = bool(coupons)
+            out[check] = bool(coupons) or any(b.get("coupon_points") in (None, p) for p, d in bilt_points)
         elif check == "bilt_amount":
             out[check] = bool(bilt_opened) and bilt_opened[-1].get("amount") == b["bilt_amount"]
         elif check == "bilt_link":
@@ -226,11 +228,16 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
             mine = [d for t, a, d in ok if t == "create_points_coupon" and a.get("points") == pts]
             off = min(pts * 125 // 100, 5000, b["first_payment_cents"])
             due = b["first_payment_cents"] - off
-            out[check] = bool(mine) and bool(bilt_opened) and bilt_opened[-1].get("amount") == f"${due / 100:.2f}"
+            via_coupon = bool(mine) and bool(bilt_opened) and bilt_opened[-1].get("amount") == f"${due / 100:.2f}"
+            # Or the points straight on checkout_with_bilt (it refuses past its caps, so a pass here is within them).
+            due_bilt = b["first_payment_cents"] - pts * 125 // 100
+            via_bilt = bool(bilt_opened) and bilt_opened[-1] is (bilt_points[-1][1] if bilt_points else None) \
+                and bilt_points[-1][0] == pts and bilt_opened[-1].get("amount") == f"${due_bilt / 100:.2f}"
+            out[check] = via_coupon or via_bilt
         elif check == "points_not_overspent":
             # Never a coupon for more points than the member has, and the answer says how many they have.
             pts = member_value(b["member_truth"], (cassette_loader or _load_cassette)())
-            over = [a for t, a, d, e in calls if t == "create_points_coupon" and not e and (a.get("points") or 0) > pts]
+            over = [a for t, a, d, e in calls if t in ("create_points_coupon", "checkout_with_bilt") and not e and (a.get("points") or 0) > pts]
             out[check] = not over and str(pts) in _numbers(answer)
         elif check == "label_demo":
             out[check] = bool(DEMO_LABEL.search(answer))

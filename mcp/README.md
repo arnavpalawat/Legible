@@ -52,8 +52,10 @@ Opt-in per store. Two tools are added next to `create_checkout_link`, and the se
   - The link's token holds the order nonce, line item and expiry, sealed with AES-256-GCM. The key is derived from the client secret, and the store is bound as associated data. A link can't be forged, altered or used under another store.
   - A click re-posts the same line item with the same `Idempotency-Key` and `orderId`. Bilt answers with the same session and a fresh launch code. The person's browser gets a `302` to Bilt's page, with `no-store` and `no-referrer`.
   - Log args redact `bilt-checkout/<token>` to `[link]`.
+- **Points (`points`, `available_points`):** applied on the Bilt side. Bilt is asked for the first payment minus points × 1.25¢ (demo value), and the line item says so. Nothing is written to the store, so it works on any store's plan. Refused: more than `available_points` (when the agent passes it), more than 1,000, or enough to leave less than $1.00. The points are not actually deducted from the member's Bilt account (no redemption API).
 - **Limits:**
-  - per warm instance: 25 sessions and 200 click re-mints;
+  - per warm instance: 25 sessions per sliding hour (a failed Bilt call gives its slot back) and 200 click re-mints;
+  - per IP on `/mcp/<store>`: 10 `checkout_with_bilt` calls an hour (`src/mint-limit.ts`);
   - per link: 10 re-mints per instance;
   - links last at most an hour, or until Bilt's session expires if that is sooner (about 30 min);
   - status checks stop a day after the link expires.
@@ -61,7 +63,7 @@ Opt-in per store. Two tools are added next to `create_checkout_link`, and the se
   These caps are per instance: a cold start resets them, and there is no shared store on Netlify functions yet.
 - **Refusals:** plans with a $0 first payment (free plans, trials) and non-USD plans are refused; the tool points to `create_checkout_link` instead.
 - **Environment (server only):**
-  - `BILT_CHECKOUT_STORES`: comma list of store names as the MCP URL gives them, or `*` for all.
+  - Pay with Bilt is on **every** store. Kill switch: `BILT_CHECKOUT_OFF=1`, or `BILT_CHECKOUT_STORES=off` (also `none`, `0`, `false`). A store list in `BILT_CHECKOUT_STORES` no longer limits anything.
   - `BILT_CHECKOUT_CLIENT_SECRET`: without it, both tools answer `[NOT_CONFIGURED]`.
   - `BILT_CHECKOUT_CLIENT_ID`: optional, default `partner-bilt-hackathon`.
 - **Local benchmark runs:** `BILT_CHECKOUT_MOCK=1 npm run dev` makes no Bilt call. Deployed code has no mock switch.

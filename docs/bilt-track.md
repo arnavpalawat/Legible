@@ -107,7 +107,7 @@ What we built, instead of a standalone concierge:
 - **Member context comes from Bilt's own Member MCP,** connected next to the store's. The store MCP never sees the member.
 - **Benchmark:** `bench/tasks/whop_bilt_v1.json`, with the Member MCP replayed (never live). claude-sonnet-5-5 got 12/12 runs right, each in the 3-call minimum, for $0.48 (`bench/results/bilt-sonnet-5-5.md`).
 - **Gaps** for the bonus answer: `docs/bilt-gaps.md`.
-- **Deploy:** Netlify needs `BILT_CHECKOUT_CLIENT_SECRET` and `BILT_CHECKOUT_STORES`, then a redeploy. Until then the live MCP doesn't have the tools.
+- **Deploy:** Netlify needs `BILT_CHECKOUT_CLIENT_SECRET`, then a redeploy. Pay with Bilt (with points) is then on every store; `BILT_CHECKOUT_OFF=1` turns it off everywhere.
 
 The section below is the original plan. The concierge it describes was dropped.
 
