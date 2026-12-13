@@ -12,9 +12,9 @@
 
 [build.environment]
   NODE_VERSION = "24"  # runs .ts directly
-  # The page's "Scan this store" button calls the scan service on Modal (human/modal_web.py on the branch before #98).
-  # Switch to "/api" (site/src/api.ts) once MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are set on this site. Remove to hide the button.
-  LEGIBLE_SCAN_API = "https://arnavprshah--legible-try-web.us-east.modal.run"
+  # The page's "Scan this store" button calls this site's own scan API (site/src/api.ts, served at /api/scan).
+  # It needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET set on the site. Remove this line to hide the button.
+  LEGIBLE_SCAN_API = "/api"
 
 [functions]
   node_bundler = "esbuild"
