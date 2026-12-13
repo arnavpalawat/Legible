@@ -9,6 +9,12 @@
   "why_seed": "The live page is already near-perfect for AI shoppers (DeskTangle screen: 0 shopper failures on 99 completed runs, bench/results/fixpass-screen-desktangle.md). A store with nothing to fix cannot show what the loop does, so A carries problems that real store pages commonly have.",
   "combined_effect": "Together, counts-off-cards, compare-without-counts and included-list-without-counts leave A with no clip count in its text. The packs' names, prices, blurbs, colors, mounting plates, cable fit and extras are all still there, but how many clips each pack holds can only be estimated from the product photos. Nothing on A is false; it is less specific than the live page.",
   "pilot": "The planted set was chosen after one two-run sanity check (claude -p on Modal) on an earlier A that kept the counts inside the collapsed 'What's included' lists: the shopper opened all three lists and found the counts, so hiding them in an expander alone would not have given the loop anything to fix. Those two runs are not counted anywhere.",
+  "loop_run": {
+    "decided_before_any_screen_run_on_A": true,
+    "command": "python -m loop --url http://127.0.0.1:8010/ --out test_output/loop/desktangle-seeded --max-rounds 2 --screen-runs 20 --budget-usd 12 --human-scanner null --allow-unchecked-human",
+    "shoppers": "claude-sonnet-5-5 (second model claude-haiku-5-5), claude -p in Modal containers (bench/modal_shopper.py), browsers on Modal",
+    "human_check": "HUMAN CHECK WAIVED. The loop's human guardrail (--human-scanner modal) is not used to gate fixes in this run: on issue #1 (Dec 12) the scans were shown to drift between captures by more than the guard's 5% tolerance, so its verdicts are not reliable. Decided before any run on A, so the choice cannot depend on what the guard would have said. A and B are still scanned with Foveacast and real TRIBE for the ad test's predictions (adtest/scans)."
+  },
   "planted": [
     {
       "id": "counts-off-cards",
