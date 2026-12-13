@@ -358,6 +358,26 @@ def append_ending(rec_: _Recorder, last_t: float, round_no: int, replay: dict, f
               simulated=True, source="simulated", label="Demo ended")
 
 
+def handoff_for(store: str, replay: dict, fix: dict, replay_path: str) -> dict:
+    """Where the demo hands off: the agent replay (site/src/agent-replay), opened on 'after the fix', the same task
+    and fix the demo's ending accepts. *context* lets the dashboard say so; its tallies are the replay's own (real)."""
+    web = replay.get("web") or {}
+    return {
+        "kind": "agent-replay", "store": store, "path": f"/agent-replay.html?store={store}&open=1&tab=after",
+        "label": "Watch an AI agent shop the fixed page",
+        "context": {
+            "task_id": replay.get("task_id") or fix.get("task_id"),
+            "task": replay.get("prompt") or "",
+            "fix": [{"find": e.get("find", ""), "replace": e.get("replace", "")} for e in fix.get("fix") or []],
+            "right_plan": (replay.get("right") or {}).get("title") or "",
+            "tally": {"before": (web.get("before") or {}).get("tally") or {},
+                      "after": (web.get("after") or {}).get("tally") or {}},
+            "source": replay_path,
+            "note": "The replay and its tallies are real recordings. Only the loop accepting this fix is simulated.",
+        },
+    }
+
+
 def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: dict, fix: dict, *,
                events_path: str = "events.jsonl", replay_path: str = "replay.json", fix_path: str = "fix.json",
                speed: int = SPEED) -> dict:
@@ -412,8 +432,7 @@ def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: di
         "schema": SCHEMA, "store": store, "url": url, "speed": speed, "duration_sec": round(duration, 1),
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "notes": notes, "sources": sources,
         "messages": msgs,
-        "handoff": {"kind": "agent-replay", "store": store, "path": f"/agent-replay.html?store={store}&open=1",
-                    "label": "Watch an AI agent shop the fixed page"},
+        "handoff": handoff_for(store, replay, fix, replay_path),
         "_stats": {"real": n_real, "simulated": len(msgs) - n_real, "lossy": lossy, "pending_confirms": pending,
                    "attempts": {_short(k): v.get("outcome") for k, v in recs.items()}},
     }

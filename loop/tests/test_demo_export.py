@@ -113,7 +113,9 @@ def test_schema_keys_and_contract(doc):
     assert {"schema", "store", "url", "speed", "duration_sec", "generated", "notes", "sources", "messages",
             "handoff"} <= set(doc)
     assert doc["schema"] == "legible-demo/1" and doc["speed"] == 50 and doc["url"] == URL
-    assert doc["handoff"]["path"] == "/agent-replay.html?store=demo-studio&open=1"
+    assert doc["handoff"]["path"] == "/agent-replay.html?store=demo-studio&open=1&tab=after"
+    ctx = doc["handoff"]["context"]  # ties the demo's ending to the replay: same task, same fix, the replay's tallies
+    assert ctx["task_id"] and ctx["fix"] and {"before", "after"} <= set(ctx["tally"])
     assert doc["sources"][0]["lines"] == "2-25" and doc["sources"][0]["real"] is True
     assert any(s["real"] is False for s in doc["sources"])
     for m in doc["messages"]:

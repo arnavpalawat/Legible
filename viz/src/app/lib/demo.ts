@@ -26,11 +26,51 @@ export interface DemoMessage {
   msg: Record<string, unknown>;
 }
 
+export interface HandoffTally {
+  runs: number;
+  wrong: number;
+}
+
+/** Ties the demo's ending to the replay: same task, same fix, and the replay's own (real) tallies. */
+export interface HandoffContext {
+  task_id: string;
+  task: string;
+  fix: { find: string; replace: string }[];
+  right_plan: string;
+  tally: { before?: HandoffTally; after?: HandoffTally };
+  source: string;
+  note: string;
+}
+
 export interface DemoHandoff {
   kind: string;
   store: string;
   path: string;
   label: string;
+  context?: HandoffContext;
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const tally = (v: unknown): HandoffTally | undefined => {
+  const t = v as Record<string, unknown> | undefined;
+  return t && typeof t.runs === "number" && typeof t.wrong === "number" ? { runs: t.runs, wrong: t.wrong } : undefined;
+};
+
+function parseContext(v: unknown): HandoffContext | undefined {
+  const c = v as Record<string, unknown> | undefined;
+  if (!c || typeof c !== "object") return undefined;
+  const t = (c.tally as Record<string, unknown>) || {};
+  return {
+    task_id: str(c.task_id),
+    task: str(c.task),
+    fix: Array.isArray(c.fix)
+      ? c.fix.map((e) => ({ find: str((e as Record<string, unknown>)?.find), replace: str((e as Record<string, unknown>)?.replace) }))
+      : [],
+    right_plan: str(c.right_plan),
+    tally: { before: tally(t.before), after: tally(t.after) },
+    source: str(c.source),
+    note: str(c.note),
+  };
 }
 
 export interface DemoFile {
@@ -100,7 +140,7 @@ export function parseDemoFile(raw: unknown): DemoFile {
   const h = f.handoff as Record<string, unknown> | undefined;
   const handoff =
     h && typeof h.path === "string" && typeof h.label === "string"
-      ? { kind: String(h.kind ?? ""), store: String(h.store ?? ""), path: h.path, label: h.label }
+      ? { kind: String(h.kind ?? ""), store: String(h.store ?? ""), path: h.path, label: h.label, context: parseContext(h.context) }
       : undefined;
   return {
     schema: f.schema,
