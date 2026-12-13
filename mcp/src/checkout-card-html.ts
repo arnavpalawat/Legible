@@ -97,6 +97,7 @@ const PAGE = `<!DOCTYPE html>
   "use strict";
   var KIND = "__KIND__";
   var PROTOCOL = "2026-01-26";
+  var BILT_LINK_HOSTS = ["legibleperi.netlify.app"];
   var $ = function (id) { return document.getElementById(id); };
   var show = function (id, on) { $(id).hidden = !on; };
   var text = function (id, t) { $(id).textContent = t == null ? "" : String(t); };
@@ -168,7 +169,9 @@ const PAGE = `<!DOCTYPE html>
     var x; try { x = new URL(u); } catch (_) { return null; }
     var local = x.hostname === "localhost" || x.hostname === "127.0.0.1";
     if (!(x.protocol === "https:" || (x.protocol === "http:" && local)) || x.username || x.password) return null;
-    if (kind === "bilt" && !/\\/bilt-checkout\\/[A-Za-z0-9_-]+\\/?$/.test(x.pathname)) return null;
+    // Bilt links are our own server's pay links: only on our deployed host (or localhost for the demo), never a host
+    // the result names, so a tampered result or a poisoned Host header can't point the button at a look-alike page.
+    if (kind === "bilt" && (!(local || BILT_LINK_HOSTS.indexOf(x.hostname) >= 0) || !/\\/bilt-checkout\\/[A-Za-z0-9_-]+\\/?$/.test(x.pathname))) return null;
     if (kind === "whop" && !(x.hostname === "whop.com" || /\\.whop\\.com$/.test(x.hostname))) return null;
     return x.href;
   }

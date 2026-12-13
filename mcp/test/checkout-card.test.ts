@@ -2,6 +2,7 @@
 // secrets, and the tools' text output is exactly what it was before the card (clients without MCP Apps see no change).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { handle } from "../src/handler.ts";
@@ -136,6 +137,27 @@ test("checkout_with_bilt text keeps its fields and order; the card's names ride 
     ["checkout_link", "plan_id", "line_item", "amount", "plan_price", "first_payment", "coupon", "environment", "link_expires_at", "status", "paid", "note"]);
   assert.equal(d.amount, "$7.50");
   assert.deepEqual({ kind: d.coupon.kind, points: d.coupon.points, off: d.coupon.amount_off }, { kind: "points", points: 200, off: "$2.50" });
+});
+
+test("the card opens only our own Bilt links and whop.com links", () => {
+  // Run the card's own safeUrl (cut from the HTML) in a VM.
+  const html = cardHtml("bilt");
+  const src = html.slice(html.indexOf("function safeUrl"), html.indexOf("function line("));
+  const hosts = /var BILT_LINK_HOSTS = (\[[^\]]*\]);/.exec(html)![1];
+  const safeUrl = vm.runInNewContext(`var BILT_LINK_HOSTS = ${hosts}; ${src}; safeUrl`, { URL }) as (u: unknown, k: string) => string | null;
+  const ok = (u: string, k: string) => assert.ok(safeUrl(u, k), `${u} should open`);
+  const no = (u: unknown, k: string) => assert.equal(safeUrl(u, k), null, `${String(u)} must not open`);
+  ok("https://legibleperi.netlify.app/mcp/momentum-labs-57cd/bilt-checkout/AbC_-9", "bilt");
+  ok("http://localhost:5310/mcp/momentum-labs-57cd/bilt-checkout/AbC", "bilt");
+  ok("http://127.0.0.1:5310/mcp/x/bilt-checkout/AbC/", "bilt");
+  for (const u of ["https://attacker.example/bilt-checkout/token", "https://evilwhop.com/bilt-checkout/x",
+    "https://evil.example\\bilt-checkout\\x", "https://legibleperi.netlify.app.evil.com/mcp/x/bilt-checkout/a",
+    "http://legibleperi.netlify.app/mcp/x/bilt-checkout/a", "https://user:pw@legibleperi.netlify.app/mcp/x/bilt-checkout/a",
+    "https://legibleperi.netlify.app/mcp/x/other/a", "javascript:alert(1)//bilt-checkout/a", "data:text/html,x", 42]) no(u, "bilt");
+  ok("https://whop.com/checkout/plan_1", "whop");
+  ok("https://sub.whop.com/checkout/plan_1", "whop");
+  for (const u of ["https://evilwhop.com/checkout", "https://whop.com.evil/checkout", "http://whop.com/checkout",
+    "javascript:alert(1)", "https://whop.com@evil.com/"]) no(u, "whop");
 });
 
 test("the card HTML writes data as text, opens only checked links, and never submits anything itself", () => {
