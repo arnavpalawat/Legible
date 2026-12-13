@@ -28,7 +28,8 @@ def assemble(out: Path, data: Path = _DATA, scan_api: str = "") -> Path:
     shutil.copyfile(data / "index.json", out / "data" / "index.json")
     for report in data.glob("*/report.json"):
         (out / "data" / report.parent.name).mkdir(exist_ok=True)
-        shutil.copyfile(report, out / "data" / report.parent.name / "report.json")
+        for f in [report, *report.parent.glob("proof.json"), *report.parent.glob("*.jpg")]:  # the before/after images too
+            shutil.copyfile(f, out / "data" / report.parent.name / f.name)
     try_file = out / "data" / "try.json"
     if scan_api:
         try_file.write_text(json.dumps({"api": scan_api.rstrip("/")}))

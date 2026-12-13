@@ -53,6 +53,20 @@ def test_a_finished_scan_gives_the_series_only_when_the_brain_model_was_real():
     assert mw.shape({"log.txt": b"Traceback"}, "https://x.whop.site/") is None
 
 
+def test_a_finished_scan_returns_the_page_and_its_gaze_overlay_only_when_it_has_both():
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (2560, 400), "white").save(buf, "PNG")
+    files = {"scan_result.json": FIXTURE.read_bytes(), "screenshot.png": buf.getvalue()}
+    assert mw.shape(files, "https://x.whop.site/")["images"] is None
+
+    got = mw.shape(files | {"fullpage_overlay_3s.png": buf.getvalue()}, "https://x.whop.site/")["images"]
+    assert set(got) == {"before", "after"} and got["before"].startswith("data:image/jpeg;base64,")
+
+
 def test_spend_counts_finished_scans_and_the_one_still_running():
     day = [{"started": 0, "finished": 600}, {"started": 1000}]  # ten minutes done, five minutes into the next
     assert mw.spent(day, now=1300) == pytest.approx(15 * mw.USD_PER_MINUTE)
