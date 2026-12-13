@@ -37,7 +37,7 @@ npm --prefix web run dev     # then open http://localhost:5173/#/loop
 ```
 Walk through it:
 1. **Screen:** which tasks fail, and how often.
-2. **Fix:** "Includes 3 team seats." / "Includes 10 team seats." added to the plan descriptions. That's 12 words, all catalog facts.
+2. **Fix:** "Includes 3 team seats." / "Includes 10 team seats." added to the plan descriptions. That's 12 words, all catalog facts, **written by Claude** (the loop's fix writer now runs Qwen; say which model wrote any fix you show).
 3. **Guardrails:** visible to people, nothing aimed at agents, no new facts, price and checkout untouched.
 4. **Confirm:** original **8/45** wrong vs fix **0/45**; the same-size control changed nothing (9/45); **p = 0.0056**. Accepted.
 5. **Rejected fixes are shown too.** The team-seats-year fix helped its own task but broke another (4/10 → 10/10), so it was rejected.
