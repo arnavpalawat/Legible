@@ -2,7 +2,13 @@
 
 **Video:** 3 minutes, due Sunday 8am. **Live demo:** the same beats, run for real.
 
-**The thesis (open with it):** *"Every buyer on the web is now either a person or an AI agent. How do you make sure your store works for both?"*
+**The thesis (open with it):** *"There are human buyers and agent buyers. To maximize sales, your store has to work for both."*
+
+**How we do it, two prongs plus a shortcut:**
+1. **People:** we predict where a visitor's eye is likely to go (Foveacast), with a focus on whether they find the call to action, and the predicted brain response of an average viewer as they scroll (TRIBE v2): how copy, color and placement change attention, engagement, reward and decision signals.
+2. **Agents:** AI shoppers run real tasks on the store, and we measure whether they get it right, how many turns it takes, and the tokens and time it costs.
+3. **The loop:** it runs the verifier again and again. Each round proposes a small visible fix and keeps it only if a pre-registered A/B proves it. The output is a better page, proven fix by fix.
+4. **The shortcut:** every store also gets its own MCP server, so an agent can skip the web page entirely and buy in a few tool calls.
 
 **The one-line story:** *"AI shoppers and people both fail on real store pages. We measure where, our loop fixes the page and proves the fix, and then the agent checks out with Bilt, including points and Bilt Cash."*
 
@@ -16,7 +22,7 @@ Every number below has a source. Numbers marked **(measure on the day)** don't e
 
 ## Beat 0: the thesis (≈15 s)
 
-**Say:** "Every buyer on the web is now either a person or an AI agent. Everyone optimizes their store for people. Nobody optimizes for both at once. Legible does."
+**Say:** "There are human buyers and agent buyers. To maximize sales, your store has to work for both. Everyone optimizes for people; nobody optimizes for both at once. Legible does."
 
 **Show:** one store page, two visitors: a person's predicted gaze on one side, an AI shopper's steps on the other.
 
@@ -175,6 +181,9 @@ Also on Whop: every store's MCP reads the Whop API (`/mcp/<store>`), promo codes
 
 - "mind reading", "guaranteed conversions", or that TRIBE tracks eyes.
 - That Foveacast predicts clicks (it predicts gaze).
+- That TRIBE "generates fMRI data" or reads emotions. Say "predicted brain response of an average viewer".
+- That the loop finds the "optimal" website or "brute-forces" one. Say "keeps only fixes it can prove".
+- That the MCP makes buying "instant" or gives any speed number. We haven't measured MCP vs web time; say "skips the page".
 - That we improved DeskTangle's real store (A was a seeded copy).
 - That B in the ad test is the loop's output (it's agent-designed; the loop's own output was the 3-sentence fix).
 - That points or Bilt Cash were actually spent.
