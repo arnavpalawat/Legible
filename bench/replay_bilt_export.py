@@ -8,7 +8,9 @@ The Bilt Member MCP reads in those runs are replays of a REAL member account (a 
 site. So it is built from an allowlist, not by copying:
 - Bilt reads (get_loyalty_user, get_bilt_card_account_summary, ...) show only which fields the agent read, each value
   as "hidden". Nothing from their results is copied.
-- Arguments the agent passed on from those reads (available_points, card_available_usd, bilt_cash_usd) are "hidden".
+- Arguments the agent passed on from those reads (available_points, available_bilt_cash_usd, card_available_usd, and
+  check_affordability's bilt_cash_usd, which is the balance) are "hidden". checkout_with_bilt's bilt_cash_usd is the
+  amount the person chose to use (it is in their prompt), not a member value, so it is shown.
 - Store results keep only the fields listed in KEEP; the affordability check keeps its verdict and the amount due, not
   the credit or what is left of it.
 - The agent's own words (between calls and the final answer) have every member value replaced by "[hidden]".
@@ -42,10 +44,15 @@ BILT_READS = {  # what the replay says each Bilt read returned: the fields the a
     "get_bilt_cash_info": ["Bilt Cash balance: hidden"],
     "get_bilt_cards": ["cards: hidden"],
 }
-MEMBER_ARGS = {"available_points", "card_available_usd", "bilt_cash_usd"}  # values the agent copied from a Bilt read
+MEMBER_ARGS = {"available_points", "available_bilt_cash_usd", "card_available_usd"}  # values the agent copied from a Bilt read
+MEMBER_ARGS_BY_TOOL = {"check_affordability": {"bilt_cash_usd"}}  # check_affordability's bilt_cash_usd is the balance
+
+
+def member_arg(tool: str, key: str) -> bool:
+    return key in MEMBER_ARGS or key in MEMBER_ARGS_BY_TOOL.get(tool.split("__")[-1], set())
 KEEP = {  # store tool -> result fields shown, in order
     "create_points_coupon": ["coupon_code", "discount", "plan_id", "first_payment", "points_valued", "environment"],
-    "check_affordability": ["plan_id", "first_payment", "amount_due", "verdict"],
+    "check_affordability": ["plan_id", "first_payment", "amount_due", "verdict"],  # not bilt_cash: the balance
     "checkout_with_bilt": ["plan_id", "line_item", "first_payment", "amount", "environment", "status", "paid"],
     "bilt_checkout_status": ["plan_id", "amount", "status", "paid", "environment"],
 }
@@ -54,7 +61,9 @@ MOCK_LINK = re.compile(r"http://(?:localhost|127\.0\.0\.1):\d+/mcp/([^/\s]+)/bil
 
 def leaves(x) -> list:
     if isinstance(x, dict):
-        return [v for k, v in x.items() if k != "model_guidance" for v in leaves(v)]
+        # A balance in cents (biltCashBalanceCents) is also written in dollars: check both forms.
+        return [v for k, v in x.items() if k != "model_guidance"
+                for v in (leaves(v) + ([f"${v / 100:,.2f}"] if k.endswith("Cents") and isinstance(v, int) and not isinstance(v, bool) else []))]
     if isinstance(x, list):
         return [v for i in x for v in leaves(i)]
     return [x]
@@ -99,8 +108,10 @@ def sensitive(calls: list[dict], derived: list[str]) -> set[str]:
             for v in leaves(data.get("data", data)):
                 vals |= forms(v)
         for k, v in (c.get("input") or {}).items():
-            if k in MEMBER_ARGS:
+            if member_arg(c["tool"], k):
                 vals |= forms(v)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    vals |= forms(f"${v:,.2f}")  # a dollar balance passed as a number, e.g. 12.5 -> $12.50
     for d in derived:
         vals |= forms(d)
     return {v for v in vals if v}
@@ -114,8 +125,8 @@ def scrub(text: str, secret: set[str]) -> str:
     return text
 
 
-def masked_args(args: dict) -> dict:
-    return {k: ("hidden" if k in MEMBER_ARGS else v) for k, v in args.items()}
+def masked_args(args: dict, tool: str = "") -> dict:
+    return {k: ("hidden" if member_arg(tool, k) else v) for k, v in args.items()}
 
 
 def store_summary(tool: str, result: str) -> tuple[list[str], dict | None]:
@@ -134,7 +145,9 @@ def store_summary(tool: str, result: str) -> tuple[list[str], dict | None]:
     if tool == "checkout_with_bilt":
         if c and c.get("kind") == "points":
             lines.insert(3, f"coupon: {c.get('points')} Bilt points, -{c.get('amount_off')} (demo points value)")
-        pa = d.get("points_applied")
+        pa, ca = d.get("points_applied"), d.get("bilt_cash_applied")
+        if isinstance(ca, dict):
+            lines.insert(3, f"bilt_cash_applied: -{ca.get('amount_off')} Bilt Cash (demo, nothing deducted)")
         if isinstance(pa, dict):
             lines.insert(3, f"points_applied: {pa.get('points')} Bilt points, -{pa.get('amount_off')} (demo points value)")
         if d.get("checkout_link"):
@@ -150,6 +163,10 @@ def card_result(d: dict) -> str:
         keep["coupon"] = {k: v for k, v in d["coupon"].items() if k in ("code", "amount_off", "kind", "points", "dummy_data", "label")}
     if isinstance(d.get("points_applied"), dict):
         keep["points_applied"] = d["points_applied"]
+    if isinstance(d.get("bilt_cash_applied"), dict):
+        keep["bilt_cash_applied"] = {k: v for k, v in d["bilt_cash_applied"].items() if k in ("amount_off", "dummy_data", "label", "note")}
+    if "deducted" in d:
+        keep["deducted"] = d["deducted"]
     m = MOCK_LINK.search(d.get("checkout_link", ""))
     if m:
         keep["checkout_link"] = f"http://localhost/mcp/{m.group(1)}/bilt-checkout/recorded-mock-link"
@@ -193,7 +210,7 @@ def main() -> None:
         if not c["tool"]:
             continue
         tool, server = short(c["tool"]), c["tool"].split("__")[1]
-        s = {"server": server, "tool": tool, "args": masked_args(c["input"]), "say": scrub(c["say"], secret)}
+        s = {"server": server, "tool": tool, "args": masked_args(c["input"], tool), "say": scrub(c["say"], secret)}
         if server == "bilt":
             ok = '"success":true' in c["result"].replace(" ", "")
             s["summary"] = [f"success: {'true' if ok else 'false'}"] + BILT_READS.get(tool, ["result: hidden"])
@@ -205,7 +222,7 @@ def main() -> None:
             s["summary"], d = store_summary(tool, c["result"])
             if tool == "checkout_with_bilt" and d:
                 plan = plans.get(d.get("plan_id", ""), {})
-                card = {"kind": "bilt", "tool": tool, "arguments": masked_args(c["input"]), "result": card_result(d),
+                card = {"kind": "bilt", "tool": tool, "arguments": masked_args(c["input"], tool), "result": card_result(d),
                         "meta": {"store": plan.get("store", ""), "plan": plan.get("title", ""), "plan_id": d.get("plan_id", "")}}
         steps.append(s)
 
@@ -225,7 +242,7 @@ def main() -> None:
         "card": card,
         "pay": {"store": task.get("mcp_slug", ""), "plan_id": plan_id},
         "masked": ["the member's name, email and id", "card details", "points balance", "Bilt Cash", "available credit",
-                   "what the agent passed on from those (available_points, card_available_usd)"],
+                   "what the agent passed on from those (available_points, available_bilt_cash_usd, card_available_usd)"],
         "source": {"runs": f"{runs_dir.name}/runs.jsonl", "transcript": f"{runs_dir.name}/raw/{stem}.jsonl",
                    "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": "bench/replay_bilt_export.py"},
     }

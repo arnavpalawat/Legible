@@ -510,7 +510,7 @@ test("points and Bilt Cash together: Bilt is asked for the rest, the line item s
   assert.match(r.data.environment, /STAGING/);
   assert.equal(bilt.posts[0].body.lineItems[0].amountCents, 4250);
   const title = bilt.posts[0].body.lineItems[0].title;
-  assert.match(title, /− 200 Bilt points \(\$2\.50, demo points value\) − \$5\.00 Bilt Cash \(demo, nothing deducted\)$/);
+  assert.equal(title, "Acme: Course - Monthly − 200 Bilt points ($2.50) − $5.00 Bilt Cash (demo, nothing deducted)");
   assert.ok(title.length <= 100, title);
   assert.equal(r.data.line_item, title);
   assert.deepEqual(rec.calls.filter((c) => c.method !== "GET"), [], "the store was never written to");

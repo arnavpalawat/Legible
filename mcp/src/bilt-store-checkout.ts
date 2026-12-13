@@ -265,8 +265,10 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         if (cashCents !== undefined) cashApplied = { amount_off: usd(cashOff), dummy_data: true, label: BILT_CASH_LABEL, note: BILT_CASH_NOTE };
         const pts = points !== undefined ? `− ${points.toLocaleString("en-US")} Bilt points (${usd(pointsOff)}, demo points value)` : "";
         const cash = cashCents !== undefined ? `− ${usd(cashOff)} Bilt Cash (demo, nothing deducted)` : "";
-        // Both: the first payment is left out of the title so the two discount lines fit Bilt's 100 characters.
-        suffix = pts && cash ? ` ${pts} ${cash}` : ` ${usd(cents)} ${pts || cash}`;
+        // Both: a shorter form (one demo label for the two, no first payment) so the plan name still fits Bilt's 100 characters.
+        suffix = pts && cash
+          ? ` − ${points!.toLocaleString("en-US")} Bilt points (${usd(pointsOff)}) − ${usd(cashOff)} Bilt Cash (demo, nothing deducted)`
+          : ` ${usd(cents)} ${pts || cash}`;
       } else if (coupon_code?.trim()) {
         // The discount is whatever Whop says this code is worth, for this plan, right now. Never the model's number.
         const b = promo();

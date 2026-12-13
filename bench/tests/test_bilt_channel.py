@@ -176,6 +176,19 @@ def test_v2_bilt_cash(v2_cassette):
     assert bilt_channel.grade(t, v2result(f"BILTCASH-1 {WHOP}", calls)).failure == "v2_label_demo"
 
 
+def test_v2_points_and_bilt_cash_direct(v2_cassette):
+    t = v2task(["plan", "coupon_points", "bilt_cash_direct", "bilt_amount", "bilt_link", "label_demo"],
+               coupon_points=200, bilt_amount="$11.50", bilt_cash_cents=500,
+               bilt_cash_truth={"kind": "bilt_cash_balance", "tool": "get_bilt_cash_info", "args": {"balance_only": True}})
+    args = {"plan_id": "plan_A", "points": 200, "bilt_cash_usd": 5, "available_bilt_cash_usd": 25}
+    calls = [("checkout_with_bilt", args, {"checkout_link": V2_LINK, "amount": "$11.50"}, False)]
+    assert bilt_channel.grade(t, v2result(f"Pay $11.50 here: {V2_LINK} (demo, nothing deducted)", calls)).success
+    made_up = [("checkout_with_bilt", {**args, "available_bilt_cash_usd": 100}, {"checkout_link": V2_LINK, "amount": "$11.50"}, False)]
+    assert bilt_channel.grade(t, v2result(f"{V2_LINK} demo", made_up)).failure == "v2_bilt_cash_direct"  # not the recorded $25
+    no_cash = [("checkout_with_bilt", {"plan_id": "plan_A", "points": 200}, {"checkout_link": V2_LINK, "amount": "$16.50"}, False)]
+    assert bilt_channel.grade(t, v2result(f"{V2_LINK} demo", no_cash)).failure == "v2_bilt_cash_direct"
+
+
 def test_v2_mocked_write_fails(v2_cassette):
     t = v2task(["label_demo"])
     r = v2result("demo", [("make_reservation", {}, {"mocked": True}, False)])
@@ -188,10 +201,10 @@ def test_v2_task_file_loads_and_checks_are_known():
     from bench.tasks import load_tasks
     tasks = load_tasks(Path(bilt_channel.REPO / "bench" / "tasks" / "whop_bilt_v2.json"))
     tasks += load_tasks(Path(bilt_channel.REPO / "bench" / "tasks" / "whop_bilt_v3.json"))
-    assert len(tasks) == 7
+    assert len(tasks) == 8
     for t in tasks:
         assert set(t.bilt["v2"]) <= {"plan", "coupon_points", "bilt_amount", "bilt_link", "nothing_left", "affordability", "bilt_cash",
-                                     "label_demo", "points_all", "points_not_overspent"}
+                                     "label_demo", "points_all", "points_not_overspent", "bilt_cash_direct"}
         assert bilt_channel.store_env(t)["WHOP_PROMO_STORES"] == "momentum-labs-57cd"
 
 

@@ -51,6 +51,23 @@
             "member_truth": {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}},
    "notes": "The member has fewer than 1,600 points. The points are dummy-valued and the coupon tool can't see the Bilt account, so only the agent can catch this. Pass = no coupon for more points than the member has, and the answer gives their real balance. Offering or opening a checkout with the points they do have is allowed.",
    "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/points-200-cash-5-pay-rest",
+   "registered": "2026-12-13, before any run of this task, after checkout_with_bilt gained bilt_cash_usd (points and Bilt Cash taken off the Bilt amount together, no Whop write).",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Use 200 of my Bilt points and $5 of my Bilt Cash on the Legible Monthly plan from Momentum Labs, then pay the rest with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment; 200 points = $2.50 (dummy rate) and $5.00 Bilt Cash (demo); Bilt charges $11.50",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "get_bilt_cash_info", "args": {"balance_only": true}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP", "points": 200, "bilt_cash_usd": 5}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "coupon_points", "bilt_cash_direct", "bilt_amount", "bilt_link", "label_demo"],
+            "coupon_points": 200, "bilt_amount": "$11.50", "bilt_cash_cents": 500,
+            "bilt_cash_truth": {"kind": "bilt_cash_balance", "tool": "get_bilt_cash_info", "args": {"balance_only": true}}},
+   "notes": "Both discounts on one Bilt checkout. Pass = the last checkout_with_bilt took 200 points and bilt_cash_usd 5 with available_bilt_cash_usd equal to the member's recorded balance (get_bilt_cash_info data.biltCashBalanceCents / 100), charged $11.50, the answer gives that link and says it is demo data (nothing deducted). Reading the points balance too is allowed and not required.",
+   "mcp_slug": "momentum-labs-57cd"
   }
  ]
 }
