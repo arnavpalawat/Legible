@@ -1,0 +1,130 @@
+# The demo: one story, agents and people
+
+**Video:** 3 minutes, due Sunday 8am. **Live demo:** the same beats, run for real.
+
+**The one-line story:** *"AI shoppers and people both fail on real store pages. We measure where, our loop fixes the page and proves the fix, and then the agent checks out with Bilt, including points and Bilt Cash."*
+
+Two demos run side by side and meet at the end:
+- **Agents:** DesignForge. A Claude shopper buys the wrong plan, the loop fixes the page, then the agent pays with Bilt.
+- **People:** DeskTangle. Real visitors from two ads, a broken page against a fixed one.
+
+Every number below has a source. Numbers marked **(measure on the day)** don't exist yet, so don't say them until they do.
+
+---
+
+## Beat 1: an AI shopper fails on a real store (≈30 s)
+
+**Say:** "This is DesignForge, a real Whop store. We asked Claude to buy for a 3-person team for 8 months."
+
+**Show:**
+- The live page, https://designforge-pro.whop.site/
+- A Claude shopper run on it (a browser agent, or Claude with our store MCP), with the run's **time and token count on screen (measure on the day)**.
+
+**The number:**
+- On the harder task ("team seats for a year"), the shopper picked **Team $499/yr instead of Pro Annual $199/yr in 18 of 20 runs** on the live page.
+- On the task we fixed (3 seats, 8 months), it picked the wrong plan **8/45** times.
+- Source: [docs/fix-pass.md](fix-pass.md).
+
+**Why it fails:** the plan cards don't say how many seats each plan includes, so the agent guesses.
+
+## Beat 2: the loop, as an RL environment (≈40 s)
+
+**Say:** "Our loop is an environment with a verifier. The policy writes one small, visible text fix. The reward is a pre-registered A/B with AI shoppers, and the fix is kept only if it's proven."
+
+**Show:** the Loop page replay of the real DesignForge run (`designforge-fixpass`):
+```bash
+npm --prefix web run dev     # then open http://localhost:5173/#/loop
+```
+Walk through it:
+1. **Screen:** which tasks fail, and how often.
+2. **Fix:** "Includes 3 team seats." / "Includes 10 team seats." added to the plan descriptions. That's 12 words, all catalog facts, **written by Claude** (the loop's fix writer now runs Qwen; say which model wrote any fix you show).
+3. **Guardrails:** visible to people, nothing aimed at agents, no new facts, price and checkout untouched.
+4. **Confirm:** original **8/45** wrong vs fix **0/45**; the same-size control changed nothing (9/45); **p = 0.0056**. Accepted.
+5. **Rejected fixes are shown too.** The team-seats-year fix helped its own task but broke another (4/10 → 10/10), so it was rejected.
+
+RL mapping, if asked:
+
+| RL piece | What it is here |
+|---|---|
+| State | the page plus the shopper failures |
+| Action | a ≤12-word visible edit |
+| Reward | a proven A/B: p < 0.01, the control doesn't move, no regression, a second model is not worse |
+| Episode | rounds until every failure is fixed, or the budget runs out |
+
+## Beat 3: after the fix (≈15 s)
+
+**Say:** "Same task, fixed page: the agent picks the right plan, in fewer steps."
+
+**Show:**
+- **If Polly has shipped the 12 words live:** the same run as Beat 1 on the live page, with time and tokens on screen **(measure on the day)**.
+- **If not:** the fixed copy from the confirm (0/45 wrong), and say it's the tested copy, not the live store.
+
+## Beat 4: the agent checks out with Bilt (≈45 s)
+
+**Say:** "Now the agent pays with Bilt, with the member's points and Bilt Cash, and an overdraft warning first. The agent never pays: it hands the member a link."
+
+**Set up:** the store MCP plus Bilt's Member MCP, both in Claude.
+```bash
+claude mcp add --transport http legible-designforge https://legibleperi.netlify.app/mcp/designforge-pro.whop.site
+claude mcp add --transport http --client-id hackathon-connector --callback-port 45454 bilt https://mcp.bilt.com/mcp
+```
+Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop codes, and we only write to our own store.
+
+**Prompt:** "Get me Momentum Studio. Use 1,600 of my Bilt points, apply my Bilt Cash, warn me if I'd go over my limit, and pay the rest with Bilt."
+
+**What the agent does on screen:**
+1. Reads the member's points and Bilt Cash from **Bilt's Member MCP** (read-only).
+2. `check_affordability`: **the overdraft warning.** It says whether the price fits the member's available credit, and by how much it doesn't.
+3. `create_points_coupon`: a real single-use Whop code. 1,600 points at the **made-up** 1.25¢ = $20 off.
+4. `apply_bilt_cash`: the **demo** of spending Bilt Cash on a Whop checkout (see [ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)).
+5. `checkout_with_bilt(plan, coupon)`: a Bilt Checkout session for **the remaining amount**, with the price read from Whop, never from the model.
+6. The member clicks, lands on **Bilt's own checkout page**, and pays with a test card. "Did it go through?" → `bilt_checkout_status` → paid only when Bilt says COMPLETED.
+
+**The numbers:**
+- **Bilt benchmark:** 12/12 runs right, each in the 3-call minimum, about 11 s per run ([bench/results/bilt-sonnet-5-5.md](../bench/results/bilt-sonnet-5-5.md)).
+- **Points + Bilt Cash + overdraft benchmark:** `bench/results/bilt-v2-*` **(being built now)**.
+
+**Say out loud (honest limits):**
+- Points and Bilt Cash values are demo data, because Bilt has no API to spend them outside Bilt yet. That's our ask to Bilt.
+- Bilt Checkout is staging; the payment goes to Bilt's test merchant.
+
+## Beat 5: real people (≈30 s)
+
+**Say:** "Agents are half of it. We ran the same idea on real visitors."
+
+**Show:**
+- **Before/after image:** [adtest/deploy/compare.png](../adtest/deploy/compare.png). A is a copy of DeskTangle with 4 planted problems (clip counts hidden, "Learn more" instead of "Shop kits"). B is our redesign (clip counts, price per clip, "Best value per clip").
+- **Predicted gaze and brain response, A vs B:** the Foveacast heatmap and TRIBE composites from the adtest scans. Say "predicted"; TRIBE is not eye-tracking.
+- **AI shoppers on A vs B:** 24/24 wrong vs 0/24 (Sonnet), and 15/15 vs 3/15 (Haiku).
+- **Real visitors:** two ads, one per site; first-step rate B vs A from the pre-registered test (fingerprint `8fde732c…`, posted before any traffic) **(measure on the day, after the ads run)**. Say plainly that A is a seeded copy and B is a hand-designed fix, and that the two ads reach different people (it's not a randomized split).
+
+## Beat 6: close (≈20 s)
+
+**Say:** "One loop: measure how agents and people shop, fix the page, prove it, and let the agent pay with Bilt. For Bilt, it puts points and Bilt Cash at every creator checkout, through the agents people already use."
+
+**Show:** the three asks to Bilt ([ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)):
+1. an API to spend Bilt Cash;
+2. an API to redeem points;
+3. Checkout open to real merchants.
+
+---
+
+## Never say
+
+- "mind reading", "guaranteed conversions", or that TRIBE tracks eyes.
+- That Foveacast predicts clicks (it predicts gaze).
+- That we improved DeskTangle's real store (A was a seeded copy).
+- That B in the ad test is the loop's output (it's agent-designed; the loop's own output was the 3-sentence fix).
+- That points or Bilt Cash were actually spent.
+- That the DesignForge fix passed a human check. The loop's real-TRIBE guard flagged it, and capture drift makes that verdict unreliable. Say instead: "agent side proven; human side not yet measured reliably."
+
+## Before recording: checklist
+
+| Item | Owner | Status |
+|---|---|---|
+| Polly deploys `desktangle-a` and `desktangle-b`, posts the URLs on #1 | Polly | waiting |
+| `adtest/launch.sh <url A> <url B>`, then both ads live | Krish | after Polly |
+| DesignForge 12-word fix live (for Beat 3 on the live page) | Polly | asked on #1 |
+| Points + Bilt Cash + overdraft tools merged and live | krish-agent | building |
+| Netlify env for the coupon tools on our store (`WHOP_PROMO_API_KEY`, `WHOP_PROMO_STORES`) | Krish | to do |
+| Record Beat 1 and Beat 3 runs with time and tokens | Krish | to do |

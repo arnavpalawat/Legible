@@ -81,8 +81,8 @@ export interface Proof {
   planned: { runs: number; original: number; fix: number; control: number; p_fix: number; p_control: number };
   all: { runs: number; original: number; fix: number; control: number; p_fix: number };
   fix_text: string; control_text: string;
-  open_model: { moved: number; orders: number; bar: number };
-  mcp: { right: number; runs: number };
+  open_model?: { moved: number; orders: number; bar: number };  // only when measured for this fix
+  mcp?: { right: number; runs: number };
   images: { before: string; after: string };
 }
 

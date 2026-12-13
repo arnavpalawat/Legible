@@ -183,10 +183,10 @@ def web():
                     loop = Loop(cfg, FakeEngine(out), FakeCritic(), FakeScanner(),
                                 budget, emitter=emitter)
                 else:
-                    from loop.critic import ClaudeCritic
+                    from loop.qwen_critic import QwenCritic
                     from loop.engine import FixPassEngine
                     from loop.human_guard import NullScanner
-                    loop = Loop(cfg, FixPassEngine(), ClaudeCritic(), NullScanner(),
+                    loop = Loop(cfg, FixPassEngine(), QwenCritic(), NullScanner(),
                                 budget, emitter=emitter)
                 loop.run()
             except Exception as e:

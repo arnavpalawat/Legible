@@ -1,7 +1,6 @@
 """The fix writer (docs/fix-pass.md, step 3): one small visible page fix plus one same-size control.
 
-An LLM (``claude -p`` on Krish's Claude Code login, headless, no tools, no repo context: the same way
-``bench.harness`` runs shoppers) sees ONLY:
+An LLM (Qwen via OpenAI-compatible API, no tools, no repo context) sees ONLY:
 
 - the failure class, one plain sentence ("shoppers who needed team seats picked a plan without enough
   seats; the seat count is not shown on the plan card"),
@@ -24,14 +23,14 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import tempfile
+import subprocess  # for TimeoutExpired only
 from typing import Callable
 from urllib.parse import urlsplit
 
 from bench.fixpass import checks
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = os.environ.get("WRITER_MODEL") or "Qwen/Qwen2.5-32B-Instruct"
 OUTLINE_CHARS = 12_000
 LEAK_WINDOW = 6
 CLI_TIMEOUT = 600.0
@@ -236,8 +235,28 @@ def build_prompt(*, store: str, failure_class: str, page_outline: str, traces: l
 
 
 # ---------------------------------------------------------------------------
-# CLI call
+# LLM call (Qwen on Modal H100)
 # ---------------------------------------------------------------------------
+
+
+def _call(prompt: str, model: str, runner: Runner | None, timeout: float) -> str:
+    """Default (runner None): Qwen on Modal H100 via loop.qwen_critic.qwen_complete(), plain text back.
+
+    An explicitly injected *runner* (tests, or a Claude CLI run) gets the headless CLI command instead, so
+    tests never call a GPU and the blinding/command tests keep covering what is actually sent."""
+    if runner is None:
+        from loop.qwen_critic import qwen_complete  # noqa: PLC0415
+        return qwen_complete(SYSTEM_PROMPT, prompt, model, max_new_tokens=2048)
+    claude_bin = os.environ.get("WHOPBENCH_CLAUDE_BIN") or shutil.which("claude") or "claude"
+    env = dict(os.environ)
+    env.pop("CLAUDECODE", None)
+    env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
+    cwd = tempfile.mkdtemp(prefix="fixpass-writer-")
+    try:
+        return runner(build_command(prompt, model, claude_bin), cwd=cwd, env=env, timeout=timeout)
+    finally:
+        shutil.rmtree(cwd, ignore_errors=True)
+
 
 def build_command(prompt: str, model: str = DEFAULT_MODEL, claude_bin: str = "claude") -> list[str]:
     """``claude -p`` headless: no tools, no MCP servers, no settings/hooks, no slash commands, no session."""
@@ -256,36 +275,18 @@ def build_command(prompt: str, model: str = DEFAULT_MODEL, claude_bin: str = "cl
     ]
 
 
-def _run_cli(cmd: list[str], *, cwd: str, env: dict, timeout: float) -> str:
-    p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                       timeout=timeout)
-    if not p.stdout.strip():
-        raise RuntimeError(f"claude -p exited {p.returncode} with no output: {p.stderr.strip()[-300:]}")
-    return p.stdout
-
-
-def _call(prompt: str, model: str, runner: Runner, timeout: float) -> str:
-    claude_bin = os.environ.get("WHOPBENCH_CLAUDE_BIN") or shutil.which("claude") or "claude"
-    env = dict(os.environ)
-    env.pop("CLAUDECODE", None)
-    env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
-    cwd = tempfile.mkdtemp(prefix="fixpass-writer-")
-    try:
-        return runner(build_command(prompt, model, claude_bin), cwd=cwd, env=env, timeout=timeout)
-    finally:
-        shutil.rmtree(cwd, ignore_errors=True)
-
 
 def result_text(stdout: str) -> str:
-    """The model's text from ``--output-format json`` stdout (raises on a CLI error result)."""
+    """Extract the model's text. With Qwen API the response is plain text; also handles
+    the old claude -p JSON envelope for backward compatibility with test fixtures."""
     s = stdout.strip()
     try:
         ev = json.loads(s)
     except json.JSONDecodeError:
-        return s  # not the CLI envelope (e.g. a fake runner returning the text itself)
+        return s
     if isinstance(ev, dict) and "result" in ev and ("type" in ev or "is_error" in ev):
         if ev.get("is_error"):
-            raise RuntimeError(f"claude -p error: {str(ev.get('result'))[:300]}")
+            raise RuntimeError(f"LLM error: {str(ev.get('result'))[:300]}")
         return str(ev.get("result") or "")
     return s
 
@@ -327,7 +328,7 @@ def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list
              "checks": {"fix": [...], "control": [...]}, "accepted": bool, "raw": [model texts]}.
     ``count`` on each returned edit is its number of occurrences in *page_html* (recount against JS bundles
     before ``bench.static_site``)."""
-    runner = runner or _run_cli
+    # runner None = Qwen on Modal (default); an injected runner = the headless CLI path (tests).
     if _looks_raw(traces):
         traces = strip_traces(traces, forbidden_text or "", catalog)
     page_text = checks.visible_text(page_html)

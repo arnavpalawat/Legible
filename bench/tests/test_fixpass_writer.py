@@ -182,7 +182,7 @@ def test_command_is_headless_with_no_tools_or_context():
     cmd = call["cmd"]
     assert cmd[cmd.index("--tools") + 1] == ""
     assert cmd[cmd.index("--setting-sources") + 1] == ""
-    assert cmd[cmd.index("--model") + 1] == "claude-opus-5-5"
+    assert cmd[cmd.index("--model") + 1] == writer.DEFAULT_MODEL
     assert cmd[cmd.index("--output-format") + 1] == "json"
     assert json.loads(cmd[cmd.index("--mcp-config") + 1]) == {"mcpServers": {}}
     for flag in ("--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):

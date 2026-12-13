@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from loop import budget as B
-from loop.critic import DEFAULT_MODEL, ClaudeCritic
+from loop.qwen_critic import MODEL as DEFAULT_MODEL, QwenCritic
 from loop.engine import EngineUnavailable, FixPassEngine
 from loop.history import History, load_checkpoint, save_checkpoint
 from loop.human_guard import NullScanner
@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
 
         loop = Loop(cfg, FakeEngine(a.out), FakeCritic(), FakeScanner(), budget)
     else:
-        loop = Loop(cfg, FixPassEngine(), ClaudeCritic(model=a.critic_model), make_scanner(a), budget)
+        loop = Loop(cfg, FixPassEngine(), QwenCritic(model=a.critic_model), make_scanner(a), budget)
     try:
         t = loop.run()
     except EngineUnavailable as e:
