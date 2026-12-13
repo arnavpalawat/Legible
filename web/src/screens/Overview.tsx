@@ -65,7 +65,7 @@ function HeroProof({ report, proof }: { report: Report; proof: Proof }) {
           The AI shopper picks the wrong plan on your page.
         </h1>
         <p className="mt-6 max-w-[56ch] text-body text-fg-2">
-          Asked for the lowest-cost plan with team seats for three people for a full year, the AI shopper (Claude,
+          Asked: “{proof.prompt}” The AI shopper (Claude,
           reading{" "}
           <ExternalLink href={report.store.url} className="text-fg underline decoration-line-2 hover:decoration-fg">
             your live page
@@ -307,10 +307,12 @@ function ProofSection({ proof }: { proof: Proof }) {
               The copies went wrong less often than your live page ({p.original} of {p.runs} vs {proof.live.wrong} of{" "}
               {proof.live.runs}), so compare the three copies with each other, not with the live page.
             </li>
-            <li>
-              The open model, whose internals we can inspect, switched to {proof.right_plan} with the fix in {om.moved} of{" "}
-              {om.orders} page orders. That is below our {om.bar}-of-{om.orders} bar, so we don’t count it as proof.
-            </li>
+            {om && (
+              <li>
+                The open model, whose internals we can inspect, switched to {proof.right_plan} with the fix in {om.moved} of{" "}
+                {om.orders} page orders. That is below our {om.bar}-of-{om.orders} bar, so we don’t count it as proof.
+              </li>
+            )}
           </ul>
           <More summary="All runs, including the ones added later" className="mt-6">
             <p className="max-w-[60ch] text-ui text-fg-2">
@@ -598,7 +600,7 @@ function Checkout({ report, proof }: { report: Report; proof: Proof | null }) {
           <p className="mt-5 max-w-[46ch] text-body text-fg-2">
             Your store’s MCP lets an AI shopper ask for your plans and get a checkout link, without reading the page. The
             buyer pays on Whop; the AI shopper never pays.
-            {proof && (
+            {proof?.mcp && (
               <>
                 {" "}
                 On {report.store.name}, the same team-seats request through the MCP got{" "}
