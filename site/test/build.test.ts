@@ -37,6 +37,8 @@ test("the Demo tab is on only while a demo store is named, and the store comes f
   assemble(out);
   assert.deepEqual(json(join(out, "data", "demo.json")), { store: DEMO_STORE });
   assert.match(readFileSync(PAGE, "utf8"), /<a [^>]*id="demotab"[^>]*aria-label="Watch a demo run"[^>]*hidden/);
+  assemble(out, DATA, "/api", "", DEMO_STORE, "/loop/");  // the dashboard hosted next to the page
+  assert.deepEqual(json(join(out, "data", "demo.json")), { store: DEMO_STORE, url: "/loop/" });
   assemble(out, DATA, "", "", "");
   assert.equal(existsSync(join(out, "data", "demo.json")), false);
 });

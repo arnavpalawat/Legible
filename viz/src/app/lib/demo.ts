@@ -179,7 +179,7 @@ export function useDemoReplay(store: string | null): DemoReplay {
   useEffect(() => {
     if (!store || !STORE_SLUG.test(store)) return;
     const ctrl = new AbortController();
-    fetch(`/demo/${store}.json`, { cache: "no-store", signal: ctrl.signal })
+    fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/demo/${store}.json`, { cache: "no-store", signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`/demo/${store}.json returned HTTP ${res.status}`);
         return parseDemoFile(await res.json());

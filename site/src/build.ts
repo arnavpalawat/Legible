@@ -15,7 +15,7 @@ const SITE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DATA = resolve(SITE, "..", "web", "public", "data");
 export const DEMO_STORE = "designforge-pro";  // the store whose recorded run the dashboard plays in demo mode
 
-export function assemble(out: string, data: string = DATA, scanApi = "", vizUrl = "", demoStore = DEMO_STORE): string {
+export function assemble(out: string, data: string = DATA, scanApi = "", vizUrl = "", demoStore = DEMO_STORE, demoUrl = ""): string {
   if (!existsSync(join(data, "index.json"))) throw new Error(`No index.json in ${data}. Run web/build_data.py first.`);
   mkdirSync(join(out, "data"), { recursive: true });
   copyFileSync(join(SITE, "index.html"), join(out, "index.html"));
@@ -33,9 +33,10 @@ export function assemble(out: string, data: string = DATA, scanApi = "", vizUrl 
   if (scanApi || vizUrl) writeFileSync(tryFile, JSON.stringify({ ...(scanApi && { api: scanApi.replace(/\/+$/, "") }), ...(vizUrl && { vizUrl }) }));
   else rmSync(tryFile, { force: true });  // an old folder must not keep a button that leads nowhere
   // demoStore: the page's Demo tab opens the loop dashboard replaying that store's recorded run. It shows only when
-  // vizUrl is set too (the dashboard has an address); an empty demoStore turns it off.
+  // vizUrl is set too (the dashboard has an address), or when demoUrl names a hosted copy of the dashboard (/loop/ on
+  // the live site: only its recorded demo works there, there is no loop server). An empty demoStore turns it off.
   const demoFile = join(out, "data", "demo.json");
-  if (demoStore) writeFileSync(demoFile, JSON.stringify({ store: demoStore }));
+  if (demoStore) writeFileSync(demoFile, JSON.stringify({ store: demoStore, ...(demoUrl && { url: demoUrl }) }));
   else rmSync(demoFile, { force: true });
   return out;
 }
@@ -47,6 +48,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     "scan-api": { type: "string", default: process.env.LEGIBLE_SCAN_API ?? "" },
     "viz-url": { type: "string", default: process.env.LEGIBLE_VIZ_URL ?? "" },
     "demo-store": { type: "string", default: process.env.LEGIBLE_DEMO_STORE ?? DEMO_STORE },
+    "demo-url": { type: "string", default: process.env.LEGIBLE_DEMO_URL ?? "" },
   } });
-  console.log(assemble(resolve(a.out), resolve(a.data), a["scan-api"], a["viz-url"], a["demo-store"]));
+  console.log(assemble(resolve(a.out), resolve(a.data), a["scan-api"], a["viz-url"], a["demo-store"], a["demo-url"]));
 }

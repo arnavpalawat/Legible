@@ -87,9 +87,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // --- Demo tab: plays a recorded optimization run in the loop dashboard. Only where the dashboard has an address (try.json's
 //     vizUrl, a local demo build) and a demo store is named (data/demo.json); the store is data, not page text. ---
-if (TRY?.vizUrl) get('demo.json').then(({ store }: { store?: string }) => {
-  if (!store) return;
-  const viz = new URL(TRY!.vizUrl!, location.href);
+get('demo.json').then(({ store, url }: { store?: string; url?: string }) => {
+  const at = url || TRY?.vizUrl;  // a hosted copy of the dashboard, else the local one
+  if (!store || !at) return;
+  const viz = new URL(at, location.href);
   viz.search = '?demo=' + encodeURIComponent(store);
   const tab = $<HTMLAnchorElement>('demotab');
   tab.href = viz.href;

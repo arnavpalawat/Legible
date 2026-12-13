@@ -54,3 +54,16 @@ To put that page on Netlify, build as above (plus `node site/src/agent-replay/bu
 `mcp/netlify.toml`), then deploy with **`--no-build`**, or the CLI rebuilds from `netlify.toml` and drops `--viz-url`:
 `npx netlify-cli deploy --prod --no-build --filter @legible/mcp --dir mcp/site`. Scan and Demo then work only on the laptop
 running the dashboard and loop server. Each Scan starts a real loop run on Modal.
+
+## Demo tab on the live site
+
+The live site hosts a static copy of the loop dashboard at `/loop/` so the Demo tab works for anyone (demo replay only: there is no loop server there). Netlify's own build does not make it, so build and deploy from a laptop:
+
+```
+(cd viz && LEGIBLE_VIZ_BASE=/loop NEXT_PUBLIC_SITE_URL=/ npx next build)
+LEGIBLE_SCAN_API=/api LEGIBLE_DEMO_URL=/loop/ npm run build -w @legible/site
+node site/src/agent-replay/build.ts -o mcp/site
+npm --prefix web run build -- --base=/app/ --outDir=../mcp/site/app --emptyOutDir
+cp -R viz/out mcp/site/loop
+npx netlify-cli deploy --prod --no-build --filter @legible/mcp --dir mcp/site
+```
