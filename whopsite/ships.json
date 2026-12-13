@@ -406,13 +406,15 @@
   "edits": [],
   "before_build_id": "apbu_JEdtGMfe1eQUp",
   "after_build_id": "apbu_Z5JbQwCZwtvrv",
-  "status": "promoted",
+  "status": "live",
   "created_at": "2026-12-13T12:06:34Z",
   "promoted_at": "2026-12-13T12:06:35Z",
   "rolled_back_at": null,
   "promote_requested_at": "2026-12-13T12:06:34Z",
   "promote_http": 200,
   "promote_seconds": 0.9,
-  "build_status": "approved"
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T12:07:01Z"
  }
 ]
