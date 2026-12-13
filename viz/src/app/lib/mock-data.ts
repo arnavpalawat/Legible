@@ -224,3 +224,24 @@ export const PIPELINE_STAGES: { key: PipelineStage; label: string }[] = [
   { key: "applying", label: "Apply" },
   { key: "re_eval", label: "Re-Eval" },
 ];
+
+// --- TRIBE v2 brain-region data for the brain visualization ---
+
+export interface TribeData {
+  seconds: number[];
+  regions: { name: string; values: number[] }[];
+}
+
+export const MOCK_TRIBE_DATA: TribeData = {
+  seconds: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+  regions: [
+    { name: 'fronto-parietal attention',
+      values: [0.1, 0.3, 0.6, 0.8, 0.5, 0.2, -0.1, 0.3, 0.7, 0.4, 0.2] },
+    { name: 'lateral prefrontal decision',
+      values: [-0.2, 0.1, 0.4, 0.3, 0.6, 0.8, 0.5, 0.1, -0.1, 0.3, 0.5] },
+    { name: 'visual processing',
+      values: [0.8, 0.6, 0.3, 0.1, -0.2, 0.0, 0.4, 0.7, 0.9, 0.5, 0.3] },
+    { name: 'orbitofrontal valuation',
+      values: [-0.3, -0.1, 0.2, 0.5, 0.7, 0.4, 0.1, -0.2, 0.0, 0.6, 0.8] },
+  ],
+};

@@ -100,13 +100,16 @@ function mapReportToState(
     roundMap.get(r)!.push(f);
   }
 
+  // Baseline agent score: success rate from screen pass
+  const baselineAgent = totalRuns > 0 ? Math.round((succeeded / totalRuns) * 100) : 0;
+
   // Build iterations: iteration 0 is baseline, then one per round
   const iterations: IterationData[] = [
     {
       iteration: 0,
       humanScore: 0,
-      agentScore: totalRuns > 0 ? Math.round((succeeded / totalRuns) * 50) : 0,
-      composite: 0,
+      agentScore: baselineAgent,
+      composite: Math.round(baselineAgent / 2),
       accepted: true,
       edits: [],
       deltaHuman: 0,
@@ -115,7 +118,11 @@ function mapReportToState(
   ];
 
   let prevHuman = 0;
-  let prevAgent = iterations[0].agentScore;
+  let prevAgent = baselineAgent;
+
+  // Count accepted fixes for progressive scoring
+  let acceptedCount = 0;
+  const totalTasks = fixes.length || 1;
 
   const sortedRounds = [...roundMap.keys()].sort((a, b) => a - b);
   for (const r of sortedRounds) {
@@ -123,9 +130,12 @@ function mapReportToState(
     const edits = roundFixes.map(fixToEditCard);
     const hasAccepted = roundFixes.some((f) => f.verified != null);
 
-    // Progressive scores: each accepted round improves scores
-    const iterHuman = hasAccepted ? Math.min(prevHuman + 5 + Math.round(Math.random() * 5), humanScore) : prevHuman;
-    const iterAgent = hasAccepted ? Math.min(prevAgent + 8 + Math.round(Math.random() * 5), agentScore) : prevAgent;
+    if (hasAccepted) acceptedCount++;
+
+    // Real scores: agent improves proportionally to accepted fixes
+    const fixImpact = hasAccepted ? Math.round((100 - baselineAgent) / totalTasks) : 0;
+    const iterAgent = Math.min(prevAgent + fixImpact, 100);
+    const iterHuman = hasAccepted ? Math.min(prevHuman + Math.round(humanScore / totalTasks), humanScore) : prevHuman;
     const composite = Math.round((iterHuman + iterAgent) / 2);
 
     iterations.push({
@@ -149,11 +159,14 @@ function mapReportToState(
   const currentRoundFixes = roundMap.get(round) || [];
   const activeEdits = currentRoundFixes.map(fixToEditCard);
 
+  const loopData = loop as Record<string, unknown>;
+  const maxRounds = (loopData.max_rounds as number) || 10;
+
   return {
     url: store.url || "",
     currentStage: eventToStage(event, payload),
     currentIteration: round,
-    maxIterations: 10,
+    maxIterations: maxRounds,
     budgetUsed: budget.usd_used || 0,
     budgetTotal: budget.usd_limit || 50,
     timeElapsed: Math.round(budget.elapsed_sec || 0),

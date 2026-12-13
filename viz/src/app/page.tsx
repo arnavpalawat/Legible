@@ -10,9 +10,11 @@ import ScoreGauge from "./components/ScoreGauge";
 import EditCards from "./components/EditCards";
 import BudgetBar from "./components/BudgetBar";
 import Timeline from "./components/Timeline";
+import BrainViz from "./components/BrainViz";
 import {
   MOCK_ITERATIONS,
   MOCK_ACTIVE_EDITS,
+  MOCK_TRIBE_DATA,
   type PipelineStage,
   type EditCard,
   type IterationData,
@@ -50,6 +52,7 @@ function Home() {
   const [budgetUsed, setBudgetUsed] = useState(0.1);
   const [timeElapsed, setTimeElapsed] = useState(0);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<"scores" | "brain">("scores");
 
   // --- Derived state: live takes priority over demo ---
   const iterations = isLive ? liveState.iterations : displayedIterations;
@@ -165,48 +168,99 @@ function Home() {
 
         {/* Center: Page comparison iframes */}
         <div className="flex-1 flex flex-col min-h-0 gap-3">
-          <PageCompare
-            originalUrl="/mock-store/original.html"
-            optimizedUrl={
-              (!isLive && (iterIdx > 0 || stageIdx >= 5))
-                ? "/mock-store/optimized.html"
-                : "/mock-store/original.html"
-            }
-            iteration={effectiveIteration}
-            accepted={effectiveAccepted}
-          />
-        </div>
-
-        {/* Right: Edit cards + scores */}
-        <div className="w-[300px] shrink-0 flex flex-col gap-3 min-h-0">
-          {/* Score gauges */}
-          <div className="glass-card rounded-xl p-4">
-            <div className="flex items-center justify-around">
-              <ScoreGauge
-                label="Human"
-                score={currentIter?.humanScore ?? 0}
-                color="#ff8a3d"
-                glowColor="rgba(255,138,61,0.3)"
-                delta={currentIter?.deltaHuman}
-                size={100}
-              />
-              <ScoreGauge
-                label="Agent"
-                score={currentIter?.agentScore ?? 0}
-                color="#a78bfa"
-                glowColor="rgba(167,139,250,0.3)"
-                delta={currentIter?.deltaAgent}
-                size={100}
-              />
-              <ScoreGauge
-                label="Composite"
-                score={currentIter?.composite ?? 0}
-                color="#4cc38a"
-                glowColor="rgba(76,195,138,0.3)"
-                size={100}
+          {isLive ? (
+            <div className="flex-1 glass-card rounded-xl flex items-center justify-center overflow-hidden">
+              <iframe
+                src={effectiveUrl}
+                className="w-full h-full border-0"
+                sandbox="allow-scripts allow-same-origin"
+                title="Store page"
               />
             </div>
+          ) : (
+            <PageCompare
+              originalUrl="/mock-store/original.html"
+              optimizedUrl={
+                (iterIdx > 0 || stageIdx >= 5)
+                  ? "/mock-store/optimized.html"
+                  : "/mock-store/original.html"
+              }
+              iteration={effectiveIteration}
+              accepted={effectiveAccepted}
+            />
+          )}
+        </div>
+
+        {/* Right: Tabbed scores/brain + edit cards */}
+        <div className="w-[300px] shrink-0 flex flex-col gap-3 min-h-0">
+          {/* Tab toggle */}
+          <div className="glass-card rounded-xl p-1.5 flex gap-1">
+            <button
+              onClick={() => setSidebarTab("scores")}
+              className={`flex-1 text-[10px] uppercase tracking-wider py-1.5 rounded-lg font-mono transition-colors cursor-pointer ${
+                sidebarTab === "scores"
+                  ? "bg-white/10 text-white/80"
+                  : "text-white/30 hover:text-white/50"
+              }`}
+            >
+              Scores
+            </button>
+            <button
+              onClick={() => setSidebarTab("brain")}
+              className={`flex-1 text-[10px] uppercase tracking-wider py-1.5 rounded-lg font-mono transition-colors cursor-pointer ${
+                sidebarTab === "brain"
+                  ? "bg-white/10 text-white/80"
+                  : "text-white/30 hover:text-white/50"
+              }`}
+            >
+              Brain
+            </button>
           </div>
+
+          {/* Tabbed content */}
+          {sidebarTab === "scores" ? (
+            <div className="glass-card rounded-xl p-4">
+              <div className="flex items-center justify-around">
+                <ScoreGauge
+                  label="Human"
+                  score={currentIter?.humanScore ?? 0}
+                  color="#ff8a3d"
+                  glowColor="rgba(255,138,61,0.3)"
+                  delta={currentIter?.deltaHuman}
+                  size={100}
+                />
+                <ScoreGauge
+                  label="Agent"
+                  score={currentIter?.agentScore ?? 0}
+                  color="#a78bfa"
+                  glowColor="rgba(167,139,250,0.3)"
+                  delta={currentIter?.deltaAgent}
+                  size={100}
+                />
+                <ScoreGauge
+                  label="Composite"
+                  score={currentIter?.composite ?? 0}
+                  color="#4cc38a"
+                  glowColor="rgba(76,195,138,0.3)"
+                  size={100}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="glass-card rounded-xl p-2 aspect-square">
+              <BrainViz
+                tribeData={MOCK_TRIBE_DATA}
+                timePosition={
+                  demoRunning
+                    ? (iterIdx * STAGE_SEQUENCE.length + stageIdx) /
+                      (MOCK_ITERATIONS.length * STAGE_SEQUENCE.length)
+                    : undefined
+                }
+                autoAdvance={!demoRunning}
+                interactive
+              />
+            </div>
+          )}
 
           {/* Edit cards */}
           <div className="flex-1 min-h-0 glass-card rounded-xl p-3">
