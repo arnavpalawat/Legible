@@ -85,13 +85,30 @@ def shape(files: dict[str, bytes], url: str) -> dict | None:
         return None
     human = json.loads(files["scan_result.json"])
     series = rl.tribe_series(human)
+    shots = [files.get("screenshot.png"), files.get("fullpage_overlay_3s.png")]
     parts = urlsplit(url)
     return {
         "url": url,
         "host": parts.netloc + (parts.path.rstrip("/") if parts.netloc == "whop.com" else ""),
         "tribe": series and {"seconds": series["seconds"], "stimulus": rl.tribe_stimulus(human),
                              "regions": [{"name": k, "values": v} for k, v in series.items() if k != "seconds"]},
+        # shortcut: both images ride in the result as data URLs (about 1 MB), serve them from their own address if results get slow
+        "images": all(shots) and dict(zip(("before", "after"), map(_jpeg_url, shots))) or None,
     }
+
+
+def _jpeg_url(png: bytes) -> str:
+    """A page image as a JPEG data URL, at most 1280 wide and 8000 tall so a long page stays small."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    im.thumbnail((1280, 8000))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=70)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 def spent(day_jobs: list[dict], now: float) -> float:

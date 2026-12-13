@@ -72,12 +72,22 @@
   .bx-line { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 52ch; }
 
   /* --- Agent-ready --- */
+  /* Before and after: two images of the same thing, one laid over the other and cut where the slider sits. */
+  .cmp { min-height: 100vh; padding-bottom: clamp(48px, 8vh, 96px); display: grid; align-content: center; justify-items: start; gap: 24px; }
+  .cmp h2 { max-width: 28ch; }
+  .cmp-ctl { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 960px; font: 12px/16px var(--mono); color: var(--text2); }
+  .cmp-ctl input { flex: 1; height: 24px; accent-color: var(--accent); cursor: ew-resize; }
+  .cmp-frame { width: 100%; max-width: 960px; max-height: 72vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .cmp-frame div { position: relative; }
+  .cmp-frame img { display: block; width: 100%; height: auto; }
+  .cmp-frame img + img { position: absolute; inset: 0; height: 100%; clip-path: inset(0 0 0 var(--cut)); }  /* left of the line is the first image, right of it the second, as the labels read */
+  .cmp-frame i { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -1px; background: var(--accent); }
   .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
   .ready h2 { max-width: 14ch; }
   .endpoint { width: 100%; max-width: 760px; }
   #live { min-height: 20px; margin-bottom: 32px; }
   [hidden] { display: none !important; }  /* sections set their own display, which would otherwise win over hidden */
-  .nodata #ready, .scanmode #top, .scanmode #story, .scanmode #ready, .scanmode footer { display: none; }
+  .nodata #ready, .scanmode #top, .scanmode #story, .scanmode #shots, .scanmode #ready, .scanmode footer { display: none; }
   footer a, #scan a { color: var(--text2); } footer p + p { margin-top: 8px; }
   /* The store's address: the part after /mcp/ is a text field, so a visitor can put their own store in. */
   .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin: 48px 0 16px; padding: 12px 12px 12px 24px; border: 1px solid var(--line); border-radius: 12px;
@@ -130,6 +140,7 @@
 </header>
 
 <div id="story"></div>
+<div id="shots"></div>
 
 <section class="ready reveal" id="ready">
   <h2>Make your store agent-ready</h2>
@@ -166,14 +177,22 @@
                text: `${region[0].toUpperCase()}${region.slice(1)} activity is predicted ${word} ${t.seconds[at.i]} seconds into the scroll.` };
     }) };
   }
-  function fromReport(R, stores) {
+  const gazeShot = (name, before, after) => ({ kind: `${name} · predicted by the gaze model`, tags: ['The page', 'Predicted gaze'], before, after,
+    text: 'The page as it is, and where an average visitor is predicted to look first.',
+    note: 'Gaze is predicted by Foveacast for an average first look. It is not a recording of real visitors, and it does not predict clicks.' });
+  function fromReport(R, stores, proof) {
     const name = R.store.name, brain = brainStory(name, R.human?.tribe);  // tribe is only present when the brain model ran on real data for this scan
     const sum = R.agent?.summary, turns = median((R.agent?.runs || []).map(r => r.turns).filter(Number.isFinite));
     const runs = (R.agent?.runs || []).map(r => ({ ok: !!r.success, turns: r.turns }));
     if (sum?.runs) brain.story.push({ kind: `${name} · observed in benchmark runs`, sheets: true,
                                       note: runs.length ? 'Each moving light is one of those runs, making one hop per turn. The ones that stop short failed.' : '',
                                       text: `${sum.succeeded} of ${sum.runs} AI shopper runs succeeded${turns === null ? '' : `, in a median of ${turns} turns`}.` });
-    return { ...brain, slug: R.store.slug, name, runs, stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
+    const at = file => `data/${R.store.slug}/${file}`, im = R.images || {}, shots = [];
+    if (im.screenshot && im.gaze) shots.push(gazeShot(name, at(im.screenshot), at(im.gaze)));
+    if (proof?.images) shots.push({ kind: `${name} · observed in benchmark runs`, tags: ['Before the fix', 'After the fix'], before: at(proof.images.before), after: at(proof.images.after),
+      text: `With "${proof.fix_text}" shown on the plan card, the AI shopper picked the wrong plan in ${proof.all.fix} of ${proof.all.runs} runs. Before the fix it was ${proof.all.original} of ${proof.all.runs}.`,
+      note: `Task: "${proof.prompt}" Model: ${proof.model}.` });
+    return { ...brain, shots, slug: R.store.slug, name, runs, stores, mcp_url: R.store.mcp_url, checkout: R.legible?.checkout, price: R.legible?.price };
   }
   // What a visitor may type in the box: yourstore.whop.site, whop.com/yourstore, or the bare whop.com route.
   function storeOf(raw) {
@@ -191,7 +210,8 @@
     const want = new URLSearchParams(location.search).get('store');
     const R = reports.find(r => r.store.slug === want) || reports.find(r => r.human?.tribe) || reports[0];
     if (!R) throw new Error('no store report');
-    D = fromReport(R, stores.flatMap(st => { const r = reports.find(x => x.store.slug === st.slug); return r ? [{ ...st, brain: !!r.human?.tribe }] : []; }));
+    D = fromReport(R, stores.flatMap(st => { const r = reports.find(x => x.store.slug === st.slug); return r ? [{ ...st, brain: !!r.human?.tribe }] : []; }),
+                   await get(R.store.slug + '/proof.json').catch(() => null));  // only a store with a confirmed fix has one
     TRY = await get('try.json').catch(() => null);
     if (scanId === 'preview') { job = { status: 'preview', host: 'yourstore.whop.site' }; document.body.classList.add('scanmode'); }  // the scanning screen on its own, to look at
     else if (scanId === 'new' && TRY?.api) {  // opened by the Scan button: this page starts the scan itself, so the click lands here at once
@@ -204,14 +224,14 @@
       if (res) {  // a finished scan: the people side only, so no AI shopper step and no fixes
         const brain = brainStory(res.host, res.tribe);
         if (!brain.series) brain.story = [{ kind: `${res.host} · no result`, text: 'The brain model did not run for this scan, so there is nothing to show.' }];
-        D = { ...D, ...brain, slug: null, name: res.host, runs: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
+        D = { ...D, ...brain, shots: res.images ? [gazeShot(res.host, res.images.before, res.images.after)] : [], slug: null, name: res.host, runs: [], mcp_url: D.mcp_url.replace(/[^/]*$/, storeOf(res.url)?.key || res.host) };
         document.body.classList.add('scanresult');
       } else document.body.classList.add('scanmode');
     }
   } catch (err) {
     console.error(err);
     document.body.classList.add('nodata');
-    D = { series: null, stimulus: '', stores: [], runs: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
+    D = { series: null, stimulus: '', shots: [], stores: [], runs: [], story: [{ kind: 'No data', text: 'The report data did not load.' }] };
   }
   const $ = id => document.getElementById(id);
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== '')); return n; };
@@ -224,6 +244,15 @@
     const node = el('section', { className: 'step reveal' }, el('p', { className: 'label fade' }, step.kind), el('h2', {}, step.text), step.note ? el('p', { className: 'small fade', style: '--d: 3' }, step.note) : '');
     $('story').append(node);
     return { node, ...step };
+  });
+  const shots = D.shots.map(shot => {
+    const frame = el('div', { className: 'cmp-frame fade', style: '--cut: 50%; --d: 3' }, el('div', {}, el('img', { src: shot.before, alt: shot.tags[0], loading: 'lazy' }), el('img', { src: shot.after, alt: shot.tags[1], loading: 'lazy' }), el('i')));
+    const range = el('input', { type: 'range', min: 0, max: 100, value: 50, ariaLabel: `Slide from ${shot.tags[0]} to ${shot.tags[1]}` });
+    range.addEventListener('input', () => frame.style.setProperty('--cut', range.value + '%'));
+    const node = el('section', { className: 'cmp reveal' }, el('p', { className: 'label fade' }, shot.kind), el('h2', {}, shot.text),
+      el('label', { className: 'cmp-ctl fade', style: '--d: 2' }, el('span', {}, shot.tags[0]), range, el('span', {}, shot.tags[1])), frame, el('p', { className: 'small fade', style: '--d: 4' }, shot.note));
+    $('shots').append(node);
+    return node;
   });
   $('foot').append(
     el('p', {}, (D.series ? 'Brain-region activity is predicted by TRIBE v2 (CC BY-NC) for an average viewer; it is not a measurement of real visitors or an emotion.' +
@@ -447,6 +476,7 @@
                          ...(lit.length ? { hold: 1, when: step.when, ...Object.fromEntries(REG.map((_, i) => ['e' + i, i === lit[0][0] ? 1 : .3])) }
                                         : { e0: 0, e1: 0, e2: 0, e3: 0 }) }];  // a brain step holds the scan at its moment; the sheets are not a brain
   });
+  shots.forEach(node => POSES.push([node, { x: .5, k: 1.3, morph: 0, dim: .12, turn: 0 }]));  // the brain steps back behind the images
   POSES.push([$('ready'), { x: .5, k: 1.3, morph: 0, dim: .3, turn: 0 }]);
   const warmth = v => Math.sign(v) * Math.min(1, Math.abs(v) / peak) ** .7;
   // The scroll sets the scene: the name leaves, the brain moves to the middle and comes apart, the scan plays,

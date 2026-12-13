@@ -15,7 +15,9 @@ def test_assemble_puts_the_page_next_to_every_store_report(tmp_path):
 
     assert stores and all((out / "data" / st["slug"] / "report.json").is_file() for st in stores)
     assert (out / "index.html").read_text() == (UI / "show.html").read_text()
-    assert not [f for f in out.rglob("*") if f.suffix in (".png", ".jpg")]  # only the JSON is published
+    for st in stores:  # every image a report names is published with it, for the before/after views
+        im = json.loads((out / "data" / st["slug"] / "report.json").read_text()).get("images") or {}
+        assert all((out / "data" / st["slug"] / im[k]).is_file() for k in ("screenshot", "gaze") if k in im)
     assert not (out / "data" / "try.json").exists()  # no scan service named: the page shows no scan button
 
 
