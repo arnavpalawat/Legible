@@ -453,5 +453,63 @@
    },
    "reason": "undo legible-demo"
   }
+ },
+ {
+  "app_id": "app_egcdMbRO3w8WBH",
+  "company_id": "biz_91ZZYV3TtsC33f",
+  "label": "demo draft (designforge)",
+  "edits": [
+   {
+    "find": "The full asset library with a commercial-use license, month to month.",
+    "replace": "The full asset library with a commercial-use license, month to month. Includes 3 team seats."
+   },
+   {
+    "find": "The full asset library with a commercial-use license, paid yearly.",
+    "replace": "The full asset library with a commercial-use license, paid yearly. Includes 3 team seats."
+   },
+   {
+    "find": "Everything in Pro, plus a shared workspace for your team.",
+    "replace": "Everything in Pro, plus a shared workspace for your team. Includes 10 team seats."
+   }
+  ],
+  "before_build_id": "apbu_QHbY2klo0eDLm",
+  "changed_files": [
+   "client/assets/index-SNYxYbzN.js",
+   "client/assets/routes-jCdEXER5.js",
+   "server/assets/_tanstack-start-manifest_v-CQk8LBC8.js",
+   "server/assets/routes-B94VByTZ.js"
+  ],
+  "renames": {
+   "client/assets/index-BZX5-QTL.js": "client/assets/index-SNYxYbzN.js",
+   "client/assets/routes-B37_gpjo.js": "client/assets/routes-jCdEXER5.js"
+  },
+  "source_synced": true,
+  "source_report": [
+   {
+    "find": "The full asset library with a commercial-use license, month to month.",
+    "in_source": 1,
+    "visible": 1
+   },
+   {
+    "find": "The full asset library with a commercial-use license, paid yearly.",
+    "in_source": 1,
+    "visible": 1
+   },
+   {
+    "find": "Everything in Pro, plus a shared workspace for your team.",
+    "in_source": 1,
+    "visible": 1
+   }
+  ],
+  "warnings": [],
+  "checksum": "5275ae739ef3d19e590703a813d48cb3e3001b2ed177c49f2294dd9cb7b25734",
+  "dry_run": false,
+  "promote": false,
+  "status": "draft",
+  "created_at": "2026-12-13T12:41:10Z",
+  "after_build_id": "apbu_gxhdyTwNkljf7",
+  "promoted_at": null,
+  "rolled_back_at": null,
+  "build_status": "draft"
  }
 ]
