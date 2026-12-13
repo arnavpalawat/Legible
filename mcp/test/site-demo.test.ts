@@ -42,7 +42,8 @@ function fakeWhop() {
 
 function memKv(): Kv {
   const m = new Map<string, unknown>();
-  return { get: async (k) => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); } };
+  return { get: async (k) => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); },
+    claim: async (k) => { await Promise.resolve(); if (m.has(k)) return false; m.set(k, 1); return true; } };
 }
 
 function setup(env: Env = baseEnv) {
@@ -167,4 +168,21 @@ test("the key never appears in any response, and is only sent to api.whop.com", 
   bodies.push(await (await thrower(get("history"))).text());
   for (const b of bodies) assert.ok(!b.includes(KEY), b);
   for (const c of w.calls.filter((c) => c.auth)) assert.equal(new URL(c.url).hostname, "api.whop.com");
+});
+
+test("rate limit holds under concurrent writes (slots are claimed, not read-then-written)", async () => {
+  const { w, handler } = setup();
+  const rs = await Promise.all(Array.from({ length: 25 }, () => handler(post("accept"))));
+  assert.equal(rs.filter((r) => r.status === 200).length, LIMITS.perIpHour);
+  assert.equal(rs.filter((r) => r.status === 429).length, 25 - LIMITS.perIpHour);
+  assert.equal(w.writes().length, LIMITS.perIpHour);
+});
+
+test("wrong passcodes are limited per IP, and then even the right one is not checked", async () => {
+  const { w, handler } = setup({ ...baseEnv, SITE_DEMO_PASSCODE: "judges-2026" });
+  for (let i = 0; i < LIMITS.badPassPerIpHour; i++) assert.equal((await handler(post("accept", {}, { "x-demo-passcode": `g${i}` }))).status, 401);
+  assert.equal((await handler(post("accept", {}, { "x-demo-passcode": "again" }))).status, 429);
+  assert.equal((await handler(post("accept", {}, { "x-demo-passcode": "judges-2026" }))).status, 429, "out of guesses: no oracle");
+  assert.equal((await handler(post("accept", {}, { "x-demo-passcode": "judges-2026" }, "5.5.5.5"))).status, 200, "other IPs unaffected");
+  assert.equal(w.writes().length, 1);
 });

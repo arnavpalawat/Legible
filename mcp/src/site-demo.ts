@@ -11,8 +11,10 @@
 // - Promotes ONLY SITE_DEMO_DRAFT_BUILD or SITE_DEMO_ORIGINAL_BUILD, and only after Whop lists that build under
 //   SITE_DEMO_APP_ID. Any other build id is refused before any Whop call. The only Whop write is that promote.
 // - Same-origin writes only: no CORS headers, POSTs need an Origin matching this host, JSON and X-Legible-Owner: 1.
-// - Writes are rate limited: 10 per IP per hour and 60 a day in total (Netlify Blobs, store "legible-site-demo").
-// - SITE_DEMO_PASSCODE, if set, is required on writes (x-demo-passcode header).
+// - Writes are rate limited: 10 per IP per hour and 60 a day in total (Netlify Blobs, store "legible-site-demo"). Each
+//   write claims a numbered slot with a create-only write, so concurrent requests cannot overshoot the limits.
+// - SITE_DEMO_PASSCODE, if set, is required on writes (x-demo-passcode header). Wrong guesses are limited too: 5 per IP
+//   per hour and 200 a day in total, after which passcodes are not even checked.
 // - SITE_DEMO_OFF=1 refuses everything, no redeploy of code needed (env change + redeploy).
 // - The key is never returned or logged: Whop errors come back as a status code only.
 
@@ -20,13 +22,14 @@ const WHOP = "https://api.whop.com/api/v1";
 const VERSION = "2026-12-09-3"; // same pin as src/whop.ts
 const BUILD_ID = /^apbu_[A-Za-z0-9]{1,40}$/;
 const APP_ID = /^app_[A-Za-z0-9]{1,40}$/;
-export const LIMITS = { perIpHour: 10, perDay: 60 };
+export const LIMITS = { perIpHour: 10, perDay: 60, badPassPerIpHour: 5, badPassPerDay: 200 };
 const HOUR = 3_600_000;
 // The DesignForge fix's first edit, for the card's Before/After line (override with SITE_DEMO_FIX_FIND).
 const DEFAULT_FIND = "The full asset library with a commercial-use license, month to month.";
 
 export type Env = Record<string, string | undefined>;
-export type Kv = { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> };
+/** claim(key): create the key only if it does not exist yet; true if this call created it (atomic). */
+export type Kv = { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void>; claim(key: string): Promise<boolean> };
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 export type Deps = { env: Env; fetch?: Fetch; kv: Kv; now?: () => number; sleep?: (ms: number) => Promise<void> };
 
@@ -169,14 +172,35 @@ async function sha(s: string) {
 export const clientIp = (req: Request) =>
   req.headers.get("x-nf-client-connection-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 
+/** Take one of a bucket's n numbered slots. Slots are created only-if-new, so at most n calls ever succeed per bucket,
+ * however many run at once. `<bucket>/n` is only a hint of where to start looking. */
+async function take(kv: Kv, bucket: string, n: number): Promise<boolean> {
+  const hint = Number(await kv.get(`${bucket}/n`)) || 0;
+  for (let i = Math.max(0, Math.min(hint, n)); i < n; i++) {
+    if (await kv.claim(`${bucket}/${i}`)) { await kv.set(`${bucket}/n`, i + 1); return true; }
+  }
+  return false;
+}
+const used = async (kv: Kv, bucket: string, n: number) => (Number(await kv.get(`${bucket}/n`)) || 0) >= n;
+
+async function buckets(ip: string, now: number) {
+  return { hour: `${await sha(ip)}/${Math.floor(now / HOUR)}`, day: new Date(now).toISOString().slice(0, 10) };
+}
+
 async function spend(kv: Kv, ip: string, now: number) {
-  const ipKey = `ip/${await sha(ip)}/${Math.floor(now / HOUR)}`;
-  const dayKey = `day/${new Date(now).toISOString().slice(0, 10)}`;
-  const [a, b] = await Promise.all([kv.get(ipKey), kv.get(dayKey)]);
-  const ipN = typeof a === "number" ? a : 0, dayN = typeof b === "number" ? b : 0;
-  if (ipN >= LIMITS.perIpHour) throw new HttpError(429, "Too many changes from here. Try again in an hour.");
-  if (dayN >= LIMITS.perDay) throw new HttpError(429, "The live demo has hit today's limit. Try again tomorrow.");
-  await Promise.all([kv.set(ipKey, ipN + 1), kv.set(dayKey, dayN + 1)]);
+  const b = await buckets(ip, now);
+  if (!(await take(kv, `ip/${b.hour}`, LIMITS.perIpHour))) throw new HttpError(429, "Too many changes from here. Try again in an hour.");
+  if (!(await take(kv, `day/${b.day}`, LIMITS.perDay))) throw new HttpError(429, "The live demo has hit today's limit. Try again tomorrow.");
+}
+
+async function checkPasscode(kv: Kv, req: Request, want: string, now: number) {
+  const b = await buckets(clientIp(req), now);
+  const tooMany = () => new HttpError(429, "Too many wrong passcodes. Try again later.");
+  // Out of guesses: refuse before comparing, so a further guess tells nothing.
+  if (await used(kv, `badpass/${b.hour}`, LIMITS.badPassPerIpHour) || await used(kv, `badpassday/${b.day}`, LIMITS.badPassPerDay)) throw tooMany();
+  if (safeEqual(req.headers.get("x-demo-passcode") ?? "", want)) return;
+  if (!(await take(kv, `badpass/${b.hour}`, LIMITS.badPassPerIpHour)) || !(await take(kv, `badpassday/${b.day}`, LIMITS.badPassPerDay))) throw tooMany();
+  throw new HttpError(401, "This demo needs its passcode.", { passcode_required: true });
 }
 
 function sameOrigin(req: Request) {
@@ -217,9 +241,7 @@ export function makeSiteDemo(deps: Deps) {
           || !(req.headers.get("content-type") ?? "").startsWith("application/json")) {
         throw new HttpError(403, "same-origin JSON requests only");
       }
-      if (c.passcode && !safeEqual(req.headers.get("x-demo-passcode") ?? "", c.passcode)) {
-        throw new HttpError(401, "This demo needs its passcode.", { passcode_required: true });
-      }
+      if (c.passcode) await checkPasscode(deps.kv, req, c.passcode, now());
       const text = await req.text();
       if (text.length > 2_000) throw new HttpError(413, "body too large");
       let body: { build_id?: unknown } = {};
