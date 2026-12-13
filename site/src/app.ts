@@ -110,59 +110,94 @@ $('foot').append(
          : ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.')),
   D.stores.length > 1 ? el('p', {}, 'Stores: ', ...D.stores.flatMap((st, i) => [i ? ' · ' : '', st.slug === D.slug ? st.name : el('a', { href: '?store=' + encodeURIComponent(st.slug) }, st.name)])) : '');
 
+// --- Scan helpers (hoisted so both the submit handler and the page-load scan path can use them) ---
+const STAGE: Record<string, string> = { capture: 'Capturing the page and predicting gaze', brain: 'Running the brain model on the scroll', finish: 'Writing up the result' };
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const showScan = (j: Job) => {
+  $('scanhost').textContent = j.host || 'This scan';
+  if (j.status === 'preview') $('scanstage').textContent = 'A preview of the scanning screen. No scan is running.';
+  else if (j.status === 'starting') $('scanstage').textContent = 'Starting the scan';
+  else if (j.status === 'running') {
+    $('scanstage').replaceChildren(el('b', {}, clock(j.elapsed || 0)), ' · ' + (STAGE[j.stage!] || 'Running'));
+    $('scannote').textContent = 'A scan takes several minutes. You can leave: this address reopens it.';
+  } else {
+    $('scanlabel').textContent = 'Scan stopped';
+    $('scanstage').textContent = typeof j.detail === 'string' ? j.detail : j.error || 'This scan could not be found or did not finish.';
+    $('scannote').replaceChildren(el('a', { href: location.pathname }, 'Back to the report'));
+  }
+};
+const pollScan = (id: string, wait = 5000) => setTimeout(async () => {
+  const j = await fetch(`${TRY!.api}/scan/${encodeURIComponent(id)}`).then(r => r.json()).catch(() => null);
+  if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(id)}&play=1`);
+  if (j) showScan(j);
+  if (!j || j.status === 'running') pollScan(id);
+}, wait);
+const startScan = (host: string, url: string) => {
+  fetch(TRY!.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) })
+    .then(async r => ({ ok: r.ok, j: await r.json().catch(() => null) }), () => ({ ok: false, j: null }))
+    .then(({ ok, j }) => {
+      if (!ok || !j?.id) return showScan({ status: 'failed', host, detail: typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.' });
+      history.replaceState(null, '', '?scan=' + encodeURIComponent(j.id));
+      pollScan(j.id, 0);
+    });
+};
+
 // --- Agent-ready ---
 if (D.checkout) { $('buy').textContent = `Get Legible for your store${D.price ? ', ' + D.price : ''} on Whop`; $<HTMLAnchorElement>('buy').href = D.checkout; } else $('buy').remove();
-// shortcut: the MCP address shows on stored reports only; the endpoint can resolve a scanned whop.site to the wrong store (desktangle-supply answers as GlowUp). Show it on scans once resolve.ts is fixed.
 if (D.slug && D.mcp_url) $('mcp').replaceChildren("This store's MCP server: ", el('code', {}, D.mcp_url)); else $('mcp').remove();
-// With a scan service deployed, the box starts a real scan of the pasted store in a new tab.
-const say = text => { $('live').textContent = text; };
+const say = (text: string) => { $('live').textContent = text; };
 if (TRY?.api) {
+  // --- Typing animation: cycles through example Whop URLs when the input is idle ---
+  const DEMO_URLS = ['yourstore.whop.site', 'whop.com/designforge', 'glowup-fitness.whop.site', 'whop.com/codementor', 'cryptovault.whop.site'];
+  const demoEl = $('typedemo'), storeInput = $<HTMLInputElement>('store');
+  let demoIdx = 0, demoPos = 0, demoDeleting = false, demoTimer: ReturnType<typeof setTimeout> | null = null, demoActive = true;
+  const textSpan = document.createTextNode('');
+  demoEl.insertBefore(textSpan, demoEl.firstChild);
+  function demoTick() {
+    if (!demoActive) return;
+    const word = DEMO_URLS[demoIdx];
+    if (!demoDeleting) {
+      demoPos++;
+      textSpan.textContent = word.slice(0, demoPos);
+      if (demoPos >= word.length) { demoDeleting = true; demoTimer = setTimeout(demoTick, 1500); }
+      else demoTimer = setTimeout(demoTick, 60);
+    } else {
+      demoPos--;
+      textSpan.textContent = word.slice(0, demoPos);
+      if (demoPos <= 0) { demoDeleting = false; demoIdx = (demoIdx + 1) % DEMO_URLS.length; demoTimer = setTimeout(demoTick, 300); }
+      else demoTimer = setTimeout(demoTick, 30);
+    }
+  }
+  function demoShow() { demoEl.hidden = false; demoActive = true; demoTick(); }
+  function demoHide() { demoEl.hidden = true; demoActive = false; if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; } }
+  storeInput.addEventListener('focus', demoHide);
+  storeInput.addEventListener('blur', () => { if (!storeInput.value) { demoPos = 0; textSpan.textContent = ''; demoShow(); } });
+  storeInput.addEventListener('input', () => { if (storeInput.value) demoHide(); });
+  demoTick();
+
+  // --- Submit: scan in-page instead of opening a new tab ---
   $('try').addEventListener('submit', e => {
     e.preventDefault();
     const st = storeOf($<HTMLInputElement>('store').value);
     if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
-    // The viz dashboard only when a public address is configured; otherwise the built-in scan page.
-    const vizBase = TRY && TRY.vizUrl;
-    window.open(vizBase ? vizBase + '?url=' + encodeURIComponent(st.url)
-                        : '?scan=new&url=' + encodeURIComponent(st.url), '_blank', 'noopener');
+    demoHide();
+    job = { status: 'starting', host: st.key, url: st.url };
+    document.body.classList.add('scanmode');
+    $('scan').hidden = false;
+    showScan(job);
+    history.replaceState(null, '', '?scan=new&url=' + encodeURIComponent(st.url));
+    startScan(st.key, st.url);
   });
   // Pasting a store address starts the scan; the paste lands in the box first.
   $('store').addEventListener('paste', () => setTimeout(() => storeOf($<HTMLInputElement>('store').value) && $<HTMLFormElement>('try').requestSubmit()));
 } else $('try').remove();
 
-// --- Scanning: this page was opened for a scan that is still running. Ask every few seconds; reopen when it is done. ---
+// --- Scanning: this page was opened for a scan that is still running. ---
 const SCAN = document.body.classList.contains('scanmode');
 if (SCAN) {
-  const STAGE = { capture: 'Capturing the page and predicting gaze', brain: 'Running the brain model on the scroll', finish: 'Writing up the result' };
-  const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-  const show = j => {
-    $('scanhost').textContent = j.host || 'This scan';
-    if (j.status === 'preview') $('scanstage').textContent = 'A preview of the scanning screen. No scan is running.';
-    else if (j.status === 'starting') $('scanstage').textContent = 'Starting the scan';
-    else if (j.status === 'running') {
-      $('scanstage').replaceChildren(el('b', {}, clock(j.elapsed || 0)), ' · ' + (STAGE[j.stage] || 'Running'));
-      $('scannote').textContent = 'A scan takes several minutes. You can leave: this address reopens it.';
-    } else {
-      $('scanlabel').textContent = 'Scan stopped';
-      $('scanstage').textContent = typeof j.detail === 'string' ? j.detail : j.error || 'This scan could not be found or did not finish.';
-      $('scannote').replaceChildren(el('a', { href: location.pathname }, 'Back to the report'));
-    }
-  };
-  $('scan').hidden = false; show(job);
-  const poll = (id, wait = 5000) => setTimeout(async () => {
-    const j = await fetch(`${TRY.api}/scan/${encodeURIComponent(id)}`).then(r => r.json()).catch(() => null);
-    if (j?.status === 'done') return location.replace(`?scan=${encodeURIComponent(id)}&play=1`);
-    if (j) show(j);
-    if (!j || j.status === 'running') poll(id);
-  }, wait);
-  if (job.status === 'running') poll(scanId);
-  if (job.status === 'starting') fetch(TRY.api + '/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: job.url }) })
-    .then(async r => ({ ok: r.ok, j: await r.json().catch(() => null) }), () => ({ ok: false, j: null }))
-    .then(({ ok, j }) => {
-      if (!ok || !j?.id) return show({ host: job.host, status: 'failed', detail: typeof j?.detail === 'string' ? j.detail : 'The scan service did not answer. Try again in a minute.' });
-      history.replaceState(null, '', '?scan=' + encodeURIComponent(j.id));  // a reload reopens this scan instead of starting another
-      poll(j.id, 0);
-    });
+  $('scan').hidden = false; showScan(job!);
+  if (job!.status === 'running') pollScan(scanId!);
+  if (job!.status === 'starting') startScan(job!.host!, job!.url!);
 }
 
 // --- The network: ten thousand points in the shape of a brain, drawn in 3D behind the whole page (WebGL, no library).
