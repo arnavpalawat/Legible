@@ -8,169 +8,72 @@ interface EditCardsProps {
   loading?: boolean;
 }
 
-function SkeletonCard({ delay }: { delay: number }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ delay }}
-      className="rounded-lg p-3 relative overflow-hidden"
-      style={{
-        background: "rgba(255,255,255,0.02)",
-        border: "1px solid rgba(255,255,255,0.04)",
-      }}
-    >
-      <div className="flex items-center justify-between mb-3">
-        <div className="shimmer rounded h-3 w-16" />
-        <div className="shimmer rounded h-3 w-10" />
-      </div>
-      <div className="space-y-2">
-        <div className="shimmer rounded h-3 w-full" />
-        <div className="shimmer rounded h-3 w-4/5" />
-      </div>
-      <div className="mt-3">
-        <div className="shimmer rounded h-2 w-3/4" />
-      </div>
-    </motion.div>
-  );
-}
-
 const statusConfig = {
-  pending: { border: "rgba(255,138,61,0.3)", bg: "rgba(255,138,61,0.05)", label: "PENDING", labelColor: "#ff8a3d" },
-  accepted: { border: "rgba(76,195,138,0.3)", bg: "rgba(76,195,138,0.05)", label: "ACCEPTED", labelColor: "#4cc38a" },
-  rejected: { border: "rgba(229,72,77,0.3)", bg: "rgba(229,72,77,0.05)", label: "REJECTED", labelColor: "#e5484d" },
-  vetoed: { border: "rgba(229,72,77,0.5)", bg: "rgba(229,72,77,0.08)", label: "CRITIC VETO", labelColor: "#e5484d" },
+  pending: { label: "Pending", color: "var(--accent)" },
+  accepted: { label: "Accepted", color: "var(--ok)" },
+  rejected: { label: "Rejected", color: "var(--err)" },
+  vetoed: { label: "Critic veto", color: "var(--err)" },
 };
 
+const criticColor = (score: number) => (score >= 7 ? "var(--ok)" : score >= 5 ? "var(--warn)" : "var(--err)");
+
 export default function EditCards({ edits, loading = false }: EditCardsProps) {
-  const showSkeleton = loading || edits.length === 0;
+  const waiting = loading || edits.length === 0;
 
   return (
-    <div className="flex flex-col gap-2 overflow-y-auto max-h-full pr-1 pb-2">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[9px] uppercase tracking-[0.2em] text-white/30">
-          Proposed Edits
-        </span>
-        {showSkeleton ? (
-          <motion.span
-            className="text-[10px] font-mono"
-            style={{ color: "rgba(255,255,255,0.15)" }}
-            animate={{ opacity: [0.3, 0.6, 0.3] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-          >
-            waiting...
-          </motion.span>
-        ) : (
-          <span className="text-[10px] font-mono text-white/20">
-            {edits.length} edits
-          </span>
-        )}
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center justify-between mb-3">
+        <span className="label">Proposed edits</span>
+        <span className="fig text-[12px] text-muted">{waiting ? "Waiting" : `${edits.length} ${edits.length === 1 ? "edit" : "edits"}`}</span>
       </div>
-      {showSkeleton && (
-        <div className="flex flex-col gap-2">
-          {[0, 1, 2].map((i) => (
-            <SkeletonCard key={i} delay={i * 0.15} />
-          ))}
-        </div>
-      )}
-      <AnimatePresence mode="popLayout">
-        {edits.map((edit, i) => {
-          const cfg = statusConfig[edit.status];
-          return (
-            <motion.div
-              key={edit.id}
-              layout
-              initial={{ opacity: 0, x: 40, scale: 0.95 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -40, scale: 0.95 }}
-              transition={{ delay: i * 0.08, type: "spring", stiffness: 200, damping: 25 }}
-              className="rounded-lg p-3 relative overflow-hidden"
-              style={{
-                background: cfg.bg,
-                border: `1px solid ${cfg.border}`,
-              }}
-            >
-              {/* Status badge */}
-              <div className="flex items-center justify-between mb-2">
-                <span
-                  className="text-[8px] font-mono font-bold uppercase tracking-[0.15em] px-1.5 py-0.5 rounded"
-                  style={{
-                    color: cfg.labelColor,
-                    backgroundColor: `${cfg.labelColor}15`,
-                  }}
-                >
-                  {cfg.label}
-                </span>
-                <div className="flex items-center gap-2">
-                  {edit.affects.map((a) => (
-                    <span
-                      key={a}
-                      className="text-[7px] font-mono uppercase tracking-wider px-1 py-0.5 rounded"
-                      style={{
-                        color: a === "human" ? "#ff8a3d" : "#a78bfa",
-                        backgroundColor: a === "human" ? "rgba(255,138,61,0.1)" : "rgba(167,139,250,0.1)",
-                      }}
-                    >
-                      {a}
-                    </span>
-                  ))}
-                  {edit.criticScore !== undefined && (
-                    <span
-                      className="text-[9px] font-mono font-bold"
-                      style={{
-                        color:
-                          edit.criticScore >= 7
-                            ? "#4cc38a"
-                            : edit.criticScore >= 5
-                              ? "#e2a336"
-                              : "#e5484d",
-                      }}
-                    >
-                      {edit.criticScore.toFixed(1)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Find → Replace diff */}
-              <div className="space-y-1.5">
-                <div className="flex items-start gap-1.5">
-                  <span className="text-[9px] font-mono text-red-400/70 mt-0.5 shrink-0">−</span>
-                  <span className="text-[11px] font-mono text-red-300/60 line-through leading-tight">
-                    {edit.find}
+      {waiting && <p className="text-muted">No edits yet. They appear here as the loop writes them.</p>}
+      <div className="flex flex-col gap-2 overflow-y-auto min-h-0 pr-1">
+        <AnimatePresence mode="popLayout">
+          {edits.map((edit) => {
+            const cfg = statusConfig[edit.status];
+            return (
+              <motion.div
+                key={edit.id}
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                className="rounded-lg border border-line bg-bg p-3"
+              >
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <span className="flex items-center gap-2 text-[12px] font-medium" style={{ color: cfg.color }}>
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cfg.color }} />
+                    {cfg.label}
+                  </span>
+                  <span className="flex items-center gap-3 text-[12px] text-muted">
+                    {edit.affects.length > 0 && <span>{edit.affects.join(" · ")}</span>}
+                    {edit.criticScore !== undefined && (
+                      <span className="fig" style={{ color: criticColor(edit.criticScore) }} title="Critic score, out of 10">
+                        {edit.criticScore.toFixed(1)}
+                      </span>
+                    )}
                   </span>
                 </div>
-                <div className="flex items-start gap-1.5">
-                  <span className="text-[9px] font-mono text-green-400/70 mt-0.5 shrink-0">+</span>
-                  <span className="text-[11px] font-mono text-green-300/80 leading-tight">
-                    {edit.replace}
-                  </span>
+
+                {/* Find → replace */}
+                <div className="fig text-[12px] leading-[18px] flex flex-col gap-1">
+                  <div className="flex gap-2">
+                    <span className="text-err shrink-0">−</span>
+                    <span className="text-muted line-through">{edit.find}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-ok shrink-0">+</span>
+                    <span className="text-text">{edit.replace}</span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Rationale */}
-              <p className="text-[9px] text-white/30 mt-2 leading-relaxed italic">
-                {edit.rationale}
-              </p>
-
-              {/* Subtle glow on accepted */}
-              {edit.status === "accepted" && (
-                <motion.div
-                  className="absolute inset-0 pointer-events-none rounded-lg"
-                  animate={{
-                    boxShadow: [
-                      "inset 0 0 20px rgba(76,195,138,0.05)",
-                      "inset 0 0 40px rgba(76,195,138,0.1)",
-                      "inset 0 0 20px rgba(76,195,138,0.05)",
-                    ],
-                  }}
-                  transition={{ duration: 3, repeat: Infinity }}
-                />
-              )}
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
+                {edit.rationale && <p className="text-[12px] leading-[18px] text-text2 mt-2">{edit.rationale}</p>}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

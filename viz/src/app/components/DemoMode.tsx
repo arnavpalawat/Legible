@@ -12,59 +12,28 @@ export function handoffUrl(path: string): string | null {
   return `${SITE_URL}${path}`;
 }
 
-// --- Bottom-right tab ---
+// --- The Demo button, in the header row ---
 
 export function DemoTab({ active, onClick }: { active: boolean; onClick: () => void }) {
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ scale: 1.04 }}
-      whileTap={{ scale: 0.97 }}
-      className="fixed bottom-4 right-4 z-[60] flex items-center gap-2 px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-wider cursor-pointer glass-card"
-      style={{
-        color: active ? "rgba(255,255,255,0.7)" : "#ff8a3d",
-        border: `1px solid ${active ? "rgba(255,255,255,0.12)" : "rgba(255,138,61,0.35)"}`,
-        boxShadow: active ? "none" : "0 0 16px rgba(255,138,61,0.15)",
-      }}
-      title={active ? "Leave demo mode" : "Replay a recorded run at high speed"}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full"
-        style={{ backgroundColor: active ? "rgba(255,255,255,0.4)" : "#ff8a3d" }}
-      />
+    <button type="button" onClick={onClick} className="btn shrink-0" title={active ? "Leave demo mode" : "Replay a recorded run at high speed"}>
+      <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-muted" : "bg-accent"}`} />
       {active ? "Exit demo" : "Demo"}
-    </motion.button>
+    </button>
   );
 }
 
 // --- Banner strip ---
 
-function SimulatedBadge() {
-  return (
-    <motion.span
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider"
-      style={{ color: "#141415", background: "#e2a336" }}
-      title="This step is simulated, not recorded from the real run"
-    >
-      Simulated
-    </motion.span>
-  );
-}
-
-function RecordedBadge() {
+/** Recorded steps are green, simulated ones amber: the same two words everywhere in the demo. */
+function SourceBadge({ real }: { real: boolean }) {
   return (
     <span
-      className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider"
-      style={{ color: "#4cc38a", border: "1px solid rgba(76,195,138,0.35)" }}
-      title="This step is recorded from the real run"
+      className={`shrink-0 flex items-center gap-1.5 text-[12px] font-medium ${real ? "text-ok" : "text-warn"}`}
+      title={real ? "This step is recorded from the real run" : "This step is simulated, not recorded from the real run"}
     >
-      Recorded
+      <span className={`w-1.5 h-1.5 rounded-full ${real ? "bg-ok" : "bg-warn"}`} />
+      {real ? "Recorded" : "Simulated"}
     </span>
   );
 }
@@ -88,50 +57,42 @@ export function DemoBanner({
   const simulatedCount = file ? file.messages.filter((m) => m.simulated).length : 0;
 
   return (
-    <div className="relative glass-card rounded-xl overflow-visible" style={{ borderColor: "rgba(255,138,61,0.25)" }}>
-      <div className="flex items-center gap-3 px-3 py-2">
-        <span className="shrink-0 text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: "#ff8a3d" }}>
+    <div className="relative panel overflow-visible">
+      <div className="flex items-center gap-4 h-10 px-4">
+        <span className="shrink-0 text-[12px] font-medium text-accent">
           Demo · recorded run replayed at {speed ? `${speed}×` : "high speed"}
         </span>
-        <span className="text-white/15">|</span>
-        <div className="flex-1 min-w-0 flex items-center gap-2">
+        <span className="w-px h-4 bg-line2" />
+        <div className="flex-1 min-w-0 flex items-center gap-3">
           {error ? (
-            <span className="text-[11px] font-mono truncate" style={{ color: "#e5484d" }}>
-              {error}
-            </span>
+            <span className="truncate text-err">{error}</span>
           ) : current ? (
             <>
-              <AnimatePresence mode="wait" initial={false}>
-                {current.simulated ? <SimulatedBadge key="sim" /> : <RecordedBadge key="rec" />}
-              </AnimatePresence>
-              <span
-                className="text-[11px] truncate"
-                style={{ color: current.simulated ? "#e2a336" : "rgba(255,255,255,0.75)" }}
-                title={current.source ? `source: ${current.source}` : undefined}
-              >
+              <SourceBadge real={!current.simulated} />
+              <span className="truncate text-text" title={current.source ? `source: ${current.source}` : undefined}>
                 {current.label || "(unlabeled step)"}
               </span>
-              {done && <span className="shrink-0 text-[10px] font-mono text-white/30">· end of recording</span>}
+              {done && <span className="shrink-0 text-muted">· end of recording</span>}
             </>
           ) : (
-            <span className="text-[11px] font-mono text-white/30">Loading recording…</span>
+            <span className="text-muted">Loading recording…</span>
           )}
         </div>
         <button
           type="button"
           onClick={() => setAboutOpen((o) => !o)}
-          className="shrink-0 text-[10px] font-mono uppercase tracking-wider text-white/40 hover:text-white/70 cursor-pointer"
+          className="shrink-0 text-[12px] text-text2 hover:text-text cursor-pointer transition-colors"
           aria-expanded={aboutOpen}
         >
           About this demo {aboutOpen ? "▴" : "▾"}
         </button>
       </div>
 
-      {/* Progress bar */}
-      <div className="h-[2px] w-full bg-white/5 rounded-b-xl overflow-hidden">
+      {/* Progress */}
+      <div className="h-[2px] w-full bg-line rounded-b-xl overflow-hidden">
         <motion.div
           className="h-full"
-          style={{ background: current?.simulated ? "#e2a336" : "#ff8a3d" }}
+          style={{ background: current?.simulated ? "var(--warn)" : "var(--accent)" }}
           animate={{ width: `${Math.round(progress * 1000) / 10}%` }}
           transition={{ duration: 0.3, ease: "easeOut" }}
         />
@@ -143,41 +104,33 @@ export function DemoBanner({
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="absolute right-0 top-full mt-2 z-[65] w-[420px] max-w-[90vw] rounded-xl p-4 text-[11px] leading-relaxed"
-            style={{ background: "#19191b", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 12px 40px rgba(0,0,0,0.5)" }}
+            transition={{ duration: 0.16 }}
+            className="absolute right-0 top-full mt-2 z-[65] w-[440px] max-w-[90vw] rounded-xl p-4 text-[12px] leading-[18px] bg-raised border border-line2"
+            style={{ boxShadow: "0 12px 32px rgb(0 0 0 / .4)" }}
           >
             {!file ? (
-              <p className="text-white/40">{error ?? "Recording not loaded yet."}</p>
+              <p className="text-muted">{error ?? "Recording not loaded yet."}</p>
             ) : (
               <>
-                <p className="text-white/70 mb-1">
-                  Recorded loop run on <span className="font-mono">{file.store || file.url}</span>, replayed at {file.speed}×.
+                <p className="text-text mb-1">
+                  Recorded loop run on <span className="fig">{file.store || file.url}</span>, replayed at {file.speed}×.
                   {file.duration_sec != null && <> Original duration {Math.round(file.duration_sec)}s.</>}
                 </p>
-                <p className="text-white/50 mb-3">
+                <p className="text-text2 mb-3">
                   {file.messages.length} steps, {simulatedCount} simulated
-                  {simulatedCount > 0 && <> (marked <span style={{ color: "#e2a336" }}>SIMULATED</span> while they play)</>}.
+                  {simulatedCount > 0 && <> (marked <span className="text-warn">Simulated</span> while they play)</>}.
                   {file.generated && <> Generated {file.generated}.</>}
                 </p>
-                {file.notes && <p className="text-white/60 mb-3 whitespace-pre-wrap">{file.notes}</p>}
+                {file.notes && <p className="text-text2 mb-3 whitespace-pre-wrap">{file.notes}</p>}
                 {file.sources.length > 0 && (
-                  <ul className="flex flex-col gap-1.5">
+                  <ul className="flex flex-col gap-2">
                     {file.sources.map((s, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span
-                          className="shrink-0 mt-[1px] px-1 rounded text-[9px] font-mono uppercase"
-                          style={
-                            s.real
-                              ? { color: "#4cc38a", border: "1px solid rgba(76,195,138,0.35)" }
-                              : { color: "#141415", background: "#e2a336" }
-                          }
-                        >
-                          {s.real ? "Real" : "Simulated"}
-                        </span>
-                        <span className="text-white/60">
+                      <li key={i} className="flex items-start gap-3">
+                        <span className="w-[84px] shrink-0"><SourceBadge real={s.real} /></span>
+                        <span className="text-text2">
                           {s.what}
                           {s.path && (
-                            <span className="block font-mono text-[10px] text-white/25 break-all">
+                            <span className="block fig text-[11px] text-muted break-all">
                               {s.path}
                               {s.lines && ` (lines ${s.lines})`}
                             </span>
@@ -243,50 +196,37 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
   return (
     <>
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[55] glass-card rounded-xl px-5 py-4 flex flex-col gap-3 max-w-[min(720px,calc(100vw-32px))]"
-        style={{ border: "1px solid rgba(76,195,138,0.3)", boxShadow: "0 0 24px rgba(76,195,138,0.12)", background: "rgba(25,25,27,0.95)" }}
+        transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[55] rounded-xl bg-raised border border-line2 p-4 flex flex-col gap-3 max-w-[min(720px,calc(100vw-32px))]"
+        style={{ boxShadow: "0 12px 32px rgb(0 0 0 / .4)" }}
       >
-        <div className="flex items-start gap-2">
-          <span className="w-2 h-2 mt-1.5 rounded-full shrink-0" style={{ backgroundColor: "#4cc38a" }} />
+        <div className="flex items-start gap-3">
+          <span className="w-2 h-2 mt-1.5 rounded-full shrink-0 bg-ok" />
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold text-white/85">The improved page is built</p>
+            <p className="font-medium text-text">The improved page is built</p>
             {added && (
-              <p className="text-[11px] text-white/55 mt-0.5">
-                Fix accepted: <span className="text-white/80">“{added}”</span>
+              <p className="text-[12px] leading-[18px] text-text2 mt-1">
+                Fix accepted: <span className="text-text">“{added}”</span>
                 {tallies && <> · {tallies}</>}
               </p>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {src && file.handoff && (
-            <button
-              type="button"
-              onClick={openNow}
-              className="px-3 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer"
-              style={{ background: "#ff8a3d", color: "#141415" }}
-            >
+            <button type="button" onClick={openNow} className="btn btn-primary">
               {file.handoff.label}
-              {count != null && count > 0 && <span className="opacity-60"> · {count}s</span>}
+              {count != null && count > 0 && <span className="fig opacity-70">{count}s</span>}
             </button>
           )}
           {count != null && src && (
-            <button
-              type="button"
-              onClick={() => setCount(null)}
-              className="text-[10px] font-mono uppercase tracking-wider text-white/40 hover:text-white/70 cursor-pointer"
-            >
+            <button type="button" onClick={() => setCount(null)} className="btn">
               Stay here
             </button>
           )}
-          <button
-            type="button"
-            onClick={onReplay}
-            className="px-3 py-1.5 rounded-lg text-[11px] font-mono uppercase tracking-wider text-white/50 hover:text-white/80 cursor-pointer"
-            style={{ border: "1px solid rgba(255,255,255,0.1)" }}
-          >
+          <button type="button" onClick={onReplay} className="btn">
             Replay demo
           </button>
         </div>
@@ -298,36 +238,27 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] flex flex-col p-6 gap-3"
-            style={{ background: "rgba(20,20,21,0.85)", backdropFilter: "blur(6px)" }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[80] flex flex-col p-4 gap-3 bg-bg"
             role="dialog"
             aria-modal="true"
             aria-label={file.handoff.label}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 px-1">
               <div className="flex-1 min-w-0">
-                <p className="text-[12px] font-semibold text-white/85 truncate">
+                <p className="font-medium text-text truncate">
                   {ctx?.task_id ? "Same task, same fix: now an AI agent shops the fixed page" : file.handoff.label}
                 </p>
                 {ctx && (
-                  <p className="text-[11px] text-white/55 mt-0.5">
-                    {ctx.task && <span className="italic">“{ctx.task}”</span>}
+                  <p className="text-[12px] leading-[18px] text-text2 mt-1">
+                    {ctx.task && <span>“{ctx.task}”</span>}
                     {added && <> · fix: “{added}”</>}
                     {tallies && <> · {tallies}</>}
                   </p>
                 )}
-                {ctx?.note && (
-                  <p className="text-[10px] font-mono mt-1" style={{ color: "rgba(245,166,35,0.85)" }}>
-                    {ctx.note}
-                  </p>
-                )}
+                {ctx?.note && <p className="text-[12px] leading-[18px] text-warn mt-1">{ctx.note}</p>}
               </div>
-              <a
-                href={src}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] font-mono uppercase tracking-wider text-white/50 hover:text-white/80 shrink-0 pt-1"
-              >
+              <a href={src} target="_blank" rel="noopener noreferrer" className="btn shrink-0">
                 Open in new tab ↗
               </a>
               <button
@@ -336,22 +267,15 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
                   setOpen(false);
                   onReplay();
                 }}
-                className="px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-wider text-white/60 hover:text-white/90 cursor-pointer shrink-0"
-                style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+                className="btn shrink-0"
               >
                 Replay demo
               </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-wider cursor-pointer shrink-0"
-                style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.8)" }}
-                aria-label="Close"
-              >
+              <button type="button" onClick={() => setOpen(false)} className="btn shrink-0" aria-label="Close">
                 Close ✕
               </button>
             </div>
-            <div className="flex-1 glass-card rounded-xl overflow-hidden">
+            <div className="flex-1 panel overflow-hidden">
               <iframe src={src} className="w-full h-full border-0 bg-white" title={file.handoff.label} />
             </div>
           </motion.div>

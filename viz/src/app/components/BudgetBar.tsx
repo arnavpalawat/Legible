@@ -22,52 +22,34 @@ export default function BudgetBar({ used, total, timeElapsed }: BudgetBarProps) 
 
   useEffect(() => {
     const unsubscribe = displayUsed.on("change", (v) => {
-      if (usedRef.current) {
-        usedRef.current.textContent = `$${v.toFixed(2)}`;
-      }
+      if (usedRef.current) usedRef.current.textContent = `$${v.toFixed(2)}`;
     });
     return unsubscribe;
   }, [displayUsed]);
 
   const widthPct = useTransform(widthSpring, (v) => `${v}%`);
-  const barColor =
-    pct < 60 ? "#4cc38a" : pct < 85 ? "#e2a336" : "#e5484d";
+  // The bar turns amber, then red, as the budget runs out.
+  const barColor = pct < 60 ? "var(--text2)" : pct < 85 ? "var(--warn)" : "var(--err)";
 
   const mins = Math.floor(timeElapsed / 60);
   const secs = Math.floor(timeElapsed % 60);
 
   return (
-    <div className="flex items-center gap-4">
-      {/* Budget */}
-      <div className="flex items-center gap-2 flex-1">
-        <span className="text-[9px] uppercase tracking-[0.15em] text-white/30 shrink-0">
-          Budget
-        </span>
-        <div className="flex-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
-          <motion.div
-            className="h-full rounded-full"
-            style={{
-              width: widthPct,
-              backgroundColor: barColor,
-              boxShadow: `0 0 8px ${barColor}44`,
-            }}
-          />
-        </div>
-        <span className="text-[10px] font-mono text-white/40 tabular-nums shrink-0">
-          <span ref={usedRef}>${used.toFixed(2)}</span>
-          <span className="text-white/20"> / ${total.toFixed(0)}</span>
-        </span>
+    <div className="flex items-center gap-6">
+      <span className="label w-[136px] shrink-0">Budget</span>
+      <div className="flex-1 h-1 rounded-full bg-line overflow-hidden">
+        <motion.div className="h-full rounded-full" style={{ width: widthPct, backgroundColor: barColor }} />
       </div>
-
-      {/* Time */}
-      <div className="flex items-center gap-1.5">
-        <span className="text-[9px] uppercase tracking-[0.15em] text-white/30">
-          Time
-        </span>
-        <span className="text-[10px] font-mono text-white/40 tabular-nums">
+      <span className="fig text-[12px] text-text2 shrink-0">
+        <span ref={usedRef}>${used.toFixed(2)}</span>
+        <span className="text-muted"> of ${total.toFixed(2)}</span>
+      </span>
+      <span className="flex items-center gap-2 shrink-0">
+        <span className="label">Time</span>
+        <span className="fig text-[12px] text-text2">
           {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
         </span>
-      </div>
+      </span>
     </div>
   );
 }

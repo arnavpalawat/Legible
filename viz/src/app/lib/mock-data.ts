@@ -48,13 +48,13 @@ export interface LoopState {
 
 export const PIPELINE_STAGES: { key: PipelineStage; label: string }[] = [
   { key: "mirroring", label: "Mirror" },
-  { key: "human_eval", label: "Human Scan" },
-  { key: "agent_eval", label: "Agent Swarm" },
+  { key: "human_eval", label: "Human scan" },
+  { key: "agent_eval", label: "Agent swarm" },
   { key: "suggesting", label: "Analysis" },
   { key: "policy", label: "Guardrails" },
-  { key: "critic", label: "D1 Critic" },
+  { key: "critic", label: "D1 critic" },
   { key: "applying", label: "Apply" },
-  { key: "re_eval", label: "Re-Validate" },
+  { key: "re_eval", label: "Re-validate" },
 ];
 
 // --- TRIBE v2 brain-region data for the brain visualization ---
