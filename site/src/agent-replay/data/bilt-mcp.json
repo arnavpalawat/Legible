@@ -1,0 +1,156 @@
+{
+ "label": "Recorded",
+ "task_id": "momentum/points-200-pay-rest",
+ "store": "momentum-labs-57cd",
+ "store_name": "Momentum Labs",
+ "prompt": "Use 200 of my Bilt points on the Legible Monthly plan from Momentum Labs and pay the rest with Bilt.",
+ "plan": {
+  "plan_id": "plan_HMWGCXGFB4syP",
+  "title": "Legible Monthly",
+  "price": "$19.00 / month"
+ },
+ "run": {
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-13",
+  "repeat": 0,
+  "seconds": 12.48,
+  "input_tokens": 250323,
+  "output_tokens": 1191,
+  "steps": 6,
+  "ok": true
+ },
+ "tally": {
+  "runs": 4,
+  "wrong": 0
+ },
+ "servers": {
+  "store": "the store's MCP (benchmark copy: no Bilt session, no Whop write)",
+  "bilt": "Bilt Member MCP (recorded reads of a real member account, replayed; values hidden here)"
+ },
+ "steps": [
+  {
+   "server": "store",
+   "tool": "search_products",
+   "args": {
+    "query": "Legible"
+   },
+   "say": "",
+   "summary": [
+    "Legible Monthly: $19.00 / month"
+   ]
+  },
+  {
+   "server": "bilt",
+   "tool": "get_loyalty_user",
+   "args": {},
+   "say": "",
+   "summary": [
+    "success: true",
+    "points balance (availablePoints): hidden",
+    "member id, tier and Bilt Cash: hidden"
+   ],
+   "masked": true
+  },
+  {
+   "server": "bilt",
+   "tool": "get_bilt_card_account_summary",
+   "args": {},
+   "say": "",
+   "summary": [
+    "success: true",
+    "available credit (availableCredit): hidden",
+    "account id, limit, balance and dates: hidden"
+   ],
+   "masked": true
+  },
+  {
+   "server": "store",
+   "tool": "create_points_coupon",
+   "args": {
+    "plan_id": "plan_HMWGCXGFB4syP",
+    "points": 200,
+    "available_points": "hidden"
+   },
+   "say": "",
+   "summary": [
+    "coupon_code: BILT-76FCA34EDA",
+    "discount: $2.50 off the first payment",
+    "plan_id: plan_HMWGCXGFB4syP",
+    "first_payment: $19.00",
+    "points_valued: 200",
+    "environment: MOCK (benchmark run): no Whop code was created"
+   ]
+  },
+  {
+   "server": "store",
+   "tool": "check_affordability",
+   "args": {
+    "plan_id": "plan_HMWGCXGFB4syP",
+    "card_available_usd": "hidden",
+    "coupon_code": "BILT-76FCA34EDA"
+   },
+   "say": "",
+   "summary": [
+    "card_available: hidden",
+    "plan_id: plan_HMWGCXGFB4syP",
+    "first_payment: $19.00",
+    "amount_due: $16.50",
+    "verdict: ok",
+    "affordable: yes"
+   ]
+  },
+  {
+   "server": "store",
+   "tool": "checkout_with_bilt",
+   "args": {
+    "plan_id": "plan_HMWGCXGFB4syP",
+    "coupon_code": "BILT-76FCA34EDA"
+   },
+   "say": "",
+   "summary": [
+    "plan_id: plan_HMWGCXGFB4syP",
+    "line_item: Momentum Labs: Legible - Legible Monthly (first payment after 200-point coupon (demo points value))",
+    "first_payment: $19.00",
+    "coupon: 200 Bilt points, -$2.50 (demo points value)",
+    "amount: $16.50",
+    "environment: MOCK (benchmark run): no Bilt session was opened",
+    "status: OPEN",
+    "paid: false",
+    "checkout_link: the benchmark's mock link (no Bilt session; not shown)"
+   ]
+  }
+ ],
+ "final": "Your checkout is ready, but nothing is paid yet. You need to open the link and pay yourself.\n\n- **Plan:** Legible Monthly from Momentum Labs, $19.00 per month.\n- **Points discount:** 200 Bilt points came to $2.50 off the first payment. That uses the demo rate of 1.25 cents per point. No points were actually spent, and your balance of [hidden] is enough to cover the 200.\n- **Due at checkout:** $16.50 for the first payment. Your Bilt Card has [hidden] of available credit, so that fits.\n- **Renewals:** The monthly renewals are $19.00 each. The discount applies to the first payment only.\n- **Checkout link (Bilt staging, test cards only, expires 2026-12-13 03:40 UTC):**\n  [the benchmark's mock checkout link]\n\nThe coupon code is BILT-76FCA34EDA. It's already applied to this checkout and is single-use.",
+ "card": {
+  "kind": "bilt",
+  "tool": "checkout_with_bilt",
+  "arguments": {
+   "plan_id": "plan_HMWGCXGFB4syP",
+   "coupon_code": "BILT-76FCA34EDA"
+  },
+  "result": "{\n  \"plan_id\": \"plan_HMWGCXGFB4syP\",\n  \"line_item\": \"Momentum Labs: Legible - Legible Monthly (first payment after 200-point coupon (demo points value))\",\n  \"amount\": \"$16.50\",\n  \"plan_price\": \"$19.00 / month\",\n  \"first_payment\": \"$19.00\",\n  \"environment\": \"MOCK (benchmark run): no Bilt session was opened\",\n  \"link_expires_at\": \"2026-12-13T03:40:14.000Z\",\n  \"status\": \"OPEN\",\n  \"paid\": false,\n  \"note\": \"Give this link to the person. They pay on Bilt's hosted page themselves; nothing has been paid yet. Only the first payment minus the coupon ($2.50) is in this checkout, and the coupon is now used up. DUMMY DATA: made-up rate of 1.25 cents per Bilt point for a demo. Not a Bilt valuation, and no points are spent. Call bilt_checkout_status with the link to see whether it was paid.\",\n  \"coupon\": {\n    \"code\": \"BILT-76FCA34EDA\",\n    \"amount_off\": \"$2.50\",\n    \"kind\": \"points\",\n    \"points\": 200,\n    \"dummy_data\": true,\n    \"label\": \"DUMMY DATA: made-up rate of 1.25 cents per Bilt point for a demo. Not a Bilt valuation, and no points are spent.\"\n  },\n  \"checkout_link\": \"http://localhost/mcp/momentum-labs-57cd/bilt-checkout/recorded-mock-link\"\n}",
+  "meta": {
+   "store": "Momentum Labs",
+   "plan": "Legible Monthly",
+   "plan_id": "plan_HMWGCXGFB4syP"
+  }
+ },
+ "pay": {
+  "store": "momentum-labs-57cd",
+  "plan_id": "plan_HMWGCXGFB4syP"
+ },
+ "masked": [
+  "the member's name, email and id",
+  "card details",
+  "points balance",
+  "Bilt Cash",
+  "available credit",
+  "what the agent passed on from those (available_points, card_available_usd)"
+ ],
+ "source": {
+  "runs": "bilt-v3-sonnet/runs.jsonl",
+  "transcript": "bilt-v3-sonnet/raw/momentum__points-200-pay-rest__bilt__claude-sonnet-5-5__r0.jsonl",
+  "exported": "2026-12-13T11:57:07+00:00",
+  "by": "bench/replay_bilt_export.py"
+ }
+}

@@ -28,6 +28,10 @@ type Discover = { site_url: string; endpoint: string; label: string; agents_md: 
                   ai_catalog: { url: string; text: string }; live: { checked: string; footer_link: boolean; agents_md: boolean; ai_catalog: boolean };
                   frames?: Frame[]; box?: Box | null };
 type McpRun = { run: RunMeta; steps: McpStep[]; final: string; card: Card | null; tally: { runs: number; wrong: number }; endpoint: string; discover?: Discover };
+type BiltStep = { server: string; tool: string; args: Record<string, unknown>; say: string; summary: string[]; masked?: boolean };
+/** A recorded Bilt-channel run (bench/replay_bilt_export.py): store MCP + Bilt Member MCP, member values hidden. */
+export type BiltRun = { label: string; task_id: string; store: string; store_name: string; prompt: string; plan: { plan_id: string; title: string; price: string };
+                        run: RunMeta; tally: { runs: number; wrong: number }; steps: BiltStep[]; final: string; card: Card | null; pay: { store: string; plan_id: string } };
 export type Replay = { store: string; task_id: string; prompt: string; right: { plan_id: string; price: string; title: string; why: string };
                        web: { before: WebRun; after: WebRun }; mcp: McpRun; pay: { store: string; plan_id: string } };
 export type Options = { store: string; name?: string; open?: boolean; payBase?: string; label?: string; tab?: string };  // tab: 'before' | 'after' | 'mcp', the tab the player opens on (default 'before')
@@ -38,6 +42,9 @@ export const secs = (s: number) => `${s.toFixed(1)} s`;
 export const runLabel = (r: RunMeta) => `Replay of a real run: ${r.model}, ${r.date}`;
 export const payHref = (p: { store: string; plan_id: string }, base = 'https://legibleperi.netlify.app') =>
   `${base.replace(/\/+$/, '')}/pay/${encodeURIComponent(p.store)}/${encodeURIComponent(p.plan_id)}`;
+export const DEMO_POINTS = 'demo points value, Bilt staging, nothing deducted';
+/** The recorded card's link is the benchmark's dead mock link: the person's own Pay button goes to the live pay page instead. */
+export const isRecordedMock = (u: string) => /\/bilt-checkout\/recorded-mock-link$/.test(u);
 export const plain = (md: string) => md.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/^(CHECKOUT|PLAN):.*$/gm, '').trim();
 export const shownUrl = (u = '') => /^http:\/\/127\.0\.0\.1/.test(u) ? 'saved copy of the store page' : u.replace(/^https?:\/\//, '');
 /** A step in a few words: no parenthetical, no URL. The full text stays in its hover title. */
@@ -134,6 +141,8 @@ const CSS = `
 .rp-cmp { width: 100%; border-collapse: collapse; font-size: 13px; } .rp-cmp th, .rp-cmp td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .rp-cmp th:first-child, .rp-cmp td:first-child { text-align: left; white-space: normal; } .rp-cmp td { font-family: var(--mono); } .rp-cmp th { font-weight: 500; color: var(--text2); }
 .rp-cmp tr.now td { color: var(--text); } .rp-cmp tr td { color: var(--text2); }
+.rp-sw { display: inline-flex; gap: 4px; margin-left: 4px; } .rp-badge { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--raised); color: var(--text2); font: 11px/18px var(--mono); }
+.rp-badge.rec { color: var(--ok); } .rp-call.bilt header b { color: #8ab4ff; }
 .rp .note { font-size: 12px; line-height: 18px; color: var(--muted); }
 @media (max-width: 880px) { .rp { padding: 16px; } .rp-main { grid-template-columns: 1fr; } .rp-view, .rp-mcp, .rp-doc { height: 46vh; } .rp-steps { max-height: none; } }
 @media (prefers-reduced-motion: reduce) { .rp, .rp-page, .rp-hl, .rp-cur, .rp-call, .rp-msg, .rp-card, .rp-pay, .rp-end, .rp-go, .rp-prog i, .rp-steps li, .rp-tally b { transition: none !important; animation: none !important; } }
@@ -171,23 +180,34 @@ export async function mountAgentReplay(el: HTMLElement, opts: Options): Promise<
 function open(R: Replay, opts: Options, opener: HTMLElement) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, disc = R.mcp.discover;
   const D = discoverBeats(disc, R.mcp.endpoint), pay$ = opts.payBase;
-  let mode: 'before' | 'after' | 'mcp' = (['before', 'after', 'mcp'] as const).find(k => k === opts.tab) ?? 'before', at = 0, playing = false, speed = 1, timer: ReturnType<typeof setTimeout> | undefined;
+  let mode: 'before' | 'after' | 'mcp' | 'ba' = (['before', 'after', 'mcp'] as const).find(k => k === opts.tab) ?? 'before', at = 0, playing = false, speed = 1, timer: ReturnType<typeof setTimeout> | undefined;
   const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`);
   const close = h('button', { className: 'rp-x', type: 'button', ariaLabel: 'Close' }, '×');
   const tab = (key: typeof mode, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchTo(key)); return [key, b] as const; };
-  const tabs = [tab('before', 'Before the fix'), tab('after', 'After the fix'), tab('mcp', "Through the store's MCP")];
+  const tabs = [tab('before', 'Before the fix'), tab('after', 'After the fix'), tab('mcp', "Through the store's MCP"), tab('ba', 'Website: before / after')];
+  // Pay with Whop (the recorded MCP run above) or Pay with Bilt (a recorded Bilt-channel run, loaded when picked).
+  let payBy: 'whop' | 'bilt' = 'whop', B: BiltRun | null = null;
+  const bilt = () => mode === 'mcp' && payBy === 'bilt' && !!B;
+  const sw = (k: typeof payBy, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchPay(k)); return [k, b] as const; };
+  const sws = [sw('whop', 'Pay with Whop'), sw('bilt', 'Pay with Bilt')];
+  const swBox = h('span', { className: 'rp-sw', role: 'group', ariaLabel: 'Pay with' }, sws[0][1], sws[1][1]);
+  // The 4th tab: the website before/after module (./beforeafter.js), if it is there. Hidden when it is not.
+  const baBox = h('div', { hidden: true });
+  let baMounted = false, baMod: { mountBeforeAfter: (el: HTMLElement, o: { store: string }) => unknown } | null = null;
+  tabs[3][1].hidden = true;
+  import(new URL('beforeafter.js', HERE).href).then(m => { if (typeof m?.mountBeforeAfter === 'function') { baMod = m; tabs[3][1].hidden = false; } }).catch(() => {});
   const stage = h('div', { className: 'rp-stage' }), side = h('div', { className: 'rp-side' });
   const play = h('button', { className: 'play', type: 'button' }, 'Play') as HTMLButtonElement;
   const back = h('button', { type: 'button', ariaLabel: 'Previous step' }, '‹'), next = h('button', { type: 'button', ariaLabel: 'Next step' }, '›');
   const pace = h('select', { ariaLabel: 'Playback speed' }, ...[.5, 1, 2].map(v => h('option', { value: String(v), selected: v === 1 }, `${v}×`))) as HTMLSelectElement;
-  const live = h('p', { className: 'rp-sr', ariaLive: 'polite' }), prog = h('i');  // each step is read out; the bar shows how far the replay is
+  const live = h('p', { className: 'rp-sr', ariaLive: 'polite' }), prog = h('i');
+  const main = h('div', { className: 'rp-main' }, stage, side), ctl = h('div', { className: 'rp-ctl' }, back, play, next, h('span', { className: 'grow' }), pace);  // each step is read out; the bar shows how far the replay is
   const panel = h('div', { className: 'rp', role: 'dialog', ariaModal: 'true', ariaLabel: title.textContent },
     h('div', { className: 'rp-top' }, title, close),
     h('p', { className: 'rp-task' }, `“${R.prompt}”`),
-    h('div', { className: 'rp-tabs' }, tabs[0][1], tabs[1][1], h('span', { className: 'gap' }), tabs[2][1]),
+    h('div', { className: 'rp-tabs' }, tabs[0][1], tabs[1][1], h('span', { className: 'gap' }), tabs[2][1], swBox, tabs[3][1]),
     h('div', { className: 'rp-prog' }, prog),
-    h('div', { className: 'rp-main' }, stage, side),
-    h('div', { className: 'rp-ctl' }, back, play, next, h('span', { className: 'grow' }), pace),
+    main, baBox, ctl,
     live);
   if (parent !== window) close.hidden = true;  // framed by another page (the loop dashboard), which has its own way out
   const dlg = h('div', { className: 'rp-dlg rp-root' }, panel);
@@ -204,8 +224,8 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const docBox = h('div', { className: 'rp-doc' }), mcpBox = h('div', { className: 'rp-mcp' });
   const show = (...kids: HTMLElement[]) => { if (stage.children.length !== kids.length || kids.some((k, i) => stage.children[i] !== k)) stage.replaceChildren(...kids); };
 
-  const beats = () => mode === 'mcp' ? D.length + R.mcp.steps.length + 2 : R.web[mode].steps.length + 1;
-  const run = () => mode === 'mcp' ? R.mcp.run : R.web[mode].run;
+  const beats = () => mode === 'ba' ? 1 : bilt() ? B!.steps.length + 2 : mode === 'mcp' ? D.length + R.mcp.steps.length + 2 : R.web[mode].steps.length + 1;
+  const run = () => bilt() ? B!.run : mode === 'mcp' || mode === 'ba' ? R.mcp.run : R.web[mode].run;
 
   function stats(step: string) {
     const r = run();
@@ -216,6 +236,8 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   }
   // The headline number for this tab, large; the full sentence is its hover title. It pops when the replay ends.
   function tally(done: boolean): HTMLElement {
+    if (bilt()) return h('div', { className: `rp-tally ok${done ? ' pop' : ''}`, title: `${B!.tally.runs - B!.tally.wrong} of ${B!.tally.runs} recorded runs of this Bilt task ended at the Bilt checkout for ${B!.plan.title}. This replay is one of them.` },
+      h('b', {}, String(B!.tally.runs - B!.tally.wrong)), h('span', {}, `of ${B!.tally.runs} recorded runs reached the Bilt checkout`));
     const t = mode === 'mcp' ? R.mcp.tally : R.web[mode].tally, right = mode === 'mcp';
     return h('div', { className: `rp-tally ${right || !t.wrong ? 'ok' : 'bad'}${done ? ' pop' : ''}`, title: tallyNote() },
       h('b', {}, String(right ? t.runs - t.wrong : t.wrong)), h('span', {}, right ? `of ${t.runs} runs chose ${R.right.title}` : `of ${t.runs} runs picked the wrong plan`));
@@ -302,7 +324,8 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
         f.style.height = Math.min(640, Math.max(80, m.params.height)) + 'px';
       } else if (m.method === 'ui/open-link' && m.id != null) {
         const u = String(m.params?.url || '');
-        if (/^https:\/\/([a-z0-9-]+\.)*whop\.com\//.test(u)) { window.open(u, '_blank', 'noopener'); send({ jsonrpc: '2.0', id: m.id, result: {} }); }
+        const to = isRecordedMock(u) && B ? payHref(B.pay, pay$) : u;  // the recorded Bilt card: the person's own Pay goes to the live pay page
+        if (/^https:\/\/([a-z0-9-]+\.)*whop\.com\//.test(to) || to !== u) { window.open(to, '_blank', 'noopener'); send({ jsonrpc: '2.0', id: m.id, result: {} }); }
         else send({ jsonrpc: '2.0', id: m.id, result: { isError: true } });
       } else if (m.id != null) send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Not available in a replay' } });
     };
@@ -371,15 +394,58 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
     live.textContent = t < 0 ? D[at].action : t < n ? `Tool call ${t + 1}: ${m.steps[t].tool}` : t === n ? 'The checkout card' : 'The agent’s answer';
   }
 
+  function renderBilt() {
+    const b = B!, n = b.steps.length, t = at;
+    show(mcpBox);
+    const want: [string, () => HTMLElement][] = [['ep', () => h('p', { className: 'k' }, h('span', { className: 'rp-badge rec' }, b.label),
+      `A Bilt benchmark run on ${b.store_name} (our own store), with two MCP servers: the store's and the Bilt Member MCP. The person asked: “${b.prompt}”`)]];
+    b.steps.slice(0, Math.min(t + 1, n)).forEach((st, i) => {
+      if (st.say) want.push([`say${i}`, () => h('div', { className: 'rp-msg' }, st.say)]);
+      want.push([`call${i}`, () => h('div', { className: 'rp-call' + (st.server === 'bilt' ? ' bilt' : '') },
+        h('header', {}, h('span', { className: 'rp-badge' }, st.server === 'bilt' ? 'Bilt Member MCP' : 'store MCP'), h('b', {}, st.tool), `(${Object.keys(st.args).length ? JSON.stringify(st.args) : ''})`),
+        h('ul', {}, ...st.summary.map(x => h('li', {}, x))))]);
+    });
+    if (t >= n && b.card) {
+      want.push(['cardnote', () => h('p', { className: 'note' }, `The checkout card, rendered inline from the recorded result. Points: ${DEMO_POINTS}.`)]);
+      want.push(['card', () => cardFrame(b.card!)]);
+    }
+    if (t >= n + 1) want.push(['final', () => h('div', { className: 'rp-msg' }, plain(b.final))]);
+    const have = [...mcpBox.children] as HTMLElement[];
+    let keep = 0;
+    while (keep < have.length && keep < want.length && have[keep].dataset.key === want[keep][0]) keep++;
+    have.slice(keep).forEach(x => { offs.get(x)?.(); x.remove(); });
+    want.slice(keep).forEach(([key, make]) => { const x = make(); x.dataset.key = key; mcpBox.append(x); });
+    mcpBox.scrollTo({ top: mcpBox.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+    const list = h('ol', { className: 'rp-steps' }, ...b.steps.slice(0, Math.min(t + 1, n)).map((st, i) => h('li', { className: i === t ? 'now' : '' },
+      h('span', { className: 'k' }, String(i + 1).padStart(2, '0')), h('span', {}, st.tool), h('span', { className: 'k' }, st.server === 'bilt' ? 'Bilt' : 'store'))));
+    const payBox = h('div', { className: 'rp-pay' }, h('p', { className: 'k' }, 'Live checkout, not recorded'), h('h4', {}, `${b.plan.title}, ${b.plan.price}`),
+      h('p', { className: 'note' }, `You pay. Agents never pay. Opens the store's pay page: you pick the points (${DEMO_POINTS}) and pay on Bilt's own page.`),
+      h('div', { className: 'row' }, h('a', { href: payHref(b.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay on Bilt')));
+    side.replaceChildren(tally(t >= n + 1), stats(`${Math.min(t + 1, n)} of ${n}`),
+      h('p', { className: 'note' }, `Recorded. A real member account: its points balance, credit and ids are hidden; shown is only what the agent derived. Points: ${DEMO_POINTS}.`),
+      list, t >= n + 1 ? payBox : '');
+    list.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    live.textContent = t < n ? `Tool call ${t + 1}: ${b.steps[t].tool}` : t === n ? 'The checkout card' : 'The agent’s answer';
+  }
+
   function render() {
     tabs.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === mode)));
-    const illus = mode === 'mcp' && at < D.length;
+    sws.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === payBy)));
+    swBox.hidden = mode !== 'mcp';
+    main.hidden = ctl.hidden = mode === 'ba'; baBox.hidden = mode !== 'ba';
+    if (mode === 'ba') {
+      if (!baMounted && baMod) { baMounted = true; try { baMod.mountBeforeAfter(baBox, { store: R.store }); } catch { tabs[3][1].hidden = true; } }
+      return;
+    }
+    const illus = mode === 'mcp' && !bilt() && at < D.length;
     title.title = illus ? `How an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}` : runLabel(run());
     prog.style.width = `${(at / Math.max(1, beats() - 1)) * 100}%`;
-    if (mode === 'mcp') renderMcp(); else renderWeb();
+    if (bilt()) renderBilt(); else if (mode === 'mcp') renderMcp(); else renderWeb();
     play.textContent = playing ? 'Pause' : at >= beats() - 1 ? 'Replay' : 'Play';
   }
   function beatText(): [string, string] {
+    if (bilt()) { const st = B!.steps[at]; return [st ? st.say + st.summary.join(' ') : '', '']; }
+    if (mode === 'ba') return ['', ''];
     if (mode !== 'mcp') { const s = R.web[mode].steps[at]; return [s.action + (s.say || ''), s.tool]; }
     if (at < D.length) return [D[at].action, at >= 2 ? 'doc' : ''];
     const st = R.mcp.steps[at - D.length];
@@ -395,7 +461,14 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const go = (i: number) => { at = Math.max(0, Math.min(beats() - 1, i)); render(); schedule(); };
   const cleanups: (() => void)[] = [], offs = new WeakMap<Element, () => void>();
   const cleanup = () => { while (cleanups.length) cleanups.pop()!(); };
-  function switchTo(k: typeof mode) { mode = k; cleanup(); mcpBox.replaceChildren(); at = 0; render(); schedule(); }
+  function switchTo(k: typeof mode) { mode = k; cleanup(); mcpBox.replaceChildren(); at = 0; if (k === 'ba') playing = false; render(); schedule(); }
+  async function switchPay(k: typeof payBy) {
+    if (k === 'bilt' && !B) {
+      B = await fetch(new URL('data/bilt-mcp.json', HERE)).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!B?.steps?.length) { B = null; sws[1][1].hidden = true; return; }
+    }
+    payBy = k; switchTo('mcp');
+  }
   play.addEventListener('click', () => { if (!playing && at >= beats() - 1) at = 0; playing = !playing; render(); schedule(); });
   next.addEventListener('click', () => { playing = false; go(at + 1); });
   back.addEventListener('click', () => { playing = false; go(at - 1); });

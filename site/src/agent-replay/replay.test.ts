@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assembleAgentReplay, DATA } from "./build.ts";
-import { agentsHead, discoverBeats, liveNote, payHref, runLabel, scrollFor, type Replay } from "./replay.ts";
+import { agentsHead, DEMO_POINTS, discoverBeats, isRecordedMock, liveNote, payHref, runLabel, scrollFor, type BiltRun, type Replay } from "./replay.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(p, "utf8"));
 const stores: string[] = json(join(DATA, "index.json")).stores;
@@ -91,4 +91,37 @@ test("the standalone build puts the page, the script, the data and the checkout 
   execFileSync(process.execPath, ["--check", join(out, "agent-replay", "replay.js")]);  // the compiled script parses
   assert.ok(!readdirSync(join(out, "agent-replay", "data", stores[0])).includes("geometry.json"));
   assert.match(readFileSync(join(out, "agent-replay", "card-whop.html"), "utf8"), /ui\/notifications\/tool-result/);
+  assert.ok(existsSync(join(out, "agent-replay", "data", "bilt-mcp.json")), "the Pay with Bilt run");
+});
+
+test("Pay with Bilt: a recorded run with both MCP servers, each call in order, ending in the inline Bilt card with the points line", () => {
+  const B: BiltRun = json(join(DATA, "bilt-mcp.json"));
+  assert.equal(B.label, "Recorded");
+  const tools = B.steps.map(s => s.tool);
+  assert.equal(tools[0], "search_products");
+  assert.equal(tools.at(-1), "checkout_with_bilt");
+  for (const t of ["get_loyalty_user", "get_bilt_card_account_summary", "check_affordability"]) assert.ok(tools.includes(t), t);
+  assert.ok(B.steps.some(s => s.server === "bilt") && B.steps.some(s => s.server === "store"));
+  assert.equal(B.steps.length, B.run.steps);
+  const card = B.card!, res = JSON.parse(card.result);
+  assert.equal(card.kind, "bilt");
+  assert.equal(res.plan_id, B.plan.plan_id);
+  assert.equal(res.paid, false);
+  assert.ok(res.coupon?.points > 0 || res.points_applied?.points > 0, "a points line");
+  assert.ok(isRecordedMock(res.checkout_link), "the dead mock link is a marked placeholder");
+  assert.equal(payHref(B.pay), `https://legibleperi.netlify.app/pay/${B.pay.store}/${B.pay.plan_id}`);
+});
+
+test("Pay with Bilt: no member values (balances, credit, ids) in the public data", () => {
+  const text = readFileSync(join(DATA, "bilt-mcp.json"), "utf8"), B: BiltRun = JSON.parse(text);
+  for (const s of B.steps.filter(s => s.server === "bilt")) {
+    assert.equal(s.masked, true);
+    assert.ok(s.summary.every(x => x.startsWith("success:") || /hidden$/.test(x)), s.tool);
+  }
+  for (const s of B.steps) for (const k of ["available_points", "card_available_usd", "bilt_cash_usd"]) if (k in s.args) assert.equal(s.args[k], "hidden", `${s.tool} ${k}`);
+  // Only the plan's price, the points' demo value and the amount due: any other dollar figure would be the member's.
+  assert.deepEqual([...new Set(text.match(/\$\d[\d,]*(?:\.\d+)?/g))].sort(), ["$16.50", "$19.00", "$2.50"]);
+  assert.doesNotMatch(text, /loyaltyId|accountId|availableCredit"|creditLimit"|lastFour|last4|@[a-z0-9-]+\.[a-z]{2,}/i);
+  assert.match(B.final, /\[hidden\]/);
+  assert.equal(DEMO_POINTS, "demo points value, Bilt staging, nothing deducted");
 });
