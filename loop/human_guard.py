@@ -108,10 +108,17 @@ def unlocated(before: dict, after: dict, edits: list[dict]) -> list[str]:
     one (so the edited scan really shows the edit)."""
     out = []
     for e in edits:
+        found = {}
         for k, scan, which in (("find", before, "unedited"), ("replace", after, "edited")):
             n = _norm(e.get(k, ""))
-            if n and not _located(scan, n):
-                out.append(f"{k} text {n[:50]!r} not found in the {which} scan")
+            if n:
+                found[k] = _located(scan, n)
+                if not found[k]:
+                    out.append(f"{k} text {n[:50]!r} not found in the {which} scan")
+        # the replacement must show up where the original text was (same section), not only somewhere else
+        if found.get("find") and found.get("replace") and not (found["find"] & found["replace"]):
+            out.append(f"replace text {_norm(e.get('replace', ''))[:50]!r} is not in the section(s) the find text "
+                       f"was in ({sorted(found['find'])} vs {sorted(found['replace'])})")
     return out
 
 

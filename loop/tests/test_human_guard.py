@@ -192,3 +192,11 @@ def test_text_blocks_locate_body_text():
     a["capture"]["text_blocks"] = [{"tag": "p", "text": AFTER_TEXT, "section_idx": 1}]
     r = H.check(b, a, EDITS)
     assert r["status"] == "pass" and r["sections"]["key"] == [1]
+
+
+def test_replacement_must_be_where_the_original_text_was():
+    """Codex re-review: the replace text found only in another section (edited occurrence not shown) is unchecked."""
+    b, a = scan(), scan(text="nothing")
+    a["capture"]["text_blocks"] = [{"tag": "p", "text": AFTER_TEXT, "section_idx": 7}]
+    r = H.check(b, a, EDITS)
+    assert r["status"] == "unchecked" and any("not in the section" in w for w in r["warnings"])
