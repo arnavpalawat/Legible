@@ -49,7 +49,7 @@ class Config:
     dry_run: bool = False
     resume: bool = False
     allow_unchecked_human: bool = False  # explicit, recorded waiver while no real-model scanner is wired in
-    relaxed_guardrails: bool = False  # skip fix pass's own checks; let the loop's guardrails decide
+    relaxed_guardrails: bool = False  # skip the fix pass's own checks only; loop guardrails always apply
     only_tasks: list = field(default_factory=list)  # pre-registered: fix only these tasks (others: regression)
     n_rule: str = "standard"  # bench/fixpass/nrule.py; "small-n" = small-n check for large planted effects
     parallel_attempts: bool = False  # run a round's attempts (and so their confirms) at the same time
@@ -175,7 +175,10 @@ class Loop:
             if self.stop_reason == STOP_MAX_ROUNDS:
                 self.history.set_state(tid, EXHAUSTED)
         if self.cfg.ship and self.history.accepted:
-            self._ship()
+            if self.cfg.skip_confirm:  # never ship a fix no shopper run has confirmed
+                print("  ship refused: --skip-confirm accepts unconfirmed fixes", file=sys.stderr)
+            else:
+                self._ship()
         self.checkpoint("stopped")
         self._emit("loop.stop", {"stop_reason": self.stop_reason, "stop_detail": self.stop_detail,
                                  "states": {t: v["state"] for t, v in self.history.tasks.items()},
@@ -464,10 +467,11 @@ class Loop:
             self.emitter.on_guardrails(rec)
         blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
         self._emit_gates(rec, patch, control, catalog, page_html, page_files, blocking)
-        if blocking and not self.cfg.relaxed_guardrails:
+        # The loop's guardrails enforce the repo's hard rules (visible to people, nothing aimed at
+        # agents, catalog facts only, protected zones). relaxed_guardrails relaxes only the fix pass's
+        # own checks above; it never lets a guardrail block through.
+        if blocking:
             return reject("rejected", blocking)
-        if blocking and self.cfg.relaxed_guardrails:
-            print(f"  relaxed_guardrails: ignoring {len(blocking)} guardrail block(s)", file=sys.stderr)
 
         rec["conflicts"] = self.history.conflicts(patch)
         self._emit_check(rec, "overlap", "No overlap with an accepted fix", "fail" if rec["conflicts"] else "pass",
