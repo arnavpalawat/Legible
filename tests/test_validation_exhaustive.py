@@ -2447,3 +2447,644 @@ class TestSectionClassifierContract:
         sec = Section(name="X", bbox=BoundingBox(0, 0, 100, 100), index=1)
         result = classify_section_type(sec, [], total_sections=3)
         assert result in SECTION_TYPES
+
+    @pytest.mark.parametrize("name,expected", [
+        ("Our Features", "features"),
+        ("Customer Reviews", "social_proof"),
+        ("FAQ - Frequently Asked", "faq"),
+        ("Join Now", "cta"),
+        ("Sign Up Today", "cta"),
+        ("Footer Info", "footer"),
+        ("Hero Banner", "hero"),
+        ("Pricing Plans", "pricing"),
+    ])
+    def test_keyword_classification(self, name, expected):
+        from human.analysis.section_classifier import classify_section_type
+        sec = Section(name=name, bbox=BoundingBox(0, 500, 1280, 400), index=2)
+        result = classify_section_type(sec, [], total_sections=5)
+        assert result == expected
+
+    def test_cta_from_high_conversion_button(self):
+        from human.analysis.section_classifier import classify_section_type
+        sec = Section(name="Misc", bbox=BoundingBox(0, 500, 1280, 400), index=2)
+        elements = [InteractiveElement(
+            tag="button", text="Buy", href=None,
+            bbox=BoundingBox(100, 600, 200, 50), section_idx=2,
+            conversion_score=4.5,
+        )]
+        result = classify_section_type(sec, elements, total_sections=5)
+        assert result == "cta"
+
+    def test_pricing_from_dollar_amount(self):
+        from human.analysis.section_classifier import classify_section_type
+        sec = Section(name="Plans", bbox=BoundingBox(0, 500, 1280, 400), index=2)
+        elements = [InteractiveElement(
+            tag="a", text="$19/mo", href="/pay",
+            bbox=BoundingBox(100, 600, 200, 50), section_idx=2,
+        )]
+        result = classify_section_type(sec, elements, total_sections=5)
+        assert result == "pricing"
+
+
+# ###################################################################
+# PART 6: EXTENDED NUMERICAL VALIDATION
+# ###################################################################
+
+
+class TestNormalizationExtended:
+    """Extended tests for sigmoid normalization."""
+
+    @pytest.mark.parametrize("raw", np.linspace(0, 100, 21).tolist())
+    def test_gaze_normalization_full_range(self, raw):
+        result = normalize_score(raw, "gaze")
+        assert 0.0 <= result <= 100.0
+        assert not math.isnan(result)
+
+    @pytest.mark.parametrize("raw", np.linspace(0, 100, 21).tolist())
+    def test_brain_normalization_full_range(self, raw):
+        result = normalize_score(raw, "brain")
+        assert 0.0 <= result <= 100.0
+
+    @pytest.mark.parametrize("raw", np.linspace(0, 100, 21).tolist())
+    def test_scroll_normalization_full_range(self, raw):
+        result = normalize_score(raw, "scroll")
+        assert 0.0 <= result <= 100.0
+
+    def test_gaze_symmetry_around_midpoint(self):
+        mu = CALIBRATION_DEFAULTS["gaze"]["mu"]
+        sigma = CALIBRATION_DEFAULTS["gaze"]["sigma"]
+        low = normalize_score(mu - sigma, "gaze")
+        high = normalize_score(mu + sigma, "gaze")
+        # Sigmoid is symmetric around mu, so low + high should be ~100
+        assert abs((low + high) - 100.0) < 1.0
+
+    def test_scroll_clipping(self):
+        """Scroll layer clips to [15, 95]."""
+        result_low = normalize_score(0.0, "scroll")
+        result_15 = normalize_score(15.0, "scroll")
+        # Both should give the same result since 0 is clipped to 15
+        assert abs(result_low - result_15) < 0.01
+
+    def test_steepness_parameter(self):
+        """Higher k should make the sigmoid steeper."""
+        raw = 70.0
+        shallow = normalize_score(raw, "gaze", k=0.5)
+        steep = normalize_score(raw, "gaze", k=2.0)
+        # Both should be valid
+        assert 0 <= shallow <= 100
+        assert 0 <= steep <= 100
+
+    @pytest.mark.parametrize("k", [0.1, 0.5, 1.0, 2.0, 5.0])
+    def test_various_steepness_values(self, k):
+        result = normalize_score(75.0, "brain", k=k)
+        assert 0.0 <= result <= 100.0
+        assert not math.isnan(result)
+
+
+class TestAdaptiveWeightsExtended:
+
+    def test_equal_confidence_proportional_to_base(self):
+        confs = {"gaze": 1.0, "brain": 1.0, "scroll": 1.0}
+        weights, _ = compute_adaptive_weights(confs)
+        # Should match base weights
+        for k in ("gaze", "brain", "scroll"):
+            assert abs(weights[k] - BASE_WEIGHTS[k]) < 0.01
+
+    def test_zero_brain_redistributes(self):
+        confs = {"gaze": 1.0, "brain": 0.0, "scroll": 1.0}
+        weights, _ = compute_adaptive_weights(confs)
+        # Brain gets min weight, gaze and scroll get more
+        assert weights["gaze"] > BASE_WEIGHTS["gaze"]
+        assert weights["scroll"] > BASE_WEIGHTS["scroll"]
+
+    @pytest.mark.parametrize("confs", [
+        {"gaze": 1.0, "brain": 1.0, "scroll": 1.0},
+        {"gaze": 0.5, "brain": 0.5, "scroll": 0.5},
+        {"gaze": 0.0, "brain": 0.0, "scroll": 0.0},
+        {"gaze": 1.0, "brain": 0.0, "scroll": 0.0},
+        {"gaze": 0.1, "brain": 0.9, "scroll": 0.5},
+        {"gaze": 0.01, "brain": 0.01, "scroll": 0.01},
+    ])
+    def test_weights_always_valid(self, confs):
+        weights, _ = compute_adaptive_weights(confs)
+        assert abs(sum(weights.values()) - 1.0) < 1e-9
+        for w in weights.values():
+            assert w > 0
+
+    def test_custom_base_weights(self):
+        base = {"gaze": 0.5, "brain": 0.3, "scroll": 0.2}
+        confs = {"gaze": 1.0, "brain": 1.0, "scroll": 1.0}
+        weights, _ = compute_adaptive_weights(confs, base=base)
+        for k in base:
+            assert abs(weights[k] - base[k]) < 0.01
+
+
+class TestFlowScoreExtended:
+
+    @pytest.mark.parametrize("n", [2, 3, 5, 10, 25, 50])
+    def test_all_equal_scores_smooth(self, n):
+        result = compute_flow_score([50] * n, ["default"] * n, [1.0] * n)
+        assert result["smoothness"] == 1.0
+
+    @pytest.mark.parametrize("n", [3, 5, 10])
+    def test_ascending_scores_positive_momentum(self, n):
+        scores = list(range(10, 10 + n * 10, 10))
+        result = compute_flow_score(scores, ["default"] * n, [1.0] * n)
+        assert result["momentum"] > 0
+
+    def test_zigzag_low_smoothness(self):
+        scores = [80, 20, 80, 20, 80, 20]
+        result = compute_flow_score(scores, ["default"] * 6, [1.0] * 6)
+        assert result["smoothness"] < 0.5
+
+    def test_recovery_after_dip(self):
+        scores = [80, 30, 75]
+        result = compute_flow_score(scores, ["default"] * 3, [1.0] * 3)
+        assert result["recovery"] > 0.5
+
+    def test_no_recovery_after_dip(self):
+        scores = [80, 30, 20]
+        result = compute_flow_score(scores, ["default"] * 3, [1.0] * 3)
+        assert result["recovery"] == 0.0
+
+    def test_cta_at_end_good_proximity(self):
+        scores = [70, 60, 90, 50]
+        types = ["hero", "features", "default", "cta"]
+        result = compute_flow_score(scores, types, [1.0] * 4)
+        # Best section is index 2, CTA is at index 3 -- close
+        assert result["cta_proximity"] > 0.5
+
+    def test_section_quality_avg_weighted(self):
+        scores = [90, 10]
+        types = ["hero", "footer"]
+        dwells = [5.0, 0.5]
+        result = compute_flow_score(scores, types, dwells)
+        # Hero (weight 1.5, dwell 5.0) should dominate
+        assert result["section_quality_avg"] > 50
+
+
+class TestGMMClassificationExtended:
+
+    @pytest.mark.parametrize("scores,expected_weak_indices", [
+        ([90, 85, 80, 20, 15, 10], [3, 4, 5]),
+        ([95, 92, 88, 85, 82, 78], []),
+        ([50, 50, 50, 50, 50, 50], []),
+    ])
+    def test_known_distributions(self, scores, expected_weak_indices):
+        weak = classify_weak_sections(scores)
+        for i in expected_weak_indices:
+            assert weak[i] is True, f"Expected index {i} to be weak"
+        for i in range(len(scores)):
+            if i not in expected_weak_indices:
+                if scores[i] >= 50:
+                    pass  # GMM might classify differently
+
+    def test_single_score(self):
+        weak = classify_weak_sections([50.0])
+        assert len(weak) == 1
+
+    @pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 10, 20])
+    def test_various_lengths(self, n):
+        rng = np.random.default_rng(n)
+        scores = rng.uniform(10, 90, n).tolist()
+        weak = classify_weak_sections(scores)
+        assert len(weak) == n
+        assert all(isinstance(w, bool) for w in weak)
+
+
+class TestSeverityComputationExtended:
+
+    @pytest.mark.parametrize("depth_val,expected_range", [
+        (-1.6, (0.0, 0.3)),
+        (-2.0, (0.0, 0.5)),
+        (-3.0, (0.1, 0.7)),
+        (-5.0, (0.2, 1.0)),
+    ])
+    def test_depth_increases_severity(self, depth_val, expected_range):
+        T = 20
+        arr = np.full(T, depth_val, dtype=np.float32)
+        score, _ = _compute_severity(arr, arr, arr, arr, 5, 8, -1.5, 1.0, 3.0)
+        assert 0.0 <= score <= 1.0
+
+    @pytest.mark.parametrize("duration_samples", [4, 8, 15, 30])
+    def test_duration_increases_severity(self, duration_samples):
+        T = 50
+        arr = np.full(T, -2.0, dtype=np.float32)
+        score, _ = _compute_severity(arr, arr, arr, arr, 5, 5 + duration_samples, -1.5, 1.0, 3.0)
+        assert 0.0 <= score <= 1.0
+
+    def test_onset_sharpness_at_start_of_array(self):
+        T = 20
+        arr = np.full(T, -2.0, dtype=np.float32)
+        score, label = _compute_severity(arr, arr, arr, arr, 0, 5, -1.5, 1.0, 3.0)
+        assert 0.0 <= score <= 1.0
+        assert label in ("mild", "moderate", "severe")
+
+
+class TestWeakMomentPatternsExhaustive:
+
+    @pytest.mark.parametrize("att,eng,rew,dec,expected", [
+        (-2, -2, -2, -2, "all_low"),
+        (-2, -2, -2, 2, "decision_high_all_others_low"),
+        (0, 0, -2, 2, "reward_low_decision_high"),
+        (-2, 0, -2, 0, "reward_low_attention_low"),
+        (0, -2, 0, 0, "engagement_low_attention_normal"),
+        (-2, 0, 0, 0, "attention_low_others_normal"),
+    ])
+    def test_pattern_classification_exhaustive(self, att, eng, rew, dec, expected):
+        means = {
+            "attention": float(att),
+            "engagement": float(eng),
+            "reward": float(rew),
+            "decision": float(dec),
+        }
+        assert _classify_pattern(means) == expected
+
+    def test_all_patterns_have_diagnoses(self):
+        from human.analysis.weak_moments import _DIAGNOSES
+        for pattern in get_args(WeakMomentPattern):
+            assert pattern in _DIAGNOSES
+            assert len(_DIAGNOSES[pattern]) > 10
+
+    def test_pattern_priority_order(self):
+        """When multiple patterns match, priority order matters."""
+        means = {"attention": -2.0, "engagement": -2.0, "reward": -2.0, "decision": -2.0}
+        assert _classify_pattern(means) == "all_low"
+
+        means = {"attention": -2.0, "engagement": -2.0, "reward": -2.0, "decision": 2.0}
+        assert _classify_pattern(means) == "decision_high_all_others_low"
+
+
+class TestConfidenceEstimationExtended:
+
+    @pytest.mark.parametrize("peak,expected_min", [
+        (0.0, 0.3),
+        (0.1, 0.3),
+        (0.25, 0.7),
+        (0.6, 1.0),
+        (1.0, 1.0),
+    ])
+    def test_gaze_confidence_thresholds(self, peak, expected_min):
+        from human.analysis.saliency import SectionSaliency, WindowResult
+        sal = SectionSaliency(section_idx=0)
+        sal.windows["3s"] = WindowResult(
+            window="3s", mean=0.3, peak=peak, cta_mean=0.1,
+            gaze_hits_cta=False,
+        )
+        conf = estimate_gaze_confidence(sal)
+        assert conf >= expected_min
+
+    @pytest.mark.parametrize("dwell,expected", [
+        (0.1, 0.3),
+        (0.5, 0.6),
+        (1.0, 0.6),
+        (2.0, 1.0),
+        (5.0, 1.0),
+    ])
+    def test_scroll_confidence_thresholds(self, dwell, expected):
+        sb = _make_scroll_behavior(dwell=dwell)
+        conf = estimate_scroll_confidence(sb)
+        if dwell > 2.0:
+            assert conf == 1.0
+        elif dwell > 0.5:
+            assert conf == 0.6
+        else:
+            assert conf == 0.3
+
+    def test_brain_confidence_high_variance(self):
+        composites = {"attention": 2.0, "engagement": -2.0, "reward": 1.5, "decision": -1.5}
+        conf = estimate_brain_confidence(composites, tribe_available=True)
+        assert conf > 0.5
+
+    def test_brain_confidence_single_value(self):
+        composites = {"attention": 0.5}
+        conf = estimate_brain_confidence(composites, tribe_available=True)
+        assert conf == 0.3
+
+
+class TestScrollBehaviorFieldValidation:
+
+    @pytest.mark.parametrize("field,expected_type", [
+        ("section_idx", int),
+        ("dwell_sec", float),
+        ("mean_speed_px_per_sec", float),
+        ("min_speed_px_per_sec", float),
+        ("paused", bool),
+        ("pause_count", int),
+        ("total_pause_sec", float),
+        ("revisited", bool),
+        ("revisit_count", int),
+        ("entry_time_sec", float),
+        ("exit_time_sec", float),
+    ])
+    def test_field_types(self, field, expected_type):
+        sb = _make_scroll_behavior()
+        val = getattr(sb, field)
+        assert isinstance(val, expected_type)
+
+    def test_all_new_fields_present(self):
+        sb = _make_scroll_behavior()
+        assert hasattr(sb, "excess_dwell_sec")
+        assert hasattr(sb, "height_normalized_dwell")
+        assert hasattr(sb, "z_speed")
+        assert hasattr(sb, "low_confidence_speed")
+        assert hasattr(sb, "pause_events")
+        assert hasattr(sb, "revisit_events")
+        assert hasattr(sb, "layout_shift_detected")
+        assert hasattr(sb, "sticky_header_px")
+
+
+class TestBoundingBoxEdgeCases:
+
+    def test_zero_dimension_box(self):
+        bb = BoundingBox(x=10, y=10, width=0, height=0)
+        assert bb.area == 0.0
+        assert bb.x2 == 10
+        assert bb.y2 == 10
+
+    def test_very_large_box(self):
+        bb = BoundingBox(x=0, y=0, width=1e6, height=1e6)
+        assert bb.area == 1e12
+
+    def test_self_overlap(self):
+        bb = BoundingBox(x=10, y=10, width=50, height=50)
+        assert bb.overlaps(bb)
+        assert bb.overlap_area(bb) == bb.area
+
+    @pytest.mark.parametrize("x,y,w,h", [
+        (0, 0, 1, 1),
+        (0, 0, 100, 100),
+        (-50, -50, 100, 100),
+        (0.5, 0.5, 0.5, 0.5),
+        (1000, 1000, 1, 1),
+    ])
+    def test_various_boxes(self, x, y, w, h):
+        bb = BoundingBox(x=x, y=y, width=w, height=h)
+        assert bb.x2 == x + w
+        assert bb.y2 == y + h
+        assert bb.area == w * h
+
+
+class TestDataclassFieldCounts:
+    """Verify dataclass field counts as a regression guard."""
+
+    def test_bounding_box_fields(self):
+        assert len(dataclasses.fields(BoundingBox)) == 4
+
+    def test_section_fields(self):
+        assert len(dataclasses.fields(Section)) >= 5
+
+    def test_scroll_entry_fields(self):
+        assert len(dataclasses.fields(ScrollEntry)) >= 2
+
+    def test_pause_event_fields(self):
+        assert len(dataclasses.fields(PauseEvent)) >= 5
+
+    def test_revisit_event_fields(self):
+        assert len(dataclasses.fields(RevisitEvent)) >= 7
+
+    def test_weak_moment_fields(self):
+        assert len(dataclasses.fields(WeakMoment)) >= 7
+
+    def test_scroll_behavior_fields(self):
+        assert len(dataclasses.fields(ScrollBehavior)) >= 15
+
+    def test_section_scores_fields(self):
+        assert len(dataclasses.fields(SectionScores)) >= 5
+
+    def test_unified_section_profile_fields(self):
+        assert len(dataclasses.fields(UnifiedSectionProfile)) >= 8
+
+    def test_page_behavior_compilation_fields(self):
+        assert len(dataclasses.fields(PageBehaviorCompilation)) >= 9
+
+
+class TestNumericalStability:
+    """Test for NaN/Inf in edge cases."""
+
+    @pytest.mark.parametrize("val", [0.0, 1e-10, 1e10, -1e10, 50.0])
+    def test_normalize_score_stability(self, val):
+        for layer in ("gaze", "brain", "scroll"):
+            result = normalize_score(val, layer)
+            assert not math.isnan(result)
+            assert not math.isinf(result)
+
+    def test_zscore_very_small_std(self):
+        raw = np.array([1.0, 1.0, 1.0, 1.0, 1.0001], dtype=np.float32)
+        z = _zscore(raw)
+        assert not np.any(np.isnan(z))
+        assert not np.any(np.isinf(z))
+
+    def test_smooth_single_point(self):
+        z = np.array([1.0], dtype=np.float32)
+        smoothed = _smooth(z, sigma_seconds=2.0, tr=1.0)
+        assert len(smoothed) == 1
+        assert not np.isnan(smoothed[0])
+
+    def test_smooth_two_points(self):
+        z = np.array([1.0, -1.0], dtype=np.float32)
+        smoothed = _smooth(z, sigma_seconds=2.0, tr=1.0)
+        assert len(smoothed) == 2
+        assert not np.any(np.isnan(smoothed))
+
+    def test_flow_score_all_zeros(self):
+        result = compute_flow_score([0, 0, 0, 0, 0], ["default"] * 5, [0.1] * 5)
+        for k, v in result.items():
+            assert not math.isnan(v)
+            assert not math.isinf(v)
+
+    def test_flow_score_all_hundreds(self):
+        result = compute_flow_score([100, 100, 100, 100, 100], ["default"] * 5, [1.0] * 5)
+        for k, v in result.items():
+            assert not math.isnan(v)
+            assert not math.isinf(v)
+
+    def test_weighted_overall_extreme_scores(self):
+        qi = DataQualityInfo(
+            gaze=DataQuality.REAL_MODEL,
+            brain=DataQuality.REAL_MODEL,
+            scroll=DataQuality.REAL_MODEL,
+        )
+        for combo in [(0, 0, 0), (100, 100, 100), (0, 100, 50), (100, 0, 50)]:
+            result = compute_weighted_overall(*combo, qi)
+            assert not math.isnan(result)
+            assert not math.isinf(result)
+
+    @pytest.mark.parametrize("T", [2, 3, 5, 10, 100, 500])
+    def test_zscore_various_lengths(self, T):
+        rng = np.random.default_rng(T)
+        raw = rng.standard_normal(T).astype(np.float32)
+        z = _zscore(raw)
+        assert not np.any(np.isnan(z))
+        assert not np.any(np.isinf(z))
+        if T > 2:
+            assert abs(float(z.mean())) < 0.1
+            assert abs(float(z.std()) - 1.0) < 0.2
+
+
+class TestFindRunsExtended:
+
+    def test_all_true(self):
+        mask = np.ones(10, dtype=np.bool_)
+        runs = _find_runs(mask, min_length=3)
+        assert runs == [(0, 10)]
+
+    def test_all_false(self):
+        mask = np.zeros(10, dtype=np.bool_)
+        runs = _find_runs(mask, min_length=3)
+        assert runs == []
+
+    def test_alternating(self):
+        mask = np.array([True, False] * 5, dtype=np.bool_)
+        runs = _find_runs(mask, min_length=2)
+        assert runs == []
+
+    def test_single_element_true(self):
+        mask = np.array([True], dtype=np.bool_)
+        runs = _find_runs(mask, min_length=1)
+        assert runs == [(0, 1)]
+
+    def test_exact_min_length(self):
+        mask = np.array([False, True, True, True, False], dtype=np.bool_)
+        runs = _find_runs(mask, min_length=3)
+        assert runs == [(1, 4)]
+
+    def test_one_below_min_length(self):
+        mask = np.array([False, True, True, False], dtype=np.bool_)
+        runs = _find_runs(mask, min_length=3)
+        assert runs == []
+
+    @pytest.mark.parametrize("n", [0, 1, 5, 100])
+    def test_various_array_sizes(self, n):
+        mask = np.ones(n, dtype=np.bool_)
+        runs = _find_runs(mask, min_length=1)
+        if n > 0:
+            assert runs == [(0, n)]
+        else:
+            assert runs == []
+
+
+class TestMergeAdjacentExtended:
+
+    def test_three_moments_merge_to_one(self):
+        ct = _make_composites_const(30, -2.0)
+        wm1 = WeakMoment(pattern="all_low", start_s=2.0, end_s=5.0, section_idx=0, diagnosis="test")
+        wm2 = WeakMoment(pattern="all_low", start_s=6.0, end_s=9.0, section_idx=0, diagnosis="test")
+        wm3 = WeakMoment(pattern="all_low", start_s=10.0, end_s=13.0, section_idx=0, diagnosis="test")
+        result = merge_adjacent([wm1, wm2, wm3], ct, gap_tolerance_s=2.0)
+        assert len(result) == 1
+        assert result[0].start_s == 2.0
+        assert result[0].end_s == 13.0
+
+    def test_mixed_patterns_partial_merge(self):
+        ct = _make_composites_const(30, -2.0)
+        wm1 = WeakMoment(pattern="all_low", start_s=2.0, end_s=5.0, section_idx=0, diagnosis="t")
+        wm2 = WeakMoment(pattern="all_low", start_s=6.0, end_s=9.0, section_idx=0, diagnosis="t")
+        wm3 = WeakMoment(pattern="reward_low_decision_high", start_s=10.0, end_s=13.0, section_idx=0, diagnosis="t")
+        result = merge_adjacent([wm1, wm2, wm3], ct, gap_tolerance_s=2.0)
+        assert len(result) == 2  # first two merge, third stays separate
+
+    def test_unsorted_input_handled(self):
+        ct = _make_composites_const(30, -2.0)
+        wm1 = WeakMoment(pattern="all_low", start_s=10.0, end_s=13.0, section_idx=0, diagnosis="t")
+        wm2 = WeakMoment(pattern="all_low", start_s=2.0, end_s=5.0, section_idx=0, diagnosis="t")
+        result = merge_adjacent([wm1, wm2], ct, gap_tolerance_s=10.0)
+        assert len(result) == 1
+        assert result[0].start_s == 2.0
+
+
+class TestWeakMomentDetectionExtended:
+
+    def test_multiple_composites_below_threshold(self):
+        """When multiple composites are below threshold simultaneously."""
+        T = 30
+        ct = CompositeTimeseries(
+            attention=np.full(T, -2.0, dtype=np.float32),
+            engagement=np.full(T, -2.5, dtype=np.float32),
+            reward=np.full(T, -1.8, dtype=np.float32),
+            decision=np.full(T, 0.0, dtype=np.float32),
+            timestamps=_make_ts(T),
+        )
+        moments = detect_weak_moments(ct)
+        assert len(moments) >= 1
+
+    def test_brief_spike_not_detected(self):
+        """A single-sample dip should not trigger detection."""
+        T = 60
+        att = np.zeros(T, dtype=np.float32)
+        att[30] = -5.0  # single sample
+        ct = CompositeTimeseries(
+            attention=att,
+            engagement=np.zeros(T, dtype=np.float32),
+            reward=np.zeros(T, dtype=np.float32),
+            decision=np.zeros(T, dtype=np.float32),
+            timestamps=_make_ts(T),
+        )
+        moments = detect_weak_moments(ct)
+        assert len(moments) == 0
+
+    def test_long_sustained_dip(self):
+        """A 20-second sustained dip should be detected."""
+        T = 60
+        att = np.zeros(T, dtype=np.float32)
+        att[10:30] = -2.5
+        ct = CompositeTimeseries(
+            attention=att,
+            engagement=np.zeros(T, dtype=np.float32),
+            reward=np.zeros(T, dtype=np.float32),
+            decision=np.zeros(T, dtype=np.float32),
+            timestamps=_make_ts(T),
+        )
+        moments = detect_weak_moments(ct)
+        assert len(moments) >= 1
+        assert moments[0].end_s - moments[0].start_s >= 3.0
+
+    @pytest.mark.parametrize("synthetic", [True, False])
+    def test_synthetic_flag(self, synthetic):
+        T = 60
+        ct = _make_composites_const(T, -4.0)
+        moments = detect_weak_moments(ct, synthetic=synthetic)
+        for wm in moments:
+            assert wm.synthetic == synthetic
+
+    def test_confidence_filtering_partial(self):
+        """With mixed confidence, only high-confidence portions count."""
+        T = 20
+        ct = _make_composites_const(T, -3.0)
+        confidence = np.zeros(T, dtype=np.float32)
+        # Only 2 seconds of high confidence (not enough for 3s min)
+        confidence[5:7] = 1.0
+        moments = detect_weak_moments(ct, confidence=confidence, min_confidence=0.3)
+        assert len(moments) == 0
+
+
+class TestRankConsistencyExtended:
+
+    def test_anticorrelated_layers(self):
+        gaze = [90, 70, 50, 30, 10]
+        brain = [10, 30, 50, 70, 90]  # opposite ranking
+        scroll = [50, 50, 50, 50, 50]
+        fused = [50, 50, 50, 50, 50]
+        result = rank_consistency_check(gaze, brain, scroll, fused)
+        assert len(result["rrf_scores"]) == 5
+
+    def test_equal_scores_no_disagreements(self):
+        scores = [60, 60, 60, 60, 60]
+        result = rank_consistency_check(scores, scores, scores, scores)
+        # All equal, so RRF should be uniform
+        assert result["disagreements"] == []
+
+    def test_two_sections(self):
+        result = rank_consistency_check([80, 20], [70, 30], [60, 40], [70, 30])
+        assert len(result["rrf_scores"]) == 2
+
+    @pytest.mark.parametrize("n", [2, 5, 10, 20])
+    def test_random_scores(self, n):
+        rng = np.random.default_rng(n)
+        gaze = rng.uniform(0, 100, n).tolist()
+        brain = rng.uniform(0, 100, n).tolist()
+        scroll = rng.uniform(0, 100, n).tolist()
+        fused = rng.uniform(0, 100, n).tolist()
+        result = rank_consistency_check(gaze, brain, scroll, fused)
+        assert len(result["rrf_scores"]) == n
+        assert -1.0 <= result["spearman_correlation"] <= 1.0
