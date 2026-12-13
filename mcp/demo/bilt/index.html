@@ -31,6 +31,9 @@
   .msg.warn { border-color: #e9c3a6; background: #fff6ef; }
   .msg .pay { display: inline-block; margin-top: 8px; background: var(--accent); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; }
   .typing { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .cardwrap { max-width: 92%; margin: 0 0 14px; }
+  .cardlabel { font-size: 11px; color: var(--muted); margin: 0 0 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cardwrap iframe { display: block; width: 100%; height: 320px; border: 0; background: transparent; }
 
   .call { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; overflow: hidden; animation: in .25s ease-out; }
   @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -93,18 +96,95 @@ let S, i, busy = false;
 
 function credit() { return $("scenario").value === "low" ? "$12.00" : "$1,250.00"; }
 
-async function storeCall(name, args) {
+async function rpc(method, params) {
   const r = await fetch(`/mcp/${STORE}`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args } }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
   });
-  const j = await r.json();
+  return r.json();
+}
+
+async function storeCall(name, args) {
+  const j = await rpc("tools/call", { name, arguments: args });
   if (j.error) return { error: true, data: j.error.message };
   const text = j.result?.content?.[0]?.text ?? "";
   let data; try { data = JSON.parse(text); } catch { data = text; }
-  return { error: !!j.result?.isError, data };
+  return { error: !!j.result?.isError, data, raw: j.result };
 }
+
+// ---- A minimal MCP Apps host, so the page shows the same checkout card Claude renders ----
+// The card HTML comes from the store MCP itself (resources/read on the tool's ui:// resource, done by the demo server
+// at /ui-card with the card's declared CSP) and runs in a sandboxed iframe on another origin. It talks to this page over postMessage, as it would to
+// Claude: this page answers ui/initialize, sends the tool's arguments and result, opens links, and proxies the two
+// read-only tool the card calls (bilt_checkout_status) to the store MCP.
+const CARD_TOOLS = new Set(["bilt_checkout_status"]);
+const cards = [];
+
+// The card is served by the demo server from the other loopback name, so it runs cross-origin from this page.
+const CARD_ORIGIN = `http://${location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1"}:${location.port}`;
+
+async function showCard(tool, args, raw) {
+  const tools = await rpc("tools/list", {});
+  const uri = tools.result?.tools?.find((t) => t.name === tool)?._meta?.ui?.resourceUri;
+  if (!uri) throw new Error("no card");
+  const wrap = document.createElement("div");
+  wrap.className = "cardwrap";
+  const label = document.createElement("div");
+  label.className = "cardlabel";
+  label.textContent = `MCP App card (${uri}), as Claude renders it`;
+  const frame = document.createElement("iframe");
+  frame.title = "Checkout card";
+  // allow-same-origin is the card's OWN origin (CARD_ORIGIN), not this page's: Whop's checkout element needs one.
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
+  frame.src = `${CARD_ORIGIN}/ui-card?uri=${encodeURIComponent(uri)}`;
+  wrap.append(label, frame);
+  $("chat").appendChild(wrap);
+  cards.push({ frame, args, raw });
+  wrap.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+
+window.addEventListener("message", async (e) => {
+  const card = cards.find((c) => c.frame.contentWindow === e.source);
+  const m = e.data;
+  if (!card || e.origin !== CARD_ORIGIN || !m || m.jsonrpc !== "2.0" || typeof m.method !== "string") return;
+  const send = (msg) => e.source.postMessage({ jsonrpc: "2.0", ...msg }, "*");
+  const reply = (result) => send({ id: m.id, result });
+  const error = (message) => send({ id: m.id, error: { code: -32000, message } });
+  switch (m.method) {
+    case "ui/initialize":
+      return reply({ protocolVersion: "2026-01-26", hostInfo: { name: "legible-bilt-demo", version: "1" },
+        hostCapabilities: { openLinks: {}, serverTools: {} }, hostContext: { theme: "light", displayMode: "inline" } });
+    case "ui/notifications/initialized":
+      send({ method: "ui/notifications/tool-input", params: { arguments: card.args } });
+      return send({ method: "ui/notifications/tool-result", params: card.raw });
+    case "ui/notifications/size-changed":
+      card.frame.style.height = `${Math.max(120, Math.min(1400, Number(m.params?.height) || 0))}px`;
+      return;
+    case "ui/open-link": {
+      const url = String(m.params?.url ?? "");
+      if (!/^https?:\/\//.test(url)) return error("Only http(s) links");
+      window.open(url, "_blank", "noopener");
+      return reply({});
+    }
+    case "tools/call": {
+      const name = m.params?.name;
+      if (!CARD_TOOLS.has(name)) return error(`The card can't call ${name}`);
+      const args = m.params?.arguments ?? {};
+      const t0 = performance.now();
+      const j = await rpc("tools/call", { name, arguments: args });
+      const r = j.error ? { error: true, data: j.error.message } : (() => {
+        const text = j.result?.content?.[0]?.text ?? "";
+        let data; try { data = JSON.parse(text); } catch { data = text; }
+        return { error: !!j.result?.isError, data };
+      })();
+      addCall({ server: "store", tool: `${name}  (called by the card)` }, args, r, Math.round(performance.now() - t0));
+      return j.error ? error(j.error.message) : reply(j.result);
+    }
+    default:
+      if (m.id != null) send({ id: m.id, error: { code: -32601, message: "Method not found" } });
+  }
+});
 
 function findPlan(o) {
   // Legible Monthly's plan id, confirmed present in the store's search results.
@@ -142,7 +222,7 @@ const STEPS = [
   { server: "store", tool: "checkout_with_bilt", args: () => ({ plan_id: S.plan, coupon_code: S.coupon }),
     after: (r) => { S.link = r.data.checkout_link; },
     say: (r) => `Here's your Bilt checkout for ${r.data.amount} (${r.data.first_payment} minus the ${r.data.coupon?.amount_off ?? "points"} coupon). I don't pay: you confirm on Bilt's page.`,
-    link: true },
+    card: true },
   { server: "store", tool: "bilt_checkout_status", args: () => ({ checkout_link: S.link }), user: "Did it go through?",
     say: (r) => r.data.paid ? `Paid. Bilt reports the checkout ${r.data.status}.` : `Not yet: Bilt reports ${r.data.status}. Pay on Bilt's page, then press Next step again.`,
     again: (r) => !r.data.paid },
@@ -201,7 +281,11 @@ async function next() {
     S.stop = true;
   } else {
     step.after?.(r);
-    addMsg("agent", step.say(r), { warn: step.warn?.(r), link: step.link ? S.link : undefined });
+    addMsg("agent", step.say(r), { warn: step.warn?.(r) });
+    if (step.card) {
+      // The checkout card from the store MCP's ui:// resource; a plain link if it can't load.
+      await showCard(step.tool, args, r.raw).catch(() => addMsg("agent", "Pay here:", { link: S.link }));
+    }
     if (!step.again?.(r)) i++;
   }
   busy = false;

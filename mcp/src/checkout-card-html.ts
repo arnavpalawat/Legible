@@ -18,7 +18,7 @@ const PAGE = `<!DOCTYPE html>
 <title>Checkout</title>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: var(--color-background-primary, #ffffff);
     --bg2: var(--color-background-secondary, #f6f5f1);
     --ink: var(--color-text-primary, #1b1b19);
@@ -28,6 +28,7 @@ const PAGE = `<!DOCTYPE html>
     --ok: #0b6b4f; --warn: #a3490b; --warn-bg: #fff6ef;
   }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: var(--color-background-primary, #1f1f1d);
     --bg2: var(--color-background-secondary, #2a2a27);
     --ink: var(--color-text-primary, #f2f1ec);
@@ -303,23 +304,29 @@ const PAGE = `<!DOCTYPE html>
   function stopPolling() { if (polling) clearInterval(polling); polling = null; }
   $("refresh").onclick = refresh;
 
-  // ---- overdraft check (read-only tool) ----
+  // ---- overdraft check (read-only, in the card) ----
+  // Compares the amount due on THIS checkout (from our server's result, already net of the coupon) with the credit the
+  // person types. Same rule and wording as check_affordability, which can't be called here: checkout_with_bilt has
+  // already used the coupon up, so the tool would no longer count it.
+  function cents(s) { // "$1,234", "1234.5" -> cents; anything else null
+    var m = /^\\s*\\$?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?\\s*$/.exec(String(s));
+    if (!m) return null;
+    var c = Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0"));
+    return Number.isSafeInteger(c) && c < 1e11 ? c : null;
+  }
+  function usd(c) { return "$" + (c / 100).toFixed(2); }
   $("check").onclick = function () {
-    var v = String($("credit").value || "").trim().slice(0, 16);
-    if (!v || !data || !data.plan_id) return;
-    $("check").disabled = true;
-    var args = { plan_id: String(data.plan_id), card_available_usd: v };
-    if (data.coupon && data.coupon.code) args.coupon_code = String(data.coupon.code);
-    request("tools/call", { name: "check_affordability", arguments: args }).then(function (r) {
-      var p = parseResult(r || {}), el = $("verdict");
-      if (!p.ok || !p.data) { el.className = "verdict warn"; el.textContent = (p.text || "Couldn't check.").slice(0, 300); }
-      else {
-        el.className = "verdict" + (p.data.verdict === "over_available_credit" ? " warn" : "");
-        el.textContent = p.data.warning || p.data.message || "";
-      }
-      show("verdict", true);
-    }).catch(function () { $("verdict").className = "verdict warn"; text("verdict", "Couldn't run the check."); show("verdict", true); })
-      .then(function () { $("check").disabled = false; reportSize(); });
+    var el = $("verdict"), avail = cents($("credit").value), due = data ? cents(data.amount) : null;
+    if (avail === null || due === null) { el.className = "verdict warn"; el.textContent = "Enter a dollar amount, e.g. $1,250."; }
+    else if (due > avail) {
+      el.className = "verdict warn";
+      el.textContent = "Warning: this would put you over your available credit by " + usd(due - avail) + " (" + usd(due) + " due, " + usd(avail) + " available).";
+    } else {
+      el.className = "verdict";
+      el.textContent = "OK: " + usd(due) + " fits within your " + usd(avail) + " available credit, leaving " + usd(avail - due) + ".";
+    }
+    show("verdict", true);
+    reportSize();
   };
 
   // ---- Whop embedded checkout (Whop's own element; the person pays inside Whop's frame) ----
