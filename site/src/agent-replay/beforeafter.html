@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Website: before / after · Legible</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #141415; color: #ededed; font: 15px/24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+</style>
+<body>
+<main>
+  <div id="mount"></div>
+  <p id="none" hidden>No before / after for this store.</p>
+</main>
+<script type="module">
+  // beforeafter.html?store=<slug>[&loop=http://127.0.0.1:<port>&run=<id>]
+  import { mountBeforeAfter } from './agent-replay/beforeafter.js';
+  const q = new URLSearchParams(location.search);
+  const ok = await mountBeforeAfter(document.getElementById('mount'), { store: q.get('store') || '', loop: q.get('loop') || '', run: q.get('run') || '' });
+  if (!ok) document.getElementById('none').hidden = false;
+</script>
+</body>
+</html>
