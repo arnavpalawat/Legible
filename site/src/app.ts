@@ -112,9 +112,9 @@ $('foot').append(
 
 // --- Agent-ready ---
 if (D.checkout) { $('buy').textContent = `Get Legible for your store${D.price ? ', ' + D.price : ''} on Whop`; $<HTMLAnchorElement>('buy').href = D.checkout; } else $('buy').remove();
-// The box holds this store's MCP address with the store part editable. Changing it asks that store's endpoint on the
-// backend (it only answers where the page is served by the backend, same origin). With a scan service deployed, the
-// button starts a real scan of the typed store and this page reopens as that scan.
+// shortcut: the MCP address shows on stored reports only; the endpoint can resolve a scanned whop.site to the wrong store (desktangle-supply answers as GlowUp). Show it on scans once resolve.ts is fixed.
+if (D.slug && D.mcp_url) $('mcp').replaceChildren("This store's MCP server: ", el('code', {}, D.mcp_url)); else $('mcp').remove();
+// With a scan service deployed, the box starts a real scan of the pasted store in a new tab.
 const say = text => { $('live').textContent = text; };
 if (TRY?.api) {
   $('try').addEventListener('submit', e => {
