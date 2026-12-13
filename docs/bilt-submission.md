@@ -20,7 +20,7 @@
 
 **The member's own data** (points, Bilt Cash, available credit) comes from **Bilt's Member MCP**, connected next to ours. Our server never sees their Bilt account.
 
-**One flow, live on our own store:** "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt."
+**One flow, on our own store** (verified in a live trial; the public MCP gets these tools once our pending redeploy lands): "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt."
 - The agent reads the balance and checks affordability.
 - It mints the coupon and opens a Bilt checkout for the remainder.
 - The member pays on Bilt's page, and the agent confirms it's paid.
@@ -29,7 +29,9 @@
 
 - **Pay with Bilt:** 12 of 12 AI-shopper runs correct, each in the 3-call minimum, about 11 s per run ([bench/results/bilt-sonnet-5-5.md](../bench/results/bilt-sonnet-5-5.md)).
 - **Points, Bilt Cash, overdraft:** 56 runs on Sonnet and Haiku ([bench/results/bilt-v2-summary.md](../bench/results/bilt-v2-summary.md)).
-  - Sonnet got every final task right, and Haiku missed one run.
+  - Overdraft check and Bilt Cash demo: 4/4 on both models.
+  - The re-registered points tasks (v3): Sonnet 12/12, Haiku 11/12.
+  - The first round (v2) exposed a missing balance guard, now fixed: 2 Sonnet runs minted a coupon without reading the balance ([summary](../bench/results/bilt-v2-summary.md)).
   - Asked to spend more points than the member had, the agents refused and gave the real balance.
   - No launch code leaked.
   - Every points or Bilt Cash answer said it was demo data.
@@ -37,7 +39,7 @@
 
 ## Why Bilt would build it
 
-- **Reach:** points and Bilt Cash become spendable at millions of creator-store checkouts, not just inside Bilt.
+- **Reach:** points and Bilt Cash become spendable at every Whop store's checkout, not just inside Bilt.
 - **Agent-ready:** Bilt becomes the default way an AI agent pays, which matters as more shopping moves to agents.
 - **Bilt stays the checkout:** money moves on Bilt's page, so Bilt keeps the payment, the data and the rewards loop.
 
@@ -55,9 +57,12 @@ Also: the Member MCP's 71 tools are heavy for an agent to load, and available cr
 - Bilt Checkout is **staging**: test cards, Bilt's test merchant.
 - The points and Bilt Cash values are **demo data**. No points or Bilt Cash were checked against a real redemption or spent.
 - Coupons are minted only on **our own** store (Momentum Labs).
+- **The points-balance check depends on the agent.** Our server can't see the member's Bilt account, so `create_points_coupon` trusts the `available_points` the agent read from Bilt's MCP. The refusals in the benchmark are the agent cooperating, not enforcement. Real enforcement needs Bilt's redemption API (gap 1).
 - Benchmarks replay recorded Member MCP reads. Bilt's write tools were never called.
 
 ## Try it
+
+Once the redeploy is live:
 
 ```bash
 claude mcp add --transport http legible-momentum https://legibleperi.netlify.app/mcp/momentum-labs-57cd
