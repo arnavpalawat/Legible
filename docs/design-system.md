@@ -1,7 +1,7 @@
 # Legible Design System
 
 > The definitive style reference for the Legible demo, extracted from the
-> **deployed build** at `legibleperi.netlify.app` (`ui/show.html`) and the
+> **deployed build** at `legibleperi.netlify.app` (`site/`) and the
 > multi-screen React app (`web/src/`). The deployed demo is the canonical
 > style — any new screen or component must match it.
 
@@ -32,7 +32,7 @@ region tinting and signal firing rate encode the data, not a second hue).
 
 ## 2. Color
 
-### Deployed demo (`ui/show.html`)
+### Deployed demo (`site/`)
 
 | Token | Value | Use |
 |-------|-------|-----|
@@ -366,7 +366,7 @@ multiple stores. `font-size: 13px; color: var(--muted)`.
 
 | File | What it defines |
 |------|-----------------|
-| `ui/show.html` | The entire deployed app: CSS, HTML, WebGL shaders, JS logic, brain geometry, scroll-driven narrative, scan service integration — all in one file |
+| `site/` (index.html + src/app.ts) | The entire deployed app: CSS, HTML, WebGL shaders, JS logic, brain geometry, scroll-driven narrative, scan service integration — all in one file |
 
 ### React app (multi-screen)
 

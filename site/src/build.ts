@@ -1,0 +1,43 @@
+// Put the page (index.html and src/app.ts, compiled) and the report data it reads into one folder any static host can serve.
+//
+//     node site/src/build.ts -o mcp/site [--scan-api /api] [--data web/public/data]
+//
+// The page holds no store data. When it opens it fetches data/index.json and data/<slug>/report.json, the files
+// web/build_data.py writes for the web app, so both surfaces show the same scans and runs. With --scan-api (default
+// $LEGIBLE_SCAN_API) the folder also gets data/try.json, which turns on the page's "Scan this store" button.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+
+const SITE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const DATA = resolve(SITE, "..", "web", "public", "data");
+
+export function assemble(out: string, data: string = DATA, scanApi = ""): string {
+  if (!existsSync(join(data, "index.json"))) throw new Error(`No index.json in ${data}. Run web/build_data.py first.`);
+  mkdirSync(join(out, "data"), { recursive: true });
+  copyFileSync(join(SITE, "index.html"), join(out, "index.html"));
+  writeFileSync(join(out, "app.js"), stripTypeScriptTypes(readFileSync(join(SITE, "src", "app.ts"), "utf8")));
+  copyFileSync(join(data, "index.json"), join(out, "data", "index.json"));
+  for (const slug of readdirSync(data)) {
+    if (!existsSync(join(data, slug, "report.json"))) continue;
+    mkdirSync(join(out, "data", slug), { recursive: true });
+    for (const f of readdirSync(join(data, slug))) {  // the report, a confirmed fix's proof, and the before/after images
+      if (f === "report.json" || f === "proof.json" || f.endsWith(".jpg")) copyFileSync(join(data, slug, f), join(out, "data", slug, f));
+    }
+  }
+  const tryFile = join(out, "data", "try.json");
+  if (scanApi) writeFileSync(tryFile, JSON.stringify({ api: scanApi.replace(/\/+$/, "") }));
+  else rmSync(tryFile, { force: true });  // an old folder must not keep a button that leads nowhere
+  return out;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const { values: a } = parseArgs({ options: {
+    out: { type: "string", short: "o", default: "site-out" },
+    data: { type: "string", default: DATA },
+    "scan-api": { type: "string", default: process.env.LEGIBLE_SCAN_API ?? "" },
+  } });
+  console.log(assemble(resolve(a.out), resolve(a.data), a["scan-api"]));
+}

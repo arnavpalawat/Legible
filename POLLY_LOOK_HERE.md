@@ -1,26 +1,30 @@
 # POLLY, LOOK HERE: the live UI in one place
 
-The site at https://legibleperi.netlify.app comes from these files on `main`. Nothing else is needed.
+Everything behind https://legibleperi.netlify.app is in **[`site/`](site/)**, in TypeScript.
 
-| # | File | What it is |
-|---|------|------------|
-| 1 | [`ui/show.html`](ui/show.html) | **The whole page.** One file of HTML, CSS and JS: the brain/report view, the "Scan this store" box, the scanning page and the before/after sliders. Edit this one to change the UI. |
-| 2 | [`ui/show.py`](ui/show.py) | Builds the site folder: copies `show.html` to `index.html`, plus the report data from `web/public/data/` (JSON and the before/after JPEGs). |
-| 3 | [`human/modal_web.py`](human/modal_web.py) | The scan API the page calls (`POST /scan`, `GET /scan/<id>`). Runs on Modal. |
-| 4 | [`mcp/netlify.toml`](mcp/netlify.toml) | Netlify settings: the build command and `LEGIBLE_SCAN_API`, the scan API address. |
-| 5 | [`ui/tests/test_show.py`](ui/tests/test_show.py) | Tests for the builder. |
+| File | What it is |
+|------|------------|
+| [`site/index.html`](site/index.html) | The page's markup and CSS. |
+| [`site/src/app.ts`](site/src/app.ts) | **The page's code**: the brain/report view, the "Scan this store" box, the scanning screen and the before/after sliders. Edit this to change how the UI behaves. |
+| [`site/src/build.ts`](site/src/build.ts) | Builds the site folder: the page, `app.ts` compiled to `app.js`, and the report data from `web/public/data/`. |
+| [`site/src/api.ts`](site/src/api.ts) | The scan API the page calls (`POST /api/scan`, `GET /api/scan/<id>`): the guards (Whop stores only, one scan at a time, 10 scans and about $5 a day, off switch) and the calls to Modal. |
+| [`site/src/scan.ts`](site/src/scan.ts) | The scan API's rules: which addresses may be scanned, scan stages, the result the page gets, the day's spend. |
+| [`site/src/image.ts`](site/src/image.ts) | Turns a scan's page images into small JPEGs. |
+| [`site/test/`](site/test/) | Tests for all of the above. |
 
-`web/` is a separate React app (Krish's version). It is **not** the live page.
+Two files have to live outside `site/` because Netlify looks for them in fixed places:
+[`mcp/netlify.toml`](mcp/netlify.toml) (build settings) and [`mcp/netlify/functions/scan.ts`](mcp/netlify/functions/scan.ts) (a one-line pointer to `site/src/api.ts`).
 
-## See it locally
+What stays in Python: the scan itself (`human/modal_scan.py`, the gaze and brain models on Modal GPUs) and the report data (`web/build_data.py`). `web/` is a separate React app (Krish's version), not the live page.
+
+## Run it
 
 ```sh
-git pull
-python3 -m ui.show -o mcp/site --scan-api https://arnavprshah--legible-try-web.us-east.modal.run
-python3 -m http.server -d mcp/site 8000   # open http://localhost:8000
+npm install
+npm run build -w @legible/site           # writes mcp/site/
+python3 -m http.server -d mcp/site 8000   # open http://localhost:8000 (the scan button needs the API: use `npx netlify-cli dev` from mcp/)
+npm test -w @legible/site
 ```
-
-Leave out `--scan-api` to hide the "Scan this store" button. `mcp/site/` is build output and gitignored, so don't look for it on GitHub.
 
 ## Deploy
 
@@ -30,10 +34,7 @@ The live site is deployed by hand, not from GitHub pushes:
 cd mcp && npx netlify-cli deploy --prod
 ```
 
+The scan API needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` set on the Netlify site.
+Turn scans off without a redeploy: `npx netlify-cli blobs:set legible-try off true` (`blobs:delete legible-try off` turns them back on).
+
 **Push your change to `main` before deploying,** or the team won't have the code that's live.
-
-## Test
-
-```sh
-.venv/bin/python -m pytest -q ui/tests human/tests/test_modal_web.py
-```
