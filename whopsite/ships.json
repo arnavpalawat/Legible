@@ -416,5 +416,42 @@
   "build_status": "approved",
   "verify": [],
   "verified_at": "2026-12-13T12:07:01Z"
+ },
+ {
+  "kind": "accept",
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "accept legible-demo",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats."
+   }
+  ],
+  "draft_created_at": "2026-12-13T11:57:31Z",
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "after_build_id": "apbu_JEdtGMfe1eQUp",
+  "status": "rolled_back",
+  "created_at": "2026-12-13T12:26:34Z",
+  "promoted_at": "2026-12-13T12:26:34Z",
+  "rolled_back_at": "2026-12-13T12:27:34Z",
+  "promote_requested_at": "2026-12-13T12:26:34Z",
+  "promote_http": 200,
+  "promote_seconds": 0.6,
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T12:26:45Z",
+  "rollback": {
+   "rolled_back_to": "apbu_Z5JbQwCZwtvrv",
+   "http": 200,
+   "seconds": 26.5,
+   "build_status": "approved",
+   "served": {
+    "served": "apbu_Z5JbQwCZwtvrv",
+    "seconds": 25.8,
+    "ok": true
+   },
+   "reason": "undo legible-demo"
+  }
  }
 ]
