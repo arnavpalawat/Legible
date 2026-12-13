@@ -1,9 +1,12 @@
 "use client";
 
-// Accept changes / Versions on OUR own test store (legible-test-20261212.whop.site), for the demo.
-// Talks to the local owner API (loop/owner_api.py, started by `python -m loop.server`, default port 8791).
-// On any non-localhost host (the static copy at /loop/) or with no owner API running, the buttons are disabled:
-// this only runs on the presenter's laptop and is never faked.
+// Accept changes / Versions for the demo, on a real whop.site store. Two backends, same endpoint shapes:
+// - laptop: the local owner API (loop/owner_api.py, `python -m loop.server`, default http://127.0.0.1:8791), only
+//   reachable from localhost;
+// - live site: NEXT_PUBLIC_OWNER_API=/api/site (mcp/src/site-demo.ts, a same-origin Netlify function holding the
+//   DesignForge owner's key, allowlisted to promote only the draft and the original build). Then the buttons work on
+//   legibleperi.netlify.app/loop/ too. If it asks for a passcode, the card prompts once (kept in sessionStorage).
+// Anywhere else, or with no backend answering, the buttons are disabled: never faked.
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -18,13 +21,28 @@ type Live = { url: string; served_build: string | null; draft_build_id: string; 
 type Build = { build_id: string; created_at: string; status: string; is_live: boolean; from_legible: boolean; summary: string; can_revert: boolean };
 type History = { live_build_id: string | null; builds: Build[] };
 
-const isLocal = () => typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+// A relative API (/api/site) is served by whichever site hosts this page, so it works on any host.
+const SAME_ORIGIN = API.startsWith("/");
+const isLocal = () => typeof window !== "undefined"
+  && (SAME_ORIGIN || ["localhost", "127.0.0.1"].includes(window.location.hostname));
+const PASS_KEY = "legible-demo-passcode";
+const passcode = () => { try { return sessionStorage.getItem(PASS_KEY) || ""; } catch { return ""; } };
 
-async function call<T>(path: string, body?: object): Promise<T> {
+async function call<T>(path: string, body?: object, retried = false): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", "X-Legible-Owner": "1" };
+  if (body && passcode()) headers["X-Demo-Passcode"] = passcode();
   const r = await fetch(`${API}/runs/${RUN}${path}`, body
-    ? { method: "POST", headers: { "Content-Type": "application/json", "X-Legible-Owner": "1" }, body: JSON.stringify(body) }
-    : {});
-  const d = await r.json();
+    ? { method: "POST", headers, body: JSON.stringify(body) }
+    : { cache: "no-store" });
+  const d = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (r.status === 401 && d.passcode_required && body && !retried) {
+    const p = window.prompt("Passcode for the live demo") || "";
+    if (p) {
+      try { sessionStorage.setItem(PASS_KEY, p); } catch { /* private mode: ask again next time */ }
+      return call<T>(path, body, true);
+    }
+  }
+  if (r.status === 401 && d.passcode_required) { try { sessionStorage.removeItem(PASS_KEY); } catch { /* */ } }
   if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
   return d as T;
 }
@@ -49,12 +67,14 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
   const local = isLocal();
   const [reachable, setReachable] = useState<boolean | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Live | null> => {
     try {
       const [l, h] = await Promise.all([call<Live>("/live"), call<History>("/history")]);
       setLive(l); setHist(h); setReachable(true); setFrameKey((k) => k + 1);
+      return l;
     } catch (e) {
       setReachable(false); setErr(String((e as Error).message || e));
+      return null;
     }
   }, []);
 
@@ -62,22 +82,30 @@ function SiteAcceptPanel({ tallies, onClose }: { tallies?: string; onClose: () =
 
   const act = async (label: string, path: string, body: object) => {
     setBusy(label); setErr(null);
-    try { await call(path, body); } catch (e) { setErr(String((e as Error).message || e)); }
-    await refresh();
+    let target: string | undefined;
+    try { target = (await call<{ build_id?: string }>(path, body)).build_id; } catch (e) { setErr(String((e as Error).message || e)); }
+    // Whop's edge takes a few seconds to serve a promoted build: re-check the live page until it does (up to ~45 s).
+    for (let i = 0; i < 15; i++) {
+      const l = await refresh();
+      if (!target || !l || l.served_build === target) break;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
     setBusy(null);
   };
 
   const disabled = !local || reachable === false || busy != null;
   const fix = live?.fixes[0];
-  const note = !local || reachable === false ? "Runs on the presenter's laptop (local loop server). Disabled here." : null;
+  const note = !local || reachable === false
+    ? (SAME_ORIGIN ? "The live demo is not answering on this site. Disabled here." : "Runs on the presenter's laptop (local loop server). Disabled here.")
+    : null;
 
   // Portal to <body>: the demo's end card is animated (a transform), which would trap a fixed dialog inside it.
   return createPortal(
     <div className="fixed inset-0 z-[85] bg-bg/95 flex items-start justify-center overflow-auto p-6" role="dialog" aria-modal="true">
       <div className="panel w-full max-w-[1100px] p-5 flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <p className="font-medium text-text">{DF ? "Live on DesignForge: the accepted fix" : "Live on our own store: the same fix"}</p>
-          <span className="text-[12px] text-text2">{DF ? "Writes to designforge-pro.whop.site with its owner's Whop key." : "The replay was DesignForge (recorded). This writes to our Legible test store."}</span>
+          <p className="font-medium text-text">{DF ? "Live on DesignForge" : "Live on our own store: the same fix"}</p>
+          <span className="text-[12px] text-text2">{DF ? "The accepted fix. Writes to designforge-pro.whop.site with its owner's Whop key." : "The replay was DesignForge (recorded). This writes to our Legible test store."}</span>
           <div className="flex-1" />
           <button type="button" className={`btn ${tab === "accept" ? "btn-primary" : ""}`} onClick={() => setTab("accept")}>Accept changes</button>
           <button type="button" className={`btn ${tab === "versions" ? "btn-primary" : ""}`} onClick={() => setTab("versions")}>Versions</button>
