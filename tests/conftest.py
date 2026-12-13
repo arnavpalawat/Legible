@@ -366,7 +366,7 @@ def sample_scroll_with_revisits() -> tuple[list[ScrollEntry], list[RevisitEvent]
 @pytest.fixture
 def sample_scroll_behavior() -> ScrollBehavior:
     """A single section's ScrollBehavior dataclass with realistic values."""
-    from human.capture.models import ScrollBehavior
+    from human.config import ScrollBehavior
 
     return ScrollBehavior(
         section_idx=1,
@@ -728,9 +728,9 @@ def _make_composites(T: int, pattern: str) -> CompositeTimeseries:
 
 
 # ===================================================================
-# Lazy import guard: ScrollBehavior lives in capture.models but is used
+# Lazy import guard: ScrollBehavior lives in human.config and is used
 # in scroll fixtures above.  We import it at module level for type
 # checking convenience.
 # ===================================================================
 
-from human.capture.models import ScrollBehavior as ScrollBehavior  # noqa: E402, F811
+from human.config import ScrollBehavior as ScrollBehavior  # noqa: E402, F811
