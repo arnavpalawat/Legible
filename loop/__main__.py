@@ -98,9 +98,10 @@ def summary(t: dict) -> str:
     lines.append(f"usage: {b['used']['agent_runs']} shopper runs, {b['used']['writer_calls']} fix-writer calls, "
                  f"{b['used']['critic_calls']} critic calls, {b['used']['scans']} human scans; "
                  f"Modal estimate ${b['modal_usd_estimate']:.2f} of ${b['limits']['usd']:.2f}")
-    lines.append(f"accepted fixes: {len(h['accepted'])}; combined patch: {len(t['combined_patch'])} edit(s)")
+    lines.append(f"applied fixes: {len(h['accepted'])}; combined patch: {len(t['combined_patch'])} edit(s)")
     for a in h["accepted"]:
-        lines.append(f"  {a['task_id']}: human check {'WAIVED' if a.get('human_check') == 'waived' else 'passed'}")
+        lines.append(f"  {a['task_id']}: human check {'WAIVED' if a.get('human_check') == 'waived' else 'passed'}"
+                     + ("" if a.get("confirmed", True) else "; NOT TESTED (confirm skipped)"))
     if t.get("human_check_waived"):
         lines.append(f"HUMAN CHECK WAIVED for {', '.join(t['human_check_waived'])} (--allow-unchecked-human)")
     return "\n".join(lines)

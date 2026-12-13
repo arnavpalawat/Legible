@@ -122,7 +122,6 @@ def web():
         budget_usd: float = Query(BUDGET_USD_CAP, alias="budget-usd"),
         screen_runs: int = Query(5, alias="screen-runs"),
         relaxed: str = Query("0", description="1 to relax guardrails"),
-        skip_confirm: str = Query("0", alias="skip-confirm", description="1 to auto-accept without confirm"),
     ):
         await websocket.accept()
 
@@ -177,7 +176,7 @@ def web():
                     screen_runs=screen_runs, ship=False, dry_run=is_dry,
                     resume=False, allow_unchecked_human=True,
                     relaxed_guardrails=(relaxed == "1"),
-                    skip_confirm=(skip_confirm == "1"),
+                    skip_confirm=False,  # never on the public server
                 )
                 if is_dry:
                     from loop.fakes import FakeCritic, FakeEngine, FakeScanner
