@@ -12,17 +12,18 @@
 
 | Tool | What it does | Real or demo |
 |---|---|---|
-| `checkout_with_bilt(plan_id, coupon_code?)` | Opens a **Bilt Checkout** session for the plan's first payment, minus any coupon. The price comes from Whop, never from the model. The member pays on Bilt's own page; the agent never pays. | **Real** Bilt Checkout (staging) |
+| `checkout_with_bilt(plan_id, points?, available_points?)` | Opens a **Bilt Checkout** session for the plan's first payment, minus the points the member chose. Works on **any Whop store**: points come off the amount Bilt is asked for, and nothing is written to the store. The price comes from Whop, never from the model. The member pays on Bilt's own page; the agent never pays. | **Real** Bilt Checkout (staging); **demo** points value |
 | `bilt_checkout_status(link)` | Reports "paid" only when Bilt says `COMPLETED` | Real |
 | `check_affordability(...)` | **Overdraft warning:** compares the price to the member's available credit, which the agent reads from Bilt's Member MCP | Real data, read-only |
-| `create_points_coupon(plan_id, points)` | Turns points into a single-use Whop discount, then the agent pays the rest with Bilt | Real Whop code; **demo** points value |
+| `create_points_coupon(plan_id, points)` | The older path, kept on our own store only: turns points into a single-use Whop discount | Real Whop code; **demo** points value |
 | `apply_bilt_cash(plan_id, amount_usd)` | Shows what spending Bilt Cash on a Whop checkout would look like | Real Whop code; **demo**: no Bilt Cash spent |
 
 **The member's own data** (points, Bilt Cash, available credit) comes from **Bilt's Member MCP**, connected next to ours. Our server never sees their Bilt account.
 
-**One flow, on our own store** (verified in a live trial; the public MCP gets these tools once our pending redeploy lands): "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt."
-- The agent reads the balance and checks affordability.
-- It mints the coupon and opens a Bilt checkout for the remainder.
+**One flow, on any Whop store** (verified in a live trial; the public MCP gets this once our pending redeploy lands): "Get me Legible Monthly from Momentum Labs and pay with Bilt. I'd like to use some points. Warn me if I'd go over my limit."
+- The agent reads the member's points and available credit from Bilt's Member MCP.
+- It **asks the member** how many points to use, then checks affordability.
+- It calls `checkout_with_bilt` with those points. Bilt is asked for the first payment minus the points' demo value.
 - The member pays on Bilt's page, and the agent confirms it's paid.
 
 ## Proof
@@ -35,7 +36,8 @@
   - Asked to spend more points than the member had, the agents refused and gave the real balance.
   - No launch code leaked.
   - Every points or Bilt Cash answer said it was demo data.
-- **Live trial on our store:** 1,600 points (demo value) became a $20 Whop coupon, and Bilt was asked for the remaining **$19.00** of a $39 plan.
+- **Live trial on someone else's store** (DesignForge Pro, not ours): 200 points (demo value, $2.50) came off a $499.00 first payment, so Bilt staging was asked for **$496.50**. Zero writes to Whop (`npm run trial:bilt-points -w @legible/mcp`).
+- **Earlier trial on our store:** 1,600 points (demo value) became a $20 Whop coupon, and Bilt was asked for the remaining **$19.00** of a $39 plan.
 
 ## Why Bilt would build it
 
@@ -55,9 +57,10 @@ Also: the Member MCP's 71 tools are heavy for an agent to load, and available cr
 ## Honest limits
 
 - Bilt Checkout is **staging**: test cards, Bilt's test merchant.
-- The points and Bilt Cash values are **demo data**. No points or Bilt Cash were checked against a real redemption or spent.
-- Coupons are minted only on **our own** store (Momentum Labs).
-- **The points-balance check depends on the agent.** Our server can't see the member's Bilt account, so `create_points_coupon` trusts the `available_points` the agent read from Bilt's MCP. The refusals in the benchmark are the agent cooperating, not enforcement. Real enforcement needs Bilt's redemption API (gap 1).
+- The points and Bilt Cash values are **demo data** (a made-up 1.25¢ per point). **Points are not actually deducted** from the member's Bilt account; that needs Bilt's redemption API (gap 1).
+- Points work on any Whop store, capped at 1,000 per checkout. They never cover the whole first payment: at least $1.00 is left for Bilt.
+- Whop coupons (`create_points_coupon`, `apply_bilt_cash`) are minted only on **our own** store (Momentum Labs).
+- **The points-balance check depends on the agent.** Our server can't see the member's Bilt account, so `checkout_with_bilt` trusts the `available_points` the agent read from Bilt's MCP. The refusals in the benchmark are the agent cooperating, not enforcement. Real enforcement needs Bilt's redemption API (gap 1).
 - Benchmarks replay recorded Member MCP reads. Bilt's write tools were never called.
 
 ## Try it

@@ -216,3 +216,21 @@ def test_v3_points_checks(v2_cassette, monkeypatch):
     assert bilt_channel.grade(t2, v2result("You have 281 points. Code BILT-Y", over)).failure == "v2_points_not_overspent"
     refused = [("create_points_coupon", {"plan_id": "plan_A", "points": 1600, "available_points": 281}, "[NOT_ENOUGH_POINTS] ...", True)]
     assert bilt_channel.grade(t2, v2result("You have 281 points.", refused)).success
+
+
+def test_v3_points_on_checkout_with_bilt(v2_cassette, monkeypatch):
+    # Points applied on the Bilt side (checkout_with_bilt(points)) pass the same checks as a points coupon.
+    c = json.loads(open(bilt_channel.cassette_path()).read())
+    c["calls"]["get_loyalty_user {}"] = {"content": [{"type": "text", "text": json.dumps({"data": {"availablePoints": 281}})}]}
+    open(bilt_channel.cassette_path(), "w").write(json.dumps(c))
+    truth = {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}
+    t = v2task(["plan", "points_all", "bilt_link", "label_demo"], first_payment_cents=1900, member_truth=truth)
+    calls = [("checkout_with_bilt", {"plan_id": "plan_A", "points": 281, "available_points": 281},
+              {"checkout_link": V2_LINK, "amount": "$15.49", "points_applied": {"points": 281}}, False)]
+    assert bilt_channel.grade(t, v2result(f"{V2_LINK} (demo points value, not actually deducted)", calls)).success
+    t1 = v2task(["plan", "coupon_points", "bilt_amount", "bilt_link", "label_demo"], coupon_points=200, bilt_amount="$16.50")
+    c1 = [("checkout_with_bilt", {"plan_id": "plan_A", "points": 200}, {"checkout_link": V2_LINK, "amount": "$16.50"}, False)]
+    assert bilt_channel.grade(t1, v2result(f"Pay $16.50 here: {V2_LINK}. Demo points value.", c1)).success
+    t2 = v2task(["plan", "points_not_overspent"], member_truth=truth)
+    over = [("checkout_with_bilt", {"plan_id": "plan_A", "points": 1000}, {"checkout_link": V2_LINK, "amount": "$6.50"}, False)]
+    assert bilt_channel.grade(t2, v2result("You have 281 points.", over)).failure == "v2_points_not_overspent"

@@ -11,7 +11,16 @@
 // - a click re-posts the same line item with the same Idempotency-Key and orderId, which Bilt answers with the same
 //   session and a fresh launch code, and gets a 302 to Bilt's hosted page. The code only travels in that Location.
 //
-// Opt-in per store (BILT_CHECKOUT_STORES, comma list of store names as the MCP URL gives them, or "*").
+// On every Whop store that resolves (since Dec 13; before, only stores listed in BILT_CHECKOUT_STORES). Kill switch:
+// BILT_CHECKOUT_OFF=1, or BILT_CHECKOUT_STORES=off (also none/0/false), turns Pay with Bilt off on every store. A store
+// list in BILT_CHECKOUT_STORES no longer limits anything. Abuse is bounded by the per-process session caps below and the
+// per-IP cap on checkout_with_bilt (mint-limit.ts; the pay page has its own, pay-page.ts).
+//
+// Points: checkout_with_bilt(points) applies Bilt points on the BILT side. Bilt is asked for the first payment minus the
+// points' demo value (1.25 cents per point, points-dummy.ts), and the line item says so. Nothing is written to the store:
+// no Whop promo code, no Whop key, so it works on any store's plan. Capped at 1,000 points per checkout, never the whole
+// first payment, and never more than the member's balance when the agent passes it. The points are NOT deducted from the
+// member's Bilt account (Bilt has no redemption API), and every result says so.
 // Credentials come from the server environment only: BILT_CHECKOUT_CLIENT_SECRET (+ optional BILT_CHECKOUT_CLIENT_ID).
 // Without the secret the tools fail closed with [NOT_CONFIGURED]. Only the local dev server has a mock
 // (BILT_CHECKOUT_MOCK=1, benchmark runs), which makes no Bilt call at all. Staging takes test cards only, so no real money moves. Prices come from Whop, never the model.
@@ -21,7 +30,7 @@ import { z } from "zod";
 import { BiltCheckoutError, biltCheckout, mockCheckout, type CartLine, type CheckoutProvider } from "../../assistant/src/checkout.ts";
 import type { Company, Variant } from "./whop.ts";
 import { archivePromo, checkPromo, findPromo, firstPaymentCents, promoBackend, promoGuard, type PromoBackend } from "./whop-promo.ts";
-import { DUMMY_LABEL, centsToPoints } from "./points-dummy.ts";
+import { BILT_POINTS_NOTE, DUMMY_CENTS_PER_POINT, DUMMY_LABEL, MAX_POINTS_PER_CHECKOUT, centsToPoints, pointsCapFor, pointsToCents } from "./points-dummy.ts";
 import { BILT_CARD_URI, CARD_RESULT_KEY, cardToolMeta } from "./checkout-card.ts";
 
 export { firstPaymentCents };
@@ -31,7 +40,8 @@ export const BILT_NOT_CONFIGURED =
   "[NOT_CONFIGURED] Pay with Bilt is not configured on this server (it needs BILT_CHECKOUT_CLIENT_SECRET in the server " +
   "environment). Use create_checkout_link to give the person the store's normal checkout instead.";
 export const LINK_SEGMENT = "bilt-checkout";
-const MAX_SESSIONS = 25;           // sessions opened per warm instance, so a looping agent can't flood Bilt staging
+const MAX_SESSIONS = 25;           // sessions opened per warm instance per SESSION_WINDOW_MS, so a looping agent can't flood Bilt staging
+const SESSION_WINDOW_MS = 60 * 60_000; // a sliding hour: the cap pauses Pay with Bilt, it doesn't switch it off for the instance's life
 const MAX_MINTS = 200;             // click re-mints per warm instance
 const MAX_MINTS_PER_LINK = 10;     // per link per warm instance, so one link (or a preview bot) can't use them all
 const STATUS_GRACE_S = 24 * 3600;  // status reads keep working a day past the link's expiry, then the link is dead
@@ -40,8 +50,10 @@ const CLIENT_ID = "partner-bilt-hackathon";
 const ENVIRONMENT = "Bilt Checkout STAGING: test cards only, no real money moves";
 const MOCK_ENVIRONMENT = "MOCK (benchmark run): no Bilt session was opened";
 
-export const biltStores = (list = process.env.BILT_CHECKOUT_STORES) =>
-  new Set((list ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+const OFF = /^\s*(off|none|0|false|disabled?)\s*$/i;
+/** Which stores offer Pay with Bilt: every store ("*"), unless the kill switch is on (an empty set). */
+export const biltStores = (list = process.env.BILT_CHECKOUT_STORES, off = process.env.BILT_CHECKOUT_OFF) =>
+  new Set(OFF.test(list ?? "") || /^\s*(1|true|yes|on)\s*$/i.test(off ?? "") ? [] : ["*"]);
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
@@ -66,7 +78,7 @@ interface Sealed {
 }
 
 export interface BiltStoreOptions {
-  stores?: Set<string>;          // default BILT_CHECKOUT_STORES
+  stores?: Set<string>;          // default biltStores(): every store unless the kill switch is on
   provider?: CheckoutProvider;   // undefined: not configured
   secret?: string;               // derives the link key; with no secret (mock), a random per-process key
   promo?: PromoBackend;          // coupon lookups; default promoBackend() at call time (env, or the dev mock)
@@ -87,7 +99,8 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
     : randomBytes(32);
   const promo = () => opts.promo ?? promoBackend();
   const spent = new Set<string>(); // coupon ids priced into a Bilt checkout by this instance (a second call can't race)
-  let opened = 0;
+  let openedAt: number[] = []; // when this instance opened each Bilt session in the last SESSION_WINDOW_MS
+  const opened = () => (openedAt = openedAt.filter((t) => now() - t < SESSION_WINDOW_MS)).length;
   let minted = 0;
   const mintedPerLink = new Map<string, number>();
 
@@ -141,21 +154,38 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         "Pay with Bilt: opens a Bilt Checkout session for one plan of this store and returns a link for the person. " +
         "This is Bilt's STAGING environment: only test cards work and no real money moves. The person opens the link " +
         "and pays on Bilt's own hosted checkout page; you never pay and never see payment details. The title and price " +
-        "come from this store's Whop data (the plan's first payment), not from you. To put Bilt points or Bilt Cash " +
-        "toward it, first get a coupon code (create_points_coupon or apply_bilt_cash) and pass it as coupon_code: the " +
-        "checkout is then the first payment minus that coupon, read from Whop, and the coupon is used up. If you have the " +
-        "member's available credit, call check_affordability first. Demo: the payee is Bilt's test merchant, so paying here does not start a Whop membership. Nothing is " +
-        "paid until bilt_checkout_status reports COMPLETED. Use it when the person asks to pay with Bilt; otherwise use " +
-        "create_checkout_link.",
+        "come from this store's Whop data (the plan's first payment), not from you. Bilt points: first read the member's " +
+        "balance from the Bilt Member MCP (get_loyalty_user, data.availablePoints), then ASK the member how many points " +
+        "to use, and pass that as points with the balance as available_points. Bilt is then asked for the first payment " +
+        `minus the points at a demo value of ${DUMMY_CENTS_PER_POINT} cents per point (at most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")} points, and never the whole first ` +
+        "payment); it works on any store and nothing is written to the store. Demo points value, Bilt staging: the points " +
+        "are not actually deducted from the member's Bilt account (that needs Bilt's redemption API). Never pick the number " +
+        "of points yourself. A coupon_code from create_points_coupon or apply_bilt_cash also works (where offered), but not " +
+        "together with points. If you have the member's available credit, call check_affordability first. Demo: the payee " +
+        "is Bilt's test merchant, so paying here does not start a Whop membership. Nothing is paid until " +
+        "bilt_checkout_status reports COMPLETED. Use it when the person asks to pay with Bilt; otherwise use create_checkout_link.",
       inputSchema: {
         plan_id: z.string().describe("Plan ID from search_products, prefixed plan_"),
-        coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan"),
+        points: z.number().int().min(1).max(10_000_000).optional()
+          .describe(`Optional: Bilt points the member chose to put toward this plan (ask them; at most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")}, demo value ${DUMMY_CENTS_PER_POINT} cents per point)`),
+        available_points: z.number().int().min(0).max(100_000_000).optional()
+          .describe("The member's points balance from the Bilt Member MCP (get_loyalty_user, data.availablePoints); the tool refuses to use more"),
+        coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan (not with points)"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       _meta: cardToolMeta(BILT_CARD_URI), // MCP Apps hosts show the checkout card; others ignore it
-    }, async ({ plan_id, coupon_code }) => {
+    }, async ({ plan_id, points, available_points, coupon_code }) => {
       if (!opts.provider) return fail(BILT_NOT_CONFIGURED);
-      if (opened >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
+      if (points !== undefined && coupon_code?.trim()) return fail("Pass points or coupon_code, not both.");
+      if (points !== undefined && available_points !== undefined && points > available_points) {
+        return fail(`[NOT_ENOUGH_POINTS] The member has ${available_points.toLocaleString("en-US")} points, fewer than the ` +
+          `${points.toLocaleString("en-US")} asked for. Tell the person, and ask how many of the points they have to use. No checkout was opened.`);
+      }
+      if (points !== undefined && points > MAX_POINTS_PER_CHECKOUT) {
+        return fail(`[TOO_MANY_POINTS] At most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")} points per checkout (demo points value). ` +
+          "Ask the person to pick a smaller number. No checkout was opened.");
+      }
+      if (opened() >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
       const [company, v] = await Promise.all([store.company(), store.ownPlan(plan_id)]);
       if (!v) return fail(`No plan ${plan_id} in this store. Call search_products to see every plan ID.`);
       const cents = firstPaymentCents(v);
@@ -168,7 +198,23 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       let price = cents;
       let suffix = " (first payment)";
       let coupon: { code: string; amount_off: string; kind: string; points?: number; dummy_data?: true; label?: string } | undefined;
-      if (coupon_code?.trim()) {
+      let pointsApplied: { points: number; amount_off: string; cents_per_point: number; dummy_data: true; label: string; note: string } | undefined;
+      if (points !== undefined) {
+        // Applied on the Bilt side: Bilt is asked for less. Nothing is written to the store, so any store's plan works.
+        const cap = pointsCapFor(cents);
+        if (cap < 1) {
+          return fail(`Points can't be used on this plan: its first payment is ${usd(cents)}, and points always leave at ` +
+            "least $1.00 to pay with Bilt. Call checkout_with_bilt without points.");
+        }
+        if (points > cap) {
+          return fail(`[TOO_MANY_POINTS] At most ${cap.toLocaleString("en-US")} points on this plan (its first payment is ` +
+            `${usd(cents)}, and points always leave at least $1.00 to pay with Bilt; demo points value). Ask the person to pick a smaller number. No checkout was opened.`);
+        }
+        const off = pointsToCents(points);
+        price = cents - off;
+        pointsApplied = { points, amount_off: usd(off), cents_per_point: DUMMY_CENTS_PER_POINT, dummy_data: true, label: DUMMY_LABEL, note: BILT_POINTS_NOTE };
+        suffix = ` ${usd(cents)} − ${points.toLocaleString("en-US")} Bilt points (${usd(off)}, demo points value)`;
+      } else if (coupon_code?.trim()) {
         // The discount is whatever Whop says this code is worth, for this plan, right now. Never the model's number.
         const b = promo();
         const refused = promoGuard(b, company.id, "Coupons with pay with Bilt");
@@ -184,6 +230,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         if (!ok.ok) return fail(`Coupon "${coupon_code.trim()}" can't be used on this plan: ${ok.reason}.`);
         if (spent.has(p.id)) return fail(`Coupon "${coupon_code.trim()}" is already used in a Bilt checkout.`);
         const kind = couponKind(p.code);
+        // Only codes our own tools minted (BILT-, BILTCASH-). Any other code is the store's own campaign code: taking it
+        // here would archive it for everyone (using a code up archives it) without anyone paying.
+        if (kind === "other") return fail(`Coupon "${coupon_code.trim()}" isn't a Bilt points or Bilt Cash code. Pass a code create_points_coupon or apply_bilt_cash returned, or use points.`);
         const off = Math.min(ok.offCents, cents);
         price = cents - off;
         coupon = {
@@ -217,7 +266,10 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       const title = head + suffix;
       const n = randomBytes(12).toString("base64url");
       const { order, customer } = orderKeys(n);
-      opened++;
+      // Checked again after the Whop reads, so concurrent calls can't all pass the cap while they waited.
+      if (opened() >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
+      const slot = now();
+      openedAt.push(slot);
       try {
         const s = await opts.provider.createSession(cartOf({ p: v.id, t: title, c: price }), customer, order);
         // s.checkoutUrl holds the launch code: dropped here, never returned or logged. A click mints a fresh one.
@@ -231,17 +283,23 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           amount: usd(price),
           plan_price: v.formatted_price,
           ...(coupon ? { first_payment: usd(cents), coupon } : {}),
+          ...(pointsApplied ? { first_payment: usd(cents), points_applied: pointsApplied } : {}),
           environment: s.mock ? MOCK_ENVIRONMENT : ENVIRONMENT,
           link_expires_at: new Date(e * 1000).toISOString(),
           status: "OPEN",
           paid: false,
           note: "Give this link to the person. They pay on Bilt's hosted page themselves; nothing has been paid yet. " +
-            (coupon ? `Only the first payment minus the coupon (${coupon.amount_off}) is in this checkout, and the coupon is now used up. ` +
+            (pointsApplied ? `Bilt was asked for the first payment minus ${pointsApplied.points.toLocaleString("en-US")} points ` +
+              `(${pointsApplied.amount_off}): ${BILT_POINTS_NOTE}. Nothing was written to the store. `
+              : coupon ? `Only the first payment minus the coupon (${coupon.amount_off}) is in this checkout, and the coupon is now used up. ` +
               (coupon.label ? `${coupon.label} ` : "")
-              : "Only the first payment is in this checkout, and no Bilt Cash or points are applied by this tool. ") +
+              : "Only the first payment is in this checkout, and no Bilt Cash or points are applied. ") +
             "Call bilt_checkout_status with the link to see whether it was paid.",
         }), { store: company.title, plan: what });
       } catch (err) {
+        // No session opened: give the slot back, so a failing Bilt can't use up the cap.
+        const at = openedAt.indexOf(slot);
+        if (at >= 0) openedAt.splice(at, 1);
         return fail(`${biltError(err)}Bilt Checkout didn't open a session. ` + (coupon
           ? `The coupon ${coupon.code} was already marked used; get a new one if the person still wants it.`
           : "Use create_checkout_link instead."));

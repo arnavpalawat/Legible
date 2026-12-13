@@ -84,8 +84,8 @@ export default function BiltPay({ store, info }: { store: string; info: PayInfo 
                 className="h-11 w-40 rounded-full bg-raise px-4 text-ui text-fg ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
               />
               <p id={helpId} className="max-w-[46ch] text-cap text-fg-3">
-                Demo points value ({info.cents_per_point}¢ per point); not checked against your Bilt balance, and no
-                points are spent. Up to {info.max_points.toLocaleString("en-US")} points.
+                Demo points value ({info.cents_per_point}¢ per point), Bilt staging. Not checked against your Bilt
+                balance, and points are not actually deducted. Up to {info.max_points.toLocaleString("en-US")} points.
               </p>
             </div>
           )}
@@ -101,10 +101,10 @@ export default function BiltPay({ store, info }: { store: string; info: PayInfo 
         <div className="space-y-4">
           <dl className="divide-y divide-line text-ui">
             {checkout.first_payment && <Row label="First payment" value={checkout.first_payment} />}
-            {checkout.coupon && (
+            {checkout.points_applied && (
               <Row
-                label={checkout.coupon.kind === "points" && checkout.coupon.points ? `${checkout.coupon.points.toLocaleString("en-US")} Bilt points` : "Coupon"}
-                value={`−${checkout.coupon.amount_off}${checkout.coupon.kind === "points" ? " (demo points value)" : ""}`}
+                label={`${checkout.points_applied.points.toLocaleString("en-US")} Bilt points`}
+                value={`−${checkout.points_applied.amount_off} (demo points value)`}
               />
             )}
             <Row label="Amount due" value={checkout.amount} strong />

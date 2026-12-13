@@ -2,8 +2,9 @@
 //
 //   npm run demo:bilt -w @legible/mcp     then open http://localhost:5310
 //
-// The store MCP calls are REAL: this process runs our store MCP (handler.ts) for Momentum Labs, so coupons are real
-// Whop promo codes on our own company and the pay link opens a real Bilt Checkout STAGING session (test cards only).
+// The store MCP calls are REAL: this process runs our store MCP (handler.ts) for Momentum Labs, so prices come from Whop
+// and the pay link opens a real Bilt Checkout STAGING session (test cards only). Points come off the Bilt amount at the
+// demo value (checkout_with_bilt(points)); nothing is written to Whop, and no points are actually deducted.
 // The Bilt Member MCP calls are MOCKED in the page (fixed member data, labelled as mock): the real one needs a
 // member's phone sign-in. Reads WHOP_API_KEY, WHOP_COMPANY_ID and BILT_CHECKOUT_CLIENT_SECRET from ../../../.env.local
 // (never printed).
@@ -20,7 +21,6 @@ const STORE = "momentum-labs-57cd";
 process.env.WHOP_PROMO_API_KEY ??= process.env.WHOP_API_KEY;
 process.env.WHOP_PROMO_STORES ??= STORE;
 process.env.WHOP_BILT_CASH_STORES ??= STORE;
-process.env.BILT_CHECKOUT_STORES ??= STORE;
 for (const k of ["WHOP_PROMO_API_KEY", "WHOP_COMPANY_ID", "BILT_CHECKOUT_CLIENT_SECRET"]) {
   if (!process.env[k]) throw new Error(`${k} must be set in .env.local`);
 }

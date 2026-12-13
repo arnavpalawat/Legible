@@ -8,10 +8,12 @@ export const LEGIBLE_STORE = "momentum-labs-57cd";
 export interface PayInfo {
   store: string; plan: string; plan_id: string; price: string; first_payment: string | null; checkout_url: string;
   bilt: boolean; bilt_environment: string; points: boolean; max_points: number; cents_per_point: number; points_label: string;
+  points_note?: string;
 }
 export interface BiltCheckout {
   checkout_link: string; amount: string; plan_price: string; first_payment?: string;
-  coupon?: { kind: string; points?: number; amount_off: string; label?: string };
+  /** Bilt points applied on the Bilt side (demo value; not actually deducted from the member's Bilt account). */
+  points_applied?: { points: number; amount_off: string; label?: string; note?: string };
   environment: string; link_expires_at: string; status: string; paid: false;
 }
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };

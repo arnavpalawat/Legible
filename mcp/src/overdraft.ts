@@ -6,12 +6,13 @@
 //   get_bilt_card_account_summary -> data.availableCredit, a display string such as "$1,234" (also creditLimit,
 //                                    currentBalance); its outputSchema is untyped, so the field isn't documented
 //   get_bilt_cash_info {balance_only: true} -> data.biltCashBalanceCents, an integer in cents
-// Opt-in with pay with Bilt (BILT_CHECKOUT_STORES).
+// Offered with pay with Bilt (every store unless BILT_CHECKOUT_OFF is set).
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Variant } from "./whop.ts";
 import { biltStores } from "./bilt-store-checkout.ts";
 import { checkPromo, findPromo, firstPaymentCents, promoBackend, promoGuard, usd, type PromoBackend } from "./whop-promo.ts";
+import { pointsCapFor, pointsToCents } from "./points-dummy.ts";
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
@@ -42,17 +43,19 @@ export function registerOverdraftTool(server: McpServer, store: {
       "Overdraft check before checkout_with_bilt. Call it first whenever you have the member's numbers from Bilt's " +
       "Member MCP: card_available_usd = data.availableCredit from get_bilt_card_account_summary (pass the string as " +
       "Bilt returns it, e.g. \"$1,234\", or a number of dollars), and/or bilt_cash_usd = data.biltCashBalanceCents from " +
-      "get_bilt_cash_info (balance_only: true) divided by 100. Pass coupon_code too if the person is using one. Returns " +
+      "get_bilt_cash_info (balance_only: true) divided by 100. Pass points (the number the member chose for " +
+      "checkout_with_bilt) or coupon_code too if the person is using them. Returns " +
       "the plan's first payment (from this store's Whop data) and a plain warning when it is more than the available " +
       "credit. Read-only: it charges nothing, and this server never sees the Bilt account.",
     inputSchema: {
       plan_id: z.string().describe("Plan ID from search_products, prefixed plan_"),
       card_available_usd: money.optional().describe("Available credit on the member's Bilt Card (get_bilt_card_account_summary data.availableCredit)"),
       bilt_cash_usd: money.optional().describe("The member's Bilt Cash balance in dollars (get_bilt_cash_info data.biltCashBalanceCents / 100)"),
+      points: z.number().int().min(1).max(10_000_000).optional().describe("Optional: Bilt points the member chose to pass to checkout_with_bilt (demo value)"),
       coupon_code: z.string().max(64).optional().describe("Optional coupon code the person will use (create_points_coupon or apply_bilt_cash)"),
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async ({ plan_id, card_available_usd, bilt_cash_usd, coupon_code }) => {
+  }, async ({ plan_id, card_available_usd, bilt_cash_usd, points, coupon_code }) => {
     const v = await store.ownPlan(plan_id);
     if (!v) return fail(`No plan ${plan_id} in this store. Call search_products to see every plan ID.`);
     const first = firstPaymentCents(v);
@@ -71,7 +74,16 @@ export function registerOverdraftTool(server: McpServer, store: {
     // With a coupon, the amount due is the first payment minus what Whop says the coupon is worth.
     let due = first;
     let coupon: Record<string, unknown> | undefined;
-    if (coupon_code?.trim()) {
+    let pointsCounted: Record<string, unknown> | undefined;
+    if (points !== undefined) {
+      // The same rule checkout_with_bilt applies: demo value, capped, never the whole first payment.
+      const cap = pointsCapFor(first);
+      if (points <= cap) {
+        due = first - pointsToCents(points);
+        pointsCounted = { points, note: `${points.toLocaleString("en-US")} points (${usd(pointsToCents(points))}, demo points value) counted, as checkout_with_bilt would.` };
+      } else pointsCounted = { points, note: `Points not counted: at most ${cap.toLocaleString("en-US")} on this plan, so checkout_with_bilt would refuse ${points.toLocaleString("en-US")}.` };
+    }
+    if (coupon_code?.trim() && points === undefined) {
       const b = opts.promo ?? promoBackend();
       const company = await store.company();
       const refused = promoGuard(b, company.id, "Coupons");
@@ -96,6 +108,7 @@ export function registerOverdraftTool(server: McpServer, store: {
     return json({
       plan_id: v.id, plan_price: v.formatted_price, first_payment: usd(first), amount_due: usd(due),
       ...(coupon ? { coupon } : {}),
+      ...(pointsCounted ? { points: pointsCounted } : {}),
       card_available: available !== undefined ? usd(available) : null,
       verdict,
       ...(warning ? { warning } : {}),
