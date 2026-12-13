@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import Header from "./components/Header";
-import PageCompare from "./components/PageCompare";
 import PipelineStrip from "./components/PipelineStrip";
 import ScoreGauge from "./components/ScoreGauge";
 import EditCards from "./components/EditCards";
@@ -12,147 +11,53 @@ import BudgetBar from "./components/BudgetBar";
 import Timeline from "./components/Timeline";
 import BrainViz from "./components/BrainViz";
 import {
-  MOCK_ITERATIONS,
-  MOCK_ACTIVE_EDITS,
-  MOCK_TRIBE_DATA,
   type PipelineStage,
   type EditCard,
   type IterationData,
 } from "./lib/mock-data";
 import { useLoopSocket } from "./lib/websocket";
 
-// Demo auto-advance: cycles through pipeline stages for each iteration
-const STAGE_SEQUENCE: PipelineStage[] = [
-  "human_eval",
-  "agent_eval",
-  "suggesting",
-  "policy",
-  "critic",
-  "applying",
-  "re_eval",
-  "accept",
-];
+const EMPTY_ITERATION: IterationData = {
+  iteration: 0,
+  humanScore: 0,
+  agentScore: 0,
+  composite: 0,
+  accepted: true,
+  edits: [],
+  deltaHuman: 0,
+  deltaAgent: 0,
+};
 
 function Home() {
-  // --- Live WebSocket mode (activated by ?ws=ws://localhost:8765) ---
   const searchParams = useSearchParams();
-  const wsUrl = searchParams.get("ws");
+  const wsRaw = searchParams.get("ws");
   const urlParam = searchParams.get("url");
+
+  // Reconstruct the full WS URL when &url= gets split by the browser
+  const wsUrl = useMemo(() => {
+    if (!wsRaw) return null;
+    if (urlParam && !wsRaw.includes("url=")) {
+      return `${wsRaw}${wsRaw.includes("?") ? "&" : "?"}url=${encodeURIComponent(urlParam)}`;
+    }
+    return wsRaw;
+  }, [wsRaw, urlParam]);
+
   const { state: liveState, connected } = useLoopSocket(wsUrl);
   const isLive = connected && liveState != null;
 
-  // --- Demo mode state (used when no WS connection) ---
-  const [iterIdx, setIterIdx] = useState(0);
-  const [stageIdx, setStageIdx] = useState(0);
-  const [displayedIterations, setDisplayedIterations] = useState<IterationData[]>([
-    MOCK_ITERATIONS[0],
-  ]);
-  const [activeEdits, setActiveEdits] = useState<EditCard[]>([]);
-  const [accepted, setAccepted] = useState<boolean | null>(null);
-  const [budgetUsed, setBudgetUsed] = useState(0.1);
-  const [timeElapsed, setTimeElapsed] = useState(0);
-  const [demoRunning, setDemoRunning] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"scores" | "brain">("scores");
 
-  // --- Derived state: live takes priority over demo ---
-  const iterations = isLive ? liveState.iterations : displayedIterations;
+  // All state derives from live WebSocket data, with empty defaults
+  const iterations: IterationData[] = isLive ? liveState.iterations : [EMPTY_ITERATION];
   const currentIter = iterations[iterations.length - 1];
-  const currentStage: PipelineStage = isLive
-    ? liveState.currentStage
-    : demoRunning
-      ? STAGE_SEQUENCE[stageIdx] || "idle"
-      : "idle";
-  const edits: EditCard[] = isLive
-    ? liveState.activeEdits
-    : activeEdits.length > 0
-      ? activeEdits
-      : currentIter?.edits?.length > 0
-        ? currentIter.edits
-        : MOCK_ACTIVE_EDITS;
-  const effectiveBudgetUsed = isLive ? liveState.budgetUsed : budgetUsed;
+  const currentStage: PipelineStage = isLive ? liveState.currentStage : "idle";
+  const edits: EditCard[] = isLive ? liveState.activeEdits : [];
+  const effectiveBudgetUsed = isLive ? liveState.budgetUsed : 0;
   const effectiveBudgetTotal = isLive ? liveState.budgetTotal : parseFloat(searchParams.get("budget") || "20");
-  const effectiveTimeElapsed = isLive ? liveState.timeElapsed : timeElapsed;
-  const effectiveIteration = isLive
-    ? liveState.currentIteration
-    : iterIdx + (stageIdx >= 6 ? 1 : 0);
+  const effectiveTimeElapsed = isLive ? liveState.timeElapsed : 0;
+  const effectiveIteration = isLive ? liveState.currentIteration : 0;
   const effectiveMaxIterations = isLive ? liveState.maxIterations : parseInt(searchParams.get("rounds") || "3", 10);
   const effectiveUrl = isLive ? liveState.url : (urlParam || "");
-  const effectiveAccepted = isLive
-    ? (currentIter?.accepted ?? null)
-    : accepted;
-
-  // Time ticker (demo only)
-  useEffect(() => {
-    if (isLive || !demoRunning) return;
-    const timer = setInterval(() => setTimeElapsed((t) => t + 1), 1000);
-    return () => clearInterval(timer);
-  }, [demoRunning, isLive]);
-
-  // Demo auto-advance (demo only)
-  const advanceDemo = useCallback(() => {
-    if (stageIdx < STAGE_SEQUENCE.length - 1) {
-      const nextStageIdx = stageIdx + 1;
-      setStageIdx(nextStageIdx);
-
-      if (STAGE_SEQUENCE[nextStageIdx] === "policy" && iterIdx + 1 < MOCK_ITERATIONS.length) {
-        setActiveEdits(MOCK_ITERATIONS[iterIdx + 1].edits);
-      }
-
-      if (STAGE_SEQUENCE[nextStageIdx] === "critic") {
-        setTimeout(() => {
-          if (iterIdx + 1 < MOCK_ITERATIONS.length) {
-            setActiveEdits(MOCK_ITERATIONS[iterIdx + 1].edits);
-          }
-        }, 500);
-      }
-
-      if (
-        STAGE_SEQUENCE[nextStageIdx] === "accept" &&
-        iterIdx + 1 < MOCK_ITERATIONS.length
-      ) {
-        const nextIter = MOCK_ITERATIONS[iterIdx + 1];
-        setAccepted(nextIter.accepted);
-        setDisplayedIterations((prev) => [...prev, nextIter]);
-        setBudgetUsed((b) => b + effectiveBudgetTotal * 0.05 + Math.random() * effectiveBudgetTotal * 0.03);
-      }
-    } else {
-      const nextIterIdx = iterIdx + 1;
-      if (nextIterIdx < MOCK_ITERATIONS.length - 1) {
-        setIterIdx(nextIterIdx);
-        setStageIdx(0);
-        setActiveEdits([]);
-        setAccepted(null);
-      } else {
-        setDemoRunning(false);
-        setActiveEdits(MOCK_ACTIVE_EDITS);
-      }
-    }
-  }, [stageIdx, iterIdx]);
-
-  useEffect(() => {
-    if (isLive || !demoRunning) return;
-    const delay = currentStage === "accept" || currentStage === "re_eval" ? 2500 : 1600;
-    const timer = setTimeout(advanceDemo, delay);
-    return () => clearTimeout(timer);
-  }, [demoRunning, stageIdx, advanceDemo, currentStage, isLive]);
-
-  const startDemo = useCallback(() => {
-    setDemoRunning(true);
-    setIterIdx(0);
-    setStageIdx(0);
-    setDisplayedIterations([MOCK_ITERATIONS[0]]);
-    setActiveEdits([]);
-    setAccepted(null);
-    setBudgetUsed(0.1);
-    setTimeElapsed(0);
-  }, []);
-
-  // Auto-start demo when ?url= param is present
-  useEffect(() => {
-    if (urlParam && !isLive && !demoRunning) {
-      startDemo();
-    }
-  }, [urlParam, isLive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="h-screen flex flex-col p-4 gap-3">
@@ -166,7 +71,7 @@ function Home() {
           <PipelineStrip currentStage={currentStage as PipelineStage} />
         </div>
 
-        {/* Center: Page comparison iframes */}
+        {/* Center: Page view */}
         <div className="flex-1 flex flex-col min-h-0 gap-3">
           {isLive ? (
             <div className="flex-1 glass-card rounded-xl flex items-center justify-center overflow-hidden">
@@ -178,16 +83,16 @@ function Home() {
               />
             </div>
           ) : (
-            <PageCompare
-              originalUrl="/mock-store/original.html"
-              optimizedUrl={
-                (iterIdx > 0 || stageIdx >= 5)
-                  ? "/mock-store/optimized.html"
-                  : "/mock-store/original.html"
-              }
-              iteration={effectiveIteration}
-              accepted={effectiveAccepted}
-            />
+            <div className="flex-1 glass-card rounded-xl flex items-center justify-center">
+              <div className="text-center">
+                <p className="text-white/20 font-mono text-xs uppercase tracking-wider mb-2">
+                  No live connection
+                </p>
+                <p className="text-white/10 font-mono text-[10px]">
+                  Connect with ?ws=ws://host:port
+                </p>
+              </div>
+            </div>
           )}
         </div>
 
@@ -249,14 +154,8 @@ function Home() {
           ) : (
             <div className="glass-card rounded-xl p-2 aspect-square">
               <BrainViz
-                tribeData={MOCK_TRIBE_DATA}
-                timePosition={
-                  demoRunning
-                    ? (iterIdx * STAGE_SEQUENCE.length + stageIdx) /
-                      (MOCK_ITERATIONS.length * STAGE_SEQUENCE.length)
-                    : undefined
-                }
-                autoAdvance={!demoRunning}
+                tribeData={isLive ? liveState.tribeData : undefined}
+                autoAdvance={isLive}
                 interactive
               />
             </div>
@@ -279,67 +178,35 @@ function Home() {
         <BudgetBar used={effectiveBudgetUsed} total={effectiveBudgetTotal} timeElapsed={effectiveTimeElapsed} />
       </div>
 
-      {/* Start demo button (overlay when idle, demo mode only) */}
-      <AnimatePresence>
-        {!isLive && !demoRunning && displayedIterations.length <= 1 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center"
-            style={{ background: "rgba(20,20,21,0.7)", backdropFilter: "blur(8px)" }}
-          >
-            <motion.button
-              onClick={startDemo}
-              className="group relative px-8 py-4 rounded-2xl font-mono text-sm font-semibold tracking-wider uppercase cursor-pointer"
-              style={{
-                background: "linear-gradient(135deg, rgba(255,138,61,0.1), rgba(167,139,250,0.1))",
-                border: "1px solid rgba(255,138,61,0.2)",
-                color: "#ff8a3d",
-              }}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.98 }}
-              animate={{
-                boxShadow: [
-                  "0 0 20px rgba(255,138,61,0.1), 0 0 60px rgba(167,139,250,0.05)",
-                  "0 0 40px rgba(255,138,61,0.2), 0 0 80px rgba(167,139,250,0.1)",
-                  "0 0 20px rgba(255,138,61,0.1), 0 0 60px rgba(167,139,250,0.05)",
-                ],
-              }}
-              transition={{ duration: 3, repeat: Infinity }}
-            >
-              <span className="relative z-10">Start Optimization Loop</span>
-              <motion.div
-                className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity"
-                style={{
-                  background: "linear-gradient(135deg, rgba(255,138,61,0.15), rgba(167,139,250,0.15))",
-                }}
-              />
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Restart button (when demo complete, demo mode only) */}
-      <AnimatePresence>
-        {!isLive && !demoRunning && displayedIterations.length > 1 && (
-          <motion.button
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            onClick={startDemo}
-            className="fixed bottom-6 right-6 z-50 px-4 py-2 rounded-lg font-mono text-[10px] uppercase tracking-wider cursor-pointer"
-            style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              color: "rgba(255,255,255,0.4)",
-            }}
-            whileHover={{ scale: 1.05, borderColor: "rgba(255,138,61,0.3)" }}
-          >
-            Replay Demo
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {/* Waiting overlay when not connected */}
+      {!isLive && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+          style={{ background: "rgba(20,20,21,0.5)", backdropFilter: "blur(4px)" }}
+        >
+          <div className="text-center">
+            <motion.div
+              className="w-3 h-3 rounded-full mx-auto mb-4"
+              style={{ backgroundColor: wsUrl ? "#e2a336" : "rgba(255,255,255,0.15)" }}
+              animate={wsUrl ? {
+                opacity: [0.4, 1, 0.4],
+                scale: [0.9, 1.1, 0.9],
+              } : {}}
+              transition={{ duration: 1.5, repeat: Infinity }}
+            />
+            <p className="font-mono text-xs text-white/40 uppercase tracking-wider">
+              {wsUrl ? "Connecting to loop…" : "Waiting for loop"}
+            </p>
+            {!wsUrl && (
+              <p className="font-mono text-[10px] text-white/15 mt-2">
+                ?ws=ws://localhost:8765
+              </p>
+            )}
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }
