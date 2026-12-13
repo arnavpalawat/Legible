@@ -12,9 +12,11 @@ Query params for the /ws endpoint:
     url         — Whop store URL to optimize (required)
     dry-run     — if "1", uses fake engine/critic/scanner. Every connection is a dry run
                   unless it also sends a valid token (see below).
-    token       — required for a REAL loop (real AI-shopper runs, Modal spend). Must equal
+    (token)     — NOT a query param (it would land in logs and browser history). For a REAL
+                  loop, the client's FIRST WebSocket message is {"token": "..."}; it must equal
                   LOOP_RUN_TOKEN from the Modal secret `loop-run-token`. With no secret set,
-                  real runs are impossible and the endpoint is demo-only.
+                  real runs are impossible and the endpoint is demo-only. Only one real run
+                  at a time across the whole app (one container); others fall back to dry runs.
     out         — output directory inside the container (default: /tmp/loop-out)
     max-rounds  — max optimization rounds (default: 5, capped at 5)
     budget-usd  — budget limit in USD (default: 20, capped at 20)
@@ -53,6 +55,7 @@ app = modal.App("loop-viz-server")
 
 MAX_ROUNDS_CAP = int(os.environ.get("LOOP_MAX_ROUNDS_CAP", "10"))
 BUDGET_USD_CAP = float(os.environ.get("LOOP_BUDGET_USD_CAP", "50.0"))
+MAX_CONNECTIONS = 10  # one container (max_containers=1) serving at most this many sockets
 
 
 def real_run_allowed(token: str | None, expected: str | None = None) -> bool:
@@ -78,12 +81,13 @@ def clamp_request(max_rounds: int, budget_usd: float, slug: str) -> tuple[int, f
 @app.function(
     image=image,
     timeout=30 * 60,  # 30 min max per connection
+    max_containers=1,  # total spend is bounded: one container, one real run at a time
     cpu=2,
     memory=4096,
     # Real (non-dry) loops also need secrets=[modal.Secret.from_name("loop-run-token"), ...]:
     # without LOOP_RUN_TOKEN every connection is a dry run.
 )
-@modal.concurrent(max_inputs=10)
+@modal.concurrent(max_inputs=MAX_CONNECTIONS)
 @modal.asgi_app(label="loop-viz")
 def web():
     import asyncio
@@ -94,6 +98,8 @@ def web():
     from fastapi.middleware.cors import CORSMiddleware
 
     sys.path.insert(0, "/root/repo")
+
+    real_run_lock = threading.Lock()  # one real loop at a time in the (single) container
 
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.add_middleware(
@@ -112,7 +118,6 @@ def web():
         websocket: WebSocket,
         url: str = Query(..., description="Whop store URL"),
         dry_run: str = Query("0", alias="dry-run"),
-        token: str = Query("", description="required for a real run"),
         max_rounds: int = Query(MAX_ROUNDS_CAP, alias="max-rounds"),
         budget_usd: float = Query(BUDGET_USD_CAP, alias="budget-usd"),
         screen_runs: int = Query(5, alias="screen-runs"),
@@ -127,8 +132,19 @@ def web():
 
         slug = url.rstrip("/").split("/")[-1].split(".")[0] if "/" in url else url
         # Real runs only with a valid server-side token; everything else is a dry run.
-        is_dry = dry_run == "1" or not real_run_allowed(token)
+        token = ""
+        if dry_run != "1":
+            # The token comes as the first message, never in the URL. Wait briefly for it.
+            try:
+                first = await asyncio.wait_for(websocket.receive_text(), timeout=5.0)
+                token = str((json.loads(first) or {}).get("token") or "")
+            except (asyncio.TimeoutError, ValueError, AttributeError):
+                token = ""
+        holds_real_lock = (dry_run != "1" and real_run_allowed(token)
+                           and real_run_lock.acquire(blocking=False))
+        is_dry = not holds_real_lock
         max_rounds, budget_usd, out = clamp_request(max_rounds, budget_usd, slug)
+        screen_runs = max(1, min(int(screen_runs), 20))  # shopper runs per task per round
 
         emitter = LoopEmitter(url, slug)
         loop_obj = asyncio.get_event_loop()
@@ -177,6 +193,8 @@ def web():
             except Exception as e:
                 loop_error.append(f"{type(e).__name__}: {e}")
             finally:
+                if holds_real_lock:
+                    real_run_lock.release()
                 loop_done.set()
 
         thread = threading.Thread(target=run_loop, daemon=True)
