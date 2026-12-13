@@ -53,6 +53,7 @@ from loop.orchestrator import Config, Loop
 
 MAX_ROUNDS_CAP = 10
 BUDGET_USD_CAP = 200.0  # each H100 scan costs ~$0.79; increased for real pipeline
+WARM_QWEN_CONTAINERS = 6  # ~one per task: a round's attempts write their fixes in parallel
 
 
 class _Session:
@@ -109,6 +110,20 @@ class Server:
         self._sessions[url] = session
 
         out = f"/tmp/loop-out/{slug}"
+
+        def warm_models():
+            # Load Qwen (one container per parallel fix attempt) and D1 while Phase 1 (~2.5 min human scan) runs,
+            # so round 1's fix writes and critic calls find warm weights instead of paying the load themselves.
+            try:
+                from loop.d1_modal import d1_warm
+                from loop.qwen_critic import qwen_warm
+                qwen_warm(n=WARM_QWEN_CONTAINERS)
+                d1_warm()
+                print(f"[{slug}] warming {WARM_QWEN_CONTAINERS} Qwen + 1 D1 container(s)")
+            except Exception as e:  # noqa: BLE001 - warm-up is an optimisation; the loop still works cold
+                print(f"[{slug}] model warm-up failed: {type(e).__name__}: {e}", file=sys.stderr)
+
+        threading.Thread(target=warm_models, daemon=True).start()
 
         def run_loop():
             try:

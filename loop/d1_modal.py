@@ -57,20 +57,33 @@ class D1:
         """Batch decisions: each item is (text, questions). Returns list of answer dicts."""
         return self.model.system_one_batch(batch)
 
+    @modal.method()
+    def ping(self) -> bool:
+        """No-op: calling it starts (and loads) a container."""
+        return True
+
 
 # ---------------------------------------------------------------------------
 # Local-side helpers (manage the Modal app context)
 # ---------------------------------------------------------------------------
 
+def _d1() -> "D1":
+    from loop.modal_shared import ensure_running  # noqa: PLC0415
+
+    ensure_running(app)  # one shared app run per process: safe from parallel attempts
+    return D1()
+
+
 def d1_decide(text: str, questions: dict) -> dict:
     """Run a single D1 decision from the local side."""
-    with app.run():
-        d1 = D1()
-        return d1.decide.remote(text, questions)
+    return _d1().decide.remote(text, questions)
 
 
 def d1_decide_batch(batch: list[tuple[str, dict]]) -> list[dict]:
     """Run a batch of D1 decisions from the local side."""
-    with app.run():
-        d1 = D1()
-        return d1.decide_batch.remote(batch)
+    return _d1().decide_batch.remote(batch)
+
+
+def d1_warm() -> None:
+    """Start loading a D1 container without waiting."""
+    _d1().ping.spawn()

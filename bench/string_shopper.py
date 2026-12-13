@@ -146,10 +146,11 @@ class StringQwenRunner:
         """Enter the Modal Qwen app context. Idempotent."""
         with self._lock:
             if not self._started:
-                from loop.qwen_critic import app as qwen_app, run_qwen
+                from loop.qwen_critic import Qwen, app as qwen_app
+                from loop.modal_shared import ensure_running
+                ensure_running(qwen_app)  # shared with the writer/critic: one app run per process
                 self._qwen_app = qwen_app
-                self._run_qwen = run_qwen
-                stack.enter_context(qwen_app.run())
+                self._run_qwen = Qwen().complete  # warm weights; same (system, user, ..., max_tokens) call
                 self._started = True
         return self
 
@@ -232,7 +233,7 @@ class StringQwenRunner:
             user_prompt = f"TASK: {task_prompt}\n\n{history_section}\n\nCURRENT PAGE ({current_url}):\n{page_md}\n"
 
             try:
-                raw = self._run_qwen.remote(system_prompt, user_prompt, model, 2048)
+                raw = self._run_qwen.remote(system_prompt, user_prompt, 2048)
                 decision = _parse_qwen_response(raw)
             except Exception as e:
                 run.error = f"cli: qwen_decide failed: {type(e).__name__}: {str(e)[:200]}"

@@ -67,10 +67,60 @@ def run_qwen(system_prompt: str, user_prompt: str, model: str = MODEL, max_new_t
     return tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
 
 
+@app.cls(gpu="H100", volumes={"/cache": cache}, timeout=10 * 60, scaledown_window=5 * 60)
+class Qwen:
+    """Warm Qwen: weights load once per container (@modal.enter), then every call only generates.
+    ``run_qwen`` above reloads the 32B weights on every call; this class is what qwen_complete uses for MODEL."""
+
+    @modal.enter()
+    def load(self):
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        self.tokenizer = AutoTokenizer.from_pretrained(MODEL, cache_dir="/cache/hf")
+        self.llm = AutoModelForCausalLM.from_pretrained(
+            MODEL, cache_dir="/cache/hf", torch_dtype=torch.bfloat16, device_map="auto",
+        )
+
+    @modal.method()
+    def complete(self, system_prompt: str, user_prompt: str, max_new_tokens: int = 2048) -> str:
+        import torch
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = self.tokenizer(text, return_tensors="pt").to(self.llm.device)
+        with torch.no_grad():
+            out = self.llm.generate(**inputs, max_new_tokens=max_new_tokens, temperature=0.1, do_sample=True)
+        return self.tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+    @modal.method()
+    def ping(self) -> bool:
+        """No-op: calling it starts (and loads) a container. Used to warm up before the first real call."""
+        return True
+
+
 def qwen_complete(system_prompt: str, user_prompt: str, model: str = MODEL, max_new_tokens: int = 2048) -> str:
-    """Call Qwen on Modal H100 from the local side. Handles app.run() context."""
-    with app.run():
+    """Call warm Qwen on Modal H100 from the local side. Thread-safe: one shared app run per process."""
+    from loop.modal_shared import ensure_running  # noqa: PLC0415
+
+    ensure_running(app)
+    if model != MODEL:  # another checkpoint: the per-call function (cold every time), as before
         return run_qwen.remote(system_prompt, user_prompt, model, max_new_tokens)
+    return Qwen().complete.remote(system_prompt, user_prompt, max_new_tokens)
+
+
+def qwen_warm(n: int = 1) -> None:
+    """Start loading *n* Qwen containers without waiting (fire and forget). Concurrent pings make Modal
+    scale to several containers, so that many parallel fix writes find warm weights."""
+    from loop.modal_shared import ensure_running  # noqa: PLC0415
+
+    ensure_running(app)
+    q = Qwen()
+    for _ in range(max(1, n)):
+        q.ping.spawn()
 
 
 class QwenCritic:
