@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "./components/Header";
 import PageCompare from "./components/PageCompare";
@@ -16,6 +17,7 @@ import {
   type EditCard,
   type IterationData,
 } from "./lib/mock-data";
+import { useLoopSocket } from "./lib/websocket";
 
 // Demo auto-advance: cycles through pipeline stages for each iteration
 const STAGE_SEQUENCE: PipelineStage[] = [
@@ -30,6 +32,13 @@ const STAGE_SEQUENCE: PipelineStage[] = [
 ];
 
 export default function Home() {
+  // --- Live WebSocket mode (activated by ?ws=ws://localhost:8765) ---
+  const searchParams = useSearchParams();
+  const wsUrl = searchParams.get("ws");
+  const { state: liveState, connected } = useLoopSocket(wsUrl);
+  const isLive = connected && liveState != null;
+
+  // --- Demo mode state (used when no WS connection) ---
   const [iterIdx, setIterIdx] = useState(0);
   const [stageIdx, setStageIdx] = useState(0);
   const [displayedIterations, setDisplayedIterations] = useState<IterationData[]>([
@@ -41,28 +50,50 @@ export default function Home() {
   const [timeElapsed, setTimeElapsed] = useState(0);
   const [demoRunning, setDemoRunning] = useState(false);
 
-  const currentIter = displayedIterations[displayedIterations.length - 1];
-  const currentStage = demoRunning ? STAGE_SEQUENCE[stageIdx] || "idle" : "idle";
+  // --- Derived state: live takes priority over demo ---
+  const iterations = isLive ? liveState.iterations : displayedIterations;
+  const currentIter = iterations[iterations.length - 1];
+  const currentStage: PipelineStage = isLive
+    ? liveState.currentStage
+    : demoRunning
+      ? STAGE_SEQUENCE[stageIdx] || "idle"
+      : "idle";
+  const edits: EditCard[] = isLive
+    ? liveState.activeEdits
+    : activeEdits.length > 0
+      ? activeEdits
+      : currentIter?.edits?.length > 0
+        ? currentIter.edits
+        : MOCK_ACTIVE_EDITS;
+  const effectiveBudgetUsed = isLive ? liveState.budgetUsed : budgetUsed;
+  const effectiveBudgetTotal = isLive ? liveState.budgetTotal : 50;
+  const effectiveTimeElapsed = isLive ? liveState.timeElapsed : timeElapsed;
+  const effectiveIteration = isLive
+    ? liveState.currentIteration
+    : iterIdx + (stageIdx >= 6 ? 1 : 0);
+  const effectiveMaxIterations = isLive ? liveState.maxIterations : 7;
+  const effectiveUrl = isLive ? liveState.url : "https://desktangle-supply.whop.site/";
+  const effectiveAccepted = isLive
+    ? (currentIter?.accepted ?? null)
+    : accepted;
 
-  // Time ticker
+  // Time ticker (demo only)
   useEffect(() => {
-    if (!demoRunning) return;
+    if (isLive || !demoRunning) return;
     const timer = setInterval(() => setTimeElapsed((t) => t + 1), 1000);
     return () => clearInterval(timer);
-  }, [demoRunning]);
+  }, [demoRunning, isLive]);
 
-  // Demo auto-advance
+  // Demo auto-advance (demo only)
   const advanceDemo = useCallback(() => {
     if (stageIdx < STAGE_SEQUENCE.length - 1) {
       const nextStageIdx = stageIdx + 1;
       setStageIdx(nextStageIdx);
 
-      // Show edits when policy stage is reached
       if (STAGE_SEQUENCE[nextStageIdx] === "policy" && iterIdx + 1 < MOCK_ITERATIONS.length) {
         setActiveEdits(MOCK_ITERATIONS[iterIdx + 1].edits);
       }
 
-      // Critic stage: start resolving edits
       if (STAGE_SEQUENCE[nextStageIdx] === "critic") {
         setTimeout(() => {
           if (iterIdx + 1 < MOCK_ITERATIONS.length) {
@@ -71,7 +102,6 @@ export default function Home() {
         }, 500);
       }
 
-      // Accept/reject at the end
       if (
         STAGE_SEQUENCE[nextStageIdx] === "accept" &&
         iterIdx + 1 < MOCK_ITERATIONS.length
@@ -82,7 +112,6 @@ export default function Home() {
         setBudgetUsed((b) => b + 2.3 + Math.random() * 1.5);
       }
     } else {
-      // Move to next iteration
       const nextIterIdx = iterIdx + 1;
       if (nextIterIdx < MOCK_ITERATIONS.length - 1) {
         setIterIdx(nextIterIdx);
@@ -90,7 +119,6 @@ export default function Home() {
         setActiveEdits([]);
         setAccepted(null);
       } else {
-        // Demo complete
         setDemoRunning(false);
         setActiveEdits(MOCK_ACTIVE_EDITS);
       }
@@ -98,11 +126,11 @@ export default function Home() {
   }, [stageIdx, iterIdx]);
 
   useEffect(() => {
-    if (!demoRunning) return;
+    if (isLive || !demoRunning) return;
     const delay = currentStage === "accept" || currentStage === "re_eval" ? 2500 : 1600;
     const timer = setTimeout(advanceDemo, delay);
     return () => clearTimeout(timer);
-  }, [demoRunning, stageIdx, advanceDemo, currentStage]);
+  }, [demoRunning, stageIdx, advanceDemo, currentStage, isLive]);
 
   const startDemo = () => {
     setDemoRunning(true);
@@ -118,7 +146,7 @@ export default function Home() {
   return (
     <div className="h-screen flex flex-col p-4 gap-3">
       {/* Header */}
-      <Header url="https://desktangle-supply.whop.site/" stage={currentStage} />
+      <Header url={effectiveUrl} stage={currentStage} />
 
       {/* Main content area */}
       <div className="flex-1 flex gap-3 min-h-0">
@@ -132,12 +160,12 @@ export default function Home() {
           <PageCompare
             originalUrl="/mock-store/original.html"
             optimizedUrl={
-              iterIdx > 0 || stageIdx >= 5
+              (!isLive && (iterIdx > 0 || stageIdx >= 5))
                 ? "/mock-store/optimized.html"
                 : "/mock-store/original.html"
             }
-            iteration={iterIdx + (stageIdx >= 6 ? 1 : 0)}
-            accepted={accepted}
+            iteration={effectiveIteration}
+            accepted={effectiveAccepted}
           />
         </div>
 
@@ -174,15 +202,7 @@ export default function Home() {
 
           {/* Edit cards */}
           <div className="flex-1 min-h-0 glass-card rounded-xl p-3">
-            <EditCards
-              edits={
-                activeEdits.length > 0
-                  ? activeEdits
-                  : currentIter?.edits?.length > 0
-                    ? currentIter.edits
-                    : MOCK_ACTIVE_EDITS
-              }
-            />
+            <EditCards edits={edits} />
           </div>
         </div>
       </div>
@@ -190,16 +210,16 @@ export default function Home() {
       {/* Bottom bar */}
       <div className="glass-card rounded-xl p-3 flex flex-col gap-2">
         <Timeline
-          iterations={displayedIterations}
-          currentIteration={iterIdx + (stageIdx >= 6 ? 1 : 0)}
-          maxIterations={7}
+          iterations={iterations}
+          currentIteration={effectiveIteration}
+          maxIterations={effectiveMaxIterations}
         />
-        <BudgetBar used={budgetUsed} total={50} timeElapsed={timeElapsed} />
+        <BudgetBar used={effectiveBudgetUsed} total={effectiveBudgetTotal} timeElapsed={effectiveTimeElapsed} />
       </div>
 
-      {/* Start demo button (overlay when idle) */}
+      {/* Start demo button (overlay when idle, demo mode only) */}
       <AnimatePresence>
-        {!demoRunning && displayedIterations.length <= 1 && (
+        {!isLive && !demoRunning && displayedIterations.length <= 1 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -238,9 +258,9 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* Restart button (when demo complete) */}
+      {/* Restart button (when demo complete, demo mode only) */}
       <AnimatePresence>
-        {!demoRunning && displayedIterations.length > 1 && (
+        {!isLive && !demoRunning && displayedIterations.length > 1 && (
           <motion.button
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
