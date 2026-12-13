@@ -19,5 +19,5 @@ adtest/data/
 test_output/
 loop_out/
 
-# the published folder, assembled by `python3 -m ui.show -o mcp/site` (see mcp/netlify.toml)
+# the published folder, assembled by `npm run build -w @legible/site` (see mcp/netlify.toml)
 mcp/site/

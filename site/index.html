@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legible</title>
+<style>
+  :root { color-scheme: dark;
+          --bg: #141415; --card: #19191b; --raised: #232325; --line: rgb(237 237 237 / .08);
+          --text: #ededed; --text2: #a1a1a6; --muted: #85858b; --accent: #ff8a3d;
+          --ok: #4cc38a; --bad: #e5484d; --mixed: #e2a336; --signal: #a78bfa;
+          --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+          --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+          --ease: cubic-bezier(.22, 1, .36, 1); --pad: clamp(24px, 4vw, 64px); }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; overflow-anchor: none; }  /* anchoring fights the pinned view */
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/24px var(--sans);
+         -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  h1, h2, h3, p, ol, ul { margin: 0; }
+  h1 { font-size: clamp(44px, 7.2vw, 112px); line-height: .96; font-weight: 500; letter-spacing: -.035em; max-width: 14ch; }
+  h2 { font-size: clamp(32px, 4.4vw, 64px); line-height: 1.02; font-weight: 500; letter-spacing: -.03em; }
+  h3 { font-size: 18px; line-height: 24px; font-weight: 500; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .label { font: 12px/16px var(--mono); color: var(--muted); }
+  .small { font-size: 13px; line-height: 20px; color: var(--muted); }
+  section { padding: clamp(96px, 12vw, 176px) var(--pad) 0; min-height: 90vh; }
+  header, section, footer { position: relative; z-index: 1; }  /* everything sits over the network */
+  /* The network stays on screen for the whole page. Each chapter keeps to one side and leaves it the other. */
+  #net { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  /* A step: one sentence on the left, the network on the right. */
+  .step { min-height: 100vh; margin-right: 50%; padding-bottom: clamp(48px, 8vh, 96px); display: grid; align-content: center; gap: 24px; }
+  .step h2 { font-size: clamp(26px, 3vw, 44px); line-height: 1.12; letter-spacing: -.02em; max-width: 20ch; }
+
+  /* Reading progress, and the gaze dot that trails the cursor. */
+  .bar { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 20; background: var(--accent);
+         transform: scaleX(0); transform-origin: 0 50%; }
+  .dot { position: fixed; left: -5px; top: -5px; width: 10px; height: 10px; z-index: 30; border-radius: 50%;
+         background: var(--accent); pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease); }
+  .dot.live { opacity: 1; }
+
+  /* --- Reveals: words rise out of masks, blocks fade up, all when scrolled into view --- */
+  .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .14em 0; margin-bottom: -.14em; }
+  .w > span { display: inline-block; transform: translateY(112%); }
+  .in .w > span { transform: none; transition: transform 1.1s var(--ease); transition-delay: calc(var(--i) * 70ms); }
+  .fade { opacity: 0; transform: translateY(24px); }
+  .in .fade, .in.fade { opacity: 1; transform: none; transition: opacity .9s var(--ease), transform 1.1s var(--ease);
+                        transition-delay: calc(var(--d, 0) * 80ms); }
+
+  /* --- Hero: a pinned scene. The brain network is the canvas; the headline sits over it and leaves as you scroll --- */
+  .xv { position: relative; height: 560vh; padding: 0; }
+  .xv.still { height: 100vh; }  /* no brain prediction to play: the scene is one screen */
+  .xv-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; cursor: grab; touch-action: pan-y; }
+  .xv-pin.drag { cursor: grabbing; user-select: none; }
+  #lead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hero { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; }
+  .mark { margin-top: auto; max-width: none; font-size: clamp(88px, 17vw, 260px); line-height: .8; letter-spacing: -.055em; }
+  .mark span { color: var(--accent); }
+  .cue { position: absolute; right: var(--pad); top: var(--pad); display: flex; align-items: center; gap: 12px; }
+  .cue i { position: relative; width: 1px; height: 40px; background: var(--line); overflow: hidden; }
+  .cue i::after { content: ""; position: absolute; inset: 0 0 60% 0; background: var(--accent);
+                  animation: drip 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
+  @keyframes drip { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+  .xv-tag, .bx-line { opacity: 0; transition: opacity 500ms var(--ease); }
+  .xv-tag.on, .bx-line.in { opacity: 1; }
+  .xv-tag { position: absolute; right: var(--pad); top: 0; text-align: right; white-space: nowrap;
+            font: 12px/16px var(--mono); color: var(--muted); }
+  .xv-tag b { display: block; font: 500 clamp(17px, 1.6vw, 24px)/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
+  .xv-tag i { display: none; font-style: normal; color: var(--accent); }  /* the number ties a label to its group where there is no room for a line */
+
+  /* --- The one line under the scan --- */
+  .bx-line { position: absolute; left: var(--pad); bottom: clamp(24px, 5vh, 48px); max-width: 52ch; }
+
+  /* --- Agent-ready --- */
+  /* Before and after: two images of the same thing, one laid over the other and cut where the slider sits. */
+  .cmp { min-height: 100vh; padding-bottom: clamp(48px, 8vh, 96px); display: grid; align-content: center; justify-items: start; gap: 24px; }
+  .cmp h2 { max-width: 28ch; }
+  .cmp-ctl { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 960px; font: 12px/16px var(--mono); color: var(--text2); }
+  .cmp-ctl input { flex: 1; height: 24px; accent-color: var(--accent); cursor: ew-resize; }
+  .cmp-frame { width: 100%; max-width: 960px; max-height: 72vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .cmp-frame div { position: relative; }
+  .cmp-frame img { display: block; width: 100%; height: auto; }
+  .cmp-frame img + img { position: absolute; inset: 0; height: 100%; clip-path: inset(0 0 0 var(--cut)); }  /* left of the line is the first image, right of it the second, as the labels read */
+  .cmp-frame i { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -1px; background: var(--accent); }
+  .ready { min-height: 100vh; padding-bottom: clamp(96px, 12vw, 176px); display: grid; align-content: center; justify-items: center; text-align: center; }
+  .ready h2 { max-width: 14ch; }
+  .endpoint { width: 100%; max-width: 760px; }
+  #live { min-height: 20px; margin-bottom: 32px; }
+  [hidden] { display: none !important; }  /* sections set their own display, which would otherwise win over hidden */
+  .nodata #ready, .scanmode #top, .scanmode #story, .scanmode #shots, .scanmode #ready, .scanmode footer { display: none; }
+  footer a, #scan a { color: var(--text2); } footer p + p { margin-top: 8px; }
+  /* The store's address: the part after /mcp/ is a text field, so a visitor can put their own store in. */
+  .endpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin: 48px 0 16px; padding: 12px 12px 12px 24px; border: 1px solid var(--line); border-radius: 12px;
+              background: var(--card); font: 15px/24px var(--mono); text-align: left; transition: border-color 200ms var(--ease); }
+  .endpoint:focus-within { border-color: rgb(237 237 237 / .28); }
+  .endpoint input { flex: 1 1 14ch; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+  .endpoint button { height: 40px; margin-left: 12px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #141415; font: 500 14px/20px system-ui, sans-serif; cursor: pointer; }
+  .endpoint button:active { transform: scale(.98); }
+  .endpoint button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  #scanstage { font: 15px/24px var(--mono); color: var(--text2); }
+  #scanstage b { color: var(--accent); font-weight: 400; }
+  .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 10px; background: var(--text); color: var(--bg);
+         font-weight: 500; text-decoration: none; transition: background-color 160ms var(--ease), transform 160ms var(--ease); }
+  .btn:hover { background: #fff; }
+  .btn:active { transform: scale(.98); }
+  footer { padding: 32px var(--pad); border-top: 1px solid var(--line); }
+
+  @media (max-width: 880px) {
+    .step { margin-right: 0; align-content: end; }
+    .endpoint { padding-left: 16px; font-size: 13px; } .endpoint button { margin-left: 0; width: 100%; }
+    .xv-tag { right: auto; left: 0; width: 44%; text-align: left; white-space: normal; }
+    .xv-tag b { font-size: 14px; line-height: 18px; }
+    .xv-tag i { display: block; }
+    .cue { display: none; }
+    .bx-line { right: var(--pad); font-size: 12px; line-height: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .w > span, .fade { transform: none; opacity: 1; transition: none; }
+    .cue i::after { animation: none; }
+    .dot, .bar { display: none; }
+  }
+</style>
+
+<body>
+<div class="bar" id="bar"></div>
+<div class="dot" id="dot" aria-hidden="true"></div>
+
+<canvas id="net" role="img" aria-label="A brain drawn as a network of ten thousand points and their links, behind the whole page. Scrolling separates it into four region groups and plays the brain model's predicted activity for this page; the values are in the labels beside it."></canvas>
+
+<header class="xv" id="top">
+  <div class="xv-pin" id="pin">
+    <canvas id="lead" aria-hidden="true"></canvas>
+    <div class="hero reveal" id="hero">
+      <p class="cue label">Scroll <i aria-hidden="true"></i></p>
+      <h1 class="mark fade">Legible<span>.</span></h1>
+    </div>
+    <p class="bx-line small" id="bline"></p>
+  </div>
+</header>
+
+<div id="story"></div>
+<div id="shots"></div>
+
+<section class="ready reveal" id="ready">
+  <h2>Make your store agent-ready</h2>
+  <p class="lede fade">Give AI shoppers your store's own MCP server. They come back with a checkout link. Agents never pay.</p>
+  <p class="small fade" id="mcp"></p>
+  <form class="endpoint fade" id="try">
+    <input id="store" name="store" aria-label="Your Whop store URL" placeholder="Paste your Whop store URL" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="live">
+    <button id="scanbtn">Scan</button>
+  </form>
+  <p class="small fade" id="live" aria-live="polite"></p>
+  <a class="btn fade" id="buy" target="_blank" rel="noopener"></a>
+</section>
+
+<section class="step" id="scan" hidden>
+  <p class="label" id="scanlabel">Scanning</p>
+  <h2 id="scanhost"></h2>
+  <p id="scanstage" aria-live="polite"></p>
+  <p class="small" id="scannote"></p>
+</section>
+
+<footer class="small" id="foot"></footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

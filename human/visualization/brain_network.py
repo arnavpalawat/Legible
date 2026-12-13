@@ -1,10 +1,10 @@
-"""Brain network point-cloud renderer — matches the landing page (ui/show.html).
+"""Brain network point-cloud renderer — matches the landing page (site/src/app.ts).
 
 Generates a 10,086-point brain from ellipsoid surfaces, assigns each point to
 one of four TRIBE regions, and colours them by composite activity: amber for
 above-average, blue for below-average, grey for baseline.
 
-The geometry is a faithful Python port of the WebGL brain in ``ui/show.html``,
+The geometry is a faithful Python port of the WebGL brain in ``site/src/app.ts``,
 so the static renders look like a frozen frame of the live 3D view.
 
 Colours and background follow the web design system (web/src/index.css dark).
@@ -54,7 +54,7 @@ COMPOSITE_TO_REGION: dict[CompositeName, int] = {
 }
 
 # ---------------------------------------------------------------------------
-# Geometry — faithful port of ui/show.html lines 334-366
+# Geometry — faithful port of site/src/app.ts lines 334-366
 # ---------------------------------------------------------------------------
 
 LAYERS = 6

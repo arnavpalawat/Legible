@@ -1,0 +1,24 @@
+{
+  "name": "@legible/site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Legible page (legibleperi.netlify.app) and its scan API",
+  "scripts": {
+    "build": "node src/build.ts -o ../mcp/site",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "jpeg-js": "^0.4.4",
+    "modal": "^0.12.0",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5"
+  }
+}
