@@ -66,17 +66,25 @@ def generate_tasks(store_url: str, max_per_store: int = G.MAX_PER_STORE) -> list
     return tasks
 
 
-def screen(store_url: str, tasks: list[dict], runs: int = 20, model: str = CF.MODEL) -> dict:
+def screen(store_url: str, tasks: list[dict], runs: int = 20, model: str = CF.MODEL,
+           total: int | None = None) -> dict:
     """Live-page screen. Returns {"tasks": [per-task summary: runs, failures, failure_rate, ci95, failure_classes,
-    kept, ...], "rows": [one dict per run], "runs_path": str}."""
+    kept, ...], "rows": [one dict per run], "runs_path": str}.
+    *runs* is per task. *total*, when given, replaces it: exactly *total* runs spread round-robin over the tasks
+    (every task once before any twice), all submitted at once with no stagger."""
     from loop import seeded  # noqa: PLC0415
 
     cat = store_for_url(store_url)
     out = OUT / "api" / cat["store"] / "screen"
     # A seeded copy has no live page: it is screened as served at its own port inside the browser container.
     files = seeded.site_files(store_url) if seeded.is_seeded(store_url) else None
+    grid_kw: dict = {}
+    if total is not None and tasks:
+        total = max(1, total)
+        runs = -(-total // len(tasks))  # ceil: enough repeats to cover the cut
+        grid_kw = {"limit": total, "parallel": total, "pause": 0}
     rows = runner.run_grid(tasks, repeats=runs, models=[model], out=out, titles=SC.plan_titles(),
-                           product_titles=SC.product_titles(), site_files=files)
+                           product_titles=SC.product_titles(), site_files=files, **grid_kw)
     rows = SC.regrade(rows, tasks)
     CF.register(tasks, rows)
     return {"tasks": SC.summarize(rows, tasks), "rows": rows, "runs_path": str(out / "runs.jsonl")}

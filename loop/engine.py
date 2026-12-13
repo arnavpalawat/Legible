@@ -30,7 +30,7 @@ class EngineUnavailable(RuntimeError):
 
 class Engine(Protocol):
     def generate_tasks(self, store_url: str) -> list[dict]: ...
-    def screen(self, store_url: str, tasks: list[dict], runs: int) -> dict: ...
+    def screen(self, store_url: str, tasks: list[dict], runs: int, total: int | None = None) -> dict: ...
     def write_fix(self, task: dict, screen_rows: list[dict] | None) -> dict: ...
     def confirm(self, task: dict, fix: dict, screen_rows: list[dict] | None,
                 other_tasks: list[dict] | None) -> dict: ...
@@ -62,8 +62,8 @@ class FixPassEngine:
     def generate_tasks(self, store_url: str) -> list[dict]:
         return _api().generate_tasks(store_url)
 
-    def screen(self, store_url: str, tasks: list[dict], runs: int) -> dict:
-        return _api().screen(store_url, tasks, runs=runs)
+    def screen(self, store_url: str, tasks: list[dict], runs: int, total: int | None = None) -> dict:
+        return _api().screen(store_url, tasks, runs=runs, total=total)
 
     def write_fix(self, task: dict, screen_rows: list[dict] | None) -> dict:
         return _api().write_fix(task, screen_rows)

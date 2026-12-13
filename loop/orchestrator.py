@@ -45,6 +45,7 @@ class Config:
     out_dir: Path
     max_rounds: int = 3
     screen_runs: int = 20
+    screen_total: int | None = None  # when set, the screen makes exactly this many runs (all at once), not per task
     ship: bool = False
     dry_run: bool = False
     resume: bool = False
@@ -162,7 +163,7 @@ class Loop:
             self._restore()
         self._emit("loop.start", {
             "url": self.cfg.url, "dry_run": self.cfg.dry_run, "simulated": self.cfg.dry_run, "resume": self.cfg.resume,
-            "ship": self.cfg.ship, "max_rounds": self.cfg.max_rounds, "screen_runs": self.cfg.screen_runs,
+            "ship": self.cfg.ship, "max_rounds": self.cfg.max_rounds, "screen_runs": self.cfg.screen_runs, "screen_total": self.cfg.screen_total,
             "allow_unchecked_human": self.cfg.allow_unchecked_human,
             "where": {"screen": self._screen_where(), "confirm": "copies of the page (original, fix, same-size control)"},
             "seeded": self._seeded_info(),
@@ -198,13 +199,14 @@ class Loop:
         if self.emitter:
             self.emitter.on_human_scan_start()
 
-        self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs,
+        self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs, "total_runs": self.cfg.screen_total,
                                     "task_ids": [t["task_id"] for t in tasks],
                                     "where": self._screen_where()})
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             scan_fut = pool.submit(self.scanner.scan, url, patches)
-            screen_fut = pool.submit(self.engine.screen, url, tasks, runs=self.cfg.screen_runs)
+            kw = {"total": self.cfg.screen_total} if self.cfg.screen_total else {}
+            screen_fut = pool.submit(self.engine.screen, url, tasks, runs=self.cfg.screen_runs, **kw)
 
         scan_result = scan_fut.result()
         screened = screen_fut.result()
@@ -223,7 +225,7 @@ class Loop:
         by_id = self.by_id = {t["task_id"]: t for t in tasks}
         self._emit("tasks", {"tasks": [{"task_id": t["task_id"], "fact_family": t.get("fact_family")}
                                        for t in tasks]})
-        need = len(tasks) * self.cfg.screen_runs
+        need = self.cfg.screen_total or len(tasks) * self.cfg.screen_runs
         ok, why = self.budget.can_afford(agent_runs=max(0, need - self.screen_rows_charged))
         if not ok:
             raise _Stop(STOP_BUDGET, f"before the screen: {why}")

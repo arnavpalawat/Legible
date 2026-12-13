@@ -238,10 +238,12 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
              parallel: int | None = None, max_turns: int = 30, pause: float = 0.5, titles: dict[str, list[str]] | None = None,
              product_titles: dict[str, list[str]] | None = None,
              extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None,
-             colors: dict[str, list[str]] | None = None) -> list[dict]:
+             colors: dict[str, list[str]] | None = None, limit: int | None = None) -> list[dict]:
     """Run tasks x models x repeats (repeat-major, i.e. interleaved), appending one JSON row per run
     to out/runs.jsonl. Returns the rows of this grid (old + new). *titles* maps store -> plan titles
-    for plan-title grading. *extra* maps task_id -> fields copied into each row (variant name etc.)."""
+    for plan-title grading. *extra* maps task_id -> fields copied into each row (variant name etc.).
+    *limit* keeps only the first N cells of the grid: being repeat-major, every task gets its r0 run before
+    any task gets r1, and the cut is deterministic so resumes see the same grid."""
     out.mkdir(parents=True, exist_ok=True)
     if colors is None and any(t.get("cart") for t in tasks):  # cart stores: color names from their catalogs
         from bench.fixpass import taskgen  # noqa: PLC0415
@@ -249,6 +251,8 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
     log = out / "runs.jsonl"
     have = done_keys(log)
     grid = [(t, m, r) for r in range(repeat_offset, repeat_offset + repeats) for m in models for t in tasks]
+    if limit is not None:
+        grid = grid[:max(0, limit)]
     todo = [c for c in grid if (c[0]["task_id"], c[1], c[2]) not in have]
     print(f"[fixpass] {len(grid)} runs in grid, {len(grid) - len(todo)} already done, {len(todo)} to run -> {log}",
           file=sys.stderr)
@@ -333,4 +337,8 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
         if stop.is_set():
             raise harness.AuthError("claude CLI not logged in; grid stopped")
     ids = {t["task_id"] for t in tasks}
-    return [d for d in load_rows(log) if d["task_id"] in ids and d["model"] in models]
+    rows = [d for d in load_rows(log) if d["task_id"] in ids and d["model"] in models]
+    if limit is not None:  # only this grid's cells, not older repeats logged beyond the cut
+        cells = {(t["task_id"], m, r) for t, m, r in grid}
+        rows = [d for d in rows if (d["task_id"], d["model"], d["repeat"]) in cells]
+    return rows

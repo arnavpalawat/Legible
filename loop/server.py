@@ -18,7 +18,7 @@ Query params for /ws:
     url         — Whop store URL to optimize (required)
     max-rounds  — max optimization rounds (default: 5)
     budget-usd  — budget limit in USD (default: 20)
-    screen-runs — shopper runs per task per round (default: 5)
+    screen-runs — total shopper runs per round, all run at once (default: 10, max 20)
 
 WebSocket protocol (server -> client):
     {"event": "init",   "report": Report}         — full state on connect
@@ -94,7 +94,7 @@ class Server:
         self._aio_loop: asyncio.AbstractEventLoop | None = None
 
     def _get_or_create_session(self, url: str, slug: str, max_rounds: int,
-                               budget_usd: float, screen_runs: int) -> _Session:
+                               budget_usd: float, screen_total: int) -> _Session:
         """Return existing session for this URL, or create a new one."""
         if url in self._sessions:
             session = self._sessions[url]
@@ -115,7 +115,7 @@ class Server:
                 budget = B.Budget(usd_limit=budget_usd, agent_run_limit=None)
                 cfg = Config(
                     url=url, out_dir=out, max_rounds=max_rounds,
-                    screen_runs=screen_runs, ship=False, dry_run=False,
+                    screen_total=screen_total, ship=False, dry_run=False,
                     resume=False, allow_unchecked_human=True,
                     relaxed_guardrails=self.relaxed,
                     skip_confirm=self.skip_confirm,
@@ -155,10 +155,10 @@ class Server:
 
         max_rounds = min(int((qs.get("max-rounds") or ["5"])[0]), MAX_ROUNDS_CAP)
         budget_usd = min(float((qs.get("budget-usd") or ["20"])[0]), BUDGET_USD_CAP)
-        screen_runs = max(1, min(int((qs.get("screen-runs") or ["5"])[0]), 20))
+        screen_total = max(1, min(int((qs.get("screen-runs") or ["10"])[0]), 20))  # total, all concurrent
         slug = re.sub(r"[^A-Za-z0-9_-]", "", url.rstrip("/").split("/")[-1].split(".")[0])[:40] or "store"
 
-        session = self._get_or_create_session(url, slug, max_rounds, budget_usd, screen_runs)
+        session = self._get_or_create_session(url, slug, max_rounds, budget_usd, screen_total)
         session.clients.add(ws)
 
         # Send full current state
