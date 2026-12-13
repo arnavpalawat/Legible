@@ -37,4 +37,4 @@ createServer(async (req, res) => {
     console.error(err);
     res.writeHead(500).end("Internal error");
   }
-}).listen(port, () => console.log(`Store MCP on http://localhost:${port}/mcp/<store-slug>`));
+}).listen(port, "127.0.0.1", () => console.log(`Store MCP on http://localhost:${port}/mcp/<store-slug>`));
