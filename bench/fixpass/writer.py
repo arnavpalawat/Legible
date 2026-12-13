@@ -22,6 +22,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import tempfile
 import subprocess  # for TimeoutExpired only
 from typing import Callable
 from urllib.parse import urlsplit
@@ -237,13 +239,41 @@ def build_prompt(*, store: str, failure_class: str, page_outline: str, traces: l
 # ---------------------------------------------------------------------------
 
 
-def _call(prompt: str, model: str, runner: Runner, timeout: float) -> str:
-    """Call Qwen on Modal H100. Returns the model's text directly.
+def _call(prompt: str, model: str, runner: Runner | None, timeout: float) -> str:
+    """Default (runner None): Qwen on Modal H100 via loop.qwen_critic.qwen_complete(), plain text back.
 
-    The *runner* parameter is kept for test injection but ignored for real calls;
-    the default path uses loop.qwen_critic.qwen_complete()."""
-    from loop.qwen_critic import qwen_complete  # noqa: PLC0415
-    return qwen_complete(SYSTEM_PROMPT, prompt, model, max_new_tokens=2048)
+    An explicitly injected *runner* (tests, or a Claude CLI run) gets the headless CLI command instead, so
+    tests never call a GPU and the blinding/command tests keep covering what is actually sent."""
+    if runner is None:
+        from loop.qwen_critic import qwen_complete  # noqa: PLC0415
+        return qwen_complete(SYSTEM_PROMPT, prompt, model, max_new_tokens=2048)
+    claude_bin = os.environ.get("WHOPBENCH_CLAUDE_BIN") or shutil.which("claude") or "claude"
+    env = dict(os.environ)
+    env.pop("CLAUDECODE", None)
+    env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
+    cwd = tempfile.mkdtemp(prefix="fixpass-writer-")
+    try:
+        return runner(build_command(prompt, model, claude_bin), cwd=cwd, env=env, timeout=timeout)
+    finally:
+        shutil.rmtree(cwd, ignore_errors=True)
+
+
+def build_command(prompt: str, model: str = DEFAULT_MODEL, claude_bin: str = "claude") -> list[str]:
+    """``claude -p`` headless: no tools, no MCP servers, no settings/hooks, no slash commands, no session."""
+    return [
+        claude_bin, "-p", prompt,
+        "--output-format", "json",
+        "--model", model,
+        "--system-prompt", SYSTEM_PROMPT,
+        "--mcp-config", json.dumps({"mcpServers": {}}),
+        "--strict-mcp-config",
+        "--tools", "",
+        "--permission-mode", "dontAsk",
+        "--setting-sources", "",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+    ]
+
 
 
 def result_text(stdout: str) -> str:
@@ -298,7 +328,7 @@ def write_fix(*, store: str, failure_class: str, page_outline: str, traces: list
              "checks": {"fix": [...], "control": [...]}, "accepted": bool, "raw": [model texts]}.
     ``count`` on each returned edit is its number of occurrences in *page_html* (recount against JS bundles
     before ``bench.static_site``)."""
-    runner = runner or _run_cli
+    # runner None = Qwen on Modal (default); an injected runner = the headless CLI path (tests).
     if _looks_raw(traces):
         traces = strip_traces(traces, forbidden_text or "", catalog)
     page_text = checks.visible_text(page_html)
