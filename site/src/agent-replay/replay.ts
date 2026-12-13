@@ -172,7 +172,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, disc = R.mcp.discover;
   const D = discoverBeats(disc, R.mcp.endpoint), pay$ = opts.payBase;
   let mode: 'before' | 'after' | 'mcp' = (['before', 'after', 'mcp'] as const).find(k => k === opts.tab) ?? 'before', at = 0, playing = false, speed = 1, timer: ReturnType<typeof setTimeout> | undefined;
-  const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`), label = h('p', { className: 'k' });
+  const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`);
   const close = h('button', { className: 'rp-x', type: 'button', ariaLabel: 'Close' }, '×');
   const tab = (key: typeof mode, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchTo(key)); return [key, b] as const; };
   const tabs = [tab('before', 'Before the fix'), tab('after', 'After the fix'), tab('mcp', "Through the store's MCP")];
@@ -182,7 +182,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const pace = h('select', { ariaLabel: 'Playback speed' }, ...[.5, 1, 2].map(v => h('option', { value: String(v), selected: v === 1 }, `${v}×`))) as HTMLSelectElement;
   const live = h('p', { className: 'rp-sr', ariaLive: 'polite' }), prog = h('i');  // each step is read out; the bar shows how far the replay is
   const panel = h('div', { className: 'rp', role: 'dialog', ariaModal: 'true', ariaLabel: title.textContent },
-    h('div', { className: 'rp-top' }, h('div', {}, title, label), close),
+    h('div', { className: 'rp-top' }, title, close),
     h('p', { className: 'rp-task' }, `“${R.prompt}”`),
     h('div', { className: 'rp-tabs' }, tabs[0][1], tabs[1][1], h('span', { className: 'gap' }), tabs[2][1]),
     h('div', { className: 'rp-prog' }, prog),
@@ -374,8 +374,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   function render() {
     tabs.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === mode)));
     const illus = mode === 'mcp' && at < D.length;
-    label.textContent = illus ? 'Illustration, not recorded: how an agent finds the store MCP' : `Recorded run · ${run().model}`;
-    label.title = illus ? `How an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}` : runLabel(run());
+    title.title = illus ? `How an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}` : runLabel(run());
     prog.style.width = `${(at / Math.max(1, beats() - 1)) * 100}%`;
     if (mode === 'mcp') renderMcp(); else renderWeb();
     play.textContent = playing ? 'Pause' : at >= beats() - 1 ? 'Replay' : 'Play';
