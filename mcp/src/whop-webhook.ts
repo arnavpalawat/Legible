@@ -60,6 +60,7 @@ export interface WebhookDeps {
   config: Pick<ProConfig, "companyId" | "productIds">;
   log?: (line: Record<string, unknown>) => void;
   nowSec?: () => number;
+  onUnlock?: (userId: string) => void;
 }
 
 const json = (status: number, body: unknown) =>
@@ -118,5 +119,6 @@ async function unlockFromPayment(ev: Envelope, eventId: string, deps: WebhookDep
     user_id: userId, payment_id: String(p.id ?? ""), product_id: product, plan_id: p.variant_id ?? null,
     membership_id: p.membership_id ?? null, event_id: eventId, until,
   });
+  deps.onUnlock?.(userId);
   return { unlocked: userId, payment: String(p.id ?? "") };
 }
