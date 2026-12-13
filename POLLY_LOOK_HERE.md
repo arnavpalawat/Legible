@@ -68,7 +68,11 @@ cp -R viz/out mcp/site/loop
 npx netlify-cli deploy --prod --no-build --filter @legible/mcp --dir mcp/site
 ```
 
-Live Accept needs these Netlify env vars on the site (Functions scope), then the deploy above:
+**One line does all of it** (draft, env vars, `/loop/` build, deploy), with the store owner's key in your shell:
+`WHOP_API_KEY=… scripts/site-demo-setup.sh designforge`. Fallback on our own test store: `scripts/site-demo-setup.sh ours`.
+Add `--no-deploy` to only print what it would set, `--reuse` to keep the last draft, `--passcode P` to require one.
+
+What it sets (Functions scope), by hand if you must:
 
 - `SITE_DEMO_WHOP_API_KEY`: DesignForge's owner key (`developer:manage_builds`). Never in the repo.
 - `SITE_DEMO_APP_ID`: DesignForge's website app id (`app_...`).

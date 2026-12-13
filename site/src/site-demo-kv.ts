@@ -7,6 +7,12 @@ export function siteDemoKv() {
   return {
     get: (key: string): Promise<unknown> => store.get(key, { type: "json" }),
     set: async (key: string, value: unknown) => { await store.setJSON(key, value); },
-    claim: async (key: string) => (await store.setJSON(key, 1, { onlyIfNew: true })).modified,
+    claim: async (key: string) => {
+      if ((await store.get(key)) !== null) return false;
+      // Create-only, so two racing claims cannot both win. Some runtimes (netlify dev's local blobs) return nothing
+      // here: then the read above is the check (best effort).
+      const r = (await store.setJSON(key, 1, { onlyIfNew: true })) as { modified?: boolean } | undefined;
+      return typeof r?.modified === "boolean" ? r.modified : true;
+    },
   };
 }
