@@ -132,6 +132,42 @@ Both variants also carry two gateway tools, so A and B differ only by the treatm
 - **Opt-in per store:** `WHOP_BILT_CASH_STORES` (comma-separated), plus `WHOP_PROMO_API_KEY` and `WHOP_COMPANY_ID`.
 - The tool description tells the agent to cap the amount at the member's balance from Bilt's `get_bilt_cash_info`. That is the model's number, so this is a capped demo discount, not a price.
 
+## Sign in with Whop + Legible Pro (`src/whop-auth.ts`, `src/whop-webhook.ts`, `src/legible-pro.ts`)
+
+A creator signs in with Whop, buys a Legible plan in the embedded checkout (`web/`, served at `/app/` on the same site), and Legible Pro unlocks: the downloadable fix pack for their store.
+
+| Route | What it does |
+|---|---|
+| `GET /api/whop/login?return=/app/…` | Sends the user to Whop's consent screen: OAuth 2.1 code flow with PKCE (S256), state and nonce. The verifier rides in a sealed, 10-minute, HttpOnly cookie. `return` must be a path on this site. |
+| `GET /api/whop/callback` | Checks state, exchanges the code, reads `/oauth/userinfo`, revokes the refresh token, and sets a sealed session cookie (AES-256-GCM, 7 days) holding only the Whop user id, name and username. No Whop token is kept. |
+| `GET /api/whop/session` | `{signed_in, user, pro}`. The web app polls it after a checkout. |
+| `POST /api/whop/logout` | Clears the session cookie. |
+| `GET /api/whop/config` | Whether sign-in is on, the plan to sell, and the Whop environment. |
+| `GET /api/whop/pro/fixpack?store=<slug>` | The paid feature: 401 signed out, 402 without Pro. |
+| `POST /api/whop/webhook` | Whop's webhook. It verifies the Standard Webhooks signature (HMAC-SHA256 with the whole `ws_` secret, 5-minute window) and ignores repeats by `webhook-id`. `payment.succeeded` for our company and a Legible product then records an unlock, for 35 days, for `data.user.id`. Checkout metadata is never used to pick the user. |
+
+**Who has Pro:** a webhook-recorded unlock, or Whop's live membership check (`GET /users/{id}/access/{prod}` with our company key, `access_level: "customer"` only; team members get `admin`, which doesn't count). After 15 minutes a webhook unlock also needs the live check not to say "no membership", so a refund or cancellation ends it. Unlocks and processed webhook ids live in Netlify Blobs (store `legible-whop`), and in memory when running locally.
+
+- **The Legible products** (`prod_gTDIOu9f9701J` Legible, `prod_crfIGq6NqgXYS` Legible for Teams) hold only paid plans (checked Dec 12). Don't add a free plan to them: any plan on them unlocks Pro.
+- **The demo stores' fix data is public.** The free reports already show their fixes. Pro gates the packaged download, not secret data.
+
+**Environment (server only; none of it reaches the web bundle):**
+
+| Variable | Value |
+|---|---|
+| `WHOP_OAUTH_CLIENT_ID` | the app's `app_…` id (Whop dashboard → Developer → your app → OAuth) |
+| `WHOP_OAUTH_CLIENT_SECRET` | the app's client secret |
+| `WHOP_OAUTH_REDIRECT_URI` | `https://legibleperi.netlify.app/api/whop/callback`; locally `http://localhost:5199/api/whop/callback` |
+| `LEGIBLE_SESSION_SECRET` | 32+ random characters (`openssl rand -hex 32`); seals the cookies |
+| `WHOP_WEBHOOK_SECRET` | the webhook's `ws_…` signing secret, exactly as Whop shows it |
+| `WHOP_COMPANY_ID` | `biz_fiPt4aSxJGWK7C` (Momentum Labs) |
+| `WHOP_API_KEY` (or `WHOP_PROMO_API_KEY`) | a Momentum Labs company key, for the membership check |
+| optional | `LEGIBLE_PRODUCT_IDS`, `LEGIBLE_PLAN_ID` (default `plan_HMWGCXGFB4syP`), `LEGIBLE_DATA_ORIGIN` (default `https://legibleperi.netlify.app`), `WHOP_ENV=sandbox`, `WHOP_OAUTH_BASE` |
+
+Without the OAuth variables, sign-in answers 503 and the web app shows the plain checkout. Without `WHOP_WEBHOOK_SECRET`, the webhook answers 503.
+
+**Local:** run `npm run dev` with the variables above (the webhook can't reach localhost, so Pro comes from the membership check). Then run `npm --prefix web run dev`: vite proxies `/api` to `LEGIBLE_API_PROXY`, default `http://localhost:8787`.
+
 ## Local benchmark mocks
 
 `BILT_CHECKOUT_MOCK=1 WHOP_PROMO_MOCK=1 WHOP_COMPANY_ID=biz_… npm run dev`: no Bilt session is opened and coupons live in memory for `WHOP_COMPANY_ID`, so nothing is written to Whop and no key is needed. Both switches exist only in `src/dev.ts`; deployed code has no mock. The Bilt benchmark runs this inside each Modal shopper container (`bench/modal_bilt.py`, `bench/tasks/whop_bilt_v2.json`).

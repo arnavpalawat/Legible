@@ -17,7 +17,7 @@ const VERSION = "2026-12-09-3"; // same API version pin as whop.ts
 export interface ProConfig {
   companyId: string | undefined;   // WHOP_COMPANY_ID: only events for this company unlock anything
   productIds: string[];            // LEGIBLE_PRODUCT_IDS: the Legible products (Legible, Legible for Teams)
-  apiKey: string | undefined;      // WHOP_API_KEY: our company key, for the membership check
+  apiKey: string | undefined;      // WHOP_API_KEY (else WHOP_PROMO_API_KEY): our company key, for the membership check
   apiBase: string;                 // WHOP_API_BASE (sandbox: https://sandbox-api.whop.com/api/v1)
   planId: string;                  // LEGIBLE_PLAN_ID: what the embedded checkout sells
   environment: "production" | "sandbox";
@@ -36,7 +36,7 @@ export function proConfigFromEnv(env: Record<string, string | undefined> = proce
   return {
     companyId: env.WHOP_COMPANY_ID || undefined,
     productIds: list(env.LEGIBLE_PRODUCT_IDS).length ? list(env.LEGIBLE_PRODUCT_IDS) : DEFAULT_PRODUCTS,
-    apiKey: env.WHOP_API_KEY || undefined,
+    apiKey: env.WHOP_API_KEY || env.WHOP_PROMO_API_KEY || undefined, // both are Momentum Labs company keys
     apiBase: env.WHOP_API_BASE ?? (environment === "sandbox" ? "https://sandbox-api.whop.com/api/v1" : "https://api.whop.com/api/v1"),
     planId: env.LEGIBLE_PLAN_ID || DEFAULT_PLAN,
     environment,
