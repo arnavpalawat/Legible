@@ -9,6 +9,7 @@ import { createResolver, parseStoreRef, StoreNotFound, type Resolver } from "./r
 import { runIdFrom, type LogSink } from "./log.ts";
 import { biltFromEnv, LINK_SEGMENT, type BiltStoreCheckout } from "./bilt-store-checkout.ts";
 import { API_PREFIX, handleWhopApi } from "./whop-api.ts";
+import { PAY_PREFIX, handlePay } from "./pay-page.ts";
 
 const PATH = /^\/mcp\/([^/]{1,100})(\/agents\.md|\/llms\.txt)?\/?$/;
 // /mcp/<store>/bilt-checkout/<token>: a pay-with-Bilt link (bilt-store-checkout.ts).
@@ -35,6 +36,8 @@ export async function handle(req: Request, whop: Whop = sharedWhop, { log, bilt 
   const url = new URL(req.url);
   // /api/whop/*: Sign in with Whop, Legible Pro status, the paid fix pack, Whop's webhook (whop-api.ts)
   if (url.pathname.startsWith(API_PREFIX)) return handleWhopApi(req);
+  // /pay/<store>/<plan_id>: the public pay page for people (Whop or Pay with Bilt staging), see pay-page.ts
+  if (url.pathname.startsWith(PAY_PREFIX)) return handlePay(req, { whop, resolver: resolverFor(whop), bilt, log });
   const link = BILT_LINK.exec(url.pathname);
   if (link) return bilt.handleLink(req, decodeURIComponent(link[1]), link[2]);
   const m = PATH.exec(url.pathname);
