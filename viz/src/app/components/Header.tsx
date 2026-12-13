@@ -5,9 +5,28 @@ import { motion } from "framer-motion";
 interface HeaderProps {
   url: string;
   stage: string;
+  connected?: boolean;
 }
 
-export default function Header({ url, stage }: HeaderProps) {
+const stageLabels: Record<string, string> = {
+  idle: "Waiting",
+  mirroring: "Mirroring page",
+  human_eval: "Human scan running",
+  agent_eval: "Agent swarm active",
+  suggesting: "Analyzing findings",
+  policy: "Checking guardrails",
+  critic: "D1 critic review",
+  applying: "Applying fix",
+  re_eval: "Re-validating",
+  accept: "Fix accepted",
+  reject: "Fix rejected",
+  complete: "Complete",
+};
+
+export default function Header({ url, stage, connected = false }: HeaderProps) {
+  const isActive = connected && stage !== "idle" && stage !== "complete";
+  const dotColor = !connected ? "rgba(255,255,255,0.15)" : stage === "complete" ? "#4cc38a" : "#ff8a3d";
+
   return (
     <div className="flex items-center justify-between px-1">
       {/* Logo + title */}
@@ -35,9 +54,13 @@ export default function Header({ url, stage }: HeaderProps) {
           <span className="text-[11px] font-semibold text-white/80 tracking-wide">
             Legible RL Loop
           </span>
-          <span className="text-[9px] font-mono text-white/25 truncate max-w-[300px]">
-            {url}
-          </span>
+          {url ? (
+            <span className="text-[9px] font-mono text-white/25 truncate max-w-[300px]">
+              {url}
+            </span>
+          ) : (
+            <div className="shimmer rounded h-2.5 w-40 mt-0.5" />
+          )}
         </div>
       </div>
 
@@ -45,12 +68,15 @@ export default function Header({ url, stage }: HeaderProps) {
       <div className="flex items-center gap-2">
         <motion.div
           className="w-1.5 h-1.5 rounded-full"
-          style={{ backgroundColor: "#ff8a3d" }}
-          animate={{ opacity: [0.3, 1, 0.3] }}
+          style={{ backgroundColor: dotColor }}
+          animate={isActive ? { opacity: [0.3, 1, 0.3] } : {}}
           transition={{ duration: 1.5, repeat: Infinity }}
         />
-        <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: "rgba(255,138,61,0.6)" }}>
-          {stage.replace(/_/g, " ")}
+        <span
+          className="text-[9px] font-mono uppercase tracking-wider"
+          style={{ color: connected ? "rgba(255,138,61,0.6)" : "rgba(255,255,255,0.2)" }}
+        >
+          {stageLabels[stage] || stage.replace(/_/g, " ")}
         </span>
       </div>
     </div>

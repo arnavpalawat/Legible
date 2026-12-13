@@ -11,6 +11,7 @@ interface ScoreGaugeProps {
   glowColor: string;
   delta?: number;
   size?: number;
+  loading?: boolean;
 }
 
 export default function ScoreGauge({
@@ -21,6 +22,7 @@ export default function ScoreGauge({
   glowColor,
   delta,
   size = 120,
+  loading = false,
 }: ScoreGaugeProps) {
   const springValue = useSpring(0, { stiffness: 40, damping: 20 });
   const displayValue = useTransform(springValue, (v) => Math.round(v));
@@ -43,6 +45,8 @@ export default function ScoreGauge({
     return unsubscribe;
   }, [displayValue]);
 
+  const isWaiting = loading || (score === 0 && !delta);
+
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="relative" style={{ width: size, height: size }}>
@@ -63,38 +67,69 @@ export default function ScoreGauge({
             strokeWidth="6"
             strokeLinecap="round"
           />
+          {/* Loading orbit */}
+          {isWaiting && (
+            <motion.circle
+              cx="50"
+              cy="50"
+              r="42"
+              fill="none"
+              stroke={color}
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={`${circumference * 0.15} ${circumference * 0.85}`}
+              animate={{ rotate: 360 }}
+              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              style={{ opacity: 0.3, transformOrigin: "50px 50px" }}
+            />
+          )}
           {/* Animated value arc */}
-          <motion.circle
-            cx="50"
-            cy="50"
-            r="42"
-            fill="none"
-            stroke={color}
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            style={{ strokeDashoffset: strokeSpring }}
-          />
+          {!isWaiting && (
+            <motion.circle
+              cx="50"
+              cy="50"
+              r="42"
+              fill="none"
+              stroke={color}
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              style={{ strokeDashoffset: strokeSpring }}
+            />
+          )}
         </svg>
-        {/* Center number */}
+        {/* Center number or waiting indicator */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span
-            ref={numberRef}
-            className="text-2xl font-bold font-mono tabular-nums"
-            style={{ color }}
-          >
-            {Math.round(score)}
-          </span>
-          {delta !== undefined && delta !== 0 && (
+          {isWaiting ? (
             <motion.span
-              initial={{ opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-xs font-mono"
-              style={{ color: delta > 0 ? "#4cc38a" : "#e5484d" }}
+              className="text-[10px] font-mono uppercase tracking-wider"
+              style={{ color: `${color}66` }}
+              animate={{ opacity: [0.3, 0.7, 0.3] }}
+              transition={{ duration: 1.5, repeat: Infinity }}
             >
-              {delta > 0 ? "+" : ""}
-              {delta.toFixed(1)}
+              ...
             </motion.span>
+          ) : (
+            <>
+              <span
+                ref={numberRef}
+                className="text-2xl font-bold font-mono tabular-nums"
+                style={{ color }}
+              >
+                {Math.round(score)}
+              </span>
+              {delta !== undefined && delta !== 0 && (
+                <motion.span
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="text-xs font-mono"
+                  style={{ color: delta > 0 ? "#4cc38a" : "#e5484d" }}
+                >
+                  {delta > 0 ? "+" : ""}
+                  {delta.toFixed(1)}
+                </motion.span>
+              )}
+            </>
           )}
         </div>
       </div>

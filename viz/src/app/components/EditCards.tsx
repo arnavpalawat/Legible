@@ -5,6 +5,34 @@ import type { EditCard } from "../lib/mock-data";
 
 interface EditCardsProps {
   edits: EditCard[];
+  loading?: boolean;
+}
+
+function SkeletonCard({ delay }: { delay: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay }}
+      className="rounded-lg p-3 relative overflow-hidden"
+      style={{
+        background: "rgba(255,255,255,0.02)",
+        border: "1px solid rgba(255,255,255,0.04)",
+      }}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <div className="shimmer rounded h-3 w-16" />
+        <div className="shimmer rounded h-3 w-10" />
+      </div>
+      <div className="space-y-2">
+        <div className="shimmer rounded h-3 w-full" />
+        <div className="shimmer rounded h-3 w-4/5" />
+      </div>
+      <div className="mt-3">
+        <div className="shimmer rounded h-2 w-3/4" />
+      </div>
+    </motion.div>
+  );
 }
 
 const statusConfig = {
@@ -14,17 +42,37 @@ const statusConfig = {
   vetoed: { border: "rgba(229,72,77,0.5)", bg: "rgba(229,72,77,0.08)", label: "CRITIC VETO", labelColor: "#e5484d" },
 };
 
-export default function EditCards({ edits }: EditCardsProps) {
+export default function EditCards({ edits, loading = false }: EditCardsProps) {
+  const showSkeleton = loading || edits.length === 0;
+
   return (
     <div className="flex flex-col gap-2 overflow-y-auto max-h-full pr-1 pb-2">
       <div className="flex items-center justify-between mb-1">
         <span className="text-[9px] uppercase tracking-[0.2em] text-white/30">
           Proposed Edits
         </span>
-        <span className="text-[10px] font-mono text-white/20">
-          {edits.length} edits
-        </span>
+        {showSkeleton ? (
+          <motion.span
+            className="text-[10px] font-mono"
+            style={{ color: "rgba(255,255,255,0.15)" }}
+            animate={{ opacity: [0.3, 0.6, 0.3] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+          >
+            waiting...
+          </motion.span>
+        ) : (
+          <span className="text-[10px] font-mono text-white/20">
+            {edits.length} edits
+          </span>
+        )}
       </div>
+      {showSkeleton && (
+        <div className="flex flex-col gap-2">
+          {[0, 1, 2].map((i) => (
+            <SkeletonCard key={i} delay={i * 0.15} />
+          ))}
+        </div>
+      )}
       <AnimatePresence mode="popLayout">
         {edits.map((edit, i) => {
           const cfg = statusConfig[edit.status];
