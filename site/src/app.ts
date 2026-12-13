@@ -110,6 +110,9 @@ $('foot').append(
          : ' AI shopper results are benchmark runs on this store; the sheets of points beside them are a shape, not a view inside any AI model.')),
   D.stores.length > 1 ? el('p', {}, 'Stores: ', ...D.stores.flatMap((st, i) => [i ? ' · ' : '', st.slug === D.slug ? st.name : el('a', { href: '?store=' + encodeURIComponent(st.slug) }, st.name)])) : '');
 
+// --- Agent replay: "Watch an AI agent shop this store" button, only for stores with recorded runs ---
+if (D.slug) import('./agent-replay/replay.js').then(m => m.mountAgentReplay($('foot'), { store: D.slug!, name: D.name })).catch(() => {});
+
 // --- Scan helpers (hoisted so both the submit handler and the page-load scan path can use them) ---
 const STAGE: Record<string, string> = { capture: 'Capturing the page and predicting gaze', brain: 'Running the brain model on the scroll', finish: 'Writing up the result' };
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;

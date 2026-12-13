@@ -7,7 +7,7 @@
   # site/src/build.ts puts them in mcp/site (gitignored). See POLLY_LOOK_HERE.md.
   # The React report (web/) goes to /app/, on the same origin as /api/whop/* (Sign in with Whop, Legible Pro), so
   # the session cookie stays first-party. Its build reads no secrets: everything Whop-secret is server-side.
-  command = "npm run build -w @legible/site && npm --prefix web ci && npm --prefix web run build -- --base=/app/ --outDir=../mcp/site/app --emptyOutDir"
+  command = "npm run build -w @legible/site && node site/src/agent-replay/build.ts -o mcp/site && npm --prefix web ci && npm --prefix web run build -- --base=/app/ --outDir=../mcp/site/app --emptyOutDir"
   publish = "mcp/site" # relative to the base directory (repo root)
 
 [build.environment]
