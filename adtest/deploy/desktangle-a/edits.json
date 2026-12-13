@@ -1,0 +1,88 @@
+{
+  "variant": "a",
+  "store": "https://desktangle-supply.whop.site/",
+  "what": "A = your DeskTangle page with the four planted problems of our seeded copy (each only removes or vaguens text your page shows): Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand').; The 'Compare packs' table drops its Clips column and keeps Pack and Price, so the one place that lines the three packs up no longer says how many clips each has.; Inside each card's collapsed 'What's included' list, the clip line loses its number ('12 magnetic clips' becomes 'Magnetic clips'). The other lines (mounting plates, cable fit, placement card, cable labels) are unchanged.; The hero's link to the packs reads 'Learn more' instead of 'Shop kits'. Same link, same target (#packs), same place and style..",
+  "applies_to": "the ORIGINAL DeskTangle source",
+  "planted_problems": [
+    {
+      "id": "counts-off-cards",
+      "kind": "remove",
+      "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand')."
+    },
+    {
+      "id": "compare-without-counts",
+      "kind": "remove",
+      "what": "The 'Compare packs' table drops its Clips column and keeps Pack and Price, so the one place that lines the three packs up no longer says how many clips each has."
+    },
+    {
+      "id": "included-list-without-counts",
+      "kind": "vaguen",
+      "what": "Inside each card's collapsed 'What's included' list, the clip line loses its number ('12 magnetic clips' becomes 'Magnetic clips'). The other lines (mounting plates, cable fit, placement card, cable labels) are unchanged."
+    },
+    {
+      "id": "vague-hero-cta",
+      "kind": "vaguen",
+      "what": "The hero's link to the packs reads 'Learn more' instead of 'Shop kits'. Same link, same target (#packs), same place and style."
+    }
+  ],
+  "design": null,
+  "loop_round_1_fix_not_deployed": null,
+  "edits": [
+    {
+      "id": "counts-off-cards",
+      "find": "Kraft box · 6 clips · Graphite or Sand",
+      "replace": "Kraft box · Graphite or Sand",
+      "count": 1
+    },
+    {
+      "id": "counts-off-cards",
+      "find": "Kraft box · 12 clips · Graphite or Sand",
+      "replace": "Kraft box · Graphite or Sand",
+      "count": 1
+    },
+    {
+      "id": "counts-off-cards",
+      "find": "Kraft box · 24 clips · Graphite or Sand",
+      "replace": "Kraft box · Graphite or Sand",
+      "count": 1
+    },
+    {
+      "id": "compare-without-counts",
+      "find": "<th>Clips</th>",
+      "replace": "",
+      "count": 1
+    },
+    {
+      "id": "compare-without-counts",
+      "find": "<td>\\{\\s*\\w+\\.clips\\s*\\}</td>",
+      "replace": "",
+      "count": 1,
+      "regex": true,
+      "note": "the compare table's Clips cell, e.g. <td>{p.clips}</td>"
+    },
+    {
+      "id": "included-list-without-counts",
+      "find": "6 magnetic clips",
+      "replace": "Magnetic clips",
+      "count": 1
+    },
+    {
+      "id": "included-list-without-counts",
+      "find": "12 magnetic clips",
+      "replace": "Magnetic clips",
+      "count": 1
+    },
+    {
+      "id": "included-list-without-counts",
+      "find": "24 magnetic clips",
+      "replace": "Magnetic clips",
+      "count": 1
+    },
+    {
+      "id": "vague-hero-cta",
+      "find": "Shop kits",
+      "replace": "Learn more",
+      "count": 1
+    }
+  ]
+}
