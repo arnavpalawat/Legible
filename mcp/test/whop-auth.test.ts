@@ -122,6 +122,7 @@ test("return path: only paths on this site, never another host", () => {
     ["/app/#/overview/x", "/app/#/overview/x"], ["/app/?a=1#/loop", "/app/?a=1#/loop"],
     ["//evil.example/x", "/"], ["/\\evil.example", "/"], ["https://evil.example/", "/"], ["javascript:alert(1)", "/"],
     ["/%0d%0aSet-Cookie:x", "/%0d%0aSet-Cookie:x"], ["/\tevil", "/"], ["", "/"], [null, "/"], ["/" + "a".repeat(600), "/"],
+    ["/.//evil.example", "/"], ["/./\\evil.example", "/"], ["/a/..//evil.example", "/"], ["/%2e//evil.example", "/"],
   ] as const) assert.equal(safeReturnTo(raw), want, String(raw));
   // the login route applies it: an absolute return URL ends up as "/"
   const res = startLogin(new Request(`${ORIGIN}/api/whop/login?return=${encodeURIComponent("https://evil.example/")}`), CFG);
