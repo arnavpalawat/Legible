@@ -48,7 +48,7 @@ RL mapping, if asked:
 |---|---|
 | State | the page plus the shopper failures |
 | Action | a ≤12-word visible edit |
-| Reward | a proven A/B: p < 0.01, the control doesn't move, no regression, a second model agrees |
+| Reward | a proven A/B: p < 0.01, the control doesn't move, no regression, a second model is not worse |
 | Episode | rounds until every failure is fixed, or the budget runs out |
 
 ## Beat 3: after the fix (≈15 s)
@@ -116,6 +116,7 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 - That we improved DeskTangle's real store (A was a seeded copy).
 - That B in the ad test is the loop's output (it's agent-designed; the loop's own output was the 3-sentence fix).
 - That points or Bilt Cash were actually spent.
+- That the DesignForge fix passed a human check. The loop's real-TRIBE guard flagged it, and capture drift makes that verdict unreliable. Say instead: "agent side proven; human side not yet measured reliably."
 
 ## Before recording: checklist
 
