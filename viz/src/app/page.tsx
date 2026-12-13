@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import Header from "./components/Header";
 import PipelineStrip from "./components/PipelineStrip";
@@ -10,12 +10,16 @@ import EditCards from "./components/EditCards";
 import BudgetBar from "./components/BudgetBar";
 import Timeline from "./components/Timeline";
 import BrainViz from "./components/BrainViz";
+import { DemoTab, DemoBanner, DemoHandoff } from "./components/DemoMode";
 import {
   type PipelineStage,
   type EditCard,
   type IterationData,
 } from "./lib/mock-data";
 import { useLoopSocket } from "./lib/websocket";
+import { useDemoReplay } from "./lib/demo";
+
+const DEFAULT_DEMO = "designforge-pro";
 
 const EMPTY_ITERATION: IterationData = {
   iteration: 0,
@@ -42,12 +46,35 @@ function Home() {
     return wsRaw;
   }, [wsRaw, urlParam]);
 
-  const { state: liveState, connected } = useLoopSocket(wsUrl);
+  // ?demo=<store> replays /demo/<store>.json through the same state mapping as
+  // a live run. The socket is not opened while demoing.
+  const demoParam = searchParams.get("demo");
+  const isDemo = !!demoParam;
+  const socket = useLoopSocket(isDemo ? null : wsUrl);
+  const demo = useDemoReplay(demoParam);
+  const liveState = isDemo ? demo.state : socket.state;
+  const connected = isDemo ? demo.state != null : socket.connected;
   const isLive = connected && liveState != null;
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const toggleDemo = useCallback(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (isDemo) params.delete("demo");
+    else params.set("demo", DEFAULT_DEMO);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  }, [isDemo, searchParams, router, pathname]);
 
   const [sidebarTab, setSidebarTab] = useState<"scores" | "brain">("scores");
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const onIframeLoad = useCallback(() => setIframeLoaded(true), []);
+  // Switching between live and demo mounts a different iframe; show its loader again.
+  const [iframeMode, setIframeMode] = useState(isDemo);
+  if (iframeMode !== isDemo) {
+    setIframeMode(isDemo);
+    setIframeLoaded(false);
+  }
 
   // All state derives from live WebSocket data, with empty defaults
   const iterations: IterationData[] = isLive ? liveState.iterations : [EMPTY_ITERATION];
@@ -68,6 +95,17 @@ function Home() {
 
   return (
     <div className="h-screen flex flex-col p-4 gap-3">
+      {isDemo && (
+        <DemoBanner
+          file={demo.file}
+          current={demo.current}
+          progress={demo.progress}
+          speed={demo.speed}
+          error={demo.error}
+          done={demo.done}
+        />
+      )}
+
       {/* Header */}
       <Header url={effectiveUrl} stage={currentStage} connected={connected} />
 
@@ -97,6 +135,7 @@ function Home() {
                 </div>
               )}
               <iframe
+                key={isDemo ? "demo" : "live"}
                 src={effectiveUrl}
                 className="w-full h-full border-0"
                 sandbox="allow-scripts allow-same-origin"
@@ -104,6 +143,31 @@ function Home() {
                 onLoad={onIframeLoad}
                 style={{ opacity: iframeLoaded ? 1 : 0 }}
               />
+            </div>
+          ) : isDemo ? (
+            <div className="flex-1 glass-card rounded-xl flex items-center justify-center">
+              <div className="text-center max-w-md px-6">
+                {demo.error ? (
+                  <>
+                    <p className="font-mono text-xs uppercase tracking-wider mb-2" style={{ color: "rgba(229,72,77,0.8)" }}>
+                      Demo recording unavailable
+                    </p>
+                    <p className="text-white/30 font-mono text-[10px] break-words">{demo.error}</p>
+                  </>
+                ) : (
+                  <>
+                    <motion.div
+                      className="w-8 h-8 rounded-full border-2 border-t-transparent mx-auto mb-3"
+                      style={{ borderColor: "rgba(255,138,61,0.3)", borderTopColor: "transparent" }}
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                    />
+                    <span className="text-[10px] font-mono text-white/20 uppercase tracking-wider">
+                      Loading recorded run
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             <div className="flex-1 glass-card rounded-xl flex items-center justify-center">
@@ -217,8 +281,8 @@ function Home() {
         <BudgetBar used={effectiveBudgetUsed} total={effectiveBudgetTotal} timeElapsed={effectiveTimeElapsed} />
       </div>
 
-      {/* Waiting overlay when not connected */}
-      {!isLive && (
+      {/* Waiting overlay when not connected (never in demo mode) */}
+      {!isLive && !isDemo && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -273,6 +337,9 @@ function Home() {
           </div>
         </motion.div>
       )}
+      {isDemo && demo.done && demo.file && <DemoHandoff file={demo.file} onReplay={demo.restart} />}
+
+      <DemoTab active={isDemo} onClick={toggleDemo} />
     </div>
   );
 }
