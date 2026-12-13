@@ -11,39 +11,39 @@ Spoken lines are in quotes. **Show** is what's on screen. Every number has a sou
 "Online buyers used to be people. Now more and more of them are AI agents shopping for people. Stores are built for only one of them."
 
 **0:18 · What we built**
-"So we built a de facto reinforcement-learning environment for e-commerce conversion. You give Legible your Whop store. It measures where people and where agents get stuck, rewrites the page, and keeps looping until no fix it tries makes the numbers any better."
+"So we built a de facto reinforcement-learning environment for e-commerce conversion. Give Legible your Whop store: it finds where people and agents get stuck, rewrites the page, and keeps looping until no fix makes the numbers better."
 **Show:** paste a whop.site URL into legibleperi.netlify.app and hit Scan.
 
 **0:35 · How: people**
-"For people, two models run at the same time on your page. A saliency model, Foveacast, handles the mechanical side: where the eye goes in the first one, three and seven seconds, and whether it ever lands on your buy button. Meta's TRIBE v2 handles the qualitative side: it predicts how an average viewer's brain responds as they scroll, so we can see which copy, colors and placement hold attention and which lose it. The facts in every fix (plans, prices, seats) come straight from your store through the Whop API."
+"For people, two models run side by side. Foveacast, a saliency model, is the mechanical side: where the eye goes in the first seconds, and whether it ever finds your buy button. Meta's TRIBE v2 is the qualitative side: how an average viewer's brain responds as they scroll, so we see which copy, colors and placement hold attention. Every fact in a fix comes from your store through the Whop API."
 **Show:** the gaze heatmap over the page, then the TRIBE timeline as it scrolls.
 
 **1:00 · How: agents**
-"For agents, we send a swarm of AI shoppers to do real buying tasks on your store, each with one right answer, like the cheapest plan for a three-person team. They browse in real browsers, built to run on String, so they see your store exactly the way an agent out on the web does. We count whether they buy the right thing, how many steps it takes, and the tokens and time it costs."
+"For agents, a swarm of AI shoppers does real buying tasks on your store, each with one right answer. They browse in real browsers built to run on String, seeing your store the way agents on the web do. We count right purchases, steps, tokens and time."
 **Show:** the swarm dashboard filling in.
 
 **1:20 · The loop**
-"Both signals feed one loop. A model proposes a small, visible fix, the same text for people and agents. We test it against the original, and it's kept only if the numbers prove it, a control doesn't move, and nothing else gets worse."
+"Both feed one loop. A model proposes a small, visible fix. It's kept only if it beats the original, a control doesn't move, and nothing else gets worse."
 **Show:** the loop page: screen → fix → confirm → accepted.
 
 **1:35 · What you get**
-"What you get is a set of patches to your Whop site. We ship them through Whop's own app-build API, so every change is a new build you can roll back in one click."
+"What you get is patches to your Whop site, shipped through Whop's app-build API, each one a build you can roll back."
 **Show:** the before and after page, and the build list.
 
 **1:45 · Is it real?**
-"Fair question: are these just made-up changes? The models aren't ours. Foveacast is trained on real eye-tracking from 62 people looking at almost 2,000 interfaces. TRIBE v2 comes from Meta's research lab, trained on 450 hours of brain scans, and it won the 2025 Algonauts brain-modelling competition against 267 teams. A decade of research shows brain response predicts which ads work better than people's own ratings. But nobody has shown predicted brain response predicts sales, so we tested it ourselves."
+"Fair question: are these changes real? Foveacast is trained on real eye-tracking from 62 people on almost 2,000 interfaces. TRIBE v2 is from Meta, trained on 450 hours of brain scans, and won the 2025 Algonauts competition against 267 teams. Research shows brain response predicts which ads work better than people's own ratings. Nobody had shown it predicts sales, so we tested it."
 
 **2:05 · Proof**
-"People: we ran $10 of Whop ads to each of two copies of a store for a few hours, the original page and our fixed page, with the same ad and audience. On the fixed page, three times as many visitors took a first step toward buying, 13% to 39%, and bounce fell from 63% to 44%."
-"Agents: on DesignForge, a Claude shopper buying for a three-person team picked the wrong plan 8 times out of 45, because the plan cards never said how many seats were included. Our loop added 12 visible words. Wrong picks went to 0 out of 45."
+"People: $10 of Whop ads to each of two copies of a store, original and fixed, same ad and audience. On the fixed page three times as many visitors started buying, 13% to 39%, and bounce fell from 63% to 44%."
+"Agents: on DesignForge, a Claude shopper buying for a three-person team picked the wrong plan 8 times in 45, because the cards never said how many seats came with each plan. Our loop added 12 words. Wrong picks went to zero."
 **Show:** the ad results table, then the agent replay, before and after.
 
 **2:30 · What Whop was missing**
-"Building this, we hit a gap in Whop: there's no native way for an agent to talk to a Whop store and buy. So every store that scans with Legible gets its own MCP server, hosted on Netlify. Agents find it from a link on the store's site. Against the browser it's twice as fast and uses about a seventh of the tokens. And at checkout the buyer picks Pay with Whop or Pay with Bilt, and can put their Bilt points toward any Whop store."
+"We also hit a gap in Whop: agents have no native way to talk to a Whop store and buy. So every store gets its own MCP server, hosted on Netlify. Against the browser it's twice as fast on a seventh of the tokens. At checkout, buyers pick Pay with Whop or Pay with Bilt, and can put Bilt points toward any Whop store."
 **Show:** the MCP replay, then the checkout card with the Bilt points line.
 
 **2:50 · Close**
-"Paste your Whop store into legibleperi.netlify.app. You get the fixes, the evidence behind each one, and a store that agents can buy from."
+"Paste your Whop store into legibleperi.netlify.app. You get the fixes, the evidence behind each one, and a store agents can buy from."
 
 ---
 
