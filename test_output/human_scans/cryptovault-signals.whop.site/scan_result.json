@@ -1,7 +1,7 @@
 {
   "meta": {
     "url": "https://cryptovault-signals.whop.site/",
-    "timestamp": "2026-12-12T20:06:05.917508+00:00",
+    "timestamp": "2026-12-13T07:35:27.283875+00:00",
     "gpu_available": true,
     "tribe_real": true,
     "data_quality": {
@@ -210,475 +210,475 @@
     ],
     "scroll_log": [
       {
-        "timestamp_ms": 1,
+        "timestamp_ms": 2,
         "scroll_y": 0
       },
       {
-        "timestamp_ms": 58,
+        "timestamp_ms": 59,
         "scroll_y": 10
       },
       {
-        "timestamp_ms": 113,
+        "timestamp_ms": 117,
         "scroll_y": 20
       },
       {
-        "timestamp_ms": 169,
+        "timestamp_ms": 176,
         "scroll_y": 30
       },
       {
-        "timestamp_ms": 225,
+        "timestamp_ms": 235,
         "scroll_y": 40
       },
       {
-        "timestamp_ms": 281,
+        "timestamp_ms": 294,
         "scroll_y": 50
       },
       {
-        "timestamp_ms": 338,
+        "timestamp_ms": 351,
         "scroll_y": 60
       },
       {
-        "timestamp_ms": 396,
+        "timestamp_ms": 408,
         "scroll_y": 70
       },
       {
-        "timestamp_ms": 453,
+        "timestamp_ms": 466,
         "scroll_y": 80
       },
       {
-        "timestamp_ms": 509,
+        "timestamp_ms": 526,
         "scroll_y": 90
       },
       {
-        "timestamp_ms": 565,
+        "timestamp_ms": 585,
         "scroll_y": 100
       },
       {
-        "timestamp_ms": 621,
+        "timestamp_ms": 643,
         "scroll_y": 110
       },
       {
-        "timestamp_ms": 677,
+        "timestamp_ms": 701,
         "scroll_y": 120
       },
       {
-        "timestamp_ms": 732,
+        "timestamp_ms": 759,
         "scroll_y": 130
       },
       {
-        "timestamp_ms": 788,
+        "timestamp_ms": 816,
         "scroll_y": 140
       },
       {
-        "timestamp_ms": 843,
+        "timestamp_ms": 872,
         "scroll_y": 150
       },
       {
-        "timestamp_ms": 899,
+        "timestamp_ms": 929,
         "scroll_y": 160
       },
       {
-        "timestamp_ms": 955,
+        "timestamp_ms": 985,
         "scroll_y": 170
       },
       {
-        "timestamp_ms": 1012,
+        "timestamp_ms": 1042,
         "scroll_y": 180
       },
       {
-        "timestamp_ms": 1069,
+        "timestamp_ms": 1097,
         "scroll_y": 190
       },
       {
-        "timestamp_ms": 1126,
+        "timestamp_ms": 1154,
         "scroll_y": 200
       },
       {
-        "timestamp_ms": 1183,
+        "timestamp_ms": 1210,
         "scroll_y": 210
       },
       {
-        "timestamp_ms": 1239,
+        "timestamp_ms": 1269,
         "scroll_y": 220
       },
       {
-        "timestamp_ms": 1295,
+        "timestamp_ms": 1327,
         "scroll_y": 230
       },
       {
-        "timestamp_ms": 1352,
+        "timestamp_ms": 1383,
         "scroll_y": 240
       },
       {
-        "timestamp_ms": 1408,
+        "timestamp_ms": 1440,
         "scroll_y": 250
       },
       {
-        "timestamp_ms": 1464,
+        "timestamp_ms": 1497,
         "scroll_y": 260
       },
       {
-        "timestamp_ms": 1520,
+        "timestamp_ms": 1553,
         "scroll_y": 270
       },
       {
-        "timestamp_ms": 1577,
+        "timestamp_ms": 1610,
         "scroll_y": 280
       },
       {
-        "timestamp_ms": 1634,
+        "timestamp_ms": 1667,
         "scroll_y": 290
       },
       {
-        "timestamp_ms": 1690,
+        "timestamp_ms": 1724,
         "scroll_y": 301
       },
       {
-        "timestamp_ms": 1746,
+        "timestamp_ms": 1782,
         "scroll_y": 311
       },
       {
-        "timestamp_ms": 1801,
+        "timestamp_ms": 1838,
         "scroll_y": 321
       },
       {
-        "timestamp_ms": 1856,
+        "timestamp_ms": 1897,
         "scroll_y": 331
       },
       {
-        "timestamp_ms": 1912,
+        "timestamp_ms": 1954,
         "scroll_y": 341
       },
       {
-        "timestamp_ms": 1967,
+        "timestamp_ms": 2011,
         "scroll_y": 351
       },
       {
-        "timestamp_ms": 2021,
+        "timestamp_ms": 2068,
         "scroll_y": 361
       },
       {
-        "timestamp_ms": 2078,
+        "timestamp_ms": 2126,
         "scroll_y": 371
       },
       {
-        "timestamp_ms": 2133,
+        "timestamp_ms": 2184,
         "scroll_y": 381
       },
       {
-        "timestamp_ms": 2187,
+        "timestamp_ms": 2241,
         "scroll_y": 391
       },
       {
-        "timestamp_ms": 2243,
+        "timestamp_ms": 2299,
         "scroll_y": 401
       },
       {
-        "timestamp_ms": 2297,
+        "timestamp_ms": 2354,
         "scroll_y": 411
       },
       {
-        "timestamp_ms": 2352,
+        "timestamp_ms": 2412,
         "scroll_y": 421
       },
       {
-        "timestamp_ms": 2408,
+        "timestamp_ms": 2469,
         "scroll_y": 431
       },
       {
-        "timestamp_ms": 2466,
+        "timestamp_ms": 2527,
         "scroll_y": 441
       },
       {
-        "timestamp_ms": 2522,
+        "timestamp_ms": 2585,
         "scroll_y": 451
       },
       {
-        "timestamp_ms": 2580,
+        "timestamp_ms": 2642,
         "scroll_y": 461
       },
       {
-        "timestamp_ms": 2636,
+        "timestamp_ms": 2700,
         "scroll_y": 471
       },
       {
-        "timestamp_ms": 2693,
+        "timestamp_ms": 2761,
         "scroll_y": 481
       },
       {
-        "timestamp_ms": 2750,
+        "timestamp_ms": 2818,
         "scroll_y": 491
       },
       {
-        "timestamp_ms": 2806,
+        "timestamp_ms": 2877,
         "scroll_y": 501
       },
       {
-        "timestamp_ms": 2863,
+        "timestamp_ms": 2935,
         "scroll_y": 511
       },
       {
-        "timestamp_ms": 2921,
+        "timestamp_ms": 2993,
         "scroll_y": 521
       },
       {
-        "timestamp_ms": 2979,
+        "timestamp_ms": 3049,
         "scroll_y": 531
       },
       {
-        "timestamp_ms": 3035,
+        "timestamp_ms": 3108,
         "scroll_y": 541
       },
       {
-        "timestamp_ms": 3091,
+        "timestamp_ms": 3166,
         "scroll_y": 551
       },
       {
-        "timestamp_ms": 3147,
+        "timestamp_ms": 3223,
         "scroll_y": 561
       },
       {
-        "timestamp_ms": 3203,
+        "timestamp_ms": 3279,
         "scroll_y": 571
       },
       {
-        "timestamp_ms": 3257,
+        "timestamp_ms": 3335,
         "scroll_y": 581
       },
       {
-        "timestamp_ms": 3313,
+        "timestamp_ms": 3391,
         "scroll_y": 591
       },
       {
-        "timestamp_ms": 3370,
+        "timestamp_ms": 3446,
         "scroll_y": 601
       },
       {
-        "timestamp_ms": 3425,
+        "timestamp_ms": 3502,
         "scroll_y": 611
       },
       {
-        "timestamp_ms": 3481,
+        "timestamp_ms": 3557,
         "scroll_y": 621
       },
       {
-        "timestamp_ms": 3536,
+        "timestamp_ms": 3613,
         "scroll_y": 631
       },
       {
-        "timestamp_ms": 3592,
+        "timestamp_ms": 3667,
         "scroll_y": 641
       },
       {
-        "timestamp_ms": 3647,
+        "timestamp_ms": 3723,
         "scroll_y": 651
       },
       {
-        "timestamp_ms": 3703,
+        "timestamp_ms": 3779,
         "scroll_y": 661
       },
       {
-        "timestamp_ms": 3758,
+        "timestamp_ms": 3834,
         "scroll_y": 671
       },
       {
-        "timestamp_ms": 3814,
+        "timestamp_ms": 3890,
         "scroll_y": 681
       },
       {
-        "timestamp_ms": 3869,
+        "timestamp_ms": 3945,
         "scroll_y": 691
       },
       {
-        "timestamp_ms": 3923,
+        "timestamp_ms": 3999,
         "scroll_y": 701
       },
       {
-        "timestamp_ms": 3978,
+        "timestamp_ms": 4054,
         "scroll_y": 711
       },
       {
-        "timestamp_ms": 4033,
+        "timestamp_ms": 4110,
         "scroll_y": 721
       },
       {
-        "timestamp_ms": 4087,
+        "timestamp_ms": 4168,
         "scroll_y": 731
       },
       {
-        "timestamp_ms": 4143,
+        "timestamp_ms": 4224,
         "scroll_y": 741
       },
       {
-        "timestamp_ms": 4197,
+        "timestamp_ms": 4280,
         "scroll_y": 751
       },
       {
-        "timestamp_ms": 4251,
+        "timestamp_ms": 4336,
         "scroll_y": 761
       },
       {
-        "timestamp_ms": 4306,
+        "timestamp_ms": 4392,
         "scroll_y": 771
       },
       {
-        "timestamp_ms": 4361,
+        "timestamp_ms": 4449,
         "scroll_y": 781
       },
       {
-        "timestamp_ms": 4417,
+        "timestamp_ms": 4506,
         "scroll_y": 791
       },
       {
-        "timestamp_ms": 4473,
+        "timestamp_ms": 4563,
         "scroll_y": 801
       },
       {
-        "timestamp_ms": 4527,
+        "timestamp_ms": 4618,
         "scroll_y": 811
       },
       {
-        "timestamp_ms": 4583,
+        "timestamp_ms": 4675,
         "scroll_y": 821
       },
       {
-        "timestamp_ms": 4637,
+        "timestamp_ms": 4732,
         "scroll_y": 831
       },
       {
-        "timestamp_ms": 4692,
+        "timestamp_ms": 4789,
         "scroll_y": 841
       },
       {
-        "timestamp_ms": 4747,
+        "timestamp_ms": 4846,
         "scroll_y": 851
       },
       {
-        "timestamp_ms": 4803,
+        "timestamp_ms": 4903,
         "scroll_y": 861
       },
       {
-        "timestamp_ms": 4858,
+        "timestamp_ms": 4958,
         "scroll_y": 871
       },
       {
-        "timestamp_ms": 4913,
+        "timestamp_ms": 5016,
         "scroll_y": 882
       },
       {
-        "timestamp_ms": 4968,
+        "timestamp_ms": 5074,
         "scroll_y": 892
       },
       {
-        "timestamp_ms": 5022,
+        "timestamp_ms": 5131,
         "scroll_y": 902
       },
       {
-        "timestamp_ms": 5077,
+        "timestamp_ms": 5187,
         "scroll_y": 912
       },
       {
-        "timestamp_ms": 5133,
+        "timestamp_ms": 5242,
         "scroll_y": 922
       },
       {
-        "timestamp_ms": 5189,
+        "timestamp_ms": 5298,
         "scroll_y": 932
       },
       {
-        "timestamp_ms": 5244,
+        "timestamp_ms": 5354,
         "scroll_y": 942
       },
       {
-        "timestamp_ms": 5299,
+        "timestamp_ms": 5412,
         "scroll_y": 952
       },
       {
-        "timestamp_ms": 5354,
+        "timestamp_ms": 5468,
         "scroll_y": 962
       },
       {
-        "timestamp_ms": 5410,
+        "timestamp_ms": 5525,
         "scroll_y": 972
       },
       {
-        "timestamp_ms": 5465,
+        "timestamp_ms": 5581,
         "scroll_y": 982
       },
       {
-        "timestamp_ms": 5522,
+        "timestamp_ms": 5638,
         "scroll_y": 992
       },
       {
-        "timestamp_ms": 5578,
+        "timestamp_ms": 5695,
         "scroll_y": 1002
       },
       {
-        "timestamp_ms": 5634,
+        "timestamp_ms": 5751,
         "scroll_y": 1012
       },
       {
-        "timestamp_ms": 5690,
+        "timestamp_ms": 5807,
         "scroll_y": 1022
       },
       {
-        "timestamp_ms": 5745,
+        "timestamp_ms": 5863,
         "scroll_y": 1032
       },
       {
-        "timestamp_ms": 5801,
+        "timestamp_ms": 5920,
         "scroll_y": 1042
       },
       {
-        "timestamp_ms": 5856,
+        "timestamp_ms": 5976,
         "scroll_y": 1052
       },
       {
-        "timestamp_ms": 5912,
+        "timestamp_ms": 6033,
         "scroll_y": 1062
       },
       {
-        "timestamp_ms": 5967,
+        "timestamp_ms": 6091,
         "scroll_y": 1072
       },
       {
-        "timestamp_ms": 6022,
+        "timestamp_ms": 6148,
         "scroll_y": 1082
       },
       {
-        "timestamp_ms": 6078,
+        "timestamp_ms": 6203,
         "scroll_y": 1092
       },
       {
-        "timestamp_ms": 6133,
+        "timestamp_ms": 6259,
         "scroll_y": 1102
       },
       {
-        "timestamp_ms": 6188,
+        "timestamp_ms": 6316,
         "scroll_y": 1112
       },
       {
-        "timestamp_ms": 6243,
+        "timestamp_ms": 6372,
         "scroll_y": 1122
       },
       {
-        "timestamp_ms": 6299,
+        "timestamp_ms": 6429,
         "scroll_y": 1132
       },
       {
-        "timestamp_ms": 6355,
+        "timestamp_ms": 6485,
         "scroll_y": 1142
       },
       {
-        "timestamp_ms": 6411,
+        "timestamp_ms": 6541,
         "scroll_y": 1152
       },
       {
-        "timestamp_ms": 6467,
+        "timestamp_ms": 6598,
         "scroll_y": 1162
       },
       {
-        "timestamp_ms": 6523,
+        "timestamp_ms": 6654,
         "scroll_y": 1172
       }
     ],
@@ -1142,40 +1142,40 @@
   "brain": {
     "timeseries": {
       "attention": [
-        1.2432292699813843,
-        0.6840589642524719,
-        0.04721768945455551,
-        -0.7193011045455933,
-        -1.4310526847839355,
-        -0.7474858164787292,
-        1.015017032623291
+        1.2892687320709229,
+        0.6897557973861694,
+        0.03575778007507324,
+        -0.7328055500984192,
+        -1.4268797636032104,
+        -0.7552335262298584,
+        0.9765212535858154
       ],
       "engagement": [
-        0.8623402118682861,
-        0.981390655040741,
-        0.8384708166122437,
-        0.4899478852748871,
-        -0.31290099024772644,
-        -1.025882601737976,
-        -1.772666096687317
+        0.8923471570014954,
+        0.9776318669319153,
+        0.8200878500938416,
+        0.4791549742221832,
+        -0.3146306872367859,
+        -1.0239009857177734,
+        -1.7711155414581299
       ],
       "reward": [
-        0.9190593361854553,
-        0.977286696434021,
-        0.6030398607254028,
-        -0.2081804871559143,
-        -1.3866899013519287,
-        -1.0397063493728638,
-        0.36248719692230225
+        0.8636077642440796,
+        0.9514710903167725,
+        0.5891669392585754,
+        -0.24867767095565796,
+        -1.421679973602295,
+        -1.0171654224395752,
+        0.4932079315185547
       ],
       "decision": [
-        0.09568040817975998,
-        -0.01643838733434677,
-        -0.2538350522518158,
-        -0.6758315563201904,
-        -1.0679680109024048,
-        -0.02913706749677658,
-        2.084594488143921
+        0.03974040970206261,
+        -0.06729063391685486,
+        -0.2871286869049072,
+        -0.6892369985580444,
+        -1.0298941135406494,
+        0.021143309772014618,
+        2.1284475326538086
       ],
       "timestamps": [
         5.0,
@@ -1189,16 +1189,16 @@
     },
     "section_means": {
       "0": {
-        "attention": 1.2432,
-        "engagement": 0.8623,
-        "reward": 0.9191,
-        "decision": 0.0957
+        "attention": 1.2893,
+        "engagement": 0.8923,
+        "reward": 0.8636,
+        "decision": 0.0397
       },
       "1": {
-        "attention": -0.1909,
-        "engagement": -0.1322,
-        "reward": -0.1138,
-        "decision": 0.0071
+        "attention": -0.2011,
+        "engagement": -0.1372,
+        "reward": -0.1073,
+        "decision": 0.0127
       }
     },
     "section_assignments": [
@@ -1216,100 +1216,100 @@
     "sections": [
       {
         "section_idx": 0,
-        "dwell_sec": 2.92,
-        "mean_speed_px_per_sec": 178.5,
-        "min_speed_px_per_sec": 172.4,
+        "dwell_sec": 2.99,
+        "mean_speed_px_per_sec": 174.3,
+        "min_speed_px_per_sec": 163.9,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
         "entry_time_sec": 0.0,
-        "exit_time_sec": 2.86,
+        "exit_time_sec": 2.94,
         "signals": []
       },
       {
         "section_idx": 1,
-        "dwell_sec": 6.52,
-        "mean_speed_px_per_sec": 179.8,
-        "min_speed_px_per_sec": 172.4,
+        "dwell_sec": 6.65,
+        "mean_speed_px_per_sec": 176.3,
+        "min_speed_px_per_sec": 163.9,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
         "entry_time_sec": 0.0,
-        "exit_time_sec": 6.52,
+        "exit_time_sec": 6.65,
         "signals": []
       },
       {
         "section_idx": 2,
-        "dwell_sec": 5.08,
-        "mean_speed_px_per_sec": 179.7,
-        "min_speed_px_per_sec": 172.4,
+        "dwell_sec": 5.18,
+        "mean_speed_px_per_sec": 176.0,
+        "min_speed_px_per_sec": 163.9,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
         "entry_time_sec": 0.0,
-        "exit_time_sec": 5.02,
+        "exit_time_sec": 5.13,
         "signals": []
       },
       {
         "section_idx": 3,
-        "dwell_sec": 5.96,
-        "mean_speed_px_per_sec": 180.0,
-        "min_speed_px_per_sec": 172.4,
+        "dwell_sec": 6.07,
+        "mean_speed_px_per_sec": 176.7,
+        "min_speed_px_per_sec": 163.9,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
-        "entry_time_sec": 0.62,
-        "exit_time_sec": 6.52,
+        "entry_time_sec": 0.64,
+        "exit_time_sec": 6.65,
         "signals": []
       },
       {
         "section_idx": 4,
-        "dwell_sec": 4.45,
-        "mean_speed_px_per_sec": 180.3,
-        "min_speed_px_per_sec": 172.4,
+        "dwell_sec": 4.53,
+        "mean_speed_px_per_sec": 177.0,
+        "min_speed_px_per_sec": 163.9,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
-        "entry_time_sec": 2.13,
-        "exit_time_sec": 6.52,
+        "entry_time_sec": 2.18,
+        "exit_time_sec": 6.65,
         "signals": []
       },
       {
         "section_idx": 5,
-        "dwell_sec": 4.45,
-        "mean_speed_px_per_sec": 180.3,
+        "dwell_sec": 4.53,
+        "mean_speed_px_per_sec": 177.0,
+        "min_speed_px_per_sec": 163.9,
+        "paused": false,
+        "pause_count": 0,
+        "total_pause_sec": 0,
+        "revisited": false,
+        "revisit_count": 1,
+        "entry_time_sec": 2.18,
+        "exit_time_sec": 6.65,
+        "signals": []
+      },
+      {
+        "section_idx": 6,
+        "dwell_sec": 1.13,
+        "mean_speed_px_per_sec": 177.2,
         "min_speed_px_per_sec": 172.4,
         "paused": false,
         "pause_count": 0,
         "total_pause_sec": 0,
         "revisited": false,
         "revisit_count": 1,
-        "entry_time_sec": 2.13,
-        "exit_time_sec": 6.52,
-        "signals": []
-      },
-      {
-        "section_idx": 6,
-        "dwell_sec": 1.11,
-        "mean_speed_px_per_sec": 179.7,
-        "min_speed_px_per_sec": 175.4,
-        "paused": false,
-        "pause_count": 0,
-        "total_pause_sec": 0,
-        "revisited": false,
-        "revisit_count": 1,
-        "entry_time_sec": 5.46,
-        "exit_time_sec": 6.52,
+        "entry_time_sec": 5.58,
+        "exit_time_sec": 6.65,
         "signals": []
       }
     ]
@@ -1329,7 +1329,7 @@
         "gaze_score": 14.3,
         "brain_score": 74.9,
         "scroll_score": 41.7,
-        "overall_score": 41.0,
+        "overall_score": 41.5,
         "is_weak": false,
         "fix_hints": [
           "Increase CTA visual weight (size, contrast, or position)"

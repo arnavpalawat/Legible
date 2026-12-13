@@ -77,10 +77,10 @@
     "evidence": {
       "detection_id": "tribe.reward_anticipation_failure",
       "category": "reward",
-      "metric": "orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.13σ",
+      "metric": "orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.14σ",
       "section_idx": 1
     },
-    "summary": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.13σ)",
+    "summary": "Predicted activity: visual cortex (V1-V4, MT) active, orbitofrontal/medial prefrontal (OFC, vmPFC) near baseline (orbitofrontal/medial prefrontal (OFC, vmPFC)=-0.11σ, visual cortex (V1-V4, MT)=-0.14σ)",
     "fix": "",
     "confidence": 1.0
   },
@@ -102,10 +102,10 @@
     "evidence": {
       "detection_id": "tribe.attention_exhaustion",
       "category": "attention",
-      "metric": "first third fronto-parietal (FEF, IPS, TPJ)=0.96σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.39σ",
+      "metric": "first third fronto-parietal (FEF, IPS, TPJ)=0.99σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.40σ",
       "section_idx": null
     },
-    "summary": "Predicted activity: fronto-parietal (FEF, IPS, TPJ) high early on the page, low by the end (first third fronto-parietal (FEF, IPS, TPJ)=0.96σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.39σ)",
+    "summary": "Predicted activity: fronto-parietal (FEF, IPS, TPJ) high early on the page, low by the end (first third fronto-parietal (FEF, IPS, TPJ)=0.99σ, last third fronto-parietal (FEF, IPS, TPJ)=-0.40σ)",
     "fix": "",
     "confidence": 1.0
   }
