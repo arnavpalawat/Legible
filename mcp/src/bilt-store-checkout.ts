@@ -206,7 +206,10 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           : kind === "bilt_cash" ? ` (first payment after ${usd(off)} Bilt Cash coupon (demo))`
           : ` (first payment after ${usd(off)} coupon)`;
       }
-      const title = `${company.title}: ${what}`.slice(0, 100 - suffix.length) + suffix;
+      // Bilt titles are capped at 100 characters, and the coupon label must survive: drop the store name first.
+      const full = `${company.title}: ${what}`;
+      const head = full.length + suffix.length <= 100 ? full : what.length + suffix.length <= 100 ? what : `${what.slice(0, 99 - suffix.length)}…`;
+      const title = head + suffix;
       const n = randomBytes(12).toString("base64url");
       const { order, customer } = orderKeys(n);
       opened++;
