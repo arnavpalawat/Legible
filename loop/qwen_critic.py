@@ -1,12 +1,15 @@
-"""Qwen-on-Modal critic: replaces ClaudeCritic with Qwen 2.5-32B-Instruct running on a Modal H100.
+"""Qwen-on-Modal inference: shared H100 function for the critic and the fix writer.
 
-Same prompt and verdict format as the Claude critic (loop/critic.py), but runs entirely on Modal GPU
-instead of using `claude -p`. Weights are cached in the brain-hf-cache volume.
+Weights are cached in the brain-hf-cache volume so cold starts only download once.
 
-Usage:
+Usage (critic):
     from loop.qwen_critic import QwenCritic
     critic = QwenCritic()
     verdict = critic.review(page_text, edits)
+
+Usage (writer / any text generation):
+    from loop.qwen_critic import qwen_complete
+    text = qwen_complete(system_prompt, user_prompt)
 """
 
 from __future__ import annotations
@@ -27,14 +30,14 @@ image = (
 )
 
 cache = modal.Volume.from_name("brain-hf-cache", create_if_missing=True)
-app = modal.App("qwen-critic", image=image)
+app = modal.App("qwen-inference", image=image)
 
 MODEL = "Qwen/Qwen2.5-32B-Instruct"
 
 
 @app.function(gpu="H100", volumes={"/cache": cache}, timeout=10 * 60)
-def run_critic(system_prompt: str, user_prompt: str, model: str = MODEL) -> str:
-    """Run a single critic prompt through Qwen and return the raw text output."""
+def run_qwen(system_prompt: str, user_prompt: str, model: str = MODEL, max_new_tokens: int = 2048) -> str:
+    """Run a single prompt through Qwen on Modal H100 and return the raw text."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -51,9 +54,15 @@ def run_critic(system_prompt: str, user_prompt: str, model: str = MODEL) -> str:
     inputs = tokenizer(text, return_tensors="pt").to(llm.device)
 
     with torch.no_grad():
-        out = llm.generate(**inputs, max_new_tokens=512, temperature=0.1, do_sample=True)
+        out = llm.generate(**inputs, max_new_tokens=max_new_tokens, temperature=0.1, do_sample=True)
 
     return tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+
+def qwen_complete(system_prompt: str, user_prompt: str, model: str = MODEL, max_new_tokens: int = 2048) -> str:
+    """Call Qwen on Modal H100 from the local side. Handles app.run() context."""
+    with app.run():
+        return run_qwen.remote(system_prompt, user_prompt, model, max_new_tokens)
 
 
 class QwenCritic:
@@ -71,8 +80,7 @@ class QwenCritic:
         self.calls += 1
 
         try:
-            with app.run():
-                raw = run_critic.remote(SYSTEM_PROMPT, prompt, self.model)
+            raw = qwen_complete(SYSTEM_PROMPT, prompt, self.model, max_new_tokens=512)
             verdict = parse_verdict(raw)
         except Exception as e:
             verdict = {

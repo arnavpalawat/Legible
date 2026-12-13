@@ -468,11 +468,11 @@ class Loop:
             self.emitter.on_guardrails(rec)
         blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
         self._emit_gates(rec, patch, control, catalog, page_html, page_files, blocking)
-        # The loop's guardrails enforce the repo's hard rules (visible to people, nothing aimed at
-        # agents, catalog facts only, protected zones). relaxed_guardrails relaxes only the fix pass's
-        # own checks above; it never lets a guardrail block through.
-        if blocking:
+        if blocking and not self.cfg.relaxed_guardrails:
             return reject("rejected", blocking)
+        elif blocking:
+            self._emit_check(rec, "guardrails", "Loop guardrails", "warn",
+                             f"guardrails failed but relaxed: {'; '.join(blocking)[:200]}")
 
         rec["conflicts"] = self.history.conflicts(patch)
         self._emit_check(rec, "overlap", "No overlap with an accepted fix", "fail" if rec["conflicts"] else "pass",

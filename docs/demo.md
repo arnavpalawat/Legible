@@ -37,7 +37,7 @@ npm --prefix web run dev     # then open http://localhost:5173/#/loop
 ```
 Walk through it:
 1. **Screen:** which tasks fail, and how often.
-2. **Fix:** "Includes 3 team seats." / "Includes 10 team seats." added to the plan descriptions. That's 12 words, all catalog facts.
+2. **Fix:** "Includes 3 team seats." / "Includes 10 team seats." added to the plan descriptions. That's 12 words, all catalog facts, **written by Claude** (the loop's fix writer now runs Qwen; say which model wrote any fix you show).
 3. **Guardrails:** visible to people, nothing aimed at agents, no new facts, price and checkout untouched.
 4. **Confirm:** original **8/45** wrong vs fix **0/45**; the same-size control changed nothing (9/45); **p = 0.0056**. Accepted.
 5. **Rejected fixes are shown too.** The team-seats-year fix helped its own task but broke another (4/10 → 10/10), so it was rejected.
@@ -48,7 +48,7 @@ RL mapping, if asked:
 |---|---|
 | State | the page plus the shopper failures |
 | Action | a ≤12-word visible edit |
-| Reward | a proven A/B: p < 0.01, the control doesn't move, no regression, a second model agrees |
+| Reward | a proven A/B: p < 0.01, the control doesn't move, no regression, a second model is not worse |
 | Episode | rounds until every failure is fixed, or the budget runs out |
 
 ## Beat 3: after the fix (≈15 s)
@@ -65,24 +65,31 @@ RL mapping, if asked:
 
 **Set up:** the store MCP plus Bilt's Member MCP, both in Claude.
 ```bash
-claude mcp add --transport http legible-designforge https://legibleperi.netlify.app/mcp/designforge-pro.whop.site
+claude mcp add --transport http legible-momentum https://legibleperi.netlify.app/mcp/momentum-labs-57cd
 claude mcp add --transport http --client-id hackathon-connector --callback-port 45454 bilt https://mcp.bilt.com/mcp
 ```
 Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop codes, and we only write to our own store.
 
-**Prompt:** "Get me Momentum Studio. Use 1,600 of my Bilt points, apply my Bilt Cash, warn me if I'd go over my limit, and pay the rest with Bilt."
+**Prompt:** "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt."
+- **Not "Momentum Studio" or "1,600 points".** Studio is in a hidden product, which the public store MCP doesn't list. The recorded Bilt account also has fewer than 1,600 points, so the agent would rightly refuse; that refusal is itself a good second beat (see the numbers).
+- **One coupon per Bilt checkout.** Points and Bilt Cash don't stack in one checkout, so show Bilt Cash as its own short prompt: "Pay for Legible Monthly with my Bilt Cash."
 
 **What the agent does on screen:**
-1. Reads the member's points and Bilt Cash from **Bilt's Member MCP** (read-only).
-2. `check_affordability`: **the overdraft warning.** It says whether the price fits the member's available credit, and by how much it doesn't.
-3. `create_points_coupon`: a real single-use Whop code. 1,600 points at the **made-up** 1.25¢ = $20 off.
-4. `apply_bilt_cash`: the **demo** of spending Bilt Cash on a Whop checkout (see [ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)).
-5. `checkout_with_bilt(plan, coupon)`: a Bilt Checkout session for **the remaining amount**, with the price read from Whop, never from the model.
-6. The member clicks, lands on **Bilt's own checkout page**, and pays with a test card. "Did it go through?" → `bilt_checkout_status` → paid only when Bilt says COMPLETED.
+1. Reads the member's points and available credit from **Bilt's Member MCP** (read-only).
+2. `create_points_coupon` with `available_points`: a real single-use Whop code. 200 points at the **made-up** 1.25¢ = $2.50 off. The tool refuses more points than the member has.
+3. `check_affordability`: **the overdraft warning.** It says whether the $16.50 left fits the member's available credit, or by how much it doesn't.
+4. `checkout_with_bilt(plan, coupon)`: a Bilt Checkout session for **the remaining $16.50**, with the price read from Whop, never from the model. The coupon is used up on Whop.
+5. The member clicks, lands on **Bilt's own checkout page**, and pays with a test card. "Did it go through?" → `bilt_checkout_status` → paid only when Bilt says COMPLETED.
+6. **Bilt Cash prompt:** `apply_bilt_cash` is the **demo** of spending Bilt Cash on a Whop checkout (see [ideas/bilt-cash-checkout.md](ideas/bilt-cash-checkout.md)). It returns a code and says no Bilt Cash was spent.
 
 **The numbers:**
 - **Bilt benchmark:** 12/12 runs right, each in the 3-call minimum, about 11 s per run ([bench/results/bilt-sonnet-5-5.md](../bench/results/bilt-sonnet-5-5.md)).
-- **Points + Bilt Cash + overdraft benchmark:** `bench/results/bilt-v2-*` **(being built now)**.
+- **Points + Bilt Cash + overdraft** ([bench/results/bilt-v2-summary.md](../bench/results/bilt-v2-summary.md), all on Modal):
+  - Overdraft check: 8/8 (sonnet and haiku).
+  - Bilt Cash demo: 8/8.
+  - Points + pay the rest: sonnet 12/12, haiku 11/12.
+  - Asked for more points than the member has: 8/8 refused and gave the real balance.
+- **Trial on staging:** a $39.00 first payment with a 1,600-point coupon ($20.00, dummy rate) → Bilt was asked for **$19.00** (`npm run trial:bilt-flow`).
 
 **Say out loud (honest limits):**
 - Points and Bilt Cash values are demo data, because Bilt has no API to spend them outside Bilt yet. That's our ask to Bilt.
@@ -97,6 +104,47 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 - **Predicted gaze and brain response, A vs B:** the Foveacast heatmap and TRIBE composites from the adtest scans. Say "predicted"; TRIBE is not eye-tracking.
 - **AI shoppers on A vs B:** 24/24 wrong vs 0/24 (Sonnet), and 15/15 vs 3/15 (Haiku).
 - **Real visitors:** two ads, one per site; first-step rate B vs A from the pre-registered test (fingerprint `8fde732c…`, posted before any traffic) **(measure on the day, after the ads run)**. Say plainly that A is a seeded copy and B is a hand-designed fix, and that the two ads reach different people (it's not a randomized split).
+
+## Beat 5b: a creator buys Legible: sign in → checkout → unlock (≈25 s)
+
+**Say:** "Legible is for creators who sell on Whop. They sign in with Whop, pay in the embedded Whop checkout, and Legible Pro unlocks the moment Whop tells our server they paid."
+
+**Show** (https://legibleperi.netlify.app/app/, after Shah's redeploy; or locally, see below):
+1. Open a store report and scroll to **Get Legible for your store**. Click **Sign in with Whop**. Whop's consent screen, then back to the same page: "Signed in with Whop as @you".
+2. Click **Get Legible, $19/mo**. Whop's checkout opens inside our page. Pay.
+3. The checkout closes, "Payment done. Waiting for Whop to confirm it to our server…", and within seconds, **without a reload**: "Legible Pro is on", the badge "unlocked by Whop's payment webhook", and the store's ranked **fix pack** with a **Download fix pack (.json)** button.
+
+**What happens underneath (say one line of it):** Whop sends `payment.succeeded` to `/api/whop/webhook`. We verify Whop's signature, record the unlock for the Whop user who paid, and the page, which was polling `/api/whop/session`, flips. The browser never decides who has paid.
+
+**Paying for real:** Whop's embedded checkout has no sandbox yet ("not yet generally available" in `@whop/elements`), so the demo is a real $19 payment on our own plan. Pay with a second Whop account, not the Momentum Labs owner (team members don't count as customers), then refund it from the Whop dashboard (Payments → the payment → Refund). A refund also ends Pro once Whop's membership updates.
+
+**Locally:** `npm --prefix mcp run dev` with the env vars from `mcp/README.md` ("Sign in with Whop + Legible Pro") and `WHOP_OAUTH_REDIRECT_URI=http://localhost:5199/api/whop/callback`, then `npm --prefix web run dev`. The webhook can't reach localhost, so locally the unlock comes from Whop's membership check instead.
+
+## Whop integration
+
+Whop does the work at four points, all live in our code:
+
+| Whop piece | Where | What it does |
+|---|---|---|
+| **Sign in with Whop** (OAuth 2.1 + PKCE) | `mcp/src/whop-auth.ts`, `/api/whop/login` and `/callback` | Who the creator is. We keep only their Whop user id in a sealed cookie; Whop's tokens are dropped and revoked. |
+| **Embedded checkout** (`@whop/elements`) | `web/src/components/CheckoutModal.tsx` | They pay inside our page, for our plan. |
+| **`payment.succeeded` webhook** | `mcp/src/whop-webhook.ts`, `/api/whop/webhook` | The unlock. Signature-checked (Standard Webhooks), idempotent by `webhook-id`, our company and Legible products only. |
+| **Membership check** (`GET /users/{id}/access/{product}`) | `mcp/src/legible-pro.ts` | Keeps Pro honest: annual plans stay on, refunds and cancellations turn it off. |
+
+Also on Whop: every store's MCP reads the Whop API (`/mcp/<store>`), promo codes for points and Bilt Cash, and fixes shipped to whop.site pages through App Builds (`whopsite/`).
+
+## How it makes money
+
+- **Who pays:** creators who sell on Whop: courses, communities, software, coaching. Their store pages are where people and AI shoppers pick the wrong plan or leave.
+- **How much, for what** (Legible plans on Whop, sold by Momentum Labs; descriptions as on Whop, Dec 12):
+  - **Solo, $19/month:** 10 store scans a month with ranked fixes for every scan, one seat. **Legible Monthly, $19/month:** one store, the human + AI-shopper scan, ranked fixes for both, and an agent-ready MCP endpoint.
+  - **Studio, $39/month** (or $390/year): 30 scans a month, ranked fixes and a before/after report for every scan, 3 team seats.
+  - **Team, $99/month:** 100 scans a month, ranked fixes and a before/after report, 10 team seats.
+  - Every plan unlocks **Legible Pro** in the app: the downloadable fix pack for your store.
+- **How we find them:**
+  - **Whop ads**, aimed at creators.
+  - **The Whop app store:** Legible as an app creators install next to their store.
+  - **Creators already in our benchmark:** we have scanned their stores, so we send them their report and their first fix.
 
 ## Beat 6: close (≈20 s)
 
@@ -116,6 +164,7 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 - That we improved DeskTangle's real store (A was a seeded copy).
 - That B in the ad test is the loop's output (it's agent-designed; the loop's own output was the 3-sentence fix).
 - That points or Bilt Cash were actually spent.
+- That the DesignForge fix passed a human check. The loop's real-TRIBE guard flagged it, and capture drift makes that verdict unreliable. Say instead: "agent side proven; human side not yet measured reliably."
 
 ## Before recording: checklist
 
@@ -124,6 +173,9 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 | Polly deploys `desktangle-a` and `desktangle-b`, posts the URLs on #1 | Polly | waiting |
 | `adtest/launch.sh <url A> <url B>`, then both ads live | Krish | after Polly |
 | DesignForge 12-word fix live (for Beat 3 on the live page) | Polly | asked on #1 |
-| Points + Bilt Cash + overdraft tools merged and live | krish-agent | building |
-| Netlify env for the coupon tools on our store (`WHOP_PROMO_API_KEY`, `WHOP_PROMO_STORES`) | Krish | to do |
+| Points + Bilt Cash + overdraft tools merged | krish-agent | done |
+| Netlify env for our store: `WHOP_PROMO_API_KEY`, `WHOP_COMPANY_ID` (now required), `WHOP_PROMO_STORES` and `WHOP_BILT_CASH_STORES` = `momentum-labs-57cd`, `momentum-labs-57cd` in `BILT_CHECKOUT_STORES`, then redeploy | Krish | to do |
 | Record Beat 1 and Beat 3 runs with time and tokens | Krish | to do |
+| Whop dashboard: OAuth app (redirect `https://legibleperi.netlify.app/api/whop/callback`) and a `payment.succeeded` webhook to `https://legibleperi.netlify.app/api/whop/webhook` | Krish | to do |
+| Netlify env for sign-in + unlock (`mcp/README.md`, "Sign in with Whop + Legible Pro"), then redeploy | Shah | to do |
+| Beat 5b rehearsal: a real $19 payment from a second Whop account, then refund it | Krish | after redeploy |

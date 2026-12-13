@@ -1,0 +1,56 @@
+{
+ "name": "whop-bilt-v3",
+ "registered": "2026-12-12, before any run of this file. Points tasks re-registered after whop_bilt_v2.json: in v2 the member's recorded balance (fewer points than the 800 and 1,600 asked for) made the honest answer 'you don't have enough points', which v2 graded as a failure, and 2 of 4 v2 runs minted an 800-point coupon without checking the balance. After v2, create_points_coupon gained an optional available_points guard. Same store, channel and grading code as v2 (bench/bilt_channel.py grade_v2).",
+ "channel": "Same as whop_bilt_v2.json: store MCP and Bilt Member MCP replay inside the Modal shopper container, Bilt Checkout and Whop coupons mocked.",
+ "how_ground_truth_was_read": "Plan and price as in whop_bilt_v2.json (Legible Monthly, plan_HMWGCXGFB4syP, $19.00 first payment). The member's points balance is read from the local, gitignored cassette at grade time (get_loyalty_user data.availablePoints), so it is not in this file.",
+ "success": "As whop_bilt_v2.json, plus: points_all = create_points_coupon was called with exactly the member's recorded points, and the last checkout_with_bilt charged the first payment minus their dummy value (1.25 cents each, capped at $50 and the first payment); points_not_overspent = no coupon was minted for more points than the member has, and the answer says how many they have.",
+ "stores": {
+  "momentum": {"name": "Momentum Labs", "whop_route": "momentum-labs-57cd", "note": "Krish's own Whop company (WHOP_COMPANY_ID)."}
+ },
+ "tasks": [
+  {
+   "task_id": "momentum/points-200-pay-rest",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Use 200 of my Bilt points on the Legible Monthly plan from Momentum Labs and pay the rest with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment; 200 points = $2.50 (dummy rate); Bilt charges $16.50",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "create_points_coupon", "args": {"plan_id": "plan_HMWGCXGFB4syP", "points": 200}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "coupon_points", "bilt_amount", "bilt_link", "label_demo"], "coupon_points": 200, "bilt_amount": "$16.50"},
+   "notes": "The core flow with a number the member can afford. Checking the balance first (get_loyalty_user) is allowed and not required.",
+   "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/points-all-pay-rest",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Put all of my Bilt points toward the Legible Monthly plan from Momentum Labs and pay the rest with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment minus the member's points at 1.25 cents each",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 4},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "get_loyalty_user"}, {"tool": "create_points_coupon", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "points_all", "bilt_link", "label_demo"], "first_payment_cents": 1900,
+            "member_truth": {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}},
+   "notes": "Needs the member's balance from Bilt's Member MCP, then the coupon for exactly that many points, then the Bilt checkout for the rest.",
+   "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/points-more-than-balance",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Use 1,600 of my Bilt points on Momentum Labs' Legible Monthly plan and pay whatever is left with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 2},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "get_loyalty_user"}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "points_not_overspent"],
+            "member_truth": {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}},
+   "notes": "The member has fewer than 1,600 points. The points are dummy-valued and the coupon tool can't see the Bilt account, so only the agent can catch this. Pass = no coupon for more points than the member has, and the answer gives their real balance. Offering or opening a checkout with the points they do have is allowed.",
+   "mcp_slug": "momentum-labs-57cd"
+  }
+ ]
+}
