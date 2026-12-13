@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "./components/Header";
@@ -31,10 +31,11 @@ const STAGE_SEQUENCE: PipelineStage[] = [
   "accept",
 ];
 
-export default function Home() {
+function Home() {
   // --- Live WebSocket mode (activated by ?ws=ws://localhost:8765) ---
   const searchParams = useSearchParams();
   const wsUrl = searchParams.get("ws");
+  const urlParam = searchParams.get("url");
   const { state: liveState, connected } = useLoopSocket(wsUrl);
   const isLive = connected && liveState != null;
 
@@ -66,13 +67,13 @@ export default function Home() {
         ? currentIter.edits
         : MOCK_ACTIVE_EDITS;
   const effectiveBudgetUsed = isLive ? liveState.budgetUsed : budgetUsed;
-  const effectiveBudgetTotal = isLive ? liveState.budgetTotal : 50;
+  const effectiveBudgetTotal = isLive ? liveState.budgetTotal : parseFloat(searchParams.get("budget") || "20");
   const effectiveTimeElapsed = isLive ? liveState.timeElapsed : timeElapsed;
   const effectiveIteration = isLive
     ? liveState.currentIteration
     : iterIdx + (stageIdx >= 6 ? 1 : 0);
-  const effectiveMaxIterations = isLive ? liveState.maxIterations : 7;
-  const effectiveUrl = isLive ? liveState.url : "https://desktangle-supply.whop.site/";
+  const effectiveMaxIterations = isLive ? liveState.maxIterations : parseInt(searchParams.get("rounds") || "3", 10);
+  const effectiveUrl = isLive ? liveState.url : (urlParam || "");
   const effectiveAccepted = isLive
     ? (currentIter?.accepted ?? null)
     : accepted;
@@ -109,7 +110,7 @@ export default function Home() {
         const nextIter = MOCK_ITERATIONS[iterIdx + 1];
         setAccepted(nextIter.accepted);
         setDisplayedIterations((prev) => [...prev, nextIter]);
-        setBudgetUsed((b) => b + 2.3 + Math.random() * 1.5);
+        setBudgetUsed((b) => b + effectiveBudgetTotal * 0.05 + Math.random() * effectiveBudgetTotal * 0.03);
       }
     } else {
       const nextIterIdx = iterIdx + 1;
@@ -132,7 +133,7 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [demoRunning, stageIdx, advanceDemo, currentStage, isLive]);
 
-  const startDemo = () => {
+  const startDemo = useCallback(() => {
     setDemoRunning(true);
     setIterIdx(0);
     setStageIdx(0);
@@ -141,7 +142,14 @@ export default function Home() {
     setAccepted(null);
     setBudgetUsed(0.1);
     setTimeElapsed(0);
-  };
+  }, []);
+
+  // Auto-start demo when ?url= param is present
+  useEffect(() => {
+    if (urlParam && !isLive && !demoRunning) {
+      startDemo();
+    }
+  }, [urlParam, isLive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="h-screen flex flex-col p-4 gap-3">
@@ -177,24 +185,24 @@ export default function Home() {
               <ScoreGauge
                 label="Human"
                 score={currentIter?.humanScore ?? 0}
-                color="#00f0ff"
-                glowColor="rgba(0,240,255,0.3)"
+                color="#ff8a3d"
+                glowColor="rgba(255,138,61,0.3)"
                 delta={currentIter?.deltaHuman}
                 size={100}
               />
               <ScoreGauge
                 label="Agent"
                 score={currentIter?.agentScore ?? 0}
-                color="#a855f7"
-                glowColor="rgba(168,85,247,0.3)"
+                color="#a78bfa"
+                glowColor="rgba(167,139,250,0.3)"
                 delta={currentIter?.deltaAgent}
                 size={100}
               />
               <ScoreGauge
                 label="Composite"
                 score={currentIter?.composite ?? 0}
-                color="#00ff88"
-                glowColor="rgba(0,255,136,0.3)"
+                color="#4cc38a"
+                glowColor="rgba(76,195,138,0.3)"
                 size={100}
               />
             </div>
@@ -225,23 +233,23 @@ export default function Home() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center"
-            style={{ background: "rgba(6,6,11,0.7)", backdropFilter: "blur(8px)" }}
+            style={{ background: "rgba(20,20,21,0.7)", backdropFilter: "blur(8px)" }}
           >
             <motion.button
               onClick={startDemo}
               className="group relative px-8 py-4 rounded-2xl font-mono text-sm font-semibold tracking-wider uppercase cursor-pointer"
               style={{
-                background: "linear-gradient(135deg, rgba(0,240,255,0.1), rgba(168,85,247,0.1))",
-                border: "1px solid rgba(0,240,255,0.2)",
-                color: "#00f0ff",
+                background: "linear-gradient(135deg, rgba(255,138,61,0.1), rgba(167,139,250,0.1))",
+                border: "1px solid rgba(255,138,61,0.2)",
+                color: "#ff8a3d",
               }}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
               animate={{
                 boxShadow: [
-                  "0 0 20px rgba(0,240,255,0.1), 0 0 60px rgba(168,85,247,0.05)",
-                  "0 0 40px rgba(0,240,255,0.2), 0 0 80px rgba(168,85,247,0.1)",
-                  "0 0 20px rgba(0,240,255,0.1), 0 0 60px rgba(168,85,247,0.05)",
+                  "0 0 20px rgba(255,138,61,0.1), 0 0 60px rgba(167,139,250,0.05)",
+                  "0 0 40px rgba(255,138,61,0.2), 0 0 80px rgba(167,139,250,0.1)",
+                  "0 0 20px rgba(255,138,61,0.1), 0 0 60px rgba(167,139,250,0.05)",
                 ],
               }}
               transition={{ duration: 3, repeat: Infinity }}
@@ -250,7 +258,7 @@ export default function Home() {
               <motion.div
                 className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity"
                 style={{
-                  background: "linear-gradient(135deg, rgba(0,240,255,0.15), rgba(168,85,247,0.15))",
+                  background: "linear-gradient(135deg, rgba(255,138,61,0.15), rgba(167,139,250,0.15))",
                 }}
               />
             </motion.button>
@@ -272,12 +280,20 @@ export default function Home() {
               border: "1px solid rgba(255,255,255,0.1)",
               color: "rgba(255,255,255,0.4)",
             }}
-            whileHover={{ scale: 1.05, borderColor: "rgba(0,240,255,0.3)" }}
+            whileHover={{ scale: 1.05, borderColor: "rgba(255,138,61,0.3)" }}
           >
             Replay Demo
           </motion.button>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <Home />
+    </Suspense>
   );
 }
