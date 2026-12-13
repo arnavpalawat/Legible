@@ -75,8 +75,11 @@ def static_page(files: dict[str, bytes]) -> tuple[str, str]:
     return html, css
 
 
-def evidence(confirm_dir: Path, sha: str) -> dict:
+def evidence(confirm_dir: Path, sha: str, task_id: str) -> dict:
     rows = confirm.runner.load_rows(confirm_dir / "main" / "runs.jsonl")
+    other = sorted({r.get("base_task") for r in rows} - {task_id})
+    if other:
+        raise SystemExit(f"[beforeafter] runs of other tasks in main/runs.jsonl: {other}")
     bad = sorted({r.get("fix_sha256") for r in rows} - {sha})
     if bad:
         raise SystemExit(f"[beforeafter] runs of another fix in main/runs.jsonl: {bad}")
@@ -128,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         "edits": [{"find": r["find"], "replace": r["replace"], "replaced": r["replaced"], "files": r["files"]}
                   for r in report],
         "control": control,
-        "evidence": evidence(cdir, sha),
+        "evidence": evidence(cdir, sha, a.task_id),
         "css": css, "before": before, "after": after,
     }
     OUT.mkdir(parents=True, exist_ok=True)

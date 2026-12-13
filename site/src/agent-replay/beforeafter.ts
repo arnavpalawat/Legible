@@ -187,7 +187,7 @@ export async function mountBeforeAfter(el: HTMLElement, opts: Options): Promise<
     if (opts.onAccept) return opts.onAccept();
     if (!plan.url || !confirm(`Apply these ${D.edits.length} edits to ${host}?`)) return;
     apply.disabled = true;
-    try { const r = await fetch(plan.url, { method: 'POST' }); status.textContent = r.ok ? 'Accepted.' : `Accept failed: HTTP ${r.status}`; }
+    try { const r = await fetch(plan.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ store: D.store, task_id: D.task_id, fix_sha256: D.fix_sha256 }) }); status.textContent = r.ok ? 'Accepted.' : `Accept failed: HTTP ${r.status}`; }
     catch (err) { status.textContent = `Accept failed: ${(err as Error).message}`; }
     apply.disabled = false;
   });
