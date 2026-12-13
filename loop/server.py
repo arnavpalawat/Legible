@@ -35,7 +35,7 @@ except ImportError:
     sys.exit(1)
 
 from loop import budget as B
-from loop.critic import DEFAULT_MODEL, ClaudeCritic
+from loop.qwen_critic import MODEL as DEFAULT_MODEL, QwenCritic
 from loop.emitter import LoopEmitter
 from loop.engine import EngineUnavailable, FixPassEngine
 from loop.human_guard import NullScanner
@@ -121,12 +121,7 @@ class Server:
         else:
             from loop.__main__ import make_scanner  # noqa: PLC0415
             scanner = make_scanner(a)
-            # Use Qwen critic on Modal if --critic-model starts with "qwen" or "Qwen"
-            if a.critic_model.lower().startswith("qwen"):
-                from loop.qwen_critic import QwenCritic  # noqa: PLC0415
-                critic = QwenCritic(model=a.critic_model)
-            else:
-                critic = ClaudeCritic(model=a.critic_model)
+            critic = QwenCritic(model=a.critic_model)
             loop = Loop(cfg, FixPassEngine(), critic, scanner, budget, emitter=self.emitter)
 
         try:
