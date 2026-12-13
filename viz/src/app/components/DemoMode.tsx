@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { DemoCurrent, DemoFile, HandoffContext } from "../lib/demo";
+import { SiteAcceptButton } from "./SiteAccept";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:8000").replace(/\/+$/, "");
 
@@ -245,6 +246,7 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
               Stay
             </button>
           )}
+          <SiteAcceptButton tallies={tallies} />
           <button type="button" onClick={onReplay} className="btn">
             Replay
           </button>

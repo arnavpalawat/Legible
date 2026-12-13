@@ -1,0 +1,44 @@
+"""Make a fresh DRAFT build on OUR test store for the judges' demo (Accept changes / Revert to).
+
+    python -m loop.site_demo            # draft on legible-test-20261212.whop.site -> /tmp/loop-out/legible-demo
+
+Only our own test app (whopsite.live_check.TEST_APP); the owner check refuses anything else anyway. The draft
+holds the same "Includes 3 team seats." text fix as the DesignForge replay. It was NOT confirmed by shopper runs
+on this store: the patch says so. The live site is unchanged until someone clicks Accept.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from loop import site_ship
+from whopsite import live_check
+from whopsite.client import WhopSite
+
+RUN_ID = "legible-demo"
+URL = "https://legible-test-20261212.whop.site/"
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m loop.site_demo")
+    p.add_argument("--runs-dir", type=Path, default=Path("/tmp/loop-out"))
+    a = p.parse_args(argv)
+    w = WhopSite()
+    if w.app_for_url(URL)["id"] != live_check.TEST_APP:
+        print("refusing: the demo only drafts on our test app", file=sys.stderr)
+        return 2
+    fix = {"task_id": "demo-seats (our test store)", "round": None, "patch": live_check.FIX, "confirmed": None,
+           "guardrails": "pass", "human_check": None,
+           "evidence": {"note": "Demo: the same 'Includes 3 team seats.' fix the DesignForge replay tested (recorded "
+                                "there). Not confirmed by shopper runs on this store."}}
+    res = site_ship.ship(URL, [fix], catalog=live_check.catalog_from_whop(w), out_dir=a.runs_dir / RUN_ID,
+                         client=w, label="demo draft")
+    print(f"status: {res.get('status')}  draft: {res.get('draft_build_id')}  live: {res.get('before_build_id')}"
+          + (f"  problems: {res.get('problems')}" if res.get("problems") else ""))
+    return 0 if res.get("status") == "draft" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
