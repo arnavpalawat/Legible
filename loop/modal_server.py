@@ -10,14 +10,21 @@ The loop runs inside the Modal container. Events stream over WebSocket in real t
 
 Query params for the /ws endpoint:
     url         — Whop store URL to optimize (required)
-    dry-run     — if "1", uses fake engine/critic/scanner (default: 0)
+    dry-run     — if "1", uses fake engine/critic/scanner. Every connection is a dry run
+                  unless it also sends a valid token (see below).
+    token       — required for a REAL loop (real AI-shopper runs, Modal spend). Must equal
+                  LOOP_RUN_TOKEN from the Modal secret `loop-run-token`. With no secret set,
+                  real runs are impossible and the endpoint is demo-only.
     out         — output directory inside the container (default: /tmp/loop-out)
-    max-rounds  — max optimization rounds (default: 5)
-    budget-usd  — budget limit in USD (default: 20)
+    max-rounds  — max optimization rounds (default: 5, capped at 5)
+    budget-usd  — budget limit in USD (default: 20, capped at 20)
 """
 
 from __future__ import annotations
 
+import hmac
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -44,13 +51,37 @@ ORIGINS = r"https?://localhost(:\d+)?|https://.*\.netlify\.app|https://.*\.verce
 
 app = modal.App("loop-viz-server")
 
+MAX_ROUNDS_CAP = 5
+BUDGET_USD_CAP = 20.0
+
+
+def real_run_allowed(token: str | None, expected: str | None = None) -> bool:
+    """A real (non-dry) loop needs a server-side secret and a matching token.
+
+    The endpoint is public, so without this anyone with the URL could start real
+    AI-shopper runs on our accounts.
+    """
+    expected = os.environ.get("LOOP_RUN_TOKEN", "") if expected is None else expected
+    if not expected or not token:
+        return False
+    return hmac.compare_digest(token.encode(), expected.encode())
+
+
+def clamp_request(max_rounds: int, budget_usd: float, slug: str) -> tuple[int, float, str]:
+    """Bound what one connection can spend and where it can write."""
+    rounds = max(1, min(int(max_rounds), MAX_ROUNDS_CAP))
+    budget = max(0.0, min(float(budget_usd), BUDGET_USD_CAP))
+    safe = re.sub(r"[^A-Za-z0-9_-]", "", slug)[:40] or "store"
+    return rounds, budget, f"/tmp/loop-out/{safe}"
+
 
 @app.function(
     image=image,
     timeout=30 * 60,  # 30 min max per connection
     cpu=2,
     memory=4096,
-    # Add secrets=[modal.Secret.from_name("anthropic")] for real (non-dry-run) loops
+    # Real (non-dry) loops also need secrets=[modal.Secret.from_name("loop-run-token"), ...]:
+    # without LOOP_RUN_TOKEN every connection is a dry run.
 )
 @modal.concurrent(max_inputs=10)
 @modal.asgi_app(label="loop-viz")
@@ -81,7 +112,7 @@ def web():
         websocket: WebSocket,
         url: str = Query(..., description="Whop store URL"),
         dry_run: str = Query("0", alias="dry-run"),
-        out: str = Query("/tmp/loop-out"),
+        token: str = Query("", description="required for a real run"),
         max_rounds: int = Query(5, alias="max-rounds"),
         budget_usd: float = Query(20.0, alias="budget-usd"),
     ):
@@ -92,7 +123,9 @@ def web():
         from loop.orchestrator import Config, Loop
 
         slug = url.rstrip("/").split("/")[-1].split(".")[0] if "/" in url else url
-        is_dry = dry_run == "1"
+        # Real runs only with a valid server-side token; everything else is a dry run.
+        is_dry = dry_run == "1" or not real_run_allowed(token)
+        max_rounds, budget_usd, out = clamp_request(max_rounds, budget_usd, slug)
 
         emitter = LoopEmitter(url, slug)
         loop_obj = asyncio.get_event_loop()
@@ -123,8 +156,7 @@ def web():
                 cfg = Config(
                     url=url, out_dir=out, max_rounds=max_rounds,
                     screen_runs=20, ship=False, dry_run=is_dry,
-                    resume=False, allow_unchecked_human=True,
-                    extra={"critic_model": "claude-sonnet-4-20250514"},
+                    resume=False, allow_unchecked_human=True,  # recorded waiver in the trajectory
                 )
                 if is_dry:
                     from loop.fakes import FakeCritic, FakeEngine, FakeScanner
