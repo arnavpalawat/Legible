@@ -108,6 +108,7 @@ class Server:
         cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs,
                      ship=a.ship, dry_run=a.dry_run, resume=a.resume,
                      allow_unchecked_human=a.allow_unchecked_human,
+                     relaxed_guardrails=getattr(a, 'relaxed_guardrails', False),
                      extra={"critic_model": a.critic_model})
 
         self.emitter = LoopEmitter(url, slug)
@@ -132,6 +133,14 @@ class Server:
             self._loop_result = t
             print(summary(t))
             print(f"trajectory: {loop.path}")
+            # Generate patch output files
+            try:
+                from loop.patch_output import generate  # noqa: PLC0415
+                files = generate(loop.path)
+                for name, path in files.items():
+                    print(f"  {name}: {path}")
+            except Exception as pe:  # noqa: BLE001
+                print(f"warning: patch output generation failed: {pe}", file=sys.stderr)
         except EngineUnavailable as e:
             self._loop_error = str(e)
             print(f"error: {e}", file=sys.stderr)

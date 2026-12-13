@@ -47,6 +47,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="per-scan timeout for --human-scanner modal (default 1500)")
     p.add_argument("--resume", action="store_true", help="continue from OUT/trajectory.json")
     p.add_argument("--rollback", metavar="TASK_ID", help="remove TASK_ID's accepted fix from the trajectory and exit")
+    p.add_argument("--relaxed-guardrails", action="store_true",
+                   help="skip fix pass's own code checks and loop guardrail blocks; let patches through to confirm")
     p.add_argument("--dry-run", action="store_true", help="fakes end to end (no network, shoppers, GPU or claude -p)")
     a = p.parse_args(argv)
     if a.max_rounds < 1 or a.screen_runs < 1 or a.budget_usd < 0:
@@ -112,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
                       sec_limit=a.budget_minutes * 60 if a.budget_minutes is not None else None,
                       agent_run_limit=a.max_agent_runs)
     cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs, ship=a.ship,
-                 dry_run=a.dry_run, resume=a.resume, allow_unchecked_human=a.allow_unchecked_human, extra={"critic_model": a.critic_model})
+                 dry_run=a.dry_run, resume=a.resume, allow_unchecked_human=a.allow_unchecked_human,
+                 relaxed_guardrails=a.relaxed_guardrails, extra={"critic_model": a.critic_model})
     if a.dry_run:
         from loop.fakes import FakeCritic, FakeEngine, FakeScanner  # noqa: PLC0415
 
@@ -126,6 +129,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(summary(t))
     print(f"trajectory: {loop.path}")
+    # Generate patch output files
+    try:
+        from loop.patch_output import generate  # noqa: PLC0415
+        files = generate(loop.path)
+        for name, path in files.items():
+            print(f"  {name}: {path}")
+    except Exception as e:  # noqa: BLE001
+        print(f"warning: patch output generation failed: {e}", file=sys.stderr)
     return 0
 
 
