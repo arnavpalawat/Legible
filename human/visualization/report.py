@@ -338,6 +338,31 @@ def generate_report(
         except Exception as e:
             logger.warning("Radar plot failed: %s", e)
 
+    # Brain network point-cloud renders (matches the landing page 3D brain).
+    if tribe_data.get("timeseries"):
+        try:
+            from human.visualization.brain_network import render_brain_timeline
+            render_brain_timeline(
+                tribe_data["timeseries"],
+                output_dir=output / "brain_frames",
+                n_frames=8,
+            )
+        except Exception as e:
+            logger.warning("Brain network render failed: %s", e)
+
+    # Per-section brain snapshots.
+    if tribe_data.get("section_means"):
+        try:
+            from human.visualization.brain_network import render_brain_composite_snapshot
+            for sec_idx in tribe_data["section_means"]:
+                render_brain_composite_snapshot(
+                    tribe_data["section_means"],
+                    sec_idx,
+                    output_path=output / f"brain_section_{sec_idx}.png",
+                )
+        except Exception as e:
+            logger.warning("Brain section snapshots failed: %s", e)
+
     # Copy screenshot.
     import shutil
     shutil.copy2(capture.screenshot_path, output / "screenshot.png")
