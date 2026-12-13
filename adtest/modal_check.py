@@ -166,9 +166,9 @@ def browser_check() -> dict:
 
 
 @app.local_entrypoint()
-def scans(real_tribe: bool = False, out: str = "adtest/scans"):
-    results = list(scan_variant.starmap([("a", real_tribe), ("b", real_tribe)], return_exceptions=True))
-    for v, files in zip("ab", results):
+def scans(real_tribe: bool = False, out: str = "adtest/scans", variants: str = "ab"):
+    results = list(scan_variant.starmap([(v, real_tribe) for v in variants], return_exceptions=True))
+    for v, files in zip(variants, results):
         d = Path(out) / v
         d.mkdir(parents=True, exist_ok=True)
         if isinstance(files, Exception):

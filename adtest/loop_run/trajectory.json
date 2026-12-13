@@ -1,0 +1,464 @@
+{
+ "schema": "loop_trajectory/1.0",
+ "updated": "2026-12-13T02:11:20+00:00",
+ "url": "http://127.0.0.1:8010/",
+ "status": "stopped",
+ "stop_reason": "max_rounds",
+ "stop_detail": "",
+ "config": {
+  "url": "http://127.0.0.1:8010/",
+  "out_dir": "test_output/loop/desktangle-seeded",
+  "max_rounds": 2,
+  "screen_runs": 13,
+  "ship": false,
+  "dry_run": false,
+  "resume": false,
+  "allow_unchecked_human": true,
+  "only_tasks": [
+   "desktangle-seeded/unit_count-10",
+   "desktangle-seeded/unit_count-20",
+   "desktangle-seeded/quantity-48"
+  ],
+  "n_rule": "small-n",
+  "parallel_attempts": true,
+  "extra": {
+   "critic_model": "claude-sonnet-5-5"
+  }
+ },
+ "budget": {
+  "limits": {
+   "usd": 12.0,
+   "sec": null,
+   "agent_runs": null
+  },
+  "used": {
+   "agent_runs": 164,
+   "writer_calls": 5,
+   "critic_calls": 1,
+   "scans": 0,
+   "modal_browser_min": 328.0,
+   "modal_gpu_min": 0.0
+  },
+  "modal_usd_estimate": 1.0496,
+  "elapsed_sec": 256.2,
+  "rates": {
+   "modal_browser_usd_per_min": 0.0021,
+   "modal_shopper_usd_per_min": 0.0011,
+   "browser_min_per_run": 2.0,
+   "h100_usd_per_min": 0.066,
+   "scan_gpu_min": 12.0
+  },
+  "note": "agent runs, writer and critic calls are claude -p usage (not dollars); dollars are the Modal estimate"
+ },
+ "screen_rows_charged": 68,
+ "history": {
+  "tasks": {
+   "desktangle-seeded/unit_count-10": {
+    "state": "exhausted",
+    "attempts": 2,
+    "confirmed": false,
+    "fact_family": "unit_count",
+    "screen": {
+     "runs": 14,
+     "failures": 13,
+     "failure_rate": 0.929,
+     "ci95": [
+      0.685,
+      0.987
+     ],
+     "failure_classes": {
+      "wrong_pack": 11,
+      "gave_up": 2
+     }
+    }
+   },
+   "desktangle-seeded/quantity-48": {
+    "state": "confirmed",
+    "attempts": 1,
+    "confirmed": true,
+    "fact_family": "quantity",
+    "screen": {
+     "runs": 13,
+     "failures": 13,
+     "failure_rate": 1.0,
+     "ci95": [
+      0.772,
+      1.0
+     ],
+     "failure_classes": {
+      "gave_up": 3,
+      "wrong_pack": 10
+     }
+    },
+    "prereg": {
+     "path": "test_output/loop/desktangle-seeded/prereg/desktangle-seeded__quantity-48.json",
+     "sha256": "2fe4eef6a1e03c72f28a190d0d1c6964314e6eb81c8b84a50682e378c4a327dc"
+    }
+   },
+   "desktangle-seeded/unit_count-20": {
+    "state": "exhausted",
+    "attempts": 2,
+    "confirmed": false,
+    "fact_family": "unit_count",
+    "screen": {
+     "runs": 13,
+     "failures": 13,
+     "failure_rate": 1.0,
+     "ci95": [
+      0.772,
+      1.0
+     ],
+     "failure_classes": {
+      "wrong_pack": 10,
+      "gave_up": 3
+     }
+    }
+   }
+  },
+  "attempts": [
+   {
+    "at": "2026-12-13T02:07:05+00:00",
+    "round": 1,
+    "task_id": "desktangle-seeded/unit_count-10",
+    "fix": null,
+    "guardrails": null,
+    "conflicts": null,
+    "critic": null,
+    "human": null,
+    "confirm": null,
+    "decision": null,
+    "outcome": "error",
+    "reasons": [
+     "write_fix failed: PromptLeakError: task-prompt-only words reach the fix writer: ['find']"
+    ]
+   },
+   {
+    "at": "2026-12-13T02:07:05+00:00",
+    "round": 1,
+    "task_id": "desktangle-seeded/unit_count-20",
+    "fix": null,
+    "guardrails": null,
+    "conflicts": null,
+    "critic": null,
+    "human": null,
+    "confirm": null,
+    "decision": null,
+    "outcome": "error",
+    "reasons": [
+     "write_fix failed: PromptLeakError: task-prompt-only words reach the fix writer: ['find']"
+    ]
+   },
+   {
+    "at": "2026-12-13T02:11:20+00:00",
+    "round": 1,
+    "task_id": "desktangle-seeded/quantity-48",
+    "fix": {
+     "patch": [
+      {
+       "find": "A starter set for one monitor or laptop cable run.",
+       "replace": "A starter set for one monitor or laptop cable run. 6 magnetic clips.",
+       "count": 2
+      },
+      {
+       "find": "Enough clips to organize a full desk, from charger to keyboard.",
+       "replace": "Enough clips to organize a full desk, from charger to keyboard. 12 magnetic clips.",
+       "count": 2
+      },
+      {
+       "find": "For multi-monitor and studio setups with lots of cables.",
+       "replace": "For multi-monitor and studio setups with lots of cables. 24 magnetic clips.",
+       "count": 2
+      }
+     ],
+     "control": [
+      {
+       "find": "A starter set for one monitor or laptop cable run.",
+       "replace": "A starter set for one monitor or laptop cable run. Adhesive mounting plates.",
+       "count": 2
+      },
+      {
+       "find": "Enough clips to organize a full desk, from charger to keyboard.",
+       "replace": "Enough clips to organize a full desk, from charger to keyboard. Adhesive mounting plates.",
+       "count": 2
+      },
+      {
+       "find": "For multi-monitor and studio setups with lots of cables.",
+       "replace": "For multi-monitor and studio setups with lots of cables. Adhesive mounting plates.",
+       "count": 2
+      }
+     ],
+     "failure_class": "Visitors who needed several packs at the lowest price ended with the wrong cart (1 x Clip Set x40) or did not finish a cart (gave_up x12) in 52 of 52 visits; the cart that fits them is 2 x Studio Kit.",
+     "fixpass_checks": {
+      "fix": [],
+      "control": []
+     },
+     "fixpass_accepted": true
+    },
+    "guardrails": {
+     "fix": {
+      "blocking": [],
+      "warnings": [],
+      "impl": {
+       "steering": "fixpass",
+       "size": "fixpass",
+       "new_facts": "fixpass",
+       "plan_facts": "fixpass",
+       "visible": "fixpass"
+      }
+     },
+     "control": {
+      "blocking": [],
+      "warnings": [],
+      "impl": {
+       "steering": "fixpass",
+       "size": "fixpass",
+       "new_facts": "fixpass",
+       "plan_facts": "fixpass",
+       "visible": "fixpass"
+      }
+     }
+    },
+    "conflicts": [],
+    "critic": {
+     "veto": false,
+     "confusing": false,
+     "agent_targeted": false,
+     "misleading": false,
+     "quality": 7,
+     "reasons": [
+      "Each edit adds a short, plain clip count (6, 12, 24) to a pack description, which is useful info shoppers want when comparing packs.",
+      "The counts scale sensibly with price and with the descriptions (starter, full desk, multi-monitor studio), so nothing contradicts the existing text.",
+      "The phrasing is natural and written for people, not bots; it is slightly inconsistent only in that each edit shows one pack at a time, but the overall page stays clear.",
+      "Nothing changes what a plan includes beyond stating a quantity that the BEFORE text left unspecified."
+     ],
+     "model": "claude-sonnet-5-5"
+    },
+    "human": {
+     "status": "unchecked",
+     "violations": [],
+     "warnings": [
+      "no human scan available"
+     ],
+     "layers_used": {
+      "gaze": false,
+      "brain": false
+     },
+     "sections": {},
+     "scan_sha256": {
+      "before": null,
+      "after": null
+     },
+     "waived": "human check waived (--allow-unchecked-human)"
+    },
+    "confirm": {
+     "accepted": true,
+     "checks": {
+      "fix_beats_original": true,
+      "control_not_significant": true,
+      "no_regression": true,
+      "model2_not_worse": true,
+      "planned_n_reached": true
+     },
+     "results_file": "/Users/krishparmar/GitHub/eeg-peri/.claude/worktrees/agent-afa0539b917376170/bench/results/fixpass-confirm-desktangle-seeded__quantity-48.md"
+    },
+    "decision": {
+     "accepted": true,
+     "checks": {
+      "preregistered": true,
+      "planned_n": true,
+      "runs_as_planned": true,
+      "fix_beats_original": true,
+      "control_not_significant": true,
+      "no_regression": true,
+      "second_model_agrees": true,
+      "parity_ok": true
+     },
+     "reasons": [],
+     "engine_accepted": true,
+     "required_n": 12,
+     "counts": {
+      "original": [
+       12,
+       12
+      ],
+      "fix": [
+       0,
+       12
+      ],
+      "control": [
+       12,
+       12
+      ],
+      "live": [
+       13,
+       13
+      ],
+      "p_fix": 7.39602301050679e-07,
+      "p_control": 1.0,
+      "p_parity": 1.0,
+      "regression": [
+       {
+        "task_id": "desktangle-seeded/included_item-8-cable-labels",
+        "original": [
+         0,
+         5
+        ],
+        "fix": [
+         0,
+         5
+        ],
+        "p": 1.0,
+        "regression": false
+       },
+       {
+        "task_id": "desktangle-seeded/spec-5-7mm",
+        "original": [
+         4,
+         5
+        ],
+        "fix": [
+         0,
+         5
+        ],
+        "p": 0.047619047619047616,
+        "regression": false
+       },
+       {
+        "task_id": "desktangle-seeded/unit_count-10",
+        "original": [
+         5,
+         5
+        ],
+        "fix": [
+         0,
+         5
+        ],
+        "p": 0.007936507936507936,
+        "regression": false
+       },
+       {
+        "task_id": "desktangle-seeded/unit_count-20",
+        "original": [
+         5,
+         5
+        ],
+        "fix": [
+         0,
+         5
+        ],
+        "p": 0.007936507936507936,
+        "regression": false
+       }
+      ],
+      "second_model": {
+       "original": [
+        10,
+        10
+       ],
+       "fix": [
+        6,
+        10
+       ]
+      }
+     },
+     "evidence_sha256": "c6a1e0dea12172f750fa7e0eb3bab618e74cae916d2bc7888079e11f6b64fa94"
+    },
+    "outcome": "accepted",
+    "reasons": [
+     "human check waived"
+    ],
+    "prereg": {
+     "path": "test_output/loop/desktangle-seeded/prereg/desktangle-seeded__quantity-48.json",
+     "sha256": "2fe4eef6a1e03c72f28a190d0d1c6964314e6eb81c8b84a50682e378c4a327dc"
+    }
+   },
+   {
+    "at": "2026-12-13T02:11:20+00:00",
+    "round": 2,
+    "task_id": "desktangle-seeded/unit_count-10",
+    "fix": null,
+    "guardrails": null,
+    "conflicts": null,
+    "critic": null,
+    "human": null,
+    "confirm": null,
+    "decision": null,
+    "outcome": "error",
+    "reasons": [
+     "write_fix failed: PromptLeakError: task-prompt-only words reach the fix writer: ['find']"
+    ]
+   },
+   {
+    "at": "2026-12-13T02:11:20+00:00",
+    "round": 2,
+    "task_id": "desktangle-seeded/unit_count-20",
+    "fix": null,
+    "guardrails": null,
+    "conflicts": null,
+    "critic": null,
+    "human": null,
+    "confirm": null,
+    "decision": null,
+    "outcome": "error",
+    "reasons": [
+     "write_fix failed: PromptLeakError: task-prompt-only words reach the fix writer: ['find']"
+    ]
+   }
+  ],
+  "accepted": [
+   {
+    "task_id": "desktangle-seeded/quantity-48",
+    "round": 1,
+    "patch": [
+     {
+      "find": "A starter set for one monitor or laptop cable run.",
+      "replace": "A starter set for one monitor or laptop cable run. 6 magnetic clips.",
+      "count": 2
+     },
+     {
+      "find": "Enough clips to organize a full desk, from charger to keyboard.",
+      "replace": "Enough clips to organize a full desk, from charger to keyboard. 12 magnetic clips.",
+      "count": 2
+     },
+     {
+      "find": "For multi-monitor and studio setups with lots of cables.",
+      "replace": "For multi-monitor and studio setups with lots of cables. 24 magnetic clips.",
+      "count": 2
+     }
+    ],
+    "human_check": "waived",
+    "at": "2026-12-13T02:11:20+00:00"
+   }
+  ],
+  "rolled_back": []
+ },
+ "combined_patch": [
+  {
+   "find": "A starter set for one monitor or laptop cable run.",
+   "replace": "A starter set for one monitor or laptop cable run. 6 magnetic clips.",
+   "count": 2
+  },
+  {
+   "find": "Enough clips to organize a full desk, from charger to keyboard.",
+   "replace": "Enough clips to organize a full desk, from charger to keyboard. 12 magnetic clips.",
+   "count": 2
+  },
+  {
+   "find": "For multi-monitor and studio setups with lots of cables.",
+   "replace": "For multi-monitor and studio setups with lots of cables. 24 magnetic clips.",
+   "count": 2
+  }
+ ],
+ "shipped": [],
+ "human_check_waived": [
+  "desktangle-seeded/quantity-48"
+ ],
+ "human_score": {
+  "value": null,
+  "note": "#55 hook (loop/human_guard.human_score_hook): not used yet"
+ },
+ "human_scanner": {
+  "type": "NullScanner",
+  "scans": null
+ }
+}

@@ -23,8 +23,12 @@ export function shortTask(id: string, max = 24): string {
 
 const fixpassOf = (v: View) => v.start?.source === "fixpass";
 
+/** A seeded copy (loop/seeded): the screen ran on copy A with planted problems, never on the live page. */
+export const isSeeded = (v: View) => !!(v.start as { seeded?: unknown } | undefined)?.seeded;
+
 export function runsWhere(v: View, page: "live page" | "copies of the page"): string {
-  return `AI-shopper benchmark runs on the ${page}${v.simulated ? " (simulated)" : ""}`;
+  const where = page === "live page" && isSeeded(v) ? "seeded copy A (planted problems)" : page;
+  return `AI-shopper benchmark runs on the ${where}${v.simulated ? " (simulated)" : ""}`;
 }
 
 function PanelHead({ title, children, right }: { title: ReactNode; children?: ReactNode; right?: ReactNode }) {

@@ -26,6 +26,8 @@ export interface Replay {
   started: string;
   complete: boolean;
   events: LoopEvent[];
+  /** Plain-language notes on how the run was set up (e.g. a small-n check), from web/build_loop.py. */
+  notes?: string[];
 }
 
 export interface ReplayIndex {

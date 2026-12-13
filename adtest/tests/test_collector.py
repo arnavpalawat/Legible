@@ -139,8 +139,8 @@ def test_tampered_cookie_is_ignored(env):
 def test_variant_b_page_has_the_visible_edit_and_a_does_not(env):
     col, *_ = env
     a, b = get(col, query="v=a"), get(col, query="v=b")
-    assert b"Shop kits: packs of 6, 12 or 24 clips" in b.body
-    assert b"packs of 6, 12 or 24 clips" not in a.body and b"Shop kits" in a.body
+    assert b"$1.63 per clip" in b.body and b"Best value per clip" in b.body  # B = agent-designed full fix
+    assert b"6 magnetic clips" not in a.body and b"Learn more" in a.body  # A = the seeded copy
     assert config_of(a)["forced"] is True and "set-cookie" not in dict(a.headers)
 
 

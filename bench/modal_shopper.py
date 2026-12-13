@@ -16,8 +16,8 @@ Safety and fairness, same in every arm:
 - each run gets a fresh empty cwd and HOME in a fresh container (``single_use_containers``);
 - a hard per-run timeout kills the CLI's whole process group (``start_new_session`` + ``killpg``),
   and Modal's own function timeout backs it up;
-- concurrency is bounded (``MODAL_MAX_PARALLEL``, env ``SHOPPER_MODAL_PARALLEL``) by the caller's
-  thread pool (``bench.fixpass.runner.run_grid``);
+- concurrency is bounded process-wide (``MODAL_MAX_PARALLEL``, env ``SHOPPER_MODAL_PARALLEL``, default 32)
+  by a semaphore shared by every grid, so parallel grids cannot exceed it;
 - a run that takes no browser step is an infrastructure run, not a shopper choice; the fix pass
   excludes and reruns those in every arm alike (``bench.fixpass.confirm.is_infra``). A Modal
   failure is returned as ``error="cli: modal: ..."`` with zero steps, so it falls under that rule.
@@ -47,7 +47,8 @@ except ImportError:  # inside the Modal container
 SHOPPER_MODEL = "claude-sonnet-5-5"  # = bench.harness.DEFAULT_MODEL
 CLAUDE_CODE_VERSION = "2.1.319"  # the CLI the local shopper runs used; pinned so every arm gets the same CLI
 DEFAULT_SECRET, FALLBACK_SECRET = "claudecode", "claude-code"
-MODAL_MAX_PARALLEL = int(os.environ.get("SHOPPER_MODAL_PARALLEL", "6"))
+MODAL_MAX_PARALLEL = int(os.environ.get("SHOPPER_MODAL_PARALLEL", "32"))
+_SLOTS = threading.BoundedSemaphore(max(1, MODAL_MAX_PARALLEL))  # process-wide cap over every grid
 FUNCTION_TIMEOUT = 20 * 60  # Modal's backstop; the per-run timeout (bench.browser.RUN_TIMEOUT) fires first
 KILL_GRACE = 30.0
 
@@ -192,7 +193,6 @@ class ModalShopper:
         with self._lock:
             if self._fn is None:
                 name = self._secret or secret_name()
-                stack.enter_context(modal.enable_output())
                 stack.enter_context(app.run())
                 self._fn = run_cli.with_options(secrets=[modal.Secret.from_name(name)])
                 self._secret = name
@@ -213,7 +213,8 @@ class ModalShopper:
                                     "claude")
         t0 = time.monotonic()
         try:
-            r = self._fn.remote(cmd, float(timeout))
+            with _SLOTS:  # at most MODAL_MAX_PARALLEL claude -p containers at once, across all grids
+                r = self._fn.remote(cmd, float(timeout))
         except Exception as e:  # noqa: BLE001 - infrastructure, not a shopper choice (zero steps)
             r = {"stdout": "", "stderr": f"modal: {type(e).__name__}: {e}"[:300], "timed_out": False,
                  "seconds": time.monotonic() - t0, "returncode": None, "modal_error": True}
@@ -238,11 +239,12 @@ class ModalShopper:
 
 
 def make_runner(stack: ExitStack) -> Any:
-    """The shopper runner for one grid: a ModalShopper whose app lives as long as *stack* (default), or, only with
-    SHOPPER_BACKEND=local, ``bench.harness.run_agent`` on this machine."""
+    """The shopper runner for one grid: the process-wide ModalShopper (default; grids may run in parallel threads,
+    so they share one app run and one concurrency cap), or, only with SHOPPER_BACKEND=local,
+    ``bench.harness.run_agent`` on this machine. *stack* is kept for callers that scope their own runner."""
     if backend() == "local":
         return harness.run_agent
-    return ModalShopper().start(stack)
+    return shared_runner()
 
 
 _shared: ModalShopper | None = None

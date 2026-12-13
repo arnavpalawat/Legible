@@ -17,6 +17,8 @@ computes every count itself from the fix pass's raw run rows, checked against th
 
 from __future__ import annotations
 
+from bench.fixpass import nrule
+
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -44,6 +46,8 @@ def write(out_dir: Path, *, task_id: str, store_url: str, patch: list[dict], con
             "patch_sha256": edits_sha256(patch), "control_sha256": edits_sha256(control),
             "n_per_arm": n_per_arm, "n_regression_per_arm": n_regression_per_arm,
             "n_model2_per_arm": n_model2_per_arm, "other_task_ids": sorted(other_task_ids),
+            **({"n_rule": nrule.name(), "n_rule_label": nrule.LABEL[nrule.name()]}
+               if nrule.name() != "standard" else {}),
             "live": list(live), "alphas": alphas, "evidence_dir": evidence_dir,
             "evidence_dir_absent": evidence_dir_absent}
     data = canonical(plan)

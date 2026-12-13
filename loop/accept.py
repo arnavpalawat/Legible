@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 from math import comb
 
+from bench.fixpass import nrule
 from loop import prereg as P
 
 ALPHA_FIX = 0.01
@@ -41,10 +42,17 @@ ARMS = ("original", "fix", "control")
 
 
 def required_n(screen_failure_rate: float | None) -> int:
-    """Runs per arm the pre-registration must use (unknown rate: the larger number)."""
-    if screen_failure_rate is None or screen_failure_rate < LOW_BASELINE:
-        return N_PER_ARM_LOW_BASELINE
-    return N_PER_ARM
+    """Runs per arm the pre-registration must use under the active n rule (bench/fixpass/nrule.py; standard:
+    45, or 100 under a 20% baseline or an unknown rate)."""
+    return nrule.main_n(screen_failure_rate)
+
+
+def n_regression() -> int:
+    return nrule.regression_n()
+
+
+def n_model2() -> int:
+    return nrule.model2_n()
 
 
 def fisher(k1: int, n1: int, k2: int, n2: int) -> float:
@@ -122,8 +130,9 @@ def evaluate(prereg_record: dict | None, evidence: dict | None, *, task_id: str,
 
     checks = {
         "preregistered": bound,
-        "planned_n": (plan.get("n_per_arm") == need and plan.get("n_regression_per_arm") == N_REGRESSION
-                      and plan.get("n_model2_per_arm") == N_MODEL2),
+        "planned_n": (plan.get("n_per_arm") == need and plan.get("n_regression_per_arm") == n_regression()
+                      and plan.get("n_model2_per_arm") == n_model2()
+                      and plan.get("n_rule", "standard") == nrule.name()),
         "runs_as_planned": (bool(plan) and distinct and all(a[1] == plan.get("n_per_arm") for a in (o, f, c)) and not foreign
                             and reg_n_ok and m2o[1] == m2f[1] == plan.get("n_model2_per_arm")
                             and len(main_models) == 1 and len(m2_models) == 1 and main_models != m2_models),

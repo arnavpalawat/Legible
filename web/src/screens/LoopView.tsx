@@ -220,9 +220,9 @@ function ReplayPicker({ index, current }: { index: ReplayIndex; current: string 
   );
 }
 
-function Loop({ events, live, title, label, simulated, params, header, picker }: {
+function Loop({ events, live, title, label, simulated, params, header, picker, notes }: {
   events: LoopEvent[]; live: boolean; title: string; label: string; simulated: boolean; params: URLSearchParams;
-  header: ReactNode; picker?: ReactNode;
+  header: ReactNode; picker?: ReactNode; notes?: string[];
 }) {
   const reduced = useReducedMotion();
   const zoom = useStageZoom();
@@ -292,11 +292,14 @@ function Loop({ events, live, title, label, simulated, params, header, picker }:
           <p className="mt-auto text-[12px] leading-[17px] text-fg-3">
             {isSim
               ? "Dry run: every run, verdict and number here is simulated by the loop’s test fakes. No AI shopper, critic or scan ran."
+              : (v.start as { seeded?: unknown } | undefined)?.seeded
+                ? "Real AI-shopper runs on a seeded copy of the store: problems were planted on a static copy (A) and the loop tried to fix them; the live store was never changed. Agents never pay."
               : v.start?.source === "fixpass"
                 ? "Real AI-shopper runs from the fix pass: Claude shopping the live page (screen) and local copies of it (confirm). Every count is recomputed from the run rows; steps the fix pass did not run are shown as not run. Agents never pay."
                 : "AI-shopper benchmark runs: Claude shopping the live page (screen) or copies of it (confirm). Agents never pay; the store returns checkout links."}
             {" "}Replay pacing is not run time.
           </p>
+          {notes?.map((n) => <p key={n} className="text-[12px] leading-[17px] text-fg-2">{n}</p>)}
         </aside>
       </main>
       <footer className="shell border-t border-line py-2">
@@ -330,7 +333,7 @@ export default function LoopView({ name, params, header }: { name: string | null
   if (!replay) return <Shell header={header}><p className="font-mono text-mono text-fg-3">loading…</p></Shell>;
   return (
     <Loop key={replay.name} events={replay.events} live={false} title={replay.title} label={replay.label}
-      simulated={replay.simulated} params={params} header={header}
+      simulated={replay.simulated} params={params} header={header} notes={replay.notes}
       picker={index && index.replays.length > 1 ? <ReplayPicker index={index} current={replay.name} /> : undefined} />
   );
 }

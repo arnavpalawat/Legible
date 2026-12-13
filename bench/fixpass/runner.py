@@ -235,7 +235,7 @@ def load_rows(log: Path) -> list[dict]:
 
 
 def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, site_files: dict | None = None,
-             parallel: int | None = None, max_turns: int = 30, pause: float = 2.0, titles: dict[str, list[str]] | None = None,
+             parallel: int | None = None, max_turns: int = 30, pause: float = 0.5, titles: dict[str, list[str]] | None = None,
              product_titles: dict[str, list[str]] | None = None,
              extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None,
              colors: dict[str, list[str]] | None = None) -> list[dict]:
@@ -271,9 +271,12 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
         def url():
             with lock:
                 if "url" not in session:
-                    from bench.browser_modal import remote_browser  # noqa: PLC0415
+                    from bench import browser_modal  # noqa: PLC0415
                     kw = {"site_files": site_files} if site_files else {}
-                    session["url"] = stack.enter_context(remote_browser(**kw))[0]
+                    if label == "modal":  # grids may run in parallel threads: one shared app, a container each
+                        session["url"] = stack.enter_context(browser_modal.shared_browser(**kw))
+                    else:
+                        session["url"] = stack.enter_context(browser_modal.remote_browser(**kw))[0]
                 return session["url"]
 
         def one(t: dict, m: str, r: int):

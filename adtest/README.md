@@ -1,28 +1,40 @@
 # Ad test kit
 
-A small paid-ad test of **one round of a gaze-guided fix**. Version A is the page as it is.
-Version B carries the one edit the loop's rules allow for the strongest gaze finding. Real
+A small paid-ad test of **what the optimisation loop produces on a seeded copy of a real store**.
+Version A is a **seeded copy** of DeskTangle Supply: the real page with typical store problems
+**planted on purpose**. Version B is **A plus every fix the loop accepted**, nothing else. Real
 visitors get A or B at random, and we measure what they do.
 
+The only claim this test can support is **"the loop fixed planted problems on a copy of a real
+store"**. It is never evidence that we improved the real store: the real store does not have
+these problems, and it was never changed.
+
 The primary metric is whether visitors take a **first step toward buying**: a click on a
-pack's Color, Quantity or Add to cart, on "Shop kits", or on the compare table.
+pack's Color, Quantity or Add to cart, on the hero link to the packs, or on the compare table.
 
 - **Page:** Polly's DeskTangle Supply store, `https://desktangle-supply.whop.site/`. It is a
   product preview: "Orders are unavailable". We serve static copies. The live store is only
   read, never written to.
-- **A** = the page as it is.
-- **B** = the hero's "Shop kits" link reads "Shop kits: packs of 6, 12 or 24 clips".
-  - It was chosen from the live scan: predicted gaze never reaches that link, and the packs'
-    Add to cart is only noticed at 7 s.
-  - It passed `loop.guardrails.check_patch`: visible factual text only, no styling, no
-    prices.
-  - It is one round, not a full optimisation loop. `PREREGISTRATION.md` has the reasoning.
+- **A = seeded copy** (`loop/seeded/desktangle.json`; each plant only removes or vaguens
+  information the live page shows, checked in code by `loop.seeded.desktangle.check_truthful`):
+  - `counts-off-cards`: the pack cards no longer say how many clips each pack holds;
+  - `compare-without-counts`: the compare table's Clips column is removed;
+  - `included-list-without-counts`: "What's included" says "Magnetic clips" without the number;
+  - `vague-hero-cta`: the hero link "Shop kits" reads "Learn more".
+- **B = the loop's output on A** (`loop_run/trajectory.json`): the loop screened AI shoppers on
+  A, wrote fixes, checked them (`loop.guardrails.check_patch`: visible, factual, nothing aimed at
+  agents), and confirmed them in a pre-registered small-n check. B is A plus exactly the accepted
+  fixes; `site/build.py` refuses to build any other B. The edits and confirm numbers are in
+  `PREREGISTRATION.md` §2 and `patches/desktangle-b.md`.
 - **Split:** 50/50 at random on the first visit, kept for return visits by a signed
   first-party cookie.
 - **Buy action:** "Add to cart". The cart's "Checkout" opens the store's own page,
   "Checkout unavailable ... No payment was taken". Nothing can be bought and nobody is charged.
+- **Withdrawn:** an earlier pre-registration (A = the live page, B = one gaze-guided edit,
+  sha256 `74d704b0...`) was withdrawn before any traffic (`prereg/withdrawn.json`);
+  `launch.sh` and `analyze` refuse it.
 
-## Run it (Krish)
+## Run it (Polly or Krish)
 
 Already done:
 
@@ -41,7 +53,7 @@ One Modal app serves both the page and the collector, so there is one deploy and
      (`.venv/bin/modal deploy adtest/collector.py`);
    - turns collection on (`.venv/bin/modal run adtest/collector.py::switch --no-off`);
    - prints the URL.
-2. **Point the ad at** `https://krish2008-parmar--legible-adtest.modal.run/`. Use the root,
+2. **Point the ad at** the URL `launch.sh` prints (it depends on the Modal workspace). Use the root,
    not `/?v=a` or `/?v=b`: forced visits are left out of the analysis.
 3. **Stop** when the budget is spent:
    ```
@@ -104,7 +116,7 @@ Three tabs:
 
 | piece | file | what it does |
 |---|---|---|
-| site build | `site/build.py`, `spec.json`, `catalog.json` | Mirrors the live page with `bench/static_site.py` (HTML, JS, CSS, images; read-only GETs). Applies B's text edit to HTML and JS alike, after `loop.guardrails.check_patch` passes it. Strips third-party scripts, serves each variant under `/_a/` or `/_b/`, and adds the logger and the vendored rrweb. `manifest.json` hashes every file into a `build_id`. |
+| site build | `site/build.py`, `spec.json`, `catalog.json` | Mirrors the live page with `bench/static_site.py` (HTML, JS, CSS, images; read-only GETs). Applies the seeded store's planted edits (A), then B's edits (exactly the loop's accepted fixes) to HTML and JS alike, after `loop.guardrails.check_patch` passes them. Strips third-party scripts, serves each variant under `/_a/` or `/_b/`, and adds the logger and the vendored rrweb. `manifest.json` hashes every file into a `build_id`. |
 | logger | `site/tracker.js`, `site/vendor/rrweb-2.4.0.min.js` | On the landing page only. Records the first step (kind and time), active time per section, scroll depth, and clicks on the buy path. Traces pointer (~30 Hz while moving), scroll, labelled clicks, hovers and tab visibility. Sends session meta: UTM, referrer host, screen, load timing. Records rrweb with all inputs masked, in gzip batches with a per-session cap. Shows a visible notice. Sends nothing for GPC, Do Not Track or automated browsers. |
 | server | `collector.py` | Modal app `legible-adtest`. Serves the page, assigns the variant, and signs a token per page view. Validates every record: strict schema, same origin, signed token, plausible values, increasing sequence; replay batches are bounded when decompressed. Classifies the user agent into families and drops it. Rate-limits per IP (salted hash, memory only). Enforces caps per day, per session and in total. Appends JSONL, and replay batches, to the Volume `legible-adtest-data`. Collection is **off** until `switch --no-off`. |
 | checks | `modal_check.py` | On Modal, not public. Scans both served variants with the human pipeline. Drives a real browser through the page and server: pointer, hover, dead click, colour, quantity, add to cart, checkout page, UTM and click id, replay masking, GPC. |

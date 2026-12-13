@@ -126,7 +126,8 @@ def loop_guardrails(page: dict[str, bytes], variant: dict, spec: dict) -> dict:
     stops the build. Returns the result, which goes into manifest.json."""
     from loop import guardrails  # noqa: PLC0415
 
-    catalog = json.loads(Path(spec["catalog"]).read_text()) if spec.get("catalog") else None
+    cat_path = spec.get("guardrails_catalog") or spec.get("catalog")  # seeded: the catalog the loop checked with
+    catalog = json.loads(Path(cat_path).read_text()) if cat_path else None
     files = {k: d for k, d in page.items() if k == "index.html" or k.endswith((".js", ".css"))}
     edits = [{"find": e["find"], "replace": e["replace"]} for e in variant.get("edits", [])]
     res = guardrails.check_patch(edits, catalog=catalog,
@@ -180,15 +181,21 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
     """Write out/<variant>/... and out/_t/..., plus out/manifest.json; return the manifest.
     ``files`` (a ready mirror) skips the network, for tests."""
     base = files if files is not None else mirror_all(spec["url"], spec.get("routes", []))
+    original = dict(base)
     base, seeded = seed(spec, base)
-    stripped: dict[str, bytes] = {}
-    n_stripped = 0
-    for name, data in base.items():
-        if name.endswith(".html"):
-            html, k = strip_third_party(data.decode("utf-8", "surrogateescape"))
-            n_stripped += k
-            data = html.encode("utf-8", "surrogateescape")
-        stripped[name] = data
+
+    def strip_all(fs: dict[str, bytes]) -> tuple[dict[str, bytes], int]:
+        st, n = {}, 0
+        for name, data in fs.items():
+            if name.endswith(".html"):
+                html, k = strip_third_party(data.decode("utf-8", "surrogateescape"))
+                n += k
+                data = html.encode("utf-8", "surrogateescape")
+            st[name] = data
+        return st, n
+
+    stripped, n_stripped = strip_all(base)
+    stripped_original, _ = strip_all(original)
 
     if out.exists():
         shutil.rmtree(out)
@@ -199,11 +206,24 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
         manifest["seed"] = seeded
     for v in VARIANTS:
         vs = spec["variants"][v]
+        design = None
+        if vs.get("agent_design"):  # an agent-designed variant on the ORIGINAL page (adtest/agent_design.py)
+            from adtest import agent_design  # noqa: PLC0415
+
+            design = agent_design.load(vs["agent_design"])
+            cat = json.loads(Path(spec.get("guardrails_catalog") or spec["catalog"]).read_text())
+            probs = agent_design.check(design, cat)
+            if probs:
+                raise ValueError(f"variant {v} fails the agent-design checks: {probs}")
+            vs = {**vs, "edits": [{k: e[k] for k in ("find", "replace", "count")} for e in design["edits"]]}
         guard = loop_guardrails(stripped, vs, spec) if vs.get("loop_guardrails") else None
-        provenance = loop_output(spec, vs) if seeded else None
-        if seeded and v == "b" and provenance is None:
-            raise ValueError("a seeded study's B must name its loop_trajectory (B = A + the loop's accepted fixes)")
-        edited, report = apply_edits(stripped, vs.get("edits", []))
+        placeholder = vs.get("name") == "placeholder-b-same-as-a" and not vs.get("edits")
+        provenance = loop_output(spec, vs) if seeded and not placeholder and not design else None
+        if placeholder:
+            manifest["placeholder_b"] = "B = A, for scanning A early; this build is never used for the study"
+        if seeded and v == "b" and provenance is None and not placeholder and not design:
+            raise ValueError("a seeded study's B must be the loop's output (loop_trajectory) or an agent design")
+        edited, report = apply_edits(stripped_original if design else stripped, vs.get("edits", []))
         served = prefix_paths(edited, v)
         for name in list(served):
             if name.endswith(".html"):
@@ -223,6 +243,10 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
             manifest["variants"][v]["loop_guardrails"] = guard
         if provenance is not None:
             manifest["variants"][v]["loop_output"] = provenance
+        if design is not None:
+            manifest["variants"][v]["agent_design"] = {
+                "file": vs["agent_design"], "sha256": sha256_bytes(Path(vs["agent_design"]).read_bytes()),
+                "label": design["label"], "applies_to": design["applies_to"], "checks": "adtest/agent_design.py: pass"}
     tracker_cfg = spec.get("tracker", {})
     if not tracker_cfg.get("units"):
         raise ValueError("spec.tracker.units is empty: the logger needs the page sections")
@@ -257,8 +281,28 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m adtest.site.build", description=__doc__.split("\n\n")[0])
     ap.add_argument("--spec", default="adtest/spec.json")
     ap.add_argument("--out", default="adtest/site/build")
+    ap.add_argument("--mirror-cache", type=Path, default=None,
+                    help="reuse the mirror saved here (fetch and save it if absent), so A builds byte-identically "
+                         "across builds (the live page's bundles carry per-fetch timestamps)")
+    ap.add_argument("--b-same-as-a", action="store_true",
+                    help="placeholder build for scanning A early: B gets no edits (never used for the study)")
     a = ap.parse_args(argv)
-    m = build(json.loads(Path(a.spec).read_text()), Path(a.out))
+    spec = json.loads(Path(a.spec).read_text())
+    files = None
+    if a.mirror_cache:
+        if a.mirror_cache.exists():
+            files = {str(p.relative_to(a.mirror_cache)): p.read_bytes()
+                     for p in sorted(a.mirror_cache.rglob("*")) if p.is_file()}
+        else:
+            files = mirror_all(spec["url"], spec.get("routes", []))
+            for k, v in files.items():
+                (a.mirror_cache / k).parent.mkdir(parents=True, exist_ok=True)
+                (a.mirror_cache / k).write_bytes(v)
+    if a.b_same_as_a:
+        spec["variants"]["b"] = {"name": "placeholder-b-same-as-a", "edits": [],
+                                 "loop_trajectory": spec["variants"]["b"].get("loop_trajectory")}
+        spec.pop("seed_b_check", None)
+    m = build(spec, Path(a.out), files=files)
     for v, info in m["variants"].items():
         print(f"{v} ({info['name']}): edits replaced {[e['replaced'] for e in info['edits']]}", file=sys.stderr)
     print(f"build_id {m['build_id']}  files {len(m['files'])}  third-party tags stripped "
