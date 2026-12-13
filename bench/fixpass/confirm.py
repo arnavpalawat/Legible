@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from bench import static_site
-from bench.fixpass import checks, runner, screen, stats, writer
+from bench.fixpass import checks, nrule, runner, screen, stats, writer
 from bench.fixpass import taskgen as G
 
 REPO = G.REPO
@@ -44,7 +44,7 @@ OUT = REPO / "test_output" / "fixpass"
 SCREEN_LOG = OUT / "screen" / "runs.jsonl"
 MODEL, MODEL2 = "claude-sonnet-5-5", "claude-haiku-5-5"
 ALPHA_FIX, ALPHA_CONTROL, ALPHA_REGRESSION, ALPHA_PARITY = 0.01, 0.05, 0.10, 0.05
-N_REGRESSION, N_MODEL2, BATCH = 10, 30, 15
+N_REGRESSION, N_MODEL2, BATCH = 10, 30, 15  # standard rule; the active numbers: nrule
 ARMS = ("original", "fix", "control")
 # The words failure_class() writes around the family phrase (kept here so the leak guard knows them).
 _FC_TEMPLATE = ("Visitors who ended at the wrong plan another did not reach a checkout failed in of visits; "
@@ -317,8 +317,9 @@ def live_rate(task_id: str) -> tuple[int, int]:
 
 
 def n_per_arm(task_id: str) -> int:
+    """Runs per arm under the active n rule (bench/fixpass/nrule.py)."""
     k, n = live_rate(task_id)
-    return 45 if n and k / n >= 0.20 else 100
+    return nrule.main_n(k / n if n else None)
 
 
 def ports(task_id: str) -> dict[str, int]:
@@ -359,13 +360,14 @@ def prereg(task_id: str) -> Path:
              if is_ours(task) else f"static copies, ports {ports(task_id)} (URL shows only the port)")
     lines += ["", "**Plan:**", "",
               f"- Arms: original / fix / control, {where}.",
+              f"- n rule: {nrule.LABEL[nrule.name()]}.",
               f"- {npa} runs per arm, claude-sonnet-5-5, browser channel, repeat-major interleaved "
               f"(batches of {BATCH}).",
               f"- Accept iff Fisher fix vs original p < {ALPHA_FIX} (fix fails less), control vs original "
               f"p >= {ALPHA_CONTROL}, no regression, second model not worse.",
-              f"- Regression: the store's other tasks ({len(other_tasks(task))}), {N_REGRESSION} runs each on the "
+              f"- Regression: the store's other tasks ({len(other_tasks(task))}), {nrule.regression_n()} runs each on the "
               f"original and fix copies; regression = fix fails more with Fisher p < {ALPHA_REGRESSION}.",
-              f"- Second model: {MODEL2}, {N_MODEL2} runs each on original and fix; not worse = fix failures <= "
+              f"- Second model: {MODEL2}, {nrule.model2_n()} runs each on original and fix; not worse = fix failures <= "
               f"original failures.",
               f"- Parity gate: copy original vs live screen, Fisher p < {ALPHA_PARITY} = PARITY GAP, reported.", ""]
     p = results_path(task_id)
@@ -505,9 +507,10 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
     titles, ptitles = screen.plan_titles(), screen.product_titles()
     arms, extra = _arm_tasks(task, urls, fix_sha(fx))
     want = parts.split(",")
+    jobs = []
     if "main" in want:
-        runner.run_grid(arms, repeats=n_per_arm(task_id), models=[MODEL], out=out / "main", site_files=files,
-                        titles=titles, product_titles=ptitles, extra=extra)
+        jobs.append(lambda: runner.run_grid(arms, repeats=n_per_arm(task_id), models=[MODEL], out=out / "main",
+                                            site_files=files, titles=titles, product_titles=ptitles, extra=extra))
     if "regression" in want:
         reg_tasks, reg_extra = [], {}
         for t in other_tasks(task):
@@ -515,11 +518,20 @@ def run(task_id: str, parts: str = "main,regression,model2") -> None:
             reg_tasks += ts
             reg_extra.update(ex)
         if reg_tasks:
-            runner.run_grid(reg_tasks, repeats=N_REGRESSION, models=[MODEL], out=out / "regression",
-                            site_files=files, titles=titles, product_titles=ptitles, extra=reg_extra)
+            jobs.append(lambda: runner.run_grid(reg_tasks, repeats=nrule.regression_n(), models=[MODEL],
+                                                out=out / "regression", site_files=files, titles=titles,
+                                                product_titles=ptitles, extra=reg_extra))
     if "model2" in want:
-        runner.run_grid([a for a in arms if a["task_id"].endswith(("~original", "~fix"))], repeats=N_MODEL2,
-                        models=[MODEL2], out=out / "model2", site_files=files, titles=titles, product_titles=ptitles, extra=extra)
+        jobs.append(lambda: runner.run_grid([a for a in arms if a["task_id"].endswith(("~original", "~fix"))],
+                                            repeats=nrule.model2_n(), models=[MODEL2], out=out / "model2", site_files=files,
+                                            titles=titles, product_titles=ptitles, extra=extra))
+    # The three parts run at the same time (each grid is interleaved repeat-major within itself); on Modal they
+    # share one process-wide cap on concurrent shopper containers (bench.modal_shopper).
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+        for f in [pool.submit(j) for j in jobs]:
+            f.result()
 
 
 # ---------------------------------------------------------------------------
@@ -566,18 +578,18 @@ def decide(main: list[dict], regression: list[dict], model2: list[dict], live: t
 
 
 def planned_n_short(task: dict, rows: dict[str, list[dict]]) -> list[str]:
-    """Arms below their pre-registered n: main n_per_arm each, regression N_REGRESSION per (task, arm), model2
-    N_MODEL2 per arm."""
+    """Arms below their pre-registered n: main n_per_arm each, regression nrule.regression_n() per (task, arm), model2
+    nrule.model2_n() per arm."""
     short = []
     n = n_per_arm(task["task_id"])
     have = Counter(r.get("arm") for r in rows["main"])
     short += [f"main {a}: {have[a]}/{n}" for a in ARMS if have[a] < n]
     reg = Counter((r.get("base_task"), r.get("arm")) for r in rows["regression"])
     for t in other_tasks(task):
-        short += [f"regression {t['task_id']} {a}: {reg[(t['task_id'], a)]}/{N_REGRESSION}"
-                  for a in ("original", "fix") if reg[(t["task_id"], a)] < N_REGRESSION]
+        short += [f"regression {t['task_id']} {a}: {reg[(t['task_id'], a)]}/{nrule.regression_n()}"
+                  for a in ("original", "fix") if reg[(t["task_id"], a)] < nrule.regression_n()]
     m2 = Counter(r.get("arm") for r in rows["model2"])
-    short += [f"model2 {a}: {m2[a]}/{N_MODEL2}" for a in ("original", "fix") if m2[a] < N_MODEL2]
+    short += [f"model2 {a}: {m2[a]}/{nrule.model2_n()}" for a in ("original", "fix") if m2[a] < nrule.model2_n()]
     return short
 
 

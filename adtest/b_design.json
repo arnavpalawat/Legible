@@ -1,0 +1,82 @@
+{
+  "variant": "b",
+  "label": "agent-designed full fix",
+  "authored_by": "the agent (Claude), on Krish's instruction; NOT the loop's output. The loop's own accepted fix (round 1: one 'N magnetic clips.' sentence per card) is recorded in adtest/loop_run and the replay",
+  "applies_to": "the ORIGINAL page (all four planted problems undone), so B = the live page's information + this redesign",
+  "facts_used": {
+    "clips": {
+      "Clip Set": 6,
+      "Desk Kit": 12,
+      "Studio Kit": 24
+    },
+    "price_usd": {
+      "Clip Set": 14,
+      "Desk Kit": 24,
+      "Studio Kit": 39
+    },
+    "price_per_clip_usd": {
+      "Clip Set": "2.33",
+      "Desk Kit": "2.00",
+      "Studio Kit": "1.63"
+    },
+    "cheapest_per_clip": "Studio Kit",
+    "quantity_field": "1 to 20 per pack"
+  },
+  "checks": "adtest/agent_design.py: every added number is a catalog fact or computed from one; no agent-aimed words; no hidden styling; no urgency, review or new claims. The loop's 12-word cap does not apply.",
+  "edits": [
+    {
+      "what": "hero link says what the packs contain (fixes vague-hero-cta)",
+      "find": "Shop kits",
+      "replace": "Shop kits: packs of 6, 12 or 24 clips",
+      "count": 2
+    },
+    {
+      "what": "'Best value per clip' badge on the pack that is cheapest per clip (Studio Kit: $1.63 vs $2.00 and $2.33)",
+      "find": "loading=\"lazy\"/><h3>Studio Kit</h3>",
+      "replace": "loading=\"lazy\"/><div class=\"badge\">Best value per clip</div><h3>Studio Kit</h3>",
+      "count": 1
+    },
+    {
+      "what": "Clip Set: clip count as a large headline and price per clip under the price",
+      "find": "<h3>Clip Set</h3><div class=\"price\">$14.00</div>",
+      "replace": "<h3>Clip Set</h3><div class=\"clips-big\">6 clips</div><div class=\"price\">$14.00</div><div class=\"perclip\">$2.33 per clip</div>",
+      "count": 1
+    },
+    {
+      "what": "Desk Kit: clip count as a large headline and price per clip under the price",
+      "find": "<h3>Desk Kit</h3><div class=\"price\">$24.00</div>",
+      "replace": "<h3>Desk Kit</h3><div class=\"clips-big\">12 clips</div><div class=\"price\">$24.00</div><div class=\"perclip\">$2.00 per clip</div>",
+      "count": 1
+    },
+    {
+      "what": "Studio Kit: clip count as a large headline and price per clip under the price",
+      "find": "<h3>Studio Kit</h3><div class=\"price\">$39.00</div>",
+      "replace": "<h3>Studio Kit</h3><div class=\"clips-big\">24 clips</div><div class=\"price\">$39.00</div><div class=\"perclip\">$1.63 per clip</div>",
+      "count": 1
+    },
+    {
+      "what": "the same card changes in the page script (so the page stays the same after it loads)",
+      "find": "(0,s.jsx)(`h3`,{children:e.name}),(0,s.jsx)(`div`,{className:`price`,children:i(e.price)}),",
+      "replace": "e.name===`Studio Kit`&&(0,s.jsx)(`div`,{className:`badge`,children:`Best value per clip`}),(0,s.jsx)(`h3`,{children:e.name}),(0,s.jsx)(`div`,{className:`clips-big`,children:`${e.clips} clips`}),(0,s.jsx)(`div`,{className:`price`,children:i(e.price)}),(0,s.jsx)(`div`,{className:`perclip`,children:`${i(e.price/e.clips)} per clip`}),",
+      "count": 1
+    },
+    {
+      "what": "helper line under the packs (each pack's Quantity field takes 1 to 20)",
+      "find": "</details></div></div></section><section class=\"sec\" id=\"compare\">",
+      "replace": "</details></div></div><p class=\"helper\">Need more than 24 clips? Set Quantity to 2 or more on any pack.</p></section><section class=\"sec\" id=\"compare\">",
+      "count": 1
+    },
+    {
+      "what": "the helper line in the page script",
+      "find": "(0,s.jsx)(`div`,{className:`grid`,children:c.map(e=>(0,s.jsx)(f,{p:e},e.name))})]})",
+      "replace": "(0,s.jsx)(`div`,{className:`grid`,children:c.map(e=>(0,s.jsx)(f,{p:e},e.name))}),(0,s.jsx)(`p`,{className:`helper`,children:`Need more than 24 clips? Set Quantity to 2 or more on any pack.`})]})",
+      "count": 1
+    },
+    {
+      "what": "styles for the new elements (visible sizes and colours only)",
+      "find": ".price{margin:4px 0;font-size:20px;font-weight:700}",
+      "replace": ".price{margin:4px 0;font-size:20px;font-weight:700}.clips-big{margin:2px 16px 0;font-size:30px;line-height:1.1;font-weight:800;color:#1f2a1a}.perclip{margin:0 16px 6px;font-size:14px;font-weight:600;color:#2f6b1f}.badge{display:inline-block;margin:10px 16px 0;padding:3px 10px;border-radius:999px;background:#2f6b1f;color:#fff;font-size:13px;font-weight:700}.helper{margin:16px 0 0;font-size:16px;font-weight:600;color:#3d3b33}",
+      "count": 1
+    }
+  ]
+}

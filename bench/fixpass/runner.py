@@ -1,7 +1,8 @@
 """Browser-channel runs for the fix pass: screen (live pages) and confirm (static copies).
 
-Same shopper as WhopBench (bench.browser.run_browser_task: claude -p locally on Krish's
-Claude Code login, Playwright MCP + Chromium on Modal), with three additions:
+Same shopper as WhopBench (bench.browser.run_browser_task: same prompt, tools and grading; Playwright MCP +
+Chromium on Modal). The `claude -p` process itself runs inside a Modal container (bench.modal_shopper), never
+on this machine, unless SHOPPER_BACKEND=local is set explicitly. Additions:
 
 - resumable: rows already in runs.jsonl (task_id, model, repeat) are skipped, so a long
   grid survives a crash or a rerun;
@@ -234,7 +235,7 @@ def load_rows(log: Path) -> list[dict]:
 
 
 def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, site_files: dict | None = None,
-             parallel: int = 3, max_turns: int = 30, pause: float = 2.0, titles: dict[str, list[str]] | None = None,
+             parallel: int | None = None, max_turns: int = 30, pause: float = 0.5, titles: dict[str, list[str]] | None = None,
              product_titles: dict[str, list[str]] | None = None,
              extra: dict | None = None, repeat_offset: int = 0, runner=None, browser=None,
              colors: dict[str, list[str]] | None = None) -> list[dict]:
@@ -253,18 +254,29 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
           file=sys.stderr)
     lock, stop = threading.Lock(), threading.Event()
     if todo:
+        from bench import modal_shopper  # noqa: PLC0415
+
         bmod = browser
         if bmod is None:
             from bench import browser as bmod  # noqa: PLC0415
         stack = contextlib.ExitStack()
         session: dict = {}
+        cap = modal_shopper.max_parallel() if runner is None else harness.MAX_PARALLEL
+        workers = max(1, min(parallel or cap, cap))
+        label = "injected runner" if runner is not None else modal_shopper.backend()
+        if runner is None:  # Modal by default (bench.modal_shopper); local only with SHOPPER_BACKEND=local
+            runner = modal_shopper.make_runner(stack)
+        print(f"[fixpass] shopper backend: {label}, {workers} at a time", file=sys.stderr)
 
         def url():
             with lock:
                 if "url" not in session:
-                    from bench.browser_modal import remote_browser  # noqa: PLC0415
+                    from bench import browser_modal  # noqa: PLC0415
                     kw = {"site_files": site_files} if site_files else {}
-                    session["url"] = stack.enter_context(remote_browser(**kw))[0]
+                    if label == "modal":  # grids may run in parallel threads: one shared app, a container each
+                        session["url"] = stack.enter_context(browser_modal.shared_browser(**kw))
+                    else:
+                        session["url"] = stack.enter_context(browser_modal.remote_browser(**kw))[0]
                 return session["url"]
 
         def one(t: dict, m: str, r: int):
@@ -308,7 +320,7 @@ def run_grid(tasks: list[dict], *, repeats: int, models: list[str], out: Path, s
             print(f"[fixpass] {tag} {t['task_id']} {m} r{r} turns={res.turns} {res.seconds:.0f}s "
                   f"plan={row['plan_line'][:50]!r} {res.error[:60]}", file=sys.stderr)
 
-        with stack, ThreadPoolExecutor(max_workers=max(1, min(parallel, harness.MAX_PARALLEL))) as pool:
+        with stack, ThreadPoolExecutor(max_workers=workers) as pool:
             futs = []
             for i, cell in enumerate(todo):
                 if stop.is_set():

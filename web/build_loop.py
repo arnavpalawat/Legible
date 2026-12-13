@@ -80,7 +80,28 @@ def _screenshot(out_dir: Path, value: str) -> Path | None:
     return src if head.startswith(IMAGE_MAGIC) else None
 
 
-def build(out_dir: Path, name: str, title: str | None = None, dest: Path = OUT) -> Path:
+def _notes(out_dir: Path) -> list[str]:
+    """Plain-language notes on how the run was set up (n rule, scope), from its trajectory.json config."""
+    try:
+        cfg = json.loads((out_dir / "trajectory.json").read_text()).get("config") or {}
+    except (OSError, ValueError):
+        return []
+    notes = []
+    if cfg.get("n_rule") == "small-n":
+        from bench.fixpass import nrule  # noqa: PLC0415
+
+        r = nrule.RULES["small-n"]
+        notes.append(f"Small-n check, chosen for large planted effects and pre-registered before any confirm run: "
+                     f"{r['main']} runs per arm, {r['regression']} per other task per arm for regression, "
+                     f"{r['model2']} per arm for the second model. Accept bar unchanged (Fisher p < 0.01).")
+    if cfg.get("only_tasks"):
+        notes.append("Fixed only the pre-registered tasks: " + ", ".join(cfg["only_tasks"]) + ".")
+    if cfg.get("allow_unchecked_human"):
+        notes.append("HUMAN CHECK WAIVED (decided before any run: the human scans drift past the guard's tolerance).")
+    return notes
+
+
+def build(out_dir: Path, name: str, title: str | None = None, dest: Path = OUT, label: str | None = None) -> Path:
     if not NAME_RE.match(name):
         raise ValueError(f"--name must be lowercase letters, digits and dashes: {name!r}")
     events = EV.last_session(EV.read(Path(out_dir) / EV.FILENAME))
@@ -101,10 +122,13 @@ def build(out_dir: Path, name: str, title: str | None = None, dest: Path = OUT) 
                 where["asset"] = f"{name}/{src.name}"
 
     stop = next((e for e in reversed(events) if e["type"] == "loop.stop"), None)
+    seeded = start.get("seeded") if isinstance(start.get("seeded"), dict) else None
+    label = ("Dry run with simulated data" if simulated else
+             label or (seeded or {}).get("label") or "AI-shopper benchmark runs")
     replay = {
         "schema": SCHEMA, "name": name,
         "title": title or (f"Dry run: {start.get('url')}" if simulated else f"Loop run: {start.get('url')}"),
-        "label": "Dry run with simulated data" if simulated else "AI-shopper benchmark runs",
+        "label": label, "seeded": seeded, "notes": _notes(Path(out_dir)),
         "simulated": simulated, "url": start.get("url"), "started": events[0].get("ts"),
         "finished": stop.get("ts") if stop else None, "complete": stop is not None,
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -142,9 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--name", required=True, help="replay name: lowercase letters, digits, dashes")
     p.add_argument("--title", help="title shown on the page")
     p.add_argument("--dest", type=Path, default=OUT)
+    p.add_argument("--label", help="label chip (default: the seeded copy's label, else 'AI-shopper benchmark runs')")
     a = p.parse_args(argv)
     try:
-        path = build(a.out, a.name, a.title, a.dest)
+        path = build(a.out, a.name, a.title, a.dest, a.label)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

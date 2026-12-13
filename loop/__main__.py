@@ -52,6 +52,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--skip-confirm", action="store_true",
                    help="auto-accept patches that pass checks without running shopper confirm tests")
     p.add_argument("--dry-run", action="store_true", help="fakes end to end (no network, shoppers, GPU or claude -p)")
+    p.add_argument("--only-tasks", default="", help="comma-separated task ids to fix (pre-registered scope); the "
+                   "others still count for regression")
+    p.add_argument("--n-rule", choices=("standard", "small-n"), default="standard",
+                   help="confirm runs per arm (bench/fixpass/nrule.py); small-n = small-n check for planted effects")
+    p.add_argument("--parallel-attempts", action="store_true", help="run a round's fixes and confirms at once")
     a = p.parse_args(argv)
     if a.max_rounds < 1 or a.screen_runs < 1 or a.budget_usd < 0:
         p.error("--max-rounds and --screen-runs must be >= 1, --budget-usd >= 0")
@@ -118,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs, ship=a.ship,
                  dry_run=a.dry_run, resume=a.resume, allow_unchecked_human=a.allow_unchecked_human,
                  relaxed_guardrails=a.relaxed_guardrails, skip_confirm=a.skip_confirm,
-                 extra={"critic_model": a.critic_model})
+                 only_tasks=[t for t in (a.only_tasks or "").split(",") if t], n_rule=a.n_rule,
+                 parallel_attempts=a.parallel_attempts, extra={"critic_model": a.critic_model})
     if a.dry_run:
         from loop.fakes import FakeCritic, FakeEngine, FakeScanner  # noqa: PLC0415
 

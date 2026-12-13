@@ -1,6 +1,16 @@
 {
  "replays": [
   {
+   "name": "desktangle-seeded",
+   "title": "DeskTangle seeded copy: planted problems, loop fixes",
+   "label": "Seeded copy of DeskTangle: planted problems, real AI-shopper runs",
+   "simulated": false,
+   "url": "http://127.0.0.1:8010/",
+   "started": "2026-12-13T02:07:03.976+00:00",
+   "complete": true,
+   "events": 215
+  },
+  {
    "name": "designforge-fixpass",
    "title": "DesignForge, fix pass",
    "label": "Real AI-shopper runs on DesignForge, 12 Dec 2026",

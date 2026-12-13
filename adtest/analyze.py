@@ -225,6 +225,15 @@ def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None)
         check(k, Path(inp[k]["path"]), inp[k]["sha256"])
     check("spec", Path(inp["spec_path"]), inp["spec_sha256"])
     check("PREREGISTRATION.md", Path(inp["preregistration_md_path"]), inp["preregistration_md_sha256"])
+    sd = (pred.get("study") or {}).get("seeded")
+    if sd:  # seeded study: the planted problems (A) and the loop run that produced B
+        check("seed spec", Path(sd["seed_spec"]), sd["seed_spec_sha256"])
+        for label, k in (("loop trajectory", "loop_trajectory"), ("B design", "b_design"),
+                         ("B shopper check", "b_check_result")):
+            if sd.get(k):
+                check(label, Path(sd[k]), sd[f"{k}_sha256"])
+        if not (sd.get("loop_trajectory") or sd.get("b_design")):
+            dev.append("seeded study without a recorded source for B")
     if not site_dir or not (site_dir / "manifest.json").exists():
         dev.append(f"site build missing: {site_dir}")
     else:
@@ -242,6 +251,14 @@ def integrity(pred: dict, pred_bytes: bytes, expect: str, site_dir: Path | None)
             dev.append(f"site files differ from the manifest: {', '.join(bad[:5])}"
                        + (f" and {len(bad) - 5} more" if len(bad) > 5 else ""))
     return rep
+
+
+def withdrawn_hashes(path: Path | None = None) -> set[str]:
+    """sha256s of pre-registrations withdrawn before any traffic (adtest/prereg/withdrawn.json)."""
+    p = path or ROOT / "prereg" / "withdrawn.json"
+    if not p.exists():
+        return set()
+    return {w["sha256"].lower() for w in json.loads(p.read_text()).get("withdrawn", [])}
 
 
 def gh_comments(repo: str, issue: str) -> list[dict]:
@@ -457,7 +474,8 @@ def analyze(pred: dict, events: list[dict], *, interim: bool = False, not_before
         return rank_test(gr, pred, key, baseline=baseline, n_min=n_min, boot=boot, alpha=alpha, role=role)
 
     stepped = lambda ev: ev.get("fs_ms", -1) >= 0  # noqa: E731
-    res: dict = {"interim": interim, "flow": flow, "deviations": list(deviations or [])}
+    res: dict = {"interim": interim, "flow": flow, "deviations": list(deviations or []),
+                 "design": {"seeded": bool((pred.get("study") or {}).get("seeded"))}}
     # primary
     res["P1_first_step"] = prop_test(groups, stepped, ab["first_step"]["min_n_per_arm"], alpha=a1)
     res["P1_first_step"]["model_backs_direction"] = bool(ab["first_step"].get("model_backs_direction"))
@@ -513,21 +531,32 @@ def _label_verdicts(node) -> None:
             _label_verdicts(v)
 
 
+SEEDED_SCOPE = ("A is a seeded copy of DeskTangle Supply with planted problems (listed in the pre-registration); "
+                "B is an agent-designed full fix of A (written by Claude, not the optimisation loop's output). Any "
+                "result is about fixing planted problems on a copy of a real store, never about improving the real "
+                "store.")
+
+
 def claims(res: dict) -> list[str]:
     """What we can and can't say, in plain words, from the verdicts alone."""
     out = []
+    seeded = bool((res.get("design") or {}).get("seeded"))
     p1 = res["P1_first_step"]
     lvl = lambda r: f"{r['ci_level']:.1%} CI"  # noqa: E731
     if p1["verdict"] == "matched":
+        what = ("B is an agent-designed full fix of problems we planted on a copy of the store; this is evidence "
+                "that the fix changed what visitors did on this copy, not that the loop or the real store did." if seeded else
+                "B is one text-only edit chosen from the gaze findings; this is evidence for that edit on this page.")
         out.append(f"More visitors took a first step toward buying on B than on A: {p1['a']} vs {p1['b']}, "
-                   f"difference {lvl(p1)} {_fmt_ci(p1['ci'])}, Fisher p = {p1['fisher_p']:.3f}. B is one "
-                   "text-only edit chosen from the gaze findings; this is evidence for that edit on this page.")
+                   f"difference {lvl(p1)} {_fmt_ci(p1['ci'])}, Fisher p = {p1['fisher_p']:.3f}. {what}")
         if not p1.get("model_backs_direction", True):
-            out.append("The gaze model did not predict that B's hero link would be seen where A's isn't, so "
-                       "this result supports the fix, not the gaze model's call-to-action prediction.")
+            out.append("The gaze model did not predict the direction of B vs A, so this result supports the "
+                       "fix, not the gaze model's prediction.")
     elif p1["verdict"] == "contradicted":
+        worse = ("the agent-designed fix, which AI shoppers did better on, made things worse for people on this copy."
+                 if seeded else "this round of the fix made things worse.")
         out.append(f"Fewer visitors took a first step on B than on A: {p1['a']} vs {p1['b']}, difference "
-                   f"{lvl(p1)} {_fmt_ci(p1['ci'])}. Say so: this round of the fix made things worse.")
+                   f"{lvl(p1)} {_fmt_ci(p1['ci'])}. Say so: {worse}")
     else:
         out.append(f"No conclusion on whether B gets more first steps than A ({p1['verdict']}; "
                    f"A {p1['a']}, B {p1['b']}). Don't round this up to 'promising'.")
@@ -562,6 +591,8 @@ def claims(res: dict) -> list[str]:
     out.append("A matched primary verdict still has about a 5% chance of being noise; the three secondary "
                "tests share a 5% family-wise error rate.")
     out.append("Nobody could buy (orders are unavailable), so none of this measures sales.")
+    if seeded:
+        out.append(SEEDED_SCOPE)
     out.append("Never: 'mind reading', 'proven to convert', or 'we know what visitors think'.")
     if res.get("deviations"):
         out = ["NOT AS PRE-REGISTERED: " + c for c in out]
@@ -648,6 +679,10 @@ def main(argv: list[str] | None = None) -> int:
     pred_bytes = Path(a.predictions).read_bytes()
     pred = json.loads(pred_bytes)
     own = sha256_bytes(pred_bytes)
+    if own in withdrawn_hashes():
+        print(f"REFUSED: {a.predictions} ({own}) is a WITHDRAWN pre-registration (adtest/prereg/withdrawn.json).",
+              file=sys.stderr)
+        return 2
     if a.no_witness and not a.expect_sha256:
         print("REFUSED: --no-witness needs --expect-sha256 (the hash that was posted).", file=sys.stderr)
         return 2

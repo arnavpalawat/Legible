@@ -52,7 +52,7 @@ PACK_STEPS = ("pack_color", "pack_quantity", "add_to_cart")  # first-step kinds 
 PLAN = {
     "unit_of_analysis": "visitor: the first page view of each random visitor id",
     "include": [
-        "page view not forced (no ?v= in the URL), assigned by the 50/50 split",
+        "page view not forced (no ?v= in the URL); variant from the assignment below",
         "event build id equals the pre-registered site build",
         "received after predictions.json was created",
         "all logged page sections were found on the page (anchors_found == all)",
@@ -69,7 +69,7 @@ PLAN = {
                                    "first step by kind", "session analytics", "sensitivity analyses"],
     },
     "first_step": ("the first click (or keyboard choice) on any of: a pack's Color, a pack's Quantity, "
-                   "a pack's Add to cart, the hero link to the packs ('Shop kits'), or the compare table; "
+                   "a pack's Add to cart, the hero link to the packs, or the compare table; "
                    "logged as fs_ms / fs_kind by the logger"),
     "min_n": {"per_variant_rank": 30, "pooled_rank": 40},
     "power": {"alpha": 0.05, "power": 0.8},
@@ -155,8 +155,10 @@ def tribe_page_comparison(scan_a: dict, scan_b: dict) -> dict:
     return out
 
 
-def ab_predictions(pa: dict, pb: dict) -> dict:
-    """The A vs B predictions. Each names its direction, its basis, and its test."""
+def ab_predictions(pa: dict, pb: dict, design: dict | None = None) -> dict:
+    """The A vs B predictions. Each names its direction, its basis, and its test. *design* (spec["design"])
+    words the basis for this study's B."""
+    design = design or {}
     hero_a, hero_b = pa["units"][0], pb["units"][0]
     p = stats.n_per_arm_two_props
     seen = {w: {"a": hero_a["gaze_hits_cta"][w], "b": hero_b["gaze_hits_cta"][w]} for w in WINDOWS}
@@ -175,8 +177,9 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
             "direction": "b>a",
             "role": "primary",
             "model_backs_direction": model_backs_b,
-            "basis": ("B is one round of a gaze-guided fix: it adds what the packs contain to the hero link "
-                      "to them, the call to action the live scan says gaze misses. "
+            "basis": (design.get("first_step_basis", "B is one round of a gaze-guided fix: it adds what the packs "
+                                 "contain to the hero link to them, the call to action the live scan says gaze "
+                                 "misses.") + " "
                       + ("The scan of B predicts gaze reaches that link at least in one window where A's "
                          "isn't reached." if model_backs_b else
                          "The scan of B does NOT predict that gaze reaches the link in any window where A's "
@@ -210,7 +213,8 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
         "packs_reach": {
             "metric": "share of visitors whose 'packs' section was on screen for >= 1 s",
             "direction": "b>a",
-            "basis": "B says what the packs contain on the first screen, in the link to them",
+            "basis": design.get("packs_reach_basis", "B says what the packs contain on the first screen, in the "
+                                                     "link to them"),
             "test": "difference of proportions, Newcombe 95% CI (exploratory)",
             "min_n_per_arm": p(0.5, 0.7),
             "min_n_assumption": "50% in A vs 70% in B, alpha 0.05, power 0.8",
@@ -228,6 +232,31 @@ def ab_predictions(pa: dict, pb: dict) -> dict:
     return preds
 
 
+def _seeded_study(spec: dict, manifest: dict) -> dict | None:
+    """A seeded study: A is a copy of the store with planted problems; B is an agent-designed full fix of A."""
+    if not spec.get("seed"):
+        return None
+    sp = Path(spec["seed"]["spec"])
+    s = json.loads(sp.read_text())
+    bv = manifest.get("variants", {}).get("b", {})
+    lo, ad = bv.get("loop_output") or {}, bv.get("agent_design") or {}
+    out = {"a_is": "a static copy of the live page with the planted problems below (the live store is never changed)",
+           "b_is": ((spec.get("design") or {}).get("b_is") or "A plus every fix the optimisation loop accepted"),
+           "disclosure": s["disclosure"], "seed_spec": str(sp), "seed_spec_sha256": sha256_file(sp),
+           "planted": [{k: p[k] for k in ("id", "kind", "what", "why_realistic", "breaks_tasks")}
+                       for p in s["planted"]],
+           "claim_scope": ("fixing planted problems on a copy of a real store; never 'we improved a real store'")}
+    if lo:
+        out.update(loop_trajectory=lo.get("trajectory"), loop_trajectory_sha256=lo.get("trajectory_sha256"),
+                   accepted=lo.get("accepted"))
+    if ad:
+        out.update(b_design=ad["file"], b_design_sha256=ad["sha256"], b_label=ad["label"])
+    for k, f in (("loop_trajectory", "adtest/loop_run/trajectory.json"), ("b_check_result", "adtest/b_check/result.json")):
+        if k not in out and Path(f).exists():
+            out[k], out[f"{k}_sha256"] = f, sha256_file(Path(f))
+    return out
+
+
 def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, site_dir: Path,
                       prereg_doc: Path, now: datetime | None = None) -> dict:
     spec = json.loads(spec_path.read_text())
@@ -235,7 +264,7 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
     manifest = json.loads((site_dir / "manifest.json").read_text())
     units = spec["tracker"]["units"]
     pa, pb = variant_predictions(scan_a, units, "a"), variant_predictions(scan_b, units, "b")
-    ab = ab_predictions(pa, pb)
+    ab = ab_predictions(pa, pb, spec.get("design"))
     ab["tribe_page_higher"] = tribe_page_comparison(scan_a, scan_b)
     code = {f: sha256_file(ROOT / f) for f in CODE_FILES}
     return {
@@ -248,9 +277,12 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
                              "edits": spec["variants"][v].get("edits", []),
                              "loop_guardrails": manifest.get("variants", {}).get(v, {}).get("loop_guardrails")}
                          for v in ("a", "b")},
-            "b_is": ("one round of a gaze-guided fix under the loop's edit rules (loop.guardrails.check_patch), "
-                     "not a full optimisation loop"),
-            "split": "50/50 at random on the first visit, sticky via a signed first-party cookie",
+            "seeded": _seeded_study(spec, manifest),
+            "b_is": (spec.get("design") or {}).get("b_is") or (
+                "one round of a gaze-guided fix under the loop's edit rules (loop.guardrails.check_patch), "
+                "not a full optimisation loop"),
+            "split": (spec.get("design") or {}).get("assignment")
+            or "50/50 at random on the first visit, sticky via a signed first-party cookie",
             "buy_action": ("'Add to cart' (the store is a product preview: its checkout page says "
                            "'Checkout unavailable ... No payment was taken')"),
         },
@@ -302,7 +334,8 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "With a $50-100 budget, expect roughly 50-300 visitors in total. Add-to-cart differences "
             "are not detectable at that size, and the first-step test needs about "
             f"{ab['first_step']['min_n_per_arm']} visitors per arm for a 10% -> 20% effect.",
-            "B is one text-only edit (the loop may not restyle or add prices); a small effect is likely.",
+            *([(spec.get("design") or {})["limit"]] if (spec.get("design") or {}).get("limit") else
+              ["B is one text-only edit (the loop may not restyle or add prices); a small effect is likely."]),
             "TRIBE composites are z-scored within each page: we do not predict which page drives a "
             "higher cortical response.",
             "Paid traffic includes bots and accidental clicks; automated browsers are not logged, "
@@ -310,7 +343,7 @@ def build_predictions(scan_a_path: Path, scan_b_path: Path, spec_path: Path, sit
             "Events are client telemetry: a scripted client that loads the page can send made-up "
             "measurements for its page view. Signed page-view tokens, rate limits and the busy-IP "
             "sensitivity analysis limit this; they don't prevent it.",
-            "The A scan's hero CTA box (the 'Shop kits' link) spans the full hero width though its text is "
+            "The A scan's hero CTA box (the small link to the packs) spans the full hero width though its text is "
             "short, so its gaze-on-CTA mean is diluted by empty space.",
         ],
     }

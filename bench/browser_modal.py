@@ -23,6 +23,7 @@ the image definition.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -185,6 +186,52 @@ def remote_capture(jobs: list[tuple[str, str]], out_dir: Path) -> dict[str, str 
     for _, sid in jobs:
         got.setdefault(sid, RuntimeError("no snapshot returned"))
     return got
+
+
+_shared_lock = threading.Lock()
+_shared_stack = None
+
+
+def _ensure_app_running() -> None:
+    """One process-wide run of this app, so several grids (threads) can each spawn their own browser container
+    (an App can only be run once at a time). Stopped at process exit."""
+    global _shared_stack
+    with _shared_lock:
+        if _shared_stack is None:
+            import atexit
+            from contextlib import ExitStack
+
+            st = ExitStack()
+            st.enter_context(app.run())
+            atexit.register(st.close)
+            _shared_stack = st
+
+
+@contextmanager
+def shared_browser(site_files: dict[str, bytes] | None = None, cpu: float = 16.0, memory: int = 32768,
+                   max_seconds: int = 3 * 3600, wait_seconds: int = 600) -> Iterator[str]:
+    """Like remote_browser, but safe to use from many threads at once: each call spawns its own (bigger) browser
+    container inside one shared app run and yields its MCP URL. The container stops when the block exits."""
+    _ensure_app_running()
+    fn = serve.with_options(cpu=cpu, memory=memory)
+    with modal.Dict.ephemeral() as control:
+        call = fn.spawn(control, max_seconds, site_files)
+        t0 = time.time()
+        while "url" not in control:
+            if "error" in control:
+                raise RuntimeError(control["error"])
+            if time.time() - t0 > wait_seconds:
+                call.cancel()
+                raise TimeoutError("Playwright MCP on Modal did not come up")
+            time.sleep(2)
+        try:
+            yield control["url"].rstrip("/") + "/mcp"
+        finally:
+            control["stop"] = True
+            try:
+                call.get(timeout=60)
+            except Exception:  # noqa: BLE001
+                call.cancel()
 
 
 @contextmanager

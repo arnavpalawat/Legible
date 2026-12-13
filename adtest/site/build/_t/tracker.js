@@ -28,10 +28,39 @@
  */
 (function () {
   "use strict";
+  // Two ways to run: on our own copy, the server injects the config (#adtest-config); on the store owner's
+  // deployed A or B site, one tag loads this file:
+  //   <script src="<collector>/_t/tracker.js" data-variant="a" data-endpoint="<collector>" defer></script>
+  // and the config (a signed page-view token for that site's variant only) is fetched from the collector.
+  // The visitor id comes back signed; it is kept in this site's own localStorage, never in a cookie.
+  var me = document.currentScript;
+  var ext = me && me.getAttribute("data-endpoint");
+  if (ext) {
+    var variant = me.getAttribute("data-variant") || "";
+    var KEY = "adtest_vt", vt = "";
+    try { vt = localStorage.getItem(KEY) || ""; } catch (e) { }
+    var base = ext.replace(/\/+$/, "");
+    fetch(base + "/_t/cfg?v=" + encodeURIComponent(variant) + (vt ? "&vt=" + encodeURIComponent(vt) : ""),
+          { credentials: "omit" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (C) {
+        if (!C) return;
+        try { if (C.vt) localStorage.setItem(KEY, C.vt); } catch (e) { }
+        if (window.rrweb) { run(C); return; }
+        var rs = document.createElement("script");
+        rs.src = base + "/_t/rrweb.js";
+        rs.onload = rs.onerror = function () { run(C); };
+        document.head.appendChild(rs);
+      }, function () { });
+    return;
+  }
   var el = document.getElementById("adtest-config");
   if (!el) return;
-  var C;
-  try { C = JSON.parse(el.textContent || "{}"); } catch (e) { return; }
+  var C0;
+  try { C0 = JSON.parse(el.textContent || "{}"); } catch (e) { return; }
+  run(C0);
+
+  function run(C) {
 
   var optedOut = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" ||
     window.doNotTrack === "1";
@@ -452,4 +481,5 @@
   setInterval(function () { flushReplay(false); }, 5000);
   pushS(0, scrollY()); lastScroll = scrollY();
   tick();
+  }
 })();

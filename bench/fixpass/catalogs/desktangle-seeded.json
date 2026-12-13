@@ -1,0 +1,113 @@
+{
+ "store": "desktangle-seeded",
+ "source": "page_bundle",
+ "kind": "cart",
+ "company_id": "",
+ "company_route": "",
+ "site_url": "http://127.0.0.1:8010/",
+ "fetched_at": "2026-12-12T21:26:08Z",
+ "products": [
+  {
+   "id": "desktangle-seeded:packs",
+   "title": "DeskTangle Supply",
+   "route": "",
+   "headline": "",
+   "description": ""
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "pack:Clip Set",
+   "product_id": "desktangle-seeded:packs",
+   "product_title": "DeskTangle Supply",
+   "plan_title": "Clip Set",
+   "description": "A starter set for one monitor or laptop cable run. Kraft box \u00b7 6 clips \u00b7 Graphite or Sand. 6 magnetic clips. 2 adhesive mounting plates. Fits cables up to 6 mm.",
+   "includes": [
+    "6 magnetic clips",
+    "2 adhesive mounting plates",
+    "Fits cables up to 6 mm"
+   ],
+   "spec": "Kraft box \u00b7 6 clips \u00b7 Graphite or Sand",
+   "price": 14.0,
+   "currency": "usd",
+   "billing": "one_time",
+   "billing_period_days": null,
+   "trial_days": 0,
+   "visibility": "visible",
+   "unit": "clips",
+   "units": 6,
+   "checkout_url": "",
+   "product_url": "http://127.0.0.1:8010/"
+  },
+  {
+   "plan_id": "pack:Desk Kit",
+   "product_id": "desktangle-seeded:packs",
+   "product_title": "DeskTangle Supply",
+   "plan_title": "Desk Kit",
+   "description": "Enough clips to organize a full desk, from charger to keyboard. Kraft box \u00b7 12 clips \u00b7 Graphite or Sand. 12 magnetic clips. 4 adhesive mounting plates. Fits cables up to 8 mm. Placement card.",
+   "includes": [
+    "12 magnetic clips",
+    "4 adhesive mounting plates",
+    "Fits cables up to 8 mm",
+    "Placement card"
+   ],
+   "spec": "Kraft box \u00b7 12 clips \u00b7 Graphite or Sand",
+   "price": 24.0,
+   "currency": "usd",
+   "billing": "one_time",
+   "billing_period_days": null,
+   "trial_days": 0,
+   "visibility": "visible",
+   "unit": "clips",
+   "units": 12,
+   "checkout_url": "",
+   "product_url": "http://127.0.0.1:8010/"
+  },
+  {
+   "plan_id": "pack:Studio Kit",
+   "product_id": "desktangle-seeded:packs",
+   "product_title": "DeskTangle Supply",
+   "plan_title": "Studio Kit",
+   "description": "For multi-monitor and studio setups with lots of cables. Kraft box \u00b7 24 clips \u00b7 Graphite or Sand. 24 magnetic clips. 8 adhesive mounting plates. Fits cables up to 10 mm. Placement card. Cable labels.",
+   "includes": [
+    "24 magnetic clips",
+    "8 adhesive mounting plates",
+    "Fits cables up to 10 mm",
+    "Placement card",
+    "Cable labels"
+   ],
+   "spec": "Kraft box \u00b7 24 clips \u00b7 Graphite or Sand",
+   "price": 39.0,
+   "currency": "usd",
+   "billing": "one_time",
+   "billing_period_days": null,
+   "trial_days": 0,
+   "visibility": "visible",
+   "unit": "clips",
+   "units": 24,
+   "checkout_url": "",
+   "product_url": "http://127.0.0.1:8010/"
+  }
+ ],
+ "options": {
+  "color": [
+   "Graphite",
+   "Sand"
+  ],
+  "quantity": [
+   1,
+   20
+  ]
+ },
+ "addons": [
+  {
+   "title": "tie straps (10-pack)",
+   "price": 5.0
+  }
+ ],
+ "seeded_from": {
+  "store": "desktangle-supply",
+  "site_url": "https://desktangle-supply.whop.site/",
+  "note": "Facts of the live DeskTangle Supply page (the truth about the packs). The seeded copy A (loop/seeded/desktangle.json) hides or removes some of them on the page; it changes none."
+ }
+}

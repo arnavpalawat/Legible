@@ -1,0 +1,29 @@
+{
+  "plan": {
+    "what": "AI-shopper check: agent-designed B vs seeded A (small-n check, chosen for a large planted effect)",
+    "b_is": "agent-designed full fix (adtest/b_design.json), NOT the loop's output",
+    "b_design_sha256": "9fe4cf22876854fa608b3fe799d61ac9095c42d4270f2aea366149cc34e62da4",
+    "seed_spec_sha256": "589ccc6cdc755ec4d9ba102f110b597c655393a0580a8cd2c55295521ad835fe",
+    "tasks": [
+      "desktangle-seeded/unit_count-10",
+      "desktangle-seeded/unit_count-20",
+      "desktangle-seeded/quantity-48"
+    ],
+    "arms": {
+      "a": "seeded copy A",
+      "b": "agent-designed B"
+    },
+    "main": {
+      "model": "claude-sonnet-5-5",
+      "runs_per_arm_per_task": 8
+    },
+    "second_model": {
+      "model": "claude-haiku-5-5",
+      "runs_per_arm_per_task": 5
+    },
+    "primary": "pooled over the three tasks, B fails less than A, two-sided Fisher exact p < 0.01",
+    "secondary": "per task counts (reported, no verdict); second model: B failures <= A failures, pooled",
+    "rules": "one batch, all runs launched together; infrastructure runs (no browser step or CLI crash) are re-run in every arm alike; no topping up after the results are seen",
+    "written_at": "2026-12-13T02:22:55+00:00"
+  }
+}

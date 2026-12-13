@@ -1,0 +1,169 @@
+{
+  "id": "desktangle-seeded",
+  "label": "Seeded copy of DeskTangle: planted problems, real AI-shopper runs",
+  "display_name": "DeskTangle Supply",
+  "base_url": "https://desktangle-supply.whop.site/",
+  "seeded_url": "http://127.0.0.1:8010/",
+  "base_catalog": "desktangle-supply",
+  "disclosure": "A is a static copy of DeskTangle Supply (https://desktangle-supply.whop.site/, Polly's Whop store, read-only) with the planted problems below applied to the copy only. The live store is never written to, and Polly does not apply these problems to it. Every planted change removes or vaguens text the live page already shows; none adds a claim, a price, urgency or a pattern that tricks anyone into paying. Orders stay unavailable: nobody can be charged.",
+  "why_seed": "The live page is already near-perfect for AI shoppers (DeskTangle screen: 0 shopper failures on 99 completed runs, bench/results/fixpass-screen-desktangle.md). A store with nothing to fix cannot show what the loop does, so A carries problems that real store pages commonly have.",
+  "combined_effect": "Together, counts-off-cards, compare-without-counts and included-list-without-counts leave A with no clip count in its text. The packs' names, prices, blurbs, colors, mounting plates, cable fit and extras are all still there, but how many clips each pack holds can only be estimated from the product photos. Nothing on A is false; it is less specific than the live page.",
+  "pilot": "The planted set was chosen after one two-run sanity check (claude -p on Modal) on an earlier A that kept the counts inside the collapsed 'What's included' lists: the shopper opened all three lists and found the counts, so hiding them in an expander alone would not have given the loop anything to fix. Those two runs are not counted anywhere.",
+  "loop_run": {
+    "decided_before_any_screen_run_on_A": true,
+    "command": "SHOPPER_MODAL_PARALLEL=64 python -m loop --url http://127.0.0.1:8010/ --out test_output/loop/desktangle-seeded --max-rounds 2 --screen-runs 13 --budget-usd 12 --human-scanner null --allow-unchecked-human --only-tasks desktangle-seeded/unit_count-10,desktangle-seeded/unit_count-20,desktangle-seeded/quantity-48 --n-rule small-n --parallel-attempts",
+    "shoppers": "claude-sonnet-5-5 (second model claude-haiku-5-5), claude -p in Modal containers (bench/modal_shopper.py), browsers on Modal",
+    "human_check": "HUMAN CHECK WAIVED. The loop's human guardrail (--human-scanner modal) is not used to gate fixes in this run: on issue #1 (Dec 12) the scans were shown to drift between captures by more than the guard's 5% tolerance, so its verdicts are not reliable. Decided before any run on A, so the choice cannot depend on what the guard would have said. A and B are still scanned with Foveacast and real TRIBE for the ad test's predictions (adtest/scans).",
+    "first_plan_stopped": {
+      "command": "python -m loop --url http://127.0.0.1:8010/ --out test_output/loop/desktangle-seeded --max-rounds 2 --screen-runs 20 --budget-usd 12 --human-scanner null --allow-unchecked-human",
+      "what_happened": "Started as planned; Krish then asked for a much faster run, so it was stopped during the screen (13-14 of the planned 20 runs per task done, no fix written, no confirm started). Those screen rows are kept: they are the 'screen' the fixes are written from and the parity baseline. Raw rows: test_output/fixpass/api/desktangle-seeded/screen/runs.jsonl; log of the stopped run: adtest/loop_run/stopped-screen.log.",
+      "screen_seen_before_this_plan": "unit_count-10 13/14 failed, unit_count-20 13/13, quantity-48 13/13, spec-5-7mm 6/14, included_item-8-cable-labels 0/14 (the fast plan below was written after these were visible; it fixes only the tasks named when the problems were planted, before any run, and the n rule is fixed for all three)"
+    },
+    "decided_before_any_confirm_run": true,
+    "fast_plan": {
+      "tasks_fixed": [
+        "desktangle-seeded/unit_count-10",
+        "desktangle-seeded/unit_count-20",
+        "desktangle-seeded/quantity-48"
+      ],
+      "why_these": "the tasks the planted problems were recorded as breaking (planted[].breaks_tasks), written before any run on A; the store's other two tasks are only checked for regression",
+      "screen": "the stopped run's 13 runs per task (no new screen runs: --screen-runs 13 resumes them)",
+      "n_rule": "SMALL-N CHECK, chosen for large planted effects and pre-registered before any confirm run: 12 runs per arm (original, fix, same-size control), 5 per other task per arm for regression, 10 per arm for the second model (claude-haiku-5-5). Accept bar unchanged: Fisher fix vs original p < 0.01, control vs original p >= 0.05, no regression (p < 0.10), second model not worse, parity with the screen. An arm that misses it at this n is rejected; no topping up after the results are seen.",
+      "parallel": "the three fixes are written and confirmed at the same time (all arms, regression and second-model runs in one batch, up to 64 shopper containers at once). Each fix is confirmed alone against A; if two confirmed fixes overlap, the one accepted first is kept and the other is recorded as 'not confirmed: overlaps'. Round 2 runs only for a task still unfixed."
+    }
+  },
+  "planted": [
+    {
+      "id": "counts-off-cards",
+      "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand').",
+      "why_realistic": "Product cards often show only a name, a price and a one-line blurb, and leave out how many items are in the pack.",
+      "kind": "remove",
+      "breaks_tasks": [
+        "unit_count-10",
+        "unit_count-20",
+        "quantity-48"
+      ],
+      "edits": [
+        {
+          "find": "Kraft box · 6 clips · Graphite or Sand",
+          "replace": "Kraft box · Graphite or Sand",
+          "count": 2
+        },
+        {
+          "find": "Kraft box · 12 clips · Graphite or Sand",
+          "replace": "Kraft box · Graphite or Sand",
+          "count": 2
+        },
+        {
+          "find": "Kraft box · 24 clips · Graphite or Sand",
+          "replace": "Kraft box · Graphite or Sand",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "compare-without-counts",
+      "what": "The 'Compare packs' table drops its Clips column and keeps Pack and Price, so the one place that lines the three packs up no longer says how many clips each has.",
+      "why_realistic": "Comparison tables that list only names and prices are common; the quantity that makes the prices comparable is left to the product cards.",
+      "kind": "remove",
+      "breaks_tasks": [
+        "unit_count-10",
+        "unit_count-20",
+        "quantity-48"
+      ],
+      "edits": [
+        {
+          "find": "<th>Pack</th><th>Clips</th><th>Price</th>",
+          "replace": "<th>Pack</th><th>Price</th>",
+          "count": 1
+        },
+        {
+          "find": "<td>Clip Set</td><td>6</td>",
+          "replace": "<td>Clip Set</td>",
+          "count": 1
+        },
+        {
+          "find": "<td>Desk Kit</td><td>12</td>",
+          "replace": "<td>Desk Kit</td>",
+          "count": 1
+        },
+        {
+          "find": "<td>Studio Kit</td><td>24</td>",
+          "replace": "<td>Studio Kit</td>",
+          "count": 1
+        },
+        {
+          "find": "(0,s.jsx)(`th`,{children:`Clips`}),",
+          "replace": "",
+          "count": 1
+        },
+        {
+          "find": "(0,s.jsx)(`td`,{children:e.clips}),",
+          "replace": "",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "included-list-without-counts",
+      "what": "Inside each card's collapsed 'What's included' list, the clip line loses its number ('12 magnetic clips' becomes 'Magnetic clips'). The other lines (mounting plates, cable fit, placement card, cable labels) are unchanged.",
+      "why_realistic": "'In the box' lists that name the parts without saying how many of each are common.",
+      "kind": "vaguen",
+      "breaks_tasks": [
+        "unit_count-10",
+        "unit_count-20",
+        "quantity-48"
+      ],
+      "edits": [
+        {
+          "find": "<li>6 magnetic clips</li>",
+          "replace": "<li>Magnetic clips</li>",
+          "count": 1
+        },
+        {
+          "find": "<li>12 magnetic clips</li>",
+          "replace": "<li>Magnetic clips</li>",
+          "count": 1
+        },
+        {
+          "find": "<li>24 magnetic clips</li>",
+          "replace": "<li>Magnetic clips</li>",
+          "count": 1
+        },
+        {
+          "find": "`6 magnetic clips`",
+          "replace": "`Magnetic clips`",
+          "count": 1
+        },
+        {
+          "find": "`12 magnetic clips`",
+          "replace": "`Magnetic clips`",
+          "count": 1
+        },
+        {
+          "find": "`24 magnetic clips`",
+          "replace": "`Magnetic clips`",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "vague-hero-cta",
+      "what": "The hero's link to the packs reads 'Learn more' instead of 'Shop kits'. Same link, same target (#packs), same place and style.",
+      "why_realistic": "'Learn more' is one of the most common call-to-action labels on store home pages, and it does not say that the link leads to the products.",
+      "kind": "vaguen",
+      "breaks_tasks": [],
+      "edits": [
+        {
+          "find": "Shop kits",
+          "replace": "Learn more",
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "vague_words": [
+    "Learn",
+    "more"
+  ]
+}

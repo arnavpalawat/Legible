@@ -65,7 +65,18 @@ def _get(url: str) -> bytes:
 
 def mirror(url: str) -> dict[str, bytes]:
     """{relative path: bytes} for the page (index.html) and every same-origin
-    /assets/ file it references, followed through JS/CSS imports."""
+    /assets/ file it references, followed through JS/CSS imports.
+
+    A seeded store URL (``loop.seeded``: a static copy with disclosed problems planted
+    into the copy) returns that seeded copy; it has no live page of its own."""
+    from loop import seeded  # noqa: PLC0415
+
+    if seeded.is_seeded(url):
+        return seeded.files(url)
+    return _mirror_live(url)
+
+
+def _mirror_live(url: str) -> dict[str, bytes]:
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(url))
     files: dict[str, bytes] = {"index.html": _get(url)}
     todo = sorted(set(_ASSET_REF.findall(files["index.html"].decode("utf-8", "replace"))))

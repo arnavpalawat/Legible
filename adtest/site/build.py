@@ -126,7 +126,8 @@ def loop_guardrails(page: dict[str, bytes], variant: dict, spec: dict) -> dict:
     stops the build. Returns the result, which goes into manifest.json."""
     from loop import guardrails  # noqa: PLC0415
 
-    catalog = json.loads(Path(spec["catalog"]).read_text()) if spec.get("catalog") else None
+    cat_path = spec.get("guardrails_catalog") or spec.get("catalog")  # seeded: the catalog the loop checked with
+    catalog = json.loads(Path(cat_path).read_text()) if cat_path else None
     files = {k: d for k, d in page.items() if k == "index.html" or k.endswith((".js", ".css"))}
     edits = [{"find": e["find"], "replace": e["replace"]} for e in variant.get("edits", [])]
     res = guardrails.check_patch(edits, catalog=catalog,
@@ -137,28 +138,92 @@ def loop_guardrails(page: dict[str, bytes], variant: dict, spec: dict) -> dict:
             "impl": res["impl"], "catalog": spec.get("catalog")}
 
 
+def seed(spec: dict, base: dict[str, bytes]) -> tuple[dict[str, bytes], dict | None]:
+    """A seeded study (spec["seed"]): apply the seeded store's planted edits (loop/seeded/<store>.json, truthfulness
+    checked in code) to the mirror, so A is the seeded copy and B's edits apply on top of it. Returns (files,
+    manifest entry), or the mirror unchanged when the spec has no seed."""
+    if not spec.get("seed"):
+        return base, None
+    from loop.seeded import desktangle  # noqa: PLC0415
+
+    sspec = json.loads(Path(spec["seed"]["spec"]).read_text())
+    if sspec["base_url"].rstrip("/") != spec["url"].rstrip("/"):
+        raise ValueError(f"seed {sspec['id']} is a copy of {sspec['base_url']}, not of {spec['url']}")
+    probs = desktangle.check_truthful(sspec)
+    if probs:
+        raise ValueError("planted edits fail the truthfulness check: " + "; ".join(probs))
+    seeded, report = apply_edits(base, desktangle.planted_edits(sspec))
+    return seeded, {"id": sspec["id"], "spec": spec["seed"]["spec"], "spec_sha256": sha256_bytes(
+        Path(spec["seed"]["spec"]).read_bytes()), "planted": [p["id"] for p in sspec["planted"]], "edits": report}
+
+
+def loop_output(spec: dict, variant: dict) -> dict | None:
+    """B of a seeded study must be exactly what the loop accepted: its edits equal the trajectory's combined patch
+    (the accepted fixes, in order), nothing added or left out. Returns the provenance for the manifest."""
+    src = variant.get("loop_trajectory")
+    if not src:
+        return None
+    t = json.loads(Path(src).read_text())
+    accepted = (t.get("history") or {}).get("accepted") or []
+    want = [{"find": e["find"], "replace": e["replace"]} for a in accepted for e in a["patch"]]
+    got = [{"find": e["find"], "replace": e["replace"]} for e in variant.get("edits", [])]
+    if got != want or t.get("combined_patch") is None or \
+            [{"find": e["find"], "replace": e["replace"]} for e in t["combined_patch"]] != want:
+        raise ValueError(f"variant {variant.get('name')!r}: edits are not exactly the loop's accepted fixes in {src}")
+    if t.get("url") != json.loads(Path(spec["seed"]["spec"]).read_text())["seeded_url"]:
+        raise ValueError(f"{src} is a loop run on {t.get('url')}, not on the seeded copy")
+    return {"trajectory": src, "trajectory_sha256": sha256_bytes(Path(src).read_bytes()),
+            "accepted": [{"task_id": a["task_id"], "round": a.get("round"), "human_check": a.get("human_check")}
+                         for a in accepted]}
+
+
 def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> dict:
     """Write out/<variant>/... and out/_t/..., plus out/manifest.json; return the manifest.
     ``files`` (a ready mirror) skips the network, for tests."""
     base = files if files is not None else mirror_all(spec["url"], spec.get("routes", []))
-    stripped: dict[str, bytes] = {}
-    n_stripped = 0
-    for name, data in base.items():
-        if name.endswith(".html"):
-            html, k = strip_third_party(data.decode("utf-8", "surrogateescape"))
-            n_stripped += k
-            data = html.encode("utf-8", "surrogateescape")
-        stripped[name] = data
+    original = dict(base)
+    base, seeded = seed(spec, base)
+
+    def strip_all(fs: dict[str, bytes]) -> tuple[dict[str, bytes], int]:
+        st, n = {}, 0
+        for name, data in fs.items():
+            if name.endswith(".html"):
+                html, k = strip_third_party(data.decode("utf-8", "surrogateescape"))
+                n += k
+                data = html.encode("utf-8", "surrogateescape")
+            st[name] = data
+        return st, n
+
+    stripped, n_stripped = strip_all(base)
+    stripped_original, _ = strip_all(original)
 
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     manifest: dict = {"source_url": spec["url"], "routes": ["/"] + list(spec.get("routes", [])),
                       "third_party_tags_stripped": n_stripped, "variants": {}, "files": {}}
+    if seeded:
+        manifest["seed"] = seeded
     for v in VARIANTS:
         vs = spec["variants"][v]
+        design = None
+        if vs.get("agent_design"):  # an agent-designed variant on the ORIGINAL page (adtest/agent_design.py)
+            from adtest import agent_design  # noqa: PLC0415
+
+            design = agent_design.load(vs["agent_design"])
+            cat = json.loads(Path(spec.get("guardrails_catalog") or spec["catalog"]).read_text())
+            probs = agent_design.check(design, cat)
+            if probs:
+                raise ValueError(f"variant {v} fails the agent-design checks: {probs}")
+            vs = {**vs, "edits": [{k: e[k] for k in ("find", "replace", "count")} for e in design["edits"]]}
         guard = loop_guardrails(stripped, vs, spec) if vs.get("loop_guardrails") else None
-        edited, report = apply_edits(stripped, vs.get("edits", []))
+        placeholder = vs.get("name") == "placeholder-b-same-as-a" and not vs.get("edits")
+        provenance = loop_output(spec, vs) if seeded and not placeholder and not design else None
+        if placeholder:
+            manifest["placeholder_b"] = "B = A, for scanning A early; this build is never used for the study"
+        if seeded and v == "b" and provenance is None and not placeholder and not design:
+            raise ValueError("a seeded study's B must be the loop's output (loop_trajectory) or an agent design")
+        edited, report = apply_edits(stripped_original if design else stripped, vs.get("edits", []))
         served = prefix_paths(edited, v)
         for name in list(served):
             if name.endswith(".html"):
@@ -176,6 +241,12 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
         manifest["variants"][v]["why"] = vs.get("why", "")
         if guard is not None:
             manifest["variants"][v]["loop_guardrails"] = guard
+        if provenance is not None:
+            manifest["variants"][v]["loop_output"] = provenance
+        if design is not None:
+            manifest["variants"][v]["agent_design"] = {
+                "file": vs["agent_design"], "sha256": sha256_bytes(Path(vs["agent_design"]).read_bytes()),
+                "label": design["label"], "applies_to": design["applies_to"], "checks": "adtest/agent_design.py: pass"}
     tracker_cfg = spec.get("tracker", {})
     if not tracker_cfg.get("units"):
         raise ValueError("spec.tracker.units is empty: the logger needs the page sections")
@@ -210,8 +281,28 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m adtest.site.build", description=__doc__.split("\n\n")[0])
     ap.add_argument("--spec", default="adtest/spec.json")
     ap.add_argument("--out", default="adtest/site/build")
+    ap.add_argument("--mirror-cache", type=Path, default=None,
+                    help="reuse the mirror saved here (fetch and save it if absent), so A builds byte-identically "
+                         "across builds (the live page's bundles carry per-fetch timestamps)")
+    ap.add_argument("--b-same-as-a", action="store_true",
+                    help="placeholder build for scanning A early: B gets no edits (never used for the study)")
     a = ap.parse_args(argv)
-    m = build(json.loads(Path(a.spec).read_text()), Path(a.out))
+    spec = json.loads(Path(a.spec).read_text())
+    files = None
+    if a.mirror_cache:
+        if a.mirror_cache.exists():
+            files = {str(p.relative_to(a.mirror_cache)): p.read_bytes()
+                     for p in sorted(a.mirror_cache.rglob("*")) if p.is_file()}
+        else:
+            files = mirror_all(spec["url"], spec.get("routes", []))
+            for k, v in files.items():
+                (a.mirror_cache / k).parent.mkdir(parents=True, exist_ok=True)
+                (a.mirror_cache / k).write_bytes(v)
+    if a.b_same_as_a:
+        spec["variants"]["b"] = {"name": "placeholder-b-same-as-a", "edits": [],
+                                 "loop_trajectory": spec["variants"]["b"].get("loop_trajectory")}
+        spec.pop("seed_b_check", None)
+    m = build(spec, Path(a.out), files=files)
     for v, info in m["variants"].items():
         print(f"{v} ({info['name']}): edits replaced {[e['replaced'] for e in info['edits']]}", file=sys.stderr)
     print(f"build_id {m['build_id']}  files {len(m['files'])}  third-party tags stripped "

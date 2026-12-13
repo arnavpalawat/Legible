@@ -24,6 +24,8 @@ from pathlib import Path
 
 import hashlib
 import sys
+import threading
+from contextlib import contextmanager
 
 from loop import accept, budget as B, events as EV, guardrails, human_guard, prereg
 from loop.engine import Engine, EngineUnavailable
@@ -48,6 +50,9 @@ class Config:
     resume: bool = False
     allow_unchecked_human: bool = False  # explicit, recorded waiver while no real-model scanner is wired in
     relaxed_guardrails: bool = False  # skip fix pass's own checks; let the loop's guardrails decide
+    only_tasks: list = field(default_factory=list)  # pre-registered: fix only these tasks (others: regression)
+    n_rule: str = "standard"  # bench/fixpass/nrule.py; "small-n" = small-n check for large planted effects
+    parallel_attempts: bool = False  # run a round's attempts (and so their confirms) at the same time
     skip_confirm: bool = False  # auto-accept patches that pass checks (no shopper confirm runs)
     extra: dict = field(default_factory=dict)
 
@@ -89,6 +94,7 @@ class Loop:
         self.baseline_scan: dict | None = None
         self.shipped: list[dict] = []
         self.by_id: dict[str, dict] = {}
+        self._lock = threading.Lock()  # one attempt mutates history/events at a time (see _unlocked)
         self.events = EV.EventLog(cfg.out_dir)  # display only: OUT/events.jsonl for the viewer and replays
 
     # --- events (additive: a view of each step, never read back by the loop) --------------------------------
@@ -102,6 +108,20 @@ class Loop:
     def _emit_check(self, rec: dict, gate: str, label: str, status: str, detail: str = "", **extra) -> None:
         self._emit("check", {"gate": gate, "label": label, "status": status, "detail": (detail or "")[:400],
                              **extra}, rec.get("round"), rec.get("task_id"))
+
+    def _seeded_info(self) -> dict | None:
+        """A seeded copy (loop/seeded): what was planted, for the trajectory and the replay. None for a real page."""
+        from loop import seeded  # noqa: PLC0415
+
+        s = seeded.lookup(self.cfg.url)
+        if s is None:
+            return None
+        return {"id": s["id"], "label": s["label"], "base_url": s["base_url"], "disclosure": s["disclosure"],
+                "planted": [{k: p[k] for k in ("id", "what", "why_realistic", "kind", "breaks_tasks")}
+                            for p in s["planted"]]}
+
+    def _screen_where(self) -> str:
+        return "seeded copy A (static, on Modal)" if self._seeded_info() else "live page"
 
     # --- checkpoint ------------------------------------------------------------------------------------
     def checkpoint(self, status: str = "running") -> Path:
@@ -144,7 +164,8 @@ class Loop:
             "url": self.cfg.url, "dry_run": self.cfg.dry_run, "simulated": self.cfg.dry_run, "resume": self.cfg.resume,
             "ship": self.cfg.ship, "max_rounds": self.cfg.max_rounds, "screen_runs": self.cfg.screen_runs,
             "allow_unchecked_human": self.cfg.allow_unchecked_human,
-            "where": {"screen": "live page", "confirm": "copies of the page (original, fix, same-size control)"},
+            "where": {"screen": self._screen_where(), "confirm": "copies of the page (original, fix, same-size control)"},
+            "seeded": self._seeded_info(),
             "budget": self.budget.to_dict()})
         try:
             self._run()
@@ -166,6 +187,9 @@ class Loop:
         return load_checkpoint(self.path)
 
     def _run(self) -> None:
+        import os  # noqa: PLC0415
+
+        os.environ["FIXPASS_N_RULE"] = self.cfg.n_rule  # the fix pass and accept.py read the same rule
         url = self.cfg.url
         tasks = self.engine.generate_tasks(url)
         by_id = self.by_id = {t["task_id"]: t for t in tasks}
@@ -176,7 +200,7 @@ class Loop:
         if not ok:
             raise _Stop(STOP_BUDGET, f"before the screen: {why}")
         self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs, "task_ids": list(by_id),
-                                    "where": "live page"})
+                                    "where": self._screen_where()})
         screened = self.engine.screen(url, tasks, runs=self.cfg.screen_runs)
         rows = screened.get("rows") or []
         for r in rows:  # the batch has returned: every run below already happened
@@ -189,7 +213,9 @@ class Loop:
         self.screen_rows_charged = max(self.screen_rows_charged, len(rows))
 
         for s in screened.get("tasks") or []:
-            if s.get("kept") and s.get("task_id") in by_id:
+            if self.cfg.only_tasks and s.get("task_id") not in self.cfg.only_tasks:
+                continue  # pre-registered scope: only the tasks the planted problems target are fixed
+            if (s.get("kept") or self.cfg.only_tasks) and s.get("task_id") in by_id:
                 summary = {k: s.get(k) for k in ("runs", "failures", "failure_rate", "ci95", "failure_classes")}
                 self.history.add_task(s["task_id"], summary, by_id[s["task_id"]].get("fact_family"))
         if self.emitter:
@@ -220,24 +246,47 @@ class Loop:
                 if self.emitter:
                     self.emitter.on_round(round_no)
                 last_round = round_no
-            for tid in todo:
-                if tk[tid]["attempts"] + 1 == round_no or tk[tid].get("confirm_started"):
-                    n_before = len(self.history.attempts)
+            def one(tid: str) -> None:
+                with self._lock:  # released only while a fix is written or a confirm runs (_unlocked)
+                    n_before = len([a for a in self.history.attempts if a.get("task_id") == tid])
                     self._emit("attempt.start", {"fact_family": by_id[tid].get("fact_family")}, round_no, tid)
                     try:
                         self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_files, page_text)
                     finally:
-                        if len(self.history.attempts) > n_before:
-                            a = self.history.attempts[-1]
+                        mine = [a for a in self.history.attempts if a.get("task_id") == tid]
+                        if len(mine) > n_before:
+                            a = mine[-1]
                             self._emit("attempt.end", {"outcome": a.get("outcome"), "reasons": a.get("reasons"),
                                                        "state": tk[tid]["state"]}, round_no, tid)
                     self.checkpoint()
+
+            due = [t for t in todo if tk[t]["attempts"] + 1 == round_no or tk[t].get("confirm_started")]
+            if self.cfg.parallel_attempts and len(due) > 1:
+                from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+                with ThreadPoolExecutor(max_workers=len(due)) as pool:
+                    futs = [pool.submit(one, t) for t in due]
+                    errs = [f.exception() for f in futs if f.exception() is not None]
+                if errs:
+                    raise errs[0]
+            else:
+                for tid in due:
+                    one(tid)
         states = [v["state"] for v in self.history.tasks.values()]
         if all(s == CONFIRMED for s in states):
             raise _Stop(STOP_ALL_FIXED)
         if not self.history.open_tasks():
             raise _Stop(STOP_NO_OPEN)
         raise _Stop(STOP_MAX_ROUNDS)
+
+    @contextmanager
+    def _unlocked(self):
+        """Let other attempts run while this one waits on the network (fix writer, confirm runs)."""
+        self._lock.release()
+        try:
+            yield
+        finally:
+            self._lock.acquire()
 
     # --- one attempt -------------------------------------------------------------------------------------
     def _attempt(self, round_no: int, task: dict, tasks: list[dict], rows: list[dict], catalog: dict,
@@ -295,8 +344,8 @@ class Loop:
             scr = self.history.tasks[tid].get("screen") or {}
             plan = prereg.write(
                 Path(self.cfg.out_dir), task_id=tid, store_url=self.cfg.url, patch=fx["patch"],
-                control=fx["control"], n_per_arm=accept.required_n(rate), n_regression_per_arm=accept.N_REGRESSION,
-                n_model2_per_arm=accept.N_MODEL2, other_task_ids=[t["task_id"] for t in others],
+                control=fx["control"], n_per_arm=accept.required_n(rate), n_regression_per_arm=accept.n_regression(),
+                n_model2_per_arm=accept.n_model2(), other_task_ids=[t["task_id"] for t in others],
                 live=[int(scr.get("failures") or 0), int(scr.get("runs") or 0)], alphas=accept.ALPHAS,
                 evidence_dir=evidence_dir, evidence_dir_absent=not Path(evidence_dir).exists())
             self.history.tasks[tid]["prereg"] = {"path": plan["path"], "sha256": plan["sha256"]}
@@ -312,11 +361,12 @@ class Loop:
                        round_no, tid)
         self._emit("confirm.start", {
             "arms": list(accept.ARMS), "n_per_arm": accept.required_n(rate),
-            "n_regression_per_arm": accept.N_REGRESSION, "n_model2_per_arm": accept.N_MODEL2,
+            "n_regression_per_arm": accept.n_regression(), "n_model2_per_arm": accept.n_model2(),
             "other_task_ids": [t["task_id"] for t in others], "planned_runs": confirm_cost,
             "where": "copies of the page", "prereg_sha256": pr.get("sha256")}, round_no, tid)
         try:
-            res = self.engine.confirm(task, fx, rows, others)
+            with self._unlocked():
+                res = self.engine.confirm(task, fx, rows, others)
         except EngineUnavailable:
             raise
         except Exception as e:  # noqa: BLE001 - one task's failure must not lose the run
@@ -352,6 +402,11 @@ class Loop:
             "alphas": accept.ALPHAS,
             "models": {p: sorted({str(r.get("model")) for r in ev_rows.get(p) or [] if isinstance(r, dict)})
                        for p in ("main", "model2")}}, round_no, tid)
+        overlap = self.history.conflicts(fx["patch"]) if decision["accepted"] else []
+        if overlap:  # parallel round: another task's overlapping fix was accepted first; each was confirmed alone
+            self.history.set_state(tid, NOT_CONFIRMED)
+            return done("not_confirmed", ["confirmed alone, but " + "; ".join(overlap)
+                                          + " (accepted first in this parallel round)"])
         if decision["accepted"]:
             self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
             if self.emitter:
@@ -371,7 +426,8 @@ class Loop:
             rec["outcome"], rec["reasons"] = outcome, reasons
 
         try:
-            fx = self.engine.write_fix(task, rows)
+            with self._unlocked():
+                fx = self.engine.write_fix(task, rows)
         except EngineUnavailable:
             raise
         except Exception as e:  # noqa: BLE001 - e.g. the writer's prompt-leak guard; the task stays open

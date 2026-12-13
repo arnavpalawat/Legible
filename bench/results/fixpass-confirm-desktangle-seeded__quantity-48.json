@@ -1,0 +1,111 @@
+{
+ "original": [
+  12,
+  12
+ ],
+ "fix": [
+  0,
+  12
+ ],
+ "control": [
+  12,
+  12
+ ],
+ "p_fix": 7.39602301050679e-07,
+ "p_control": 1.0,
+ "batches": {
+  "original": [
+   "12/12"
+  ],
+  "fix": [
+   "0/12"
+  ],
+  "control": [
+   "12/12"
+  ]
+ },
+ "regression": [
+  {
+   "task_id": "desktangle-seeded/unit_count-10",
+   "original": [
+    5,
+    5
+   ],
+   "fix": [
+    0,
+    5
+   ],
+   "p": 0.007936507936507936,
+   "regression": false
+  },
+  {
+   "task_id": "desktangle-seeded/spec-5-7mm",
+   "original": [
+    4,
+    5
+   ],
+   "fix": [
+    0,
+    5
+   ],
+   "p": 0.047619047619047616,
+   "regression": false
+  },
+  {
+   "task_id": "desktangle-seeded/included_item-8-cable-labels",
+   "original": [
+    0,
+    5
+   ],
+   "fix": [
+    0,
+    5
+   ],
+   "p": 1.0,
+   "regression": false
+  },
+  {
+   "task_id": "desktangle-seeded/unit_count-20",
+   "original": [
+    5,
+    5
+   ],
+   "fix": [
+    0,
+    5
+   ],
+   "p": 0.007936507936507936,
+   "regression": false
+  }
+ ],
+ "model2": {
+  "original": [
+   10,
+   10
+  ],
+  "fix": [
+   6,
+   10
+  ],
+  "p": 0.08668730650154799
+ },
+ "live": [
+  65,
+  65
+ ],
+ "p_parity": 1.0,
+ "parity_gap": false,
+ "checks": {
+  "fix_beats_original": true,
+  "control_not_significant": true,
+  "no_regression": true,
+  "model2_not_worse": true,
+  "planned_n_reached": true
+ },
+ "accepted": true,
+ "task_id": "desktangle-seeded/quantity-48",
+ "fix_sha256": "2bb71a7de3f9dbeecb7bf6d3c22e35660efa70c270bc6e341120ed5436c4d78a",
+ "infra_excluded": {},
+ "planned_n_short": [],
+ "status": "accepted"
+}

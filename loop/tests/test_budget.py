@@ -14,13 +14,14 @@ class Clock:
 
 
 def test_modal_dollars_gate():
-    b = B.Budget(usd_limit=1.0)
-    ok, _ = b.can_afford(agent_runs=100)          # 100 * 2 min * 0.0021 = 0.42
+    b = B.Budget(usd_limit=1.5)
+    ok, _ = b.can_afford(agent_runs=100)          # 100 * 2 min * (0.0021 + 0.0011) = 0.64
     assert ok
-    b.charge(agent_runs=200)                       # 0.84 spent
+    b.charge(agent_runs=200)                       # 1.28 spent (browser + claude -p containers)
     ok, why = b.can_afford(agent_runs=100)
     assert not ok and "Modal budget" in why
-    assert b.usd == pytest.approx(200 * B.BROWSER_MIN_PER_RUN * B.MODAL_BROWSER_USD_PER_MIN)
+    assert b.usd == pytest.approx(200 * B.BROWSER_MIN_PER_RUN * (B.MODAL_BROWSER_USD_PER_MIN
+                                                                 + B.MODAL_SHOPPER_USD_PER_MIN))
 
 
 def test_gpu_scans_are_dollars():

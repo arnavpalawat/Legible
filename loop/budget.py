@@ -1,9 +1,11 @@
 """Usage and time tracking for the loop.
 
 Two different currencies, kept apart:
-- Agent runs, the fix writer and the critic run through ``claude -p`` on the local Claude Code login. That is
+- Agent runs, the fix writer and the critic run through ``claude -p`` on Krish's Claude Code login (shopper runs
+  inside Modal containers, bench/modal_shopper.py). That is
   usage (counted in runs and calls), not dollars. ``--max-agent-runs`` caps it.
-- Modal is dollars: each shopper run holds a browser container (bench/browser_modal.py: 2 vCPU, 4 GiB), and
+- Modal is dollars: each shopper run holds a browser container (bench/browser_modal.py: 2 vCPU, 4 GiB) and a
+  claude -p container (bench/modal_shopper.py: 1 vCPU, 2 GiB), and
   each human scan holds an H100 (human/modal_scan.py). ``--budget-usd`` caps the Modal estimate.
 
 Rates are estimates from Modal's list prices; they are written into trajectory.json so a reader can redo the
@@ -15,6 +17,7 @@ from __future__ import annotations
 import time
 
 MODAL_BROWSER_USD_PER_MIN = 0.0021   # 2 vCPU + 4 GiB CPU container (estimate)
+MODAL_SHOPPER_USD_PER_MIN = 0.0011   # 1 vCPU + 2 GiB container running claude -p (bench/modal_shopper.py; estimate)
 BROWSER_MIN_PER_RUN = 2.0            # wall minutes one shopper run holds a container (estimate)
 H100_USD_PER_MIN = 0.066             # about $3.95 / hour (estimate)
 SCAN_GPU_MIN = 12.0                  # one human scan with real TRIBE (estimate)
@@ -41,12 +44,12 @@ class Budget:
     # --- spend -----------------------------------------------------------------------------------------
     @staticmethod
     def usd_for(agent_runs: int = 0, scans: int = 0) -> float:
-        return (agent_runs * BROWSER_MIN_PER_RUN * MODAL_BROWSER_USD_PER_MIN
+        return (agent_runs * BROWSER_MIN_PER_RUN * (MODAL_BROWSER_USD_PER_MIN + MODAL_SHOPPER_USD_PER_MIN)
                 + scans * SCAN_GPU_MIN * H100_USD_PER_MIN)
 
     @property
     def usd(self) -> float:
-        return (self.used["modal_browser_min"] * MODAL_BROWSER_USD_PER_MIN
+        return (self.used["modal_browser_min"] * (MODAL_BROWSER_USD_PER_MIN + MODAL_SHOPPER_USD_PER_MIN)
                 + self.used["modal_gpu_min"] * H100_USD_PER_MIN)
 
     @property
@@ -79,6 +82,7 @@ class Budget:
                 "used": dict(self.used), "modal_usd_estimate": round(self.usd, 4),
                 "elapsed_sec": round(self.elapsed_sec, 1),
                 "rates": {"modal_browser_usd_per_min": MODAL_BROWSER_USD_PER_MIN,
+                          "modal_shopper_usd_per_min": MODAL_SHOPPER_USD_PER_MIN,
                           "browser_min_per_run": BROWSER_MIN_PER_RUN, "h100_usd_per_min": H100_USD_PER_MIN,
                           "scan_gpu_min": SCAN_GPU_MIN},
                 "note": "agent runs, writer and critic calls are claude -p usage (not dollars); "

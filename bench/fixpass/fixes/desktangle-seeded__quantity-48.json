@@ -1,0 +1,57 @@
+{
+ "task_id": "desktangle-seeded/quantity-48",
+ "store": "desktangle-seeded",
+ "fact_family": "quantity",
+ "written": "2026-12-12 21:07",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed several packs at the lowest price ended with the wrong cart (1 x Clip Set x40) or did not finish a cart (gave_up x12) in 52 of 52 visits; the cart that fits them is 2 x Studio Kit.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed several packs at the lowest price ended with the wrong cart (1 x Clip Set x40) or did not finish a cart (gave_up x12) in 52 of 52 visits; the cart that fits them is 2 x Studio Kit.",
+  "page_outline_chars": 1289,
+  "traces": 6,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "2d107aa6ec1fac45d6b31860faa8a156da956d4b363d7697454b6586ed93251a",
+ "fix": [
+  {
+   "find": "A starter set for one monitor or laptop cable run.",
+   "replace": "A starter set for one monitor or laptop cable run. 6 magnetic clips.",
+   "count": 2
+  },
+  {
+   "find": "Enough clips to organize a full desk, from charger to keyboard.",
+   "replace": "Enough clips to organize a full desk, from charger to keyboard. 12 magnetic clips.",
+   "count": 2
+  },
+  {
+   "find": "For multi-monitor and studio setups with lots of cables.",
+   "replace": "For multi-monitor and studio setups with lots of cables. 24 magnetic clips.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "A starter set for one monitor or laptop cable run.",
+   "replace": "A starter set for one monitor or laptop cable run. Adhesive mounting plates.",
+   "count": 2
+  },
+  {
+   "find": "Enough clips to organize a full desk, from charger to keyboard.",
+   "replace": "Enough clips to organize a full desk, from charger to keyboard. Adhesive mounting plates.",
+   "count": 2
+  },
+  {
+   "find": "For multi-monitor and studio setups with lots of cables.",
+   "replace": "For multi-monitor and studio setups with lots of cables. Adhesive mounting plates.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Each card shows only a price and a vague description; the clip counts (6, 12, 24) are hidden behind \u201cWhat\u2019s included\u201d/\u201cDetails\u201d. Visitors needing many clips cheaply could not compare packs, so they bought one Clip Set or gave up, missing that 2 x Studio Kit fits them.",
+ "why_visible_and_useful_to_people": "The clip count now sits next to each price, so people can see how many clips each pack holds without opening any panel.",
+ "attempts": 3,
+ "checks": {
+  "fix": [],
+  "control": []
+ },
+ "accepted": true
+}

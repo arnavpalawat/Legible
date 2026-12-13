@@ -1,15 +1,15 @@
 {
-  "created_at": "2026-12-12T22:28:04Z",
+  "created_at": "2026-12-13T02:32:06Z",
   "honest_limits": [
     "Foveacast saliency is computed per section crop and normalised within the crop, so a section's mean is a prediction of how much of it draws the eye, not of its share of the page.",
     "Time on screen depends on scroll position: sections at the top are seen by everyone. That's why the models must beat the position-only baseline (S2b) to count for much.",
     "The scans were captured at 1280x800; phones lay the page out differently. The logger times DOM sections (not pixel bands) so the units match on any device, and a desktop-only sensitivity analysis is pre-registered.",
     "With a $50-100 budget, expect roughly 50-300 visitors in total. Add-to-cart differences are not detectable at that size, and the first-step test needs about 199 visitors per arm for a 10% -> 20% effect.",
-    "B is one text-only edit (the loop may not restyle or add prices); a small effect is likely.",
+    "Assignment is by ad, not a randomized split, so A and B visitors can differ. A is seeded with planted problems; B is an agent-designed full fix (not the optimisation loop's output). A result is about fixing planted problems on a copy of a real store, never about the real store or the loop.",
     "TRIBE composites are z-scored within each page: we do not predict which page drives a higher cortical response.",
     "Paid traffic includes bots and accidental clicks; automated browsers are not logged, and sessions under 2 s of activity are excluded from the dwell analysis (reported as bounces).",
     "Events are client telemetry: a scripted client that loads the page can send made-up measurements for its page view. Signed page-view tokens, rate limits and the busy-IP sensitivity analysis limit this; they don't prevent it.",
-    "The A scan's hero CTA box (the 'Shop kits' link) spans the full hero width though its text is short, so its gaze-on-CTA mean is diluted by empty space."
+    "The A scan's hero CTA box (the small link to the packs) spans the full hero width though its text is short, so its gaze-on-CTA mean is diluted by empty space."
   ],
   "hypotheses": {
     "E1_exploratory": "hero_shop_click: B > A.",
@@ -26,16 +26,16 @@
   },
   "inputs": {
     "code_sha256": {
-      "analyze.py": "e58b524bbe594b626791c9c6848ab5b3187d78ad78ef8f2566b95613020155a5",
-      "collector.py": "9c883196ee52bc88246737a8c6014c9f772634fe3f68fc107d54f9d3257b3f49",
+      "analyze.py": "76e9699eae6c549db6378ad875d03055857a983aeda8637e536c4d76523d4cbd",
+      "collector.py": "fc0828903a720160c5193186f233ea147e4d75edd2ccb386eb9a7507816713cd",
       "common.py": "856a48c4a6effad491ec13efbed2e3b3d04f37ec690ebe0de1bd9bd52e523b63",
-      "predict.py": "67e0c866313c0d91d0586e7f7aa367189427500f6c8b50236f14989351e32adb",
+      "predict.py": "b517da6b054d0c61cff81a85725ad733b4bc0b015d3f0bc40a07a1eccd07188a",
       "report.py": "e6b4423f76bc8ab67d426de575a1c872f5c08f7e4732ed4e2280e23d93db54c6",
-      "site/tracker.js": "3794c62cb532bf64758fb2fa3048f1bdba2ea15829404dd90bbd02516f69f527",
+      "site/tracker.js": "f5b199f2c31d2285d3974dc7755ff18c58e20c55adb1431c00b279e69ed60a5b",
       "stats.py": "a521bbd1fcf7742451d2dd103b0c490bb13a967e212a15beef2eedbeb2f6ce27"
     },
     "preregistration_md_path": "adtest/PREREGISTRATION.md",
-    "preregistration_md_sha256": "e577f6f24a00d0d2dfa98cb3f30c00fb106af56e9812c3feaa422e02aa715f25",
+    "preregistration_md_sha256": "258630fe8a542f150250b23527dcc0f823fbae3b2b0b1c0c877dd260693aef0e",
     "scan_a": {
       "data_quality": {
         "brain": "real_model",
@@ -44,8 +44,8 @@
       },
       "page_height_px": 2774.0,
       "path": "adtest/scans/a/scan_result.json",
-      "sha256": "68774f1990beb9d384fc6d4ab56d90e940b80e72b92f055e7efc65e4b0f17c29",
-      "timestamp": "2026-12-12T22:20:59.479505+00:00",
+      "sha256": "228bee367cf259b9aed08a43be9e31b72f44daeb036969c0b0b89babf1b31d8f",
+      "timestamp": "2026-12-13T02:09:47.193589+00:00",
       "tribe_real": true,
       "url": "http://127.0.0.1:8765/?v=a"
     },
@@ -55,17 +55,17 @@
         "gaze": "real_model",
         "scroll": "real_model"
       },
-      "page_height_px": 2774.0,
+      "page_height_px": 2917.0,
       "path": "adtest/scans/b/scan_result.json",
-      "sha256": "b8aaa4e45aa8ec9bdf8f7fa8b17e476038a67f0b9c2adcc9f4f1fc04828ba0ee",
-      "timestamp": "2026-12-12T22:22:11.310561+00:00",
+      "sha256": "7083391c42c26c877623acbb319ede92f84c6ec01e7074876d50a6527e0fe9a1",
+      "timestamp": "2026-12-13T02:26:05.113981+00:00",
       "tribe_real": true,
       "url": "http://127.0.0.1:8765/?v=b"
     },
-    "site_build_id": "cc3e4e8de3928230",
-    "site_manifest_sha256": "cc3e4e8de3928230b057d3389ecd4ee3006413a9940f2d6fb8d36fbb94f2eaa8",
+    "site_build_id": "be9b86dad711eabd",
+    "site_manifest_sha256": "be9b86dad711eabd060c3a561e184016ca2da06050ca9fe63f955cf3d1ee14a7",
     "spec_path": "adtest/spec.json",
-    "spec_sha256": "a9bbc9b63cfbfa795c66cdc31d85f2dca4116e168c838e138b97717668d1c053"
+    "spec_sha256": "d68f76abaf3fff756e30f41efa976e2119fcc247761b1680b11e673e11b36882"
   },
   "kind": "validation of predictions, not a conversion test",
   "logger": {
@@ -245,9 +245,9 @@
         "S3 add-to-cart rate, B > A"
       ]
     },
-    "first_step": "the first click (or keyboard choice) on any of: a pack's Color, a pack's Quantity, a pack's Add to cart, the hero link to the packs ('Shop kits'), or the compare table; logged as fs_ms / fs_kind by the logger",
+    "first_step": "the first click (or keyboard choice) on any of: a pack's Color, a pack's Quantity, a pack's Add to cart, the hero link to the packs, or the compare table; logged as fs_ms / fs_kind by the logger",
     "include": [
-      "page view not forced (no ?v= in the URL), assigned by the 50/50 split",
+      "page view not forced (no ?v= in the URL); variant from the assignment below",
       "event build id equals the pre-registered site build",
       "received after predictions.json was created",
       "all logged page sections were found on the page (anchors_found == all)"
@@ -285,7 +285,7 @@
         "test": "difference of proportions, Newcombe 98.33% CI (Bonferroni secondary); Fisher exact p"
       },
       "first_step": {
-        "basis": "B is one round of a gaze-guided fix: it adds what the packs contain to the hero link to them, the call to action the live scan says gaze misses. The scan of B does NOT predict that gaze reaches the link in any window where A's isn't reached; a B > A result would then count for the fix, not for the gaze model.",
+        "basis": "A is a seeded copy with planted problems that hide what each pack contains; B undoes them and makes clip counts and price per clip the most prominent text on each card. The scan of B does NOT predict that gaze reaches the link in any window where A's isn't reached; a B > A result would then count for the fix, not for the gaze model.",
         "direction": "b>a",
         "metric": "share of visitors who take a first step toward buying: click a pack's Color, Quantity or Add to cart, the hero link to the packs, or the compare table",
         "min_n_assumption": "10% in A vs 20% in B, alpha 0.05, power 0.8",
@@ -298,16 +298,16 @@
         "basis": "Foveacast gaze-on-CTA (the pipeline's primary CTA of the top section) for each served page (scans of /?v=a and /?v=b)",
         "cta_gaze_mean": {
           "1s": {
-            "a": 0.065835,
-            "b": 0.059916
+            "a": 0.060792,
+            "b": 0.064327
           },
           "3s": {
-            "a": 0.085069,
-            "b": 0.085372
+            "a": 0.089227,
+            "b": 0.091528
           },
           "7s": {
-            "a": 0.070132,
-            "b": 0.073403
+            "a": 0.067749,
+            "b": 0.074243
           }
         },
         "prediction": {
@@ -336,7 +336,7 @@
         "test": "difference of proportions, Newcombe 95% CI (exploratory); Fisher exact p reported"
       },
       "packs_reach": {
-        "basis": "B says what the packs contain on the first screen, in the link to them",
+        "basis": "B makes the packs' clip counts and price per clip prominent, and the hero link names the pack sizes",
         "direction": "b>a",
         "metric": "share of visitors whose 'packs' section was on screen for >= 1 s",
         "min_n_assumption": "50% in A vs 70% in B, alpha 0.05, power 0.8",
@@ -362,27 +362,27 @@
         "ranking": {
           "gaze_1s": [
             "packs",
-            "hero",
             "before_after",
-            "compare",
+            "hero",
             "footer",
+            "compare",
             "guide"
           ],
           "gaze_3s": [
             "hero",
-            "footer",
             "packs",
-            "compare",
+            "footer",
             "guide",
+            "compare",
             "before_after"
           ],
           "gaze_7s": [
-            "footer",
-            "compare",
-            "before_after",
             "packs",
+            "footer",
+            "before_after",
             "hero",
-            "guide"
+            "guide",
+            "compare"
           ],
           "position_baseline": [
             "hero",
@@ -428,19 +428,19 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.065835,
-              "3s": 0.085069,
-              "7s": 0.070132
+              "1s": 0.060792,
+              "3s": 0.089227,
+              "7s": 0.067749
             },
             "name": "hero",
             "scan_section_idx": 0,
             "scan_section_name": "Section 0",
             "top_px": 155.0,
             "tribe_z": {
-              "attention": 0.6454,
-              "decision": 0.2947,
-              "engagement": 1.1963,
-              "reward": 1.0323
+              "attention": 0.6713,
+              "decision": 0.307,
+              "engagement": 1.2066,
+              "reward": 1.0537
             }
           },
           {
@@ -451,19 +451,19 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.060413,
-              "3s": 0.040355,
-              "7s": 0.093444
+              "1s": 0.068641,
+              "3s": 0.041791,
+              "7s": 0.082326
             },
             "name": "before_after",
             "scan_section_idx": 1,
             "scan_section_name": "Section 1",
             "top_px": 811.0,
             "tribe_z": {
-              "attention": -0.5222,
-              "decision": -0.3347,
-              "engagement": 0.4599,
-              "reward": 0.4454
+              "attention": -0.5024,
+              "decision": -0.3317,
+              "engagement": 0.4605,
+              "reward": 0.4473
             }
           },
           {
@@ -471,22 +471,22 @@
             "gaze_hits_cta": {
               "1s": false,
               "3s": false,
-              "7s": false
+              "7s": true
             },
             "gaze_mean": {
-              "1s": 0.079405,
-              "3s": 0.063418,
-              "7s": 0.086876
+              "1s": 0.072539,
+              "3s": 0.075951,
+              "7s": 0.100786
             },
             "name": "packs",
             "scan_section_idx": 2,
             "scan_section_name": "packs",
             "top_px": 1277.8,
             "tribe_z": {
-              "attention": -0.6345,
-              "decision": -0.6158,
-              "engagement": -0.2105,
-              "reward": -0.8117
+              "attention": -0.6472,
+              "decision": -0.6233,
+              "engagement": -0.222,
+              "reward": -0.8204
             }
           },
           {
@@ -497,19 +497,19 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.059285,
-              "3s": 0.050674,
-              "7s": 0.097822
+              "1s": 0.047456,
+              "3s": 0.041912,
+              "7s": 0.057077
             },
             "name": "compare",
             "scan_section_idx": 6,
             "scan_section_name": "compare",
             "top_px": 2103.3,
             "tribe_z": {
-              "attention": 1.3134,
-              "decision": 1.5957,
-              "engagement": -1.7059,
-              "reward": 0.1792
+              "attention": 1.2901,
+              "decision": 1.5933,
+              "engagement": -1.6867,
+              "reward": 0.1651
             }
           },
           {
@@ -520,9 +520,9 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.030065,
-              "3s": 0.04752,
-              "7s": 0.065128
+              "1s": 0.029519,
+              "3s": 0.04345,
+              "7s": 0.057849
             },
             "name": "guide",
             "scan_section_idx": 7,
@@ -538,9 +538,9 @@
               "7s": true
             },
             "gaze_mean": {
-              "1s": 0.051076,
-              "3s": 0.07372,
-              "7s": 0.099523
+              "1s": 0.05194,
+              "3s": 0.072671,
+              "7s": 0.100738
             },
             "name": "footer",
             "scan_section_idx": 8,
@@ -554,26 +554,26 @@
         "ranking": {
           "gaze_1s": [
             "packs",
-            "before_after",
             "hero",
-            "footer",
             "compare",
+            "before_after",
+            "footer",
             "guide"
           ],
           "gaze_3s": [
             "hero",
-            "packs",
             "footer",
+            "packs",
             "compare",
             "guide",
             "before_after"
           ],
           "gaze_7s": [
             "footer",
-            "packs",
-            "before_after",
-            "hero",
             "compare",
+            "before_after",
+            "packs",
+            "hero",
             "guide"
           ],
           "position_baseline": [
@@ -620,19 +620,19 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.059916,
-              "3s": 0.085372,
-              "7s": 0.073403
+              "1s": 0.064327,
+              "3s": 0.091528,
+              "7s": 0.074243
             },
             "name": "hero",
             "scan_section_idx": 0,
             "scan_section_name": "Section 0",
             "top_px": 155.0,
             "tribe_z": {
-              "attention": 0.7359,
-              "decision": 0.7303,
-              "engagement": 1.1485,
-              "reward": 1.3218
+              "attention": 0.5803,
+              "decision": 0.722,
+              "engagement": 1.1173,
+              "reward": 1.335
             }
           },
           {
@@ -643,101 +643,101 @@
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.068641,
-              "3s": 0.041791,
-              "7s": 0.082326
+              "1s": 0.060413,
+              "3s": 0.040355,
+              "7s": 0.093444
             },
             "name": "before_after",
             "scan_section_idx": 1,
             "scan_section_name": "Section 1",
             "top_px": 811.0,
             "tribe_z": {
-              "attention": -0.7153,
-              "decision": -0.4407,
-              "engagement": 0.3046,
-              "reward": 0.3313
+              "attention": -0.8337,
+              "decision": -0.3982,
+              "engagement": 0.356,
+              "reward": 0.4949
             }
           },
           {
-            "bottom_px": 2103.3,
+            "bottom_px": 2246.8,
             "gaze_hits_cta": {
               "1s": false,
               "3s": false,
-              "7s": true
+              "7s": false
             },
             "gaze_mean": {
-              "1s": 0.071736,
-              "3s": 0.07611,
-              "7s": 0.099399
+              "1s": 0.065482,
+              "3s": 0.061266,
+              "7s": 0.08241
             },
             "name": "packs",
             "scan_section_idx": 2,
             "scan_section_name": "packs",
             "top_px": 1277.8,
             "tribe_z": {
-              "attention": -0.348,
-              "decision": -0.5349,
-              "engagement": -0.4008,
-              "reward": -0.9134
+              "attention": -0.3087,
+              "decision": -0.5362,
+              "engagement": -0.2719,
+              "reward": -0.7765
             }
           },
           {
-            "bottom_px": 2362.3,
+            "bottom_px": 2505.8,
             "gaze_hits_cta": {
               "1s": false,
               "3s": false,
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.050404,
-              "3s": 0.043551,
-              "7s": 0.065325
+              "1s": 0.061384,
+              "3s": 0.049235,
+              "7s": 0.093833
             },
             "name": "compare",
             "scan_section_idx": 6,
             "scan_section_name": "compare",
-            "top_px": 2103.3,
+            "top_px": 2246.8,
             "tribe_z": {
-              "attention": 1.9419,
-              "decision": 2.088,
-              "engagement": -2.3062,
-              "reward": -0.1981
+              "attention": 2.0446,
+              "decision": 2.1284,
+              "engagement": -2.3904,
+              "reward": -0.1442
             }
           },
           {
-            "bottom_px": 2569.8,
+            "bottom_px": 2713.3,
             "gaze_hits_cta": {
               "1s": false,
               "3s": false,
               "7s": false
             },
             "gaze_mean": {
-              "1s": 0.029519,
-              "3s": 0.04345,
-              "7s": 0.057849
+              "1s": 0.031316,
+              "3s": 0.048768,
+              "7s": 0.062701
             },
             "name": "guide",
             "scan_section_idx": 7,
             "scan_section_name": "guide",
-            "top_px": 2362.3,
+            "top_px": 2505.8,
             "tribe_z": null
           },
           {
-            "bottom_px": 2773.8,
+            "bottom_px": 2917.3,
             "gaze_hits_cta": {
               "1s": true,
               "3s": true,
               "7s": true
             },
             "gaze_mean": {
-              "1s": 0.05194,
-              "3s": 0.072671,
-              "7s": 0.100738
+              "1s": 0.052752,
+              "3s": 0.072844,
+              "7s": 0.096198
             },
             "name": "footer",
             "scan_section_idx": 8,
             "scan_section_name": "Section 8",
-            "top_px": 2569.8,
+            "top_px": 2713.3,
             "tribe_z": null
           }
         ]
@@ -747,40 +747,79 @@
   },
   "schema": 1,
   "study": {
-    "b_is": "one round of a gaze-guided fix under the loop's edit rules (loop.guardrails.check_patch), not a full optimisation loop",
+    "b_is": "an agent-designed full fix of seeded copy A (Claude, on Krish's instruction; not the loop's output): the planted problems undone plus a visible pack-section redesign from catalog facts",
     "buy_action": "'Add to cart' (the store is a product preview: its checkout page says 'Checkout unavailable ... No payment was taken')",
     "page": "https://desktangle-supply.whop.site/",
-    "split": "50/50 at random on the first visit, sticky via a signed first-party cookie",
+    "seeded": {
+      "a_is": "a static copy of the live page with the planted problems below (the live store is never changed)",
+      "b_check_result": "adtest/b_check/result.json",
+      "b_check_result_sha256": "9c44b785ad2d6eec17f6534f79a3d7a6149e2b599d5f38b73581fa12dc0afef3",
+      "b_design": "adtest/b_design.json",
+      "b_design_sha256": "9fe4cf22876854fa608b3fe799d61ac9095c42d4270f2aea366149cc34e62da4",
+      "b_is": "an agent-designed full fix of seeded copy A (Claude, on Krish's instruction; not the loop's output): the planted problems undone plus a visible pack-section redesign from catalog facts",
+      "b_label": "agent-designed full fix",
+      "claim_scope": "fixing planted problems on a copy of a real store; never 'we improved a real store'",
+      "disclosure": "A is a static copy of DeskTangle Supply (https://desktangle-supply.whop.site/, Polly's Whop store, read-only) with the planted problems below applied to the copy only. The live store is never written to, and Polly does not apply these problems to it. Every planted change removes or vaguens text the live page already shows; none adds a claim, a price, urgency or a pattern that tricks anyone into paying. Orders stay unavailable: nobody can be charged.",
+      "loop_trajectory": "adtest/loop_run/trajectory.json",
+      "loop_trajectory_sha256": "51c6f4b4ceeadc82611b535ede02ca31294a8c3d5b95a979414c6416f21954fa",
+      "planted": [
+        {
+          "breaks_tasks": [
+            "unit_count-10",
+            "unit_count-20",
+            "quantity-48"
+          ],
+          "id": "counts-off-cards",
+          "kind": "remove",
+          "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand').",
+          "why_realistic": "Product cards often show only a name, a price and a one-line blurb, and leave out how many items are in the pack."
+        },
+        {
+          "breaks_tasks": [
+            "unit_count-10",
+            "unit_count-20",
+            "quantity-48"
+          ],
+          "id": "compare-without-counts",
+          "kind": "remove",
+          "what": "The 'Compare packs' table drops its Clips column and keeps Pack and Price, so the one place that lines the three packs up no longer says how many clips each has.",
+          "why_realistic": "Comparison tables that list only names and prices are common; the quantity that makes the prices comparable is left to the product cards."
+        },
+        {
+          "breaks_tasks": [
+            "unit_count-10",
+            "unit_count-20",
+            "quantity-48"
+          ],
+          "id": "included-list-without-counts",
+          "kind": "vaguen",
+          "what": "Inside each card's collapsed 'What's included' list, the clip line loses its number ('12 magnetic clips' becomes 'Magnetic clips'). The other lines (mounting plates, cable fit, placement card, cable labels) are unchanged.",
+          "why_realistic": "'In the box' lists that name the parts without saying how many of each are common."
+        },
+        {
+          "breaks_tasks": [],
+          "id": "vague-hero-cta",
+          "kind": "vaguen",
+          "what": "The hero's link to the packs reads 'Learn more' instead of 'Shop kits'. Same link, same target (#packs), same place and style.",
+          "why_realistic": "'Learn more' is one of the most common call-to-action labels on store home pages, and it does not say that the link leads to the products."
+        }
+      ],
+      "seed_spec": "loop/seeded/desktangle.json",
+      "seed_spec_sha256": "589ccc6cdc755ec4d9ba102f110b597c655393a0580a8cd2c55295521ad835fe"
+    },
+    "split": "by ad, not randomized: the store owner deploys A and B as two Whop sites; two ads, one per site, same audience, budget and creative, started together. The variant comes from each site's tracker tag and the collector checks it against the site's origin. Each ad platform picks who sees each ad, so A and B visitors can differ.",
     "variants": {
       "a": {
         "edits": [],
         "loop_guardrails": null,
-        "name": "current",
-        "why": ""
+        "name": "seeded-copy-A",
+        "why": "A seeded copy of DeskTangle Supply: the live page with the planted problems in loop/seeded/desktangle.json applied (clip counts removed from the pack cards, the compare table and the 'What's included' lists; the hero link 'Shop kits' made vague as 'Learn more'). Truthful: only removes or vaguens existing information. The live store is never changed."
       },
       "b": {
-        "edits": [
-          {
-            "count": 2,
-            "find": "Shop kits",
-            "replace": "Shop kits: packs of 6, 12 or 24 clips"
-          }
-        ],
-        "loop_guardrails": {
-          "blocking": [],
-          "catalog": "adtest/catalog.json",
-          "check": "loop.guardrails.check_patch",
-          "impl": {
-            "new_facts": "loop",
-            "plan_facts": "loop",
-            "size": "loop",
-            "steering": "loop",
-            "visible": "loop"
-          },
-          "warnings": []
-        },
-        "name": "gaze-guided-fix-round-1",
-        "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style."
+        "edits": [],
+        "loop_guardrails": null,
+        "name": "agent-designed-full-fix",
+        "why": "Agent-designed full fix (Claude, on Krish's instruction), NOT the loop's output: all four planted problems undone (the live page's information back) plus a visible pack-section redesign built only from catalog facts: clip count as a large headline on each card, price per clip under the price, a \"Best value per clip\" badge on the pack that is cheapest per clip, and a helper line about the Quantity field. adtest/b_design.json; checked by adtest/agent_design.py. The loop's own accepted fix (round 1) is recorded in adtest/loop_run."
       }
     }
   },

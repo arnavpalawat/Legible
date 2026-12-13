@@ -1,61 +1,173 @@
 {
   "url": "https://desktangle-supply.whop.site/",
-  "routes": ["/checkout"],
+  "routes": [
+    "/checkout"
+  ],
   "catalog": "adtest/catalog.json",
   "variants": {
     "a": {
-      "name": "current",
+      "name": "seeded-copy-A",
+      "why": "A seeded copy of DeskTangle Supply: the live page with the planted problems in loop/seeded/desktangle.json applied (clip counts removed from the pack cards, the compare table and the 'What's included' lists; the hero link 'Shop kits' made vague as 'Learn more'). Truthful: only removes or vaguens existing information. The live store is never changed.",
       "edits": []
     },
     "b": {
-      "name": "gaze-guided-fix-round-1",
-      "why": "One round of a gaze-guided fix, under the loop's edit rules. Finding (live scan, adtest/scans/live): predicted gaze does not reach the hero's call to action, the small 'Shop kits' link to the packs, at 1s, 3s or 7s; the packs' 'Add to cart' is only noticed at 7s (foveacast.delayed_cta_discovery, critical); nothing above the fold says what the packs are. The loop may only add visible, factual text (loop.guardrails.check_patch: no markup or styling, no prices, at most 12 words), so B adds what the packs contain to that link: 'Shop kits' becomes 'Shop kits: packs of 6, 12 or 24 clips' (the clip counts of the Clip Set, Desk Kit and Studio Kit). Same link, same place, same style.",
-      "loop_guardrails": true,
-      "edits": [
-        {
-          "find": "Shop kits",
-          "replace": "Shop kits: packs of 6, 12 or 24 clips",
-          "count": 2
-        }
-      ]
+      "name": "agent-designed-full-fix",
+      "why": "Agent-designed full fix (Claude, on Krish's instruction), NOT the loop's output: all four planted problems undone (the live page's information back) plus a visible pack-section redesign built only from catalog facts: clip count as a large headline on each card, price per clip under the price, a \"Best value per clip\" badge on the pack that is cheapest per clip, and a helper line about the Quantity field. adtest/b_design.json; checked by adtest/agent_design.py. The loop's own accepted fix (round 1) is recorded in adtest/loop_run.",
+      "agent_design": "adtest/b_design.json"
     }
   },
   "tracker": {
     "units": [
-      {"name": "hero", "sel": "section.hero", "scan_name": null},
-      {"name": "before_after", "sel": "section.hero + section.sec", "scan_name": null},
-      {"name": "packs", "sel": "#packs", "scan_name": "packs"},
-      {"name": "compare", "sel": "#compare", "scan_name": "compare"},
-      {"name": "guide", "sel": "#guide", "scan_name": "guide"},
-      {"name": "footer", "sel": "footer.foot", "scan_name": null}
+      {
+        "name": "hero",
+        "sel": "section.hero",
+        "scan_name": null
+      },
+      {
+        "name": "before_after",
+        "sel": "section.hero + section.sec",
+        "scan_name": null
+      },
+      {
+        "name": "packs",
+        "sel": "#packs",
+        "scan_name": "packs"
+      },
+      {
+        "name": "compare",
+        "sel": "#compare",
+        "scan_name": "compare"
+      },
+      {
+        "name": "guide",
+        "sel": "#guide",
+        "scan_name": "guide"
+      },
+      {
+        "name": "footer",
+        "sel": "footer.foot",
+        "scan_name": null
+      }
     ],
-    "cta": {"sel": ".card button.btn", "text": "Add to cart", "labels": ["Clip Set", "Desk Kit", "Studio Kit"]},
-    "checkout": {"sel": "a.co-btn"},
+    "cta": {
+      "sel": ".card button.btn",
+      "text": "Add to cart",
+      "labels": [
+        "Clip Set",
+        "Desk Kit",
+        "Studio Kit"
+      ]
+    },
+    "checkout": {
+      "sel": "a.co-btn"
+    },
     "aux": [
-      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
-      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]"},
-      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]"},
-      {"name": "cart_button", "sel": "button.cartbtn"}
+      {
+        "name": "hero_shop_kits",
+        "sel": "section.hero a[href=\"#packs\"]"
+      },
+      {
+        "name": "hero_setup_guide",
+        "sel": "section.hero a[href=\"#guide\"]"
+      },
+      {
+        "name": "hero_compare",
+        "sel": "section.hero a[href=\"#compare\"]"
+      },
+      {
+        "name": "cart_button",
+        "sel": "button.cartbtn"
+      }
     ],
     "first_step": [
-      {"name": "pack_color", "sel": "#packs .card select"},
-      {"name": "pack_quantity", "sel": "#packs .card input[type=\"number\"]"},
-      {"name": "add_to_cart", "sel": "#packs .card button.btn"},
-      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]"},
-      {"name": "compare_table", "sel": "#compare table"}
+      {
+        "name": "pack_color",
+        "sel": "#packs .card select"
+      },
+      {
+        "name": "pack_quantity",
+        "sel": "#packs .card input[type=\"number\"]"
+      },
+      {
+        "name": "add_to_cart",
+        "sel": "#packs .card button.btn"
+      },
+      {
+        "name": "hero_shop_kits",
+        "sel": "section.hero a[href=\"#packs\"]"
+      },
+      {
+        "name": "compare_table",
+        "sel": "#compare table"
+      }
     ],
     "hover": [
-      {"name": "pack_clip_set", "sel": "#packs .card", "nth": 0},
-      {"name": "pack_desk_kit", "sel": "#packs .card", "nth": 1},
-      {"name": "pack_studio_kit", "sel": "#packs .card", "nth": 2},
-      {"name": "add_to_cart_clip_set", "sel": "#packs .card button.btn", "nth": 0},
-      {"name": "add_to_cart_desk_kit", "sel": "#packs .card button.btn", "nth": 1},
-      {"name": "add_to_cart_studio_kit", "sel": "#packs .card button.btn", "nth": 2},
-      {"name": "hero_shop_kits", "sel": "section.hero a[href=\"#packs\"]", "nth": 0},
-      {"name": "hero_setup_guide", "sel": "section.hero a[href=\"#guide\"]", "nth": 0},
-      {"name": "hero_compare", "sel": "section.hero a[href=\"#compare\"]", "nth": 0},
-      {"name": "compare_table", "sel": "#compare table", "nth": 0},
-      {"name": "cart_button", "sel": "button.cartbtn", "nth": 0}
+      {
+        "name": "pack_clip_set",
+        "sel": "#packs .card",
+        "nth": 0
+      },
+      {
+        "name": "pack_desk_kit",
+        "sel": "#packs .card",
+        "nth": 1
+      },
+      {
+        "name": "pack_studio_kit",
+        "sel": "#packs .card",
+        "nth": 2
+      },
+      {
+        "name": "add_to_cart_clip_set",
+        "sel": "#packs .card button.btn",
+        "nth": 0
+      },
+      {
+        "name": "add_to_cart_desk_kit",
+        "sel": "#packs .card button.btn",
+        "nth": 1
+      },
+      {
+        "name": "add_to_cart_studio_kit",
+        "sel": "#packs .card button.btn",
+        "nth": 2
+      },
+      {
+        "name": "hero_shop_kits",
+        "sel": "section.hero a[href=\"#packs\"]",
+        "nth": 0
+      },
+      {
+        "name": "hero_setup_guide",
+        "sel": "section.hero a[href=\"#guide\"]",
+        "nth": 0
+      },
+      {
+        "name": "hero_compare",
+        "sel": "section.hero a[href=\"#compare\"]",
+        "nth": 0
+      },
+      {
+        "name": "compare_table",
+        "sel": "#compare table",
+        "nth": 0
+      },
+      {
+        "name": "cart_button",
+        "sel": "button.cartbtn",
+        "nth": 0
+      }
     ]
-  }
+  },
+  "seed": {
+    "spec": "loop/seeded/desktangle.json"
+  },
+  "design": {
+    "b_is": "an agent-designed full fix of seeded copy A (Claude, on Krish's instruction; not the loop's output): the planted problems undone plus a visible pack-section redesign from catalog facts",
+    "first_step_basis": "A is a seeded copy with planted problems that hide what each pack contains; B undoes them and makes clip counts and price per clip the most prominent text on each card.",
+    "packs_reach_basis": "B makes the packs' clip counts and price per clip prominent, and the hero link names the pack sizes",
+    "assignment": "by ad, not randomized: the store owner deploys A and B as two Whop sites; two ads, one per site, same audience, budget and creative, started together. The variant comes from each site's tracker tag and the collector checks it against the site's origin. Each ad platform picks who sees each ad, so A and B visitors can differ.",
+    "limit": "Assignment is by ad, not a randomized split, so A and B visitors can differ. A is seeded with planted problems; B is an agent-designed full fix (not the optimisation loop's output). A result is about fixing planted problems on a copy of a real store, never about the real store or the loop."
+  },
+  "guardrails_catalog": "bench/fixpass/catalogs/desktangle-seeded.json"
 }

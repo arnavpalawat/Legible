@@ -538,9 +538,14 @@ Runner = Callable[..., Any]  # bench.harness.run_agent's signature
 
 
 def default_runner(**kw: Any) -> Any:
+    """The shopper's `claude -p`: in a Modal container (bench.modal_shopper) by default; on THIS machine only with
+    SHOPPER_BACKEND=local set explicitly."""
+    from bench import modal_shopper
     from bench.harness import run_agent
 
-    return run_agent(**kw)
+    if modal_shopper.backend() == "local":
+        return run_agent(**kw)
+    return modal_shopper.shared_runner()(**kw)
 
 
 def grade(task: Task, result: RunResult) -> RunResult:

@@ -13,6 +13,9 @@ Routes
   GET  /                 the store page; the variant comes from a signed first-party
                          cookie, or is drawn 50/50 at random on the first visit
   GET  /checkout         the store's own "Checkout unavailable, no payment was taken" page
+  GET  /a | /b           assignment by ad (one ad per page): redirect to / with that variant in
+                         the signed cookie, keeping the query (UTM); a visitor who already has a
+                         cookie keeps its variant
   GET  /?v=a | /?v=b     force a variant (for scans and checks); such visits are marked
                          forced and left out of the analysis, and set no cookie
   GET  /_a/..., /_b/..., /_m/...   the variants' JS/CSS and the shared images
@@ -66,6 +69,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_DIR = HERE / "site" / "build"
 VARIANTS = ("a", "b")
 COOKIE = "adt"
+AD_ENTRY = {"/a": "a", "/b": "b"}  # one ad per page: /a and /b fix the variant (sticky), see ad_entry
 COOKIE_MAX_AGE = 7 * 24 * 3600
 TOKEN_TTL_S = 12 * 3600
 MAX_BODY = 2048
@@ -423,14 +427,27 @@ def validate_trace(ev: object, n_units: int, n_first: int, n_hover: int) -> str 
     return None
 
 
+def parse_origins(spec: str) -> dict[str, str]:
+    """'a=https://site-a.example,b=https://site-b.example' -> {origin: variant}."""
+    out = {}
+    for part in filter(None, (x.strip() for x in spec.split(","))):
+        v, _, o = part.partition("=")
+        if v in VARIANTS and o.startswith(("https://", "http://")):
+            out[o.rstrip("/")] = v
+    return out
+
+
 class Collector:
     """Request handling, independent of the web framework."""
 
     def __init__(self, site_dir: Path, store, *, key: bytes, is_collecting: Callable[[], bool],
                  clock: Callable[[], float] = time.time, rng: Callable[[], str] | None = None,
                  max_bytes: int = MAX_BYTES, max_page_views: int = MAX_PAGE_VIEWS,
-                 max_per_day: int = MAX_RECORDS_PER_DAY):
+                 max_per_day: int = MAX_RECORDS_PER_DAY, origins: dict[str, str] | None = None):
         self.site = Path(site_dir)
+        # The store owner's two deployed sites (origin -> variant): the tracker runs there and calls us
+        # cross-origin. Only these origins may fetch a page-view token or post events, each for its own variant.
+        self.origins = {o.rstrip("/"): v for o, v in (origins or {}).items() if v in VARIANTS}
         self.store, self.key, self.is_collecting, self.clock = store, key, is_collecting, clock
         self.pick = rng or (lambda: secrets.choice(VARIANTS))
         self.max_bytes, self.max_page_views = max_bytes, max_page_views
@@ -495,8 +512,86 @@ class Collector:
     # -- routing ------------------------------------------------------------
     def handle(self, method: str, path: str, query: str, headers: dict[str, str], body: bytes,
                client_ip: str) -> Response:
+        r = self._route(method, path, query, headers, body, client_ip)
+        if path.startswith("/_t/") and self._allowed_origin(headers):
+            r.headers = list(r.headers) + self._cors(headers)
+        return r
+
+    def _allowed_origin(self, headers: dict[str, str]) -> str | None:
+        o = headers.get("origin", "").rstrip("/")
+        return o if o and o in self.origins else None
+
+    def _cors(self, headers: dict[str, str]) -> list[tuple[str, str]]:
+        o = self._allowed_origin(headers)
+        return [("access-control-allow-origin", o), ("vary", "origin")] if o else []
+
+    def ext_config(self, query: str, headers: dict[str, str], client_ip: str) -> Response:
+        """GET /_t/cfg?v=a|b[&vt=...]: a page-view token and the tracker config for the store owner's deployed
+        site. The origin must be one of the two allowed sites and v must be that site's variant. The visitor id
+        comes back as a signed value (vt) the tracker keeps in the site's own localStorage."""
+        origin = self._allowed_origin(headers)
+        q = parse_qs(query)
+        variant = (q.get("v") or [""])[0]
+        if not origin or self.origins[origin] != variant:
+            return Response(403, b"origin not allowed for this variant", [("content-type", "text/plain")])
+        ipk = self.ip_key(client_ip)
+        prior_loads = self.page_rate.count(ipk)
+        if not self.page_rate.allow(ipk):
+            return Response(429, b"slow down", [("content-type", "text/plain"), ("retry-after", "60")])
+        opted_out = _opted_out(headers)
+        got = self.parse_cookie(f"{COOKIE}=" + (q.get("vt") or [""])[0])
+        got = got if got and got[1] == variant else None
+        vid = got[0] if got else secrets.token_hex(16)
+        pv, iat = secrets.token_hex(8), int(self.clock())
+        self._note_pv(pv, prior_loads, bool(got), opted_out)
+        base = ("http://" if headers.get("host", "").split(":")[0] in ("127.0.0.1", "localhost") else "https://") \
+            + headers.get("host", "")
+        cfg = self._config(vid, pv, variant, False, iat, opted_out, base=base)
+        cfg["vt"] = "" if opted_out else self.cookie_value(vid, variant)
+        cfg["landing"] = "/"
+        return Response(200, json.dumps(cfg, separators=(",", ":")).encode(),
+                        [("content-type", "application/json"), ("cache-control", "no-store")])
+
+    def _note_pv(self, pv: str, prior_loads: int, returning: bool, opted_out: bool) -> None:
+        with self.lock:
+            # page loads from this IP in the last 10 minutes (a count, not an identifier):
+            # attached to this page view's events so the analysis can drop busy sources
+            if not opted_out:
+                while len(self.pv_ip_loads) >= 100_000:  # oldest first (dicts keep insertion order)
+                    self.pv_ip_loads.pop(next(iter(self.pv_ip_loads)))
+                self.pv_ip_loads[pv] = prior_loads
+                if len(self.pv_returning) >= 100_000:
+                    self.pv_returning.pop(next(iter(self.pv_returning)))
+                self.pv_returning[pv] = returning
+
+    def _config(self, vid: str, pv: str, variant: str, forced: bool, iat: int, opted_out: bool,
+                base: str = "") -> dict:
+        return {"collect": bool(self.is_collecting()) and not opted_out, "endpoint": base + "/_t/e",
+                "privacy": base + "/_t/privacy",
+                "vid": vid, "pv": pv, "variant": variant, "forced": forced, "iat": iat,
+                "build": self.build, "sig": self.token(vid, pv, variant, forced, iat),
+                "units": [{"name": u["name"], "sel": u["sel"]} for u in self.cfg["units"]],
+                "cta": {**{k: self.cfg["cta"][k] for k in ("sel", "text") if k in self.cfg.get("cta", {})},
+                        "max": self.n_cta},
+                "checkout": self.cfg.get("checkout", {}), "aux": self.cfg.get("aux", []),
+                "first_step": self.cfg.get("first_step", []), "hover": self.cfg.get("hover", []),
+                "trace_endpoint": base + "/_t/x", "meta_endpoint": base + "/_t/m",
+                "replay_endpoint": base + "/_t/r", "replay_max_bytes": MAX_RR_PER_PV}
+
+    def _route(self, method: str, path: str, query: str, headers: dict[str, str], body: bytes,
+               client_ip: str) -> Response:
+        if method == "GET" and path == "/_t/cfg":
+            return self.ext_config(query, headers, client_ip)
+        if method == "OPTIONS" and path.startswith("/_t/"):
+            if not self._allowed_origin(headers):
+                return Response(403, b"origin not allowed", [("content-type", "text/plain")])
+            return Response(204, b"", [("access-control-allow-methods", "GET, POST"),
+                                       ("access-control-allow-headers", "content-type"),
+                                       ("access-control-max-age", "600")])
         if method == "GET" and path in self.routes:
             return self.page(path, query, headers, client_ip)
+        if method == "GET" and path.rstrip("/") in AD_ENTRY:
+            return self.ad_entry(AD_ENTRY[path.rstrip("/")], query, headers)
         if method == "POST" and path == "/_t/e":
             return self.event(headers, body, client_ip)
         if method == "POST" and path == "/_t/x":
@@ -535,6 +630,20 @@ class Collector:
         return Response(200, p.read_bytes(), [("content-type", CTYPES.get(p.suffix, "application/octet-stream")),
                                               ("cache-control", cache)] + self._security_headers())
 
+    def ad_entry(self, variant: str, query: str, headers: dict[str, str]) -> Response:
+        """Assignment by ad: /a and /b (one ad each) send the visitor to / with that variant in the signed cookie,
+        keeping the ad's query string (UTM). Sticky: a visitor who already has a cookie keeps its variant, so
+        nobody sees both pages. Opted-out browsers (GPC/DNT) get the variant as a forced, unlogged view."""
+        q = f"?{query}" if query else ""
+        hdrs = [("cache-control", "no-store")] + self._security_headers()
+        if _opted_out(headers):
+            return Response(302, b"", hdrs + [("location", f"/?v={variant}" + (f"&{query}" if query else ""))])
+        if not self.parse_cookie(headers.get("cookie", "")):
+            vid = secrets.token_hex(16)
+            hdrs.append(("set-cookie", f"{COOKIE}={self.cookie_value(vid, variant)}; Max-Age={COOKIE_MAX_AGE}; "
+                                       "Path=/; HttpOnly; Secure; SameSite=Lax"))
+        return Response(302, b"", hdrs + [("location", "/" + q)])
+
     def page(self, route: str, query: str, headers: dict[str, str], client_ip: str) -> Response:
         ipk = self.ip_key(client_ip)
         prior_loads = self.page_rate.count(ipk)  # earlier loads from this IP in the window
@@ -558,27 +667,8 @@ class Collector:
         if opted_out and re.search(rf"(?:^|;\s*){COOKIE}=", headers.get("cookie", "")):
             set_cookie = f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"  # forget it
         pv, iat = secrets.token_hex(8), int(self.clock())
-        with self.lock:
-            # page loads from this IP in the last 10 minutes (a count, not an identifier):
-            # attached to this page view's events so the analysis can drop busy sources
-            if not opted_out:
-                while len(self.pv_ip_loads) >= 100_000:  # oldest first (dicts keep insertion order)
-                    self.pv_ip_loads.pop(next(iter(self.pv_ip_loads)))
-                self.pv_ip_loads[pv] = prior_loads
-                if len(self.pv_returning) >= 100_000:
-                    self.pv_returning.pop(next(iter(self.pv_returning)))
-                self.pv_returning[pv] = bool(got)
-        cfg = {"collect": bool(self.is_collecting()) and not opted_out, "endpoint": "/_t/e",
-               "privacy": "/_t/privacy",
-               "vid": vid, "pv": pv, "variant": variant, "forced": forced, "iat": iat,
-               "build": self.build, "sig": self.token(vid, pv, variant, forced, iat),
-               "units": [{"name": u["name"], "sel": u["sel"]} for u in self.cfg["units"]],
-               "cta": {**{k: self.cfg["cta"][k] for k in ("sel", "text") if k in self.cfg.get("cta", {})},
-                       "max": self.n_cta},
-               "checkout": self.cfg.get("checkout", {}), "aux": self.cfg.get("aux", []),
-               "first_step": self.cfg.get("first_step", []), "hover": self.cfg.get("hover", []),
-               "trace_endpoint": "/_t/x", "meta_endpoint": "/_t/m", "replay_endpoint": "/_t/r",
-               "replay_max_bytes": MAX_RR_PER_PV}
+        self._note_pv(pv, prior_loads, bool(got), opted_out)
+        cfg = self._config(vid, pv, variant, forced, iat, opted_out)
         # "</" can't appear in the JSON (it would end the <script>); escape it
         blob = json.dumps(cfg, separators=(",", ":")).replace("</", "<\\/")
         html = self.pages[(variant, route)].replace("__ADTEST_CONFIG__", blob, 1)
@@ -607,11 +697,12 @@ class Collector:
             return Response(503, b"collection is off", [("content-type", "text/plain")])
         origin, host = headers.get("origin", ""), headers.get("host", "")
         local = host.split(":")[0] in ("127.0.0.1", "localhost")  # the Modal check serves plain http
-        if not host or origin not in ({f"https://{host}"} | ({f"http://{host}"} if local else set())):
+        ext = self._allowed_origin(headers)  # the store owner's deployed A/B sites
+        if not host or (origin not in ({f"https://{host}"} | ({f"http://{host}"} if local else set())) and not ext):
             return Response(403, b"cross-origin", [("content-type", "text/plain")])
         if _opted_out(headers):
             return Response(204)
-        if headers.get("sec-fetch-site") not in (None, "same-origin"):
+        if headers.get("sec-fetch-site") not in (None, "same-origin") and not ext:
             return Response(403, b"cross-site", [("content-type", "text/plain")])
         if len(body) > limit:
             return Response(413, b"too large", [("content-type", "text/plain")])
@@ -619,8 +710,12 @@ class Collector:
             return Response(429, b"slow down", [("content-type", "text/plain")])
         return None
 
-    def _signed(self, ev: dict, now: float, t_ms: int = 0) -> Response | None:
-        """None if ev carries a fresh, valid page-view token for this build; else the response."""
+    def _signed(self, ev: dict, now: float, t_ms: int = 0, headers: dict[str, str] | None = None) -> Response | None:
+        """None if ev carries a fresh, valid page-view token for this build (and, from a deployed site, is for
+        that site's own variant); else the response."""
+        o = self._allowed_origin(headers or {})
+        if o and self.origins[o] != ev.get("variant"):
+            return Response(403, b"variant does not match the site", [("content-type", "text/plain")])
         if ev["build"] != self.build:
             return Response(204)
         good = self.token(ev["vid"], ev["pv"], ev["variant"], ev["forced"], ev["iat"])
@@ -643,7 +738,7 @@ class Collector:
         if why:
             return Response(400, f"bad meta: {why}".encode(), [("content-type", "text/plain")])
         now = self.clock()
-        bad = self._signed(ev, now)
+        bad = self._signed(ev, now, headers=headers)
         if bad:
             return bad
         with self.lock:
@@ -676,7 +771,7 @@ class Collector:
         if why:
             return Response(400, f"bad replay header: {why}".encode(), [("content-type", "text/plain")])
         now = self.clock()
-        bad = self._signed(h, now, h["t_ms"])
+        bad = self._signed(h, now, h["t_ms"], headers=headers)
         if bad:
             return bad
         if unpack_replay(h["enc"], data) is None:
@@ -724,7 +819,7 @@ class Collector:
         if why:
             return Response(400, f"bad event: {why}".encode(), [("content-type", "text/plain")])
         now = self.clock()
-        bad = self._signed(ev, now, ev["t_ms"])  # also: no more time on the page than has passed
+        bad = self._signed(ev, now, ev["t_ms"], headers=headers)  # also: no more time on the page than has passed
         if bad:
             return bad
         seqs = self.last_trace if trace else self.last_seq
@@ -913,14 +1008,17 @@ if modal is not None:
             data_vol.commit()
         return p.read_bytes()
 
-    @app.cls(image=image, volumes={"/data": data_vol}, max_containers=1, scaledown_window=600, timeout=600)
+    # ADTEST_ORIGINS="a=https://<site A>,b=https://<site B>" at deploy time (adtest/launch.sh sets it)
+    @app.cls(image=image, volumes={"/data": data_vol}, max_containers=1, scaledown_window=600, timeout=600,
+             secrets=[modal.Secret.from_dict({"ADTEST_ORIGINS": os.environ.get("ADTEST_ORIGINS", "")})])
     @modal.concurrent(max_inputs=50)
     class Site:
         @modal.enter()
         def start(self):
             self._flag = (0.0, False)
             self.store = VolumeStore(Path("/data"))
-            self.collector = Collector(Path("/site"), self.store, key=_key(), is_collecting=self.collecting)
+            self.collector = Collector(Path("/site"), self.store, key=_key(), is_collecting=self.collecting,
+                                       origins=parse_origins(os.environ.get("ADTEST_ORIGINS", "")))
 
         def collecting(self) -> bool:
             t, v = self._flag
