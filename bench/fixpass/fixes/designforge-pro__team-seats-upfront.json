@@ -2,28 +2,36 @@
  "task_id": "designforge-pro/team-seats-upfront",
  "store": "designforge-pro",
  "fact_family": "seats",
- "written": "2026-12-12 21:15",
- "writer_model": "claude-opus-5-5",
- "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Pro Monthly.",
+ "written": "2026-12-13 02:34",
+ "writer_model": "Qwen/Qwen2.5-32B-Instruct",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x10) in 10 of 10 visits; the plan that fits them is Pro Monthly.",
  "writer_saw": {
-  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Pro Monthly.",
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x10) in 10 of 10 visits; the plan that fits them is Pro Monthly.",
   "page_outline_chars": 1148,
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "e13f34545c2bca82a76cfb9e8d029a3f0f0dc3c64c5a4932545b63005e292a98",
- "fix": [],
- "control": [],
- "diagnosis": "",
- "why_visible_and_useful_to_people": "",
- "attempts": 3,
+ "page_sha256": "7b028d9e8c19cb2ad30a89c6d3215bcbb02c6db9f6e140959c52dbb5812409ff",
+ "fix": [
+  {
+   "find": "The full asset library with a commercial-use license, month to month.",
+   "replace": "The full asset library with a commercial-use license, month to month, includes 3 team seats.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "The full asset library with a commercial-use license, month to month.",
+   "replace": "The full asset library with a commercial-use license, month to month, with Figma, SVG and PNG files.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Visitors fail because the number of team seats included in each plan is not immediately visible, leading to confusion.",
+ "why_visible_and_useful_to_people": "This change makes the number of team seats clear, helping visitors choose the right plan.",
+ "attempts": 2,
  "checks": {
-  "fix": [
-   "no answer"
-  ],
-  "control": [
-   "no answer"
-  ]
+  "fix": [],
+  "control": []
  },
- "accepted": false
+ "accepted": true
 }

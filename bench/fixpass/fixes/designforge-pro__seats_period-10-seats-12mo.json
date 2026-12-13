@@ -2,27 +2,37 @@
  "task_id": "designforge-pro/seats_period-10-seats-12mo",
  "store": "designforge-pro",
  "fact_family": "seats",
- "written": "2026-12-12 21:46",
- "writer_model": "claude-opus-5-5",
- "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Team.",
+ "written": "2026-12-13 01:07",
+ "writer_model": "Qwen/Qwen2.5-32B-Instruct",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x20) in 20 of 20 visits; the plan that fits them is Team.",
  "writer_saw": {
-  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Team.",
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x20) in 20 of 20 visits; the plan that fits them is Team.",
   "page_outline_chars": 1148,
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "66622fcc7c653aaf04f7662260104fc36011c66488c466080cbe8daf86fbe669",
- "fix": [],
- "control": [],
- "diagnosis": "",
- "why_visible_and_useful_to_people": "",
+ "page_sha256": "f3febae1422e0b651457a3187199694ad73b8d813bea215e1d8bef87b96ac0d2",
+ "fix": [
+  {
+   "find": "Everything in Pro, plus a shared workspace for your team.",
+   "replace": "Everything in Pro, plus a shared workspace for your team, includes 10 team seats.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "Everything in Pro, plus a shared workspace for your team.",
+   "replace": "Everything in Pro, plus a shared workspace for your team, with monthly asset updates.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Visitors fail because the number of team seats for the Team plan is not immediately visible, leading to confusion.",
+ "why_visible_and_useful_to_people": "This change makes the number of team seats clear, helping visitors quickly identify if the plan meets their needs.",
  "attempts": 3,
  "checks": {
-  "fix": [
-   "no answer"
-  ],
+  "fix": [],
   "control": [
-   "no answer"
+   "control uses ['team'], words of the failure's own kind of fact; a control must be about something else"
   ]
  },
  "accepted": false

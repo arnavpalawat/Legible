@@ -2,27 +2,41 @@
  "task_id": "designforge-pro/feature_period-commercial-use-license-12mo",
  "store": "designforge-pro",
  "fact_family": "license",
- "written": "2026-12-12 21:46",
- "writer_model": "claude-opus-5-5",
- "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x35) in 35 of 35 visits; the plan that fits them is Pro Annual.",
+ "written": "2026-12-13 01:12",
+ "writer_model": "Qwen/Qwen2.5-32B-Instruct",
+ "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x25) in 25 of 25 visits; the plan that fits them is Pro Annual.",
  "writer_saw": {
-  "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x35) in 35 of 35 visits; the plan that fits them is Pro Annual.",
+  "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x25) in 25 of 25 visits; the plan that fits them is Pro Annual.",
   "page_outline_chars": 1148,
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "65257cfdccbc2d02038ffcfc8d71939546823c9fad10a36a22c4d21f70e57e82",
- "fix": [],
- "control": [],
- "diagnosis": "",
- "why_visible_and_useful_to_people": "",
+ "page_sha256": "a9fa97d400e011eb90d670c86a662d22529a5fe2695fd2d1833e8df3f083906c",
+ "fix": [
+  {
+   "find": "Pro Annual\n$199/year\nBilled once a year ($199.00 upfront)\nThe full asset library with a commercial-use license, paid yearly.",
+   "replace": "Pro Annual\n$199/year\nBilled once a year ($199.00 upfront), includes commercial-use license.\nThe full asset library with a commercial-use license, paid yearly.",
+   "count": 0
+  }
+ ],
+ "control": [
+  {
+   "find": "Pro Annual\n$199/year\nBilled once a year ($199.00 upfront)\nThe full asset library with a commercial-use license, paid yearly.",
+   "replace": "Pro Annual\n$199/year\nBilled once a year ($199.00 upfront), includes monthly updates.\nThe full asset library with a commercial-use license, paid yearly.",
+   "count": 0
+  }
+ ],
+ "diagnosis": "Visitors fail because the commercial-use license, which is important for their needs, is not prominently displayed on the Pro Annual plan.",
+ "why_visible_and_useful_to_people": "This change makes the commercial-use license more visible, helping visitors quickly identify if the plan meets their licensing needs.",
  "attempts": 3,
  "checks": {
   "fix": [
-   "no answer"
+   "edit 0: find 'Pro Annual\\n$199/year\\nBilled once a year ($199.00 upfront)\\nTh' is not in the page HTML verbatim",
+   "edit 0: the find text holds numbers or prices, so the replace must keep it verbatim and only add to it"
   ],
   "control": [
-   "no answer"
+   "edit 0: find 'Pro Annual\\n$199/year\\nBilled once a year ($199.00 upfront)\\nTh' is not in the page HTML verbatim",
+   "edit 0: the find text holds numbers or prices, so the replace must keep it verbatim and only add to it"
   ]
  },
  "accepted": false

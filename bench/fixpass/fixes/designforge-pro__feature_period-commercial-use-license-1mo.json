@@ -2,27 +2,41 @@
  "task_id": "designforge-pro/feature_period-commercial-use-license-1mo",
  "store": "designforge-pro",
  "fact_family": "license",
- "written": "2026-12-12 21:46",
- "writer_model": "claude-opus-5-5",
- "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x25) in 25 of 25 visits; the plan that fits them is Pro Monthly.",
+ "written": "2026-12-13 01:04",
+ "writer_model": "Qwen/Qwen2.5-32B-Instruct",
+ "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x15) in 15 of 15 visits; the plan that fits them is Pro Monthly.",
  "writer_saw": {
-  "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x25) in 25 of 25 visits; the plan that fits them is Pro Monthly.",
+  "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x15) in 15 of 15 visits; the plan that fits them is Pro Monthly.",
   "page_outline_chars": 1148,
   "traces": 6,
   "task_prompt": "never shown"
  },
- "page_sha256": "1ff76e853a3eeea1fc2106ca6b3d33cb0b6b9b088abe5541c2187aa4ae20695c",
- "fix": [],
- "control": [],
- "diagnosis": "",
- "why_visible_and_useful_to_people": "",
+ "page_sha256": "a23f28f285c5b893223a1cb8349f9b24b211ae583b71f2ffabccdf82e0062bcc",
+ "fix": [
+  {
+   "find": "The full asset library with a commercial-use license, month to month.",
+   "replace": "The full asset library with a commercial-use license, ideal for commercial projects.",
+   "count": 2
+  }
+ ],
+ "control": [
+  {
+   "find": "The full asset library with a commercial-use license, month to month.",
+   "replace": "The full asset library with a commercial-use license, includes monthly asset updates.",
+   "count": 2
+  }
+ ],
+ "diagnosis": "Visitors fail because the commercial-use license requirement is not prominently highlighted for the Pro Monthly plan.",
+ "why_visible_and_useful_to_people": "This change makes the commercial-use license more visible, helping visitors identify the right plan for their needs.",
  "attempts": 3,
  "checks": {
   "fix": [
-   "no answer"
+   "edit 0: replace drops 3 words of the find text ['month', 'month', 'to']; keep the original text and add to it",
+   "edit 0: adds an unsupported claim or recommendation ('ideal')",
+   "edit 0: adds 'ideal', which is not in the store's catalog or on the page"
   ],
   "control": [
-   "no answer"
+   "edit 0: replace drops 3 words of the find text ['month', 'month', 'to']; keep the original text and add to it"
   ]
  },
  "accepted": false
