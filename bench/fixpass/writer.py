@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 
 from bench.fixpass import checks
 
-DEFAULT_MODEL = os.environ.get("WRITER_MODEL") or "Qwen/Qwen2.5-72B-Instruct-Turbo"
+DEFAULT_MODEL = os.environ.get("WRITER_MODEL") or "Qwen/Qwen2.5-32B-Instruct"
 OUTLINE_CHARS = 12_000
 LEAK_WINDOW = 6
 CLI_TIMEOUT = 600.0
@@ -233,17 +233,17 @@ def build_prompt(*, store: str, failure_class: str, page_outline: str, traces: l
 
 
 # ---------------------------------------------------------------------------
-# LLM call (Qwen via OpenAI-compatible API)
+# LLM call (Qwen on Modal H100)
 # ---------------------------------------------------------------------------
 
 
 def _call(prompt: str, model: str, runner: Runner, timeout: float) -> str:
-    """Call Qwen via OpenAI-compatible API. Returns the model's text directly.
+    """Call Qwen on Modal H100. Returns the model's text directly.
 
     The *runner* parameter is kept for test injection but ignored for real calls;
-    the default path uses bench.qwen_client.complete()."""
-    from bench.qwen_client import complete  # noqa: PLC0415
-    return complete(prompt, system=SYSTEM_PROMPT, model=model, timeout=timeout)
+    the default path uses loop.qwen_critic.qwen_complete()."""
+    from loop.qwen_critic import qwen_complete  # noqa: PLC0415
+    return qwen_complete(SYSTEM_PROMPT, prompt, model, max_new_tokens=2048)
 
 
 def result_text(stdout: str) -> str:
