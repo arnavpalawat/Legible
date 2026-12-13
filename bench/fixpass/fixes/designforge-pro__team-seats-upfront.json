@@ -1,0 +1,29 @@
+{
+ "task_id": "designforge-pro/team-seats-upfront",
+ "store": "designforge-pro",
+ "fact_family": "seats",
+ "written": "2026-12-12 21:15",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Pro Monthly.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (tool_error x30) in 30 of 30 visits; the plan that fits them is Pro Monthly.",
+  "page_outline_chars": 1148,
+  "traces": 6,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "e13f34545c2bca82a76cfb9e8d029a3f0f0dc3c64c5a4932545b63005e292a98",
+ "fix": [],
+ "control": [],
+ "diagnosis": "",
+ "why_visible_and_useful_to_people": "",
+ "attempts": 3,
+ "checks": {
+  "fix": [
+   "no answer"
+  ],
+  "control": [
+   "no answer"
+  ]
+ },
+ "accepted": false
+}
