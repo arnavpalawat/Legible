@@ -292,6 +292,7 @@ export const STATE_LABEL: Record<string, string> = {
 export const OUTCOME_LABEL: Record<string, string> = {
   accepted: "accepted",
   unconfirmed: "not tested (confirm skipped)",
+  accepted_guardrails_overridden: "failed guardrails (demo override)",
   rejected: "rejected before confirm",
   not_confirmed: "rejected by confirm",
   error: "error",

@@ -62,6 +62,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error("--max-rounds and --screen-runs must be >= 1, --budget-usd >= 0")
     if a.human_scan_timeout is not None and a.human_scan_timeout <= 0:
         p.error("--human-scan-timeout must be > 0")
+    if a.ship and a.relaxed_guardrails:
+        p.error("--ship cannot be combined with --relaxed-guardrails: guardrail-failing fixes never ship")
     if a.ship and a.skip_confirm:
         p.error("--ship cannot be combined with --skip-confirm: only shopper-confirmed fixes ship")
     return a
