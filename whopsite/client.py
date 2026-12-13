@@ -242,6 +242,36 @@ class WhopSite:
 
     # -- reads ---------------------------------------------------------------------------------------
 
+    def company_websites(self) -> list[dict]:
+        """The website apps of the key's own company (GET /apps?company_id=...&app_type=website)."""
+        out, after = [], None
+        cid = self.company_id
+        for _ in range(20):
+            q = {"company_id": cid, "app_type": "website", "first": 100, **({"after": after} if after else {})}
+            page = self.get("/apps", q)
+            out += [a for a in page.get("data", []) if self.owner_of_app(a) == cid]
+            info = page.get("page_info") or {}
+            if not info.get("has_next_page") or not info.get("end_cursor"):
+                break
+            after = info["end_cursor"]
+        return out
+
+    def app_for_url(self, url: str) -> dict:
+        """The key company's website app that serves ``url`` (its whop.site host or a custom domain), read back
+        through ``allowed_app``. Raises GuardError when the key's company has no such app: a store someone else
+        owns is never resolved to an app we could write."""
+        u = urllib.parse.urlsplit(url if "://" in url else f"https://{url}")
+        host = (u.hostname or "").lower()
+        if u.scheme not in ("https", "http") or not host:
+            raise GuardError(f"refusing: {url!r} is not a site URL")
+        for a in self.company_websites():
+            hosts = {(urllib.parse.urlsplit(a.get(k) or "").hostname or "").lower() for k in ("base_url", "hosted_url")}
+            hosts |= {str(d.get("domain") or "").lower() for d in a.get("domains") or [] if isinstance(d, dict)}
+            if host in hosts:
+                return self.allowed_app(a["id"])
+        raise GuardError(f"refusing: {host} is not a website of the company that owns this API key "
+                         f"({self.company_id}); only the store's owner can ship to it")
+
     def list_builds(self, app_id: str, *, platform: str = "web", limit: int = 300) -> list[dict]:
         out, after = [], None
         while len(out) < limit:

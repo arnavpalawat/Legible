@@ -258,6 +258,39 @@ def rename_changed_assets(manifest: dict, before: dict[str, bytes], after: dict[
 
 
 # ---------------------------------------------------------------------------
+# A readable diff of the served files
+# ---------------------------------------------------------------------------
+
+_SPLIT = re.compile(r"(?<=[;{}])|(?<=\n)")
+
+
+def _pieces(text: str) -> list[str]:
+    """Lines, with minified one-line bundles also broken after ; { } so a diff shows only the changed piece."""
+    return [p.rstrip("\n") for p in _SPLIT.split(text) if p]
+
+
+def served_diff(before: dict[str, bytes], after: dict[str, bytes], renames: dict[str, str]) -> str:
+    """A unified diff of every served text file the fix changed (a renamed client file is diffed against its
+    old name). Minified bundles are split after ; { } so each hunk is a few readable pieces, not a 200 kB line."""
+    import difflib  # noqa: PLC0415
+
+    back = {new: old for old, new in renames.items()}
+    out = []
+    for name in sorted(after):
+        if PurePosixPath(name).suffix not in TEXT_EXT:
+            continue
+        old_name = back.get(name, name)
+        a, b = before.get(old_name), after[name]
+        if a == b:
+            continue
+        a_t = (a or b"").decode("utf-8", "replace")
+        b_t = b.decode("utf-8", "replace")
+        out += list(difflib.unified_diff(_pieces(a_t), _pieces(b_t), fromfile=f"a/{old_name}",
+                                         tofile=f"b/{name}", n=2, lineterm=""))
+    return "\n".join(out) + ("\n" if out else "")
+
+
+# ---------------------------------------------------------------------------
 # Source archive
 # ---------------------------------------------------------------------------
 
@@ -434,6 +467,7 @@ def plan_fix(client: WhopSite, app_id: str, edits, *, catalog: dict | None,
 
     changed = sorted(n for n in new_files if new_files[n] != files.get(n))
     return {"app": app, "before_build": prod, "archive": new_archive, "source": source,
+            "diff": served_diff(text, final_text, renames),
             "source_synced": source_synced, "source_report": source_report, "renames": renames,
             "changed_files": changed, "edit_report": report, "warnings": result["warnings"],
             "protected": before_prot, "checksum": sha256(new_archive)}
@@ -453,12 +487,13 @@ def ship_fix(app_id: str, edits, *, catalog: dict | None, page_html: str | None 
            "source_synced": plan["source_synced"], "source_report": plan["source_report"],
            "warnings": plan["warnings"], "checksum": plan["checksum"], "dry_run": dry_run, "promote": promote}
     if dry_run:
-        return {**out, "status": "dry_run"}
+        return {**out, "status": "dry_run", "diff": plan["diff"]}
 
     def verify(html: str, served: str | None, build_id: str) -> list[str]:
         return verify_live(html, edits, plan["protected"], served_build=served, expect_build=build_id)
 
-    return ship_plan(client, plan, out, verify, promote=promote, log_path=log_path, verify_timeout=verify_timeout)
+    res = ship_plan(client, plan, out, verify, promote=promote, log_path=log_path, verify_timeout=verify_timeout)
+    return {**res, "diff": plan["diff"]}  # the diff goes to the caller (the owner's patch), not into the log
 
 
 def ship_plan(client: WhopSite, plan: dict, out: dict, verify, *, promote: bool, log_path: Path,
@@ -483,7 +518,17 @@ def ship_plan(client: WhopSite, plan: dict, out: dict, verify, *, promote: bool,
     _write_log(log_path, log)
     if not promote:
         return entry
+    return _promote_logged(client, plan["app"], entry, log, log_path, build["id"], before_id, verify,
+                           verify_timeout=verify_timeout)
 
+
+def _promote_logged(client: WhopSite, app: dict, entry: dict, log: list[dict], log_path: Path, target_id: str,
+                    before_id: str, verify, *, verify_timeout: float = 180.0) -> dict:
+    """Promote ``target_id`` (an entry already in the log), wait for it, verify the live page with
+    ``verify(html, served_build, target_id) -> problems``, and promote ``before_id`` back automatically when
+    promotion breaks or verification fails. Shared by ship (draft + promote), accept and revert."""
+    app_id = app["id"]
+    build = {"id": target_id}
     live_now = client.production_build(app_id)
     if (live_now or {}).get("id") != before_id:
         entry.update(status="draft_not_promoted", note=f"production moved to {(live_now or {}).get('id')}")
@@ -517,7 +562,7 @@ def ship_plan(client: WhopSite, plan: dict, out: dict, verify, *, promote: bool,
     deadline = time.monotonic() + verify_timeout
     while True:
         try:
-            html, served = _live_page(client, plan["app"])
+            html, served = _live_page(client, app)
             problems = verify(html, served, build["id"])
         except WhopSiteError as e:
             problems = [str(e)]
@@ -571,3 +616,136 @@ def rollback(app_id: str, build_id: str | None = None, *, client: WhopSite | Non
         raise WhopSiteError(0, f"{target} is production but the edge still serves {served['served']}; "
                                "run rollback() again")
     return {"rolled_back": target, **rec}
+
+
+# ---------------------------------------------------------------------------
+# The owner's actions: accept a draft, version history, revert to a build
+# ---------------------------------------------------------------------------
+
+def _build_protected(client: WhopSite, build: dict) -> Counter:
+    """Checkout links, plan ids and prices in a build's served text files (checksum-checked download)."""
+    if not build.get("file_url"):
+        raise WhopSiteError(0, f"build {build.get('id')} has no downloadable archive")
+    status, _, archive = client.fetch(build["file_url"])
+    if status != 200:
+        raise WhopSiteError(status, f"downloading build {build.get('id')} returned {status}")
+    if build.get("checksum") and sha256(archive) != build["checksum"]:
+        raise WhopSiteError(0, f"build {build.get('id')} archive does not match Whop's checksum")
+    return protected_counts(_text_files(read_archive(archive)[1]))
+
+
+def _draft_entry(log: list[dict], app_id: str, build_id: str) -> dict | None:
+    """The log entry that uploaded ``build_id`` as a draft text fix of ``app_id`` (never promoted by that ship)."""
+    for e in reversed(log):
+        if (e.get("app_id") == app_id and e.get("after_build_id") == build_id and e.get("status") == "draft"
+                and e.get("kind") in (None, "text_fix") and e.get("edits")):
+            return e
+    return None
+
+
+def accept_draft(app_id: str, build_id: str, *, client: WhopSite | None = None,
+                 log_path: Path | str | None = None, label: str = "", verify_timeout: float = 180.0) -> dict:
+    """The store owner's Accept: promote the exact DRAFT build an earlier ship uploaded (it never re-patches),
+    verify every replacement is live and every checkout link is still there, and put the previous build back
+    automatically if not. Refuses a build this tool did not upload as a draft, and refuses when the live site
+    is no longer the build the draft was made from (make a new draft then). Logged before it is sent."""
+    client = client or WhopSite()
+    log_path = Path(log_path) if log_path else LOG_PATH
+    app = client.allowed_app(app_id)
+    log = _read_log(log_path)
+    draft = _draft_entry(log, app_id, build_id)
+    if draft is None:
+        raise GuardError(f"refusing: {build_id} is not a draft text fix shipped to {app_id} (see {log_path.name})")
+    build = client.build_of_app(app_id, build_id)
+    if build.get("status") not in ("draft", "approved"):
+        raise GuardError(f"refusing: build {build_id} is {build.get('status')!r}")
+    prod = client.production_build(app_id) or {}
+    if prod.get("id") != draft["before_build_id"]:
+        raise GuardError(f"refusing: the live site is {prod.get('id')}, not {draft['before_build_id']} that this "
+                         "draft was made from; make a new draft")
+    act = _active(log, app_id)
+    if act and act.get("after_build_id") != prod.get("id"):
+        raise GuardError(f"the site changed since {act.get('label')!r} (live {prod.get('id')}, shipped "
+                         f"{act.get('after_build_id')}); roll back or resolve by hand first")
+    protected = _build_protected(client, prod)
+    edits = draft["edits"]
+    entry = {"kind": "accept", "app_id": app_id, "company_id": client.owner_of_app(app),
+             "label": label or f"accept {draft.get('label') or build_id}", "edits": edits,
+             "draft_created_at": draft.get("created_at"), "before_build_id": prod["id"], "after_build_id": build_id,
+             "status": "accepting", "created_at": _now(), "promoted_at": None, "rolled_back_at": None}
+    log.append(entry)
+    _write_log(log_path, log)
+
+    def verify(html: str, served: str | None, bid: str) -> list[str]:
+        return verify_live(html, edits, protected, served_build=served, expect_build=bid)
+
+    return _promote_logged(client, app, entry, log, log_path, build_id, prod["id"], verify,
+                           verify_timeout=verify_timeout)
+
+
+def history(app_id: str, *, client: WhopSite | None = None, log_path: Path | str | None = None) -> dict:
+    """The site's version history: Whop's web builds of the app (newest first) joined with the ships log.
+    Each row: build id, created, status, live now, whether Legible made it and which fixes it holds, when our
+    log last saw it go live, and whether ``revert_to`` can restore it."""
+    client = client or WhopSite()
+    log_path = Path(log_path) if log_path else LOG_PATH
+    app = client.allowed_app(app_id)
+    log = [e for e in _read_log(log_path) if e.get("app_id") == app_id]
+    rows = []
+    for b in client.list_builds(app_id):
+        bid = b.get("id")
+        made = next((e for e in log if e.get("after_build_id") == bid
+                     and e.get("kind") not in ("accept", "revert")), None)
+        live_at = [e["promoted_at"] for e in log if e.get("after_build_id") == bid and e.get("promoted_at")]
+        kind = ((made or {}).get("kind") or "text_fix") if made else None
+        if not made:
+            summary = "not from Legible"
+        elif kind == "agent_ready":
+            summary = "agent-ready files and footer link"
+        else:
+            summary = "; ".join(f"{e.get('find', '')[:60]!r} -> {e.get('replace', '')[:80]!r}"
+                                for e in made.get("edits") or [])
+        fixes = [{"find": e.get("find"), "replace": e.get("replace")} for e in (made or {}).get("edits") or []]
+        rows.append({"build_id": bid, "created_at": b.get("created_at"), "status": b.get("status"),
+                     "is_live": bool(b.get("is_production")), "from_legible": bool(made), "kind": kind,
+                     "label": (made or {}).get("label"), "summary": summary, "fixes": fixes,
+                     "last_live_at": max(live_at) if live_at else None,
+                     "can_revert": b.get("status") == "approved" and not b.get("is_production")})
+    live = next((r["build_id"] for r in rows if r["is_live"]), None)
+    return {"app_id": app_id, "base_url": app.get("base_url"), "live_build_id": live, "builds": rows}
+
+
+def revert_to(app_id: str, build_id: str, *, client: WhopSite | None = None, log_path: Path | str | None = None,
+              reason: str = "", verify_timeout: float = 180.0) -> dict:
+    """Restore an earlier build of the same app: only a build Whop lists under this (owner's) app and has
+    approved, i.e. one that has been live (never a draft, a rejected or a still-processing build). Logged
+    before it is sent; verified by Whop's edge naming it with the build's checkout links on the page; the
+    previous build is put back automatically if that fails."""
+    client = client or WhopSite()
+    log_path = Path(log_path) if log_path else LOG_PATH
+    app = client.allowed_app(app_id)
+    build = client.build_of_app(app_id, build_id)
+    if build.get("status") != "approved":
+        raise GuardError(f"refusing: build {build_id} is {build.get('status')!r}; only an approved build that "
+                         "has been live can be restored")
+    prod = client.production_build(app_id) or {}
+    if not prod.get("id"):
+        raise WhopSiteError(0, f"{app_id} has no production build")
+    if prod["id"] == build_id:
+        return {"status": "already_live", "app_id": app_id, "after_build_id": build_id}
+    protected = _build_protected(client, client.get_build(build_id))
+    log = _read_log(log_path)
+    entry = {"kind": "revert", "app_id": app_id, "company_id": client.owner_of_app(app),
+             "label": f"revert to {build_id}", "reason": reason, "edits": [], "before_build_id": prod["id"],
+             "after_build_id": build_id, "status": "reverting", "created_at": _now(), "promoted_at": None,
+             "rolled_back_at": None}
+    log.append(entry)
+    _write_log(log_path, log)
+
+    def verify(html: str, served: str | None, bid: str) -> list[str]:
+        if served != bid:  # a revert has no new text to look for: Whop's edge must name the build
+            return [f"live page is served by {served or 'an unnamed build'}, not {bid}"]
+        return verify_live(html, [], protected, served_build=served, expect_build=bid)
+
+    return _promote_logged(client, app, entry, log, log_path, build_id, prod["id"], verify,
+                           verify_timeout=verify_timeout)
