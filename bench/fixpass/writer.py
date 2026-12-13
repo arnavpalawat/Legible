@@ -267,6 +267,7 @@ def _run_cli(cmd: list[str], *, cwd: str, env: dict, timeout: float) -> str:
 def _call(prompt: str, model: str, runner: Runner, timeout: float) -> str:
     claude_bin = os.environ.get("WHOPBENCH_CLAUDE_BIN") or shutil.which("claude") or "claude"
     env = dict(os.environ)
+    env.pop("CLAUDECODE", None)
     env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
     cwd = tempfile.mkdtemp(prefix="fixpass-writer-")
     try:
