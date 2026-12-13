@@ -274,7 +274,8 @@
       e.preventDefault();
       const st = storeOf($('store').value);
       if (!st) return say('Paste a Whop store: yourstore.whop.site or whop.com/yourstore');
-      window.open('?scan=new&url=' + encodeURIComponent(st.url), '_blank', 'noopener');
+      const vizBase = (TRY && TRY.vizUrl) || 'http://localhost:3000';
+      window.open(vizBase + '?url=' + encodeURIComponent(st.url), '_blank', 'noopener');
     });
     // Pasting a store address starts the scan; the paste lands in the box first.
     $('store').addEventListener('paste', () => setTimeout(() => storeOf($('store').value) && $('try').requestSubmit()));
