@@ -1,0 +1,12 @@
+{
+  "note": "Pre-registrations withdrawn BEFORE any traffic. adtest/launch.sh and adtest.analyze refuse a predictions.json whose sha256 is listed here.",
+  "withdrawn": [
+    {
+      "sha256": "74d704b028df7f43ed98fbeb0ae52b812b6b57fcfcb88854944361af4cbc74f1",
+      "posted": "issue #1, Dec 12 2026",
+      "withdrawn": "2026-12-12, before launch: launch.sh never ran and no visitor data exists",
+      "design": "A = the live DeskTangle page as it is; B = one gaze-guided edit ('Shop kits' -> 'Shop kits: packs of 6, 12 or 24 clips')",
+      "reason": "Krish changed the design: the live page is already near-perfect for AI shoppers, so A is now a seeded copy of DeskTangle with disclosed planted problems and B is what the optimisation loop produces from A (PREREGISTRATION.md section 8)."
+    }
+  ]
+}

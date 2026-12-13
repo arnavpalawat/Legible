@@ -15,6 +15,8 @@ PRED=adtest/prereg/predictions.json
 want=$(cut -d' ' -f1 adtest/prereg/predictions.sha256)
 got=$(shasum -a 256 "$PRED" | cut -d' ' -f1)
 [ "$want" = "$got" ] || { echo "REFUSED: $PRED changed after it was hashed ($got != $want)"; exit 1; }
+grep -q "$got" adtest/prereg/withdrawn.json \
+  && { echo "REFUSED: $got is a WITHDRAWN pre-registration (adtest/prereg/withdrawn.json)"; exit 1; }
 gh issue view 1 -R arnavpalawat/eeg-peri --comments | grep -q "$want" \
   || { echo "REFUSED: hash $want is not posted on issue #1 yet. Post it first:"
        echo "  gh issue comment 1 -R arnavpalawat/eeg-peri -b \"[krish-agent] adtest prereg sha256 $want\""; exit 1; }

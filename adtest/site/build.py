@@ -137,10 +137,50 @@ def loop_guardrails(page: dict[str, bytes], variant: dict, spec: dict) -> dict:
             "impl": res["impl"], "catalog": spec.get("catalog")}
 
 
+def seed(spec: dict, base: dict[str, bytes]) -> tuple[dict[str, bytes], dict | None]:
+    """A seeded study (spec["seed"]): apply the seeded store's planted edits (loop/seeded/<store>.json, truthfulness
+    checked in code) to the mirror, so A is the seeded copy and B's edits apply on top of it. Returns (files,
+    manifest entry), or the mirror unchanged when the spec has no seed."""
+    if not spec.get("seed"):
+        return base, None
+    from loop.seeded import desktangle  # noqa: PLC0415
+
+    sspec = json.loads(Path(spec["seed"]["spec"]).read_text())
+    if sspec["base_url"].rstrip("/") != spec["url"].rstrip("/"):
+        raise ValueError(f"seed {sspec['id']} is a copy of {sspec['base_url']}, not of {spec['url']}")
+    probs = desktangle.check_truthful(sspec)
+    if probs:
+        raise ValueError("planted edits fail the truthfulness check: " + "; ".join(probs))
+    seeded, report = apply_edits(base, desktangle.planted_edits(sspec))
+    return seeded, {"id": sspec["id"], "spec": spec["seed"]["spec"], "spec_sha256": sha256_bytes(
+        Path(spec["seed"]["spec"]).read_bytes()), "planted": [p["id"] for p in sspec["planted"]], "edits": report}
+
+
+def loop_output(spec: dict, variant: dict) -> dict | None:
+    """B of a seeded study must be exactly what the loop accepted: its edits equal the trajectory's combined patch
+    (the accepted fixes, in order), nothing added or left out. Returns the provenance for the manifest."""
+    src = variant.get("loop_trajectory")
+    if not src:
+        return None
+    t = json.loads(Path(src).read_text())
+    accepted = (t.get("history") or {}).get("accepted") or []
+    want = [{"find": e["find"], "replace": e["replace"]} for a in accepted for e in a["patch"]]
+    got = [{"find": e["find"], "replace": e["replace"]} for e in variant.get("edits", [])]
+    if got != want or t.get("combined_patch") is None or \
+            [{"find": e["find"], "replace": e["replace"]} for e in t["combined_patch"]] != want:
+        raise ValueError(f"variant {variant.get('name')!r}: edits are not exactly the loop's accepted fixes in {src}")
+    if t.get("url") != json.loads(Path(spec["seed"]["spec"]).read_text())["seeded_url"]:
+        raise ValueError(f"{src} is a loop run on {t.get('url')}, not on the seeded copy")
+    return {"trajectory": src, "trajectory_sha256": sha256_bytes(Path(src).read_bytes()),
+            "accepted": [{"task_id": a["task_id"], "round": a.get("round"), "human_check": a.get("human_check")}
+                         for a in accepted]}
+
+
 def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> dict:
     """Write out/<variant>/... and out/_t/..., plus out/manifest.json; return the manifest.
     ``files`` (a ready mirror) skips the network, for tests."""
     base = files if files is not None else mirror_all(spec["url"], spec.get("routes", []))
+    base, seeded = seed(spec, base)
     stripped: dict[str, bytes] = {}
     n_stripped = 0
     for name, data in base.items():
@@ -155,9 +195,14 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
     out.mkdir(parents=True)
     manifest: dict = {"source_url": spec["url"], "routes": ["/"] + list(spec.get("routes", [])),
                       "third_party_tags_stripped": n_stripped, "variants": {}, "files": {}}
+    if seeded:
+        manifest["seed"] = seeded
     for v in VARIANTS:
         vs = spec["variants"][v]
         guard = loop_guardrails(stripped, vs, spec) if vs.get("loop_guardrails") else None
+        provenance = loop_output(spec, vs) if seeded else None
+        if seeded and v == "b" and provenance is None:
+            raise ValueError("a seeded study's B must name its loop_trajectory (B = A + the loop's accepted fixes)")
         edited, report = apply_edits(stripped, vs.get("edits", []))
         served = prefix_paths(edited, v)
         for name in list(served):
@@ -176,6 +221,8 @@ def build(spec: dict, out: Path, *, files: dict[str, bytes] | None = None) -> di
         manifest["variants"][v]["why"] = vs.get("why", "")
         if guard is not None:
             manifest["variants"][v]["loop_guardrails"] = guard
+        if provenance is not None:
+            manifest["variants"][v]["loop_output"] = provenance
     tracker_cfg = spec.get("tracker", {})
     if not tracker_cfg.get("units"):
         raise ValueError("spec.tracker.units is empty: the logger needs the page sections")
