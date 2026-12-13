@@ -49,13 +49,6 @@ export interface Fix {
 
 export interface CheckoutLink { link: string; task: string; prompt: string; runs: number; successes: number }
 
-export interface LoopMeta {
-  status: "running" | "stopped";
-  stop_reason: string | null;
-  round: number;
-  budget: { usd_used: number; usd_limit: number; agent_runs: number; elapsed_sec: number };
-}
-
 export interface Report {
   schema: string;
   store: StoreRef & { mcp_url: string };
@@ -78,7 +71,6 @@ export interface Report {
   no_shared_text: string;
   checkout_links: CheckoutLink[];
   legible: { checkout: string; plan_id: string; price: string };
-  loop?: LoopMeta;
 }
 
 /** A fix that was tested by rerunning AI shoppers on edited copies of the page (web/build_proof.py). */
