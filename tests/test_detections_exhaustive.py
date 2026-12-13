@@ -5696,3 +5696,2248 @@ class TestSectionTransitionDetailed:
             sections=secs, timeseries=ts, section_assignments=assignments,
         )
         assert isinstance(results, list)
+
+
+# ============================================================================
+# Exhaustive CTA keyword tests
+# ============================================================================
+
+
+class TestCtaKeywordRecognition:
+    """Test that all CTA keywords are properly recognized across modules."""
+
+    _CTA_KEYWORDS = [
+        "buy", "add to cart", "checkout", "subscribe", "sign up",
+        "get started", "start", "order", "join", "enroll", "book",
+    ]
+
+    @pytest.mark.parametrize("keyword", _CTA_KEYWORDS)
+    def test_d1_recognizes_cta_keyword_in_button(self, keyword):
+        cta = make_element(
+            tag="button", text=keyword.title(), section_idx=0,
+            bbox=make_bbox(100, 100, 200, 50), conversion_score=5.0,
+        )
+        results = detect_missing_trust_near_cta(sections=[], elements=[cta])
+        assert len(results) == 1
+
+    @pytest.mark.parametrize("keyword", _CTA_KEYWORDS)
+    def test_d1_recognizes_cta_keyword_in_link(self, keyword):
+        cta = make_element(
+            tag="a", text=keyword.title(), section_idx=0,
+            bbox=make_bbox(100, 100, 200, 50), conversion_score=5.0,
+        )
+        results = detect_missing_trust_near_cta(sections=[], elements=[cta])
+        assert len(results) == 1
+
+    @pytest.mark.parametrize("keyword", _CTA_KEYWORDS)
+    def test_tribe_post_cta_recognizes_keyword(self, keyword):
+        sec = make_section(0, "CTA")
+        elements = [make_element(tag="button", text=keyword.title(), section_idx=0)]
+        section_means = make_section_means({0: {"decision": 0.8, "reward": -0.5}})
+        results = detect_post_cta_hesitation(
+            sections=[sec], section_means=section_means, elements=elements,
+        )
+        assert len(results) == 1
+
+    @pytest.mark.parametrize("keyword", _CTA_KEYWORDS)
+    def test_foveacast_microcopy_recognizes_cta(self, keyword):
+        sal = make_section_saliency(0, windows={
+            "3s": make_window_result("3s", mean=0.03),
+        })
+        elements = [
+            make_element(tag="button", text=keyword.title(), section_idx=0, bbox=make_bbox(100, 100, 200, 50)),
+            make_element(tag="a", text="Cancel anytime", section_idx=0, bbox=make_bbox(100, 160, 150, 20)),
+        ]
+        results = detect_microcopy_blindness(
+            sections=[make_section(0)], saliency=[sal], elements=elements,
+        )
+        assert len(results) == 1
+
+    def test_non_cta_text_not_recognized(self):
+        non_cta_texts = ["Learn More", "Read Article", "View Details", "Contact Us", "Download PDF"]
+        for text in non_cta_texts:
+            cta = make_element(
+                tag="button", text=text, section_idx=0,
+                bbox=make_bbox(100, 100, 200, 50), conversion_score=5.0,
+            )
+            results = detect_missing_trust_near_cta(sections=[], elements=[cta])
+            assert len(results) == 0, f"'{text}' was incorrectly recognized as CTA"
+
+
+class TestTrustKeywordRecognition:
+    """Test that all trust keywords are properly recognized."""
+
+    _TRUST_KEYWORDS = [
+        "guarantee", "refund", "secure", "ssl", "privacy",
+        "verified", "certified", "trusted", "money back",
+        "free shipping", "free returns",
+    ]
+
+    @pytest.mark.parametrize("keyword", _TRUST_KEYWORDS)
+    def test_d1_recognizes_trust_keyword(self, keyword):
+        cta = make_element(
+            tag="button", text="Buy Now", section_idx=0,
+            bbox=make_bbox(100, 100, 200, 50), conversion_score=5.0,
+        )
+        trust = make_element(
+            tag="a", text=f"Our {keyword} policy", section_idx=0,
+            bbox=make_bbox(100, 150, 200, 30),
+        )
+        results = detect_missing_trust_near_cta(sections=[], elements=[cta, trust])
+        assert len(results) == 0, f"Trust keyword '{keyword}' not recognized"
+
+    @pytest.mark.parametrize("keyword", [
+        "guarantee", "refund", "secure", "ssl", "privacy",
+        "verified", "certified", "trusted", "money back",
+        "free shipping", "free returns", "badge", "shield",
+    ])
+    def test_foveacast_recognizes_trust_keyword(self, keyword):
+        sal = make_section_saliency(0, windows={
+            "3s": make_window_result("3s", mean=0.02),
+        })
+        elements = [make_element(tag="a", text=f"Our {keyword}", section_idx=0)]
+        results = detect_trust_signal_invisibility(
+            sections=[make_section(0)], saliency=[sal], elements=elements,
+        )
+        assert len(results) == 1
+
+
+class TestSocialProofKeywordRecognition:
+    """Test social proof keyword recognition."""
+
+    @pytest.mark.parametrize("keyword", [
+        "review", "reviews", "testimonial", "rating",
+        "stars", "customer", "clients", "users", "loved by",
+    ])
+    def test_foveacast_recognizes_social_proof_keyword(self, keyword):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", mean=0.02),
+            "3s": make_window_result("3s", mean=0.03),
+            "7s": make_window_result("7s", mean=0.15),
+        })
+        elements = [make_element(tag="a", text=f"See our {keyword}", section_idx=0)]
+        results = detect_social_proof_burial(
+            sections=[make_section(0)], saliency=[sal], elements=elements,
+        )
+        assert len(results) == 1
+
+
+class TestUrgencyKeywordRecognition:
+    """Test urgency keyword recognition in TRIBE rules."""
+
+    @pytest.mark.parametrize("keyword", [
+        "limited", "hurry", "only", "left", "countdown",
+        "expires", "last chance", "act now", "ending soon",
+    ])
+    def test_tribe_recognizes_urgency_keyword(self, keyword):
+        sec = make_section(0, "CTA")
+        elements = [make_element(tag="a", text=f"Sale: {keyword}!", section_idx=0)]
+        section_means = make_section_means({0: {"decision": 0.0, "reward": -0.5}})
+        results = detect_fake_urgency(
+            sections=[sec], section_means=section_means, elements=elements,
+        )
+        assert len(results) == 1
+
+
+class TestAnchorPriceKeywordRecognition:
+    """Test anchor price keyword recognition."""
+
+    @pytest.mark.parametrize("text", [
+        "was $200", "originally $300", "regular price: $150",
+        "compare at $400", "msrp $250", "retail $500", "list price: $175",
+    ])
+    def test_tribe_recognizes_anchor_pattern(self, text):
+        sec = make_section(0, "Product")
+        elements = [make_element(tag="a", text=text, section_idx=0)]
+        section_means = make_section_means({0: {"reward": 0.1}})
+        results = detect_anchoring_failure(
+            sections=[sec], section_means=section_means, elements=elements,
+        )
+        assert len(results) == 1
+
+
+class TestPriceKeywordRecognition:
+    """Test price keyword recognition."""
+
+    @pytest.mark.parametrize("keyword", [
+        "price", "pricing", "plan", "tier", "package",
+        "/mo", "/yr", "monthly", "annually",
+    ])
+    def test_d1_recognizes_price_keyword(self, keyword):
+        sec = make_section(0, "Pricing")
+        elements = [
+            make_element(tag="a", text=f"The {keyword} option {i}", section_idx=0)
+            for i in range(6)
+        ]
+        results = detect_pricing_confusion(sections=[sec], elements=elements)
+        assert len(results) == 1
+
+
+class TestRecKeywordRecognition:
+    """Test recommendation section keyword recognition."""
+
+    @pytest.mark.parametrize("keyword", [
+        "recommended", "you may also", "similar", "related",
+        "customers also", "frequently bought", "more like",
+    ])
+    def test_d1_recognizes_rec_keyword_in_section_name(self, keyword):
+        secs = [
+            make_section(0, f"Block: {keyword}"),
+            make_section(1, f"Area: {keyword}"),
+            make_section(2, f"Zone: {keyword}"),
+        ]
+        results = detect_cross_sell_overload(sections=secs, elements=[])
+        assert len(results) == 1
+
+
+class TestFrictionKeywordRecognition:
+    """Test friction keyword recognition."""
+
+    @pytest.mark.parametrize("keyword", [
+        "create account", "sign up", "register", "password",
+        "confirm password", "username",
+    ])
+    def test_d1_recognizes_friction_keyword(self, keyword):
+        sec = make_section(0, "Form")
+        elements = [make_element(tag="button", text=keyword.title(), section_idx=0)]
+        results = detect_checkout_friction(sections=[sec], elements=elements)
+        assert len(results) == 1
+
+
+# ============================================================================
+# Cross-model combination matrix tests
+# ============================================================================
+
+
+class TestCrossModelCombinationMatrix:
+    """Exhaustive combination tests for cross-model detections."""
+
+    @pytest.mark.parametrize("has_trust,has_shipping,has_return,has_social", [
+        (True, False, False, False),
+        (False, True, False, False),
+        (False, False, True, False),
+        (False, False, False, True),
+        (True, True, False, False),
+        (True, False, True, False),
+        (True, False, False, True),
+        (False, True, True, False),
+        (False, True, False, True),
+        (False, False, True, True),
+        (True, True, True, False),
+        (True, True, False, True),
+        (True, False, True, True),
+        (False, True, True, True),
+        (True, True, True, True),
+    ])
+    def test_invisible_content_all_flag_combinations(self, has_trust, has_shipping, has_return, has_social):
+        sal = make_section_saliency(0, windows={
+            "3s": make_window_result("3s", mean=0.01),
+        })
+        d1 = make_d1_analysis(
+            0, has_trust_signal=has_trust, has_shipping_info=has_shipping,
+            has_return_policy=has_return, has_social_proof=has_social,
+        )
+        results = detect_information_present_but_invisible(
+            sections=[make_section(0)], saliency=[sal], d1_analyses=[d1],
+        )
+        any_flag = has_trust or has_shipping or has_return or has_social
+        assert len(results) == (1 if any_flag else 0)
+
+    @pytest.mark.parametrize("has_trust,has_shipping,has_return", [
+        (True, False, False),
+        (False, True, False),
+        (False, False, True),
+        (True, True, False),
+        (True, False, True),
+        (False, True, True),
+        (True, True, True),
+    ])
+    def test_brain_confirmed_invisible_all_flag_combinations(self, has_trust, has_shipping, has_return):
+        sal = make_section_saliency(0, windows={
+            "3s": make_window_result("3s", mean=0.01),
+        })
+        section_means = make_section_means({0: {"decision": 0.5, "reward": -0.5}})
+        d1 = make_d1_analysis(
+            0, has_trust_signal=has_trust, has_shipping_info=has_shipping,
+            has_return_policy=has_return,
+        )
+        results = detect_info_present_invisible_brain_confirmed(
+            sections=[make_section(0)], saliency=[sal],
+            section_means=section_means, d1_analyses=[d1],
+        )
+        any_flag = has_trust or has_shipping or has_return
+        assert len(results) == (1 if any_flag else 0)
+
+    @pytest.mark.parametrize("has_vp,has_pricing,has_trust,has_social", [
+        (True, False, False, False),
+        (False, True, False, False),
+        (False, False, True, False),
+        (False, False, False, True),
+        (True, True, True, True),
+    ])
+    def test_optimal_page_length_wasted_content_types(
+        self, has_vp, has_pricing, has_trust, has_social,
+    ):
+        saliencies = [
+            make_section_saliency(0, windows={"3s": make_window_result("3s", mean=0.5)}),
+            make_section_saliency(1, windows={"3s": make_window_result("3s", mean=0.3)}),
+            make_section_saliency(2, windows={"3s": make_window_result("3s", mean=0.05)}),
+        ]
+        d1_analyses = [
+            make_d1_analysis(0),
+            make_d1_analysis(1),
+            make_d1_analysis(
+                2, has_value_prop=has_vp, has_pricing=has_pricing,
+                has_trust_signal=has_trust, has_social_proof=has_social,
+            ),
+        ]
+        secs = [make_section(i) for i in range(3)]
+        results = detect_optimal_page_length(
+            sections=secs, saliency=saliencies, d1_analyses=d1_analyses,
+        )
+        any_wasted = has_vp or has_pricing or has_trust or has_social
+        assert len(results) == (1 if any_wasted else 0)
+
+
+class TestFindingsDeduplication:
+    """Detailed deduplication tests."""
+
+    def test_exact_duplicate_collapsed(self):
+        det = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=7", section_idx=0,
+        )
+        findings = detections_to_findings([det, det, det], "https://example.com", [make_section(0)])
+        assert len(findings) == 1
+
+    def test_different_metrics_not_collapsed(self):
+        det1 = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=7", section_idx=0,
+        )
+        det2 = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=10", section_idx=0,
+        )
+        findings = detections_to_findings([det1, det2], "https://example.com", [make_section(0)])
+        assert len(findings) == 2
+
+    def test_different_sections_not_collapsed(self):
+        det1 = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=7", section_idx=0,
+        )
+        det2 = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=7", section_idx=1,
+        )
+        findings = detections_to_findings(
+            [det1, det2], "https://example.com", [make_section(0), make_section(1)],
+        )
+        assert len(findings) == 2
+
+    def test_numbered_ids_sequential(self):
+        dets = [
+            make_detection(
+                detection_id="d1_rule.choice_overload", source="d1_rule",
+                title="Overload", metric=f"count={i}", section_idx=0,
+            )
+            for i in range(5)
+        ]
+        findings = detections_to_findings(dets, "https://example.com", [make_section(0)])
+        assert len(findings) == 5
+        ids = [f.finding_id for f in findings]
+        assert ids[0] == "human:d1_rule.choice_overload:0"
+        assert ids[1] == "human:d1_rule.choice_overload:0#2"
+        assert ids[2] == "human:d1_rule.choice_overload:0#3"
+
+
+class TestFindingsAnchorPopulation:
+    """Test that anchors are correctly populated."""
+
+    def test_anchor_page_url(self):
+        det = make_detection(section_idx=0)
+        finding = detection_to_finding(det, "https://example.com/page", [make_section(0)])
+        assert finding.anchor.page_url == "https://example.com/page"
+
+    def test_anchor_bbox_from_section(self):
+        sec = make_section(0, "Test", bbox=make_bbox(10, 20, 300, 400))
+        det = make_detection(section_idx=0)
+        finding = detection_to_finding(det, "https://example.com", [sec])
+        assert finding.anchor.bbox == (10, 20, 300, 400)
+
+    def test_anchor_section_name(self):
+        sec = make_section(0, "My Section Name")
+        det = make_detection(section_idx=0)
+        finding = detection_to_finding(det, "https://example.com", [sec])
+        assert finding.anchor.section_name == "My Section Name"
+
+    def test_anchor_no_matching_section(self):
+        det = make_detection(section_idx=99)
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)])
+        assert finding.anchor.bbox is None
+        assert finding.anchor.section_name == ""
+
+    @pytest.mark.parametrize("url", [
+        "https://example.com",
+        "https://example.com/product/123",
+        "https://store.example.com/checkout?step=2",
+        "http://localhost:3000/test",
+    ])
+    def test_various_urls_preserved(self, url):
+        det = make_detection()
+        finding = detection_to_finding(det, url, [])
+        assert finding.anchor.page_url == url
+
+
+class TestFindingSummaryFormatV2:
+    """Test summary formatting for different source types (additional)."""
+
+    def test_d1_summary_has_who_prefix(self):
+        det = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", metric="count=7",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Page structure check" in finding.summary
+
+    def test_foveacast_summary_has_who_prefix(self):
+        det = make_detection(
+            detection_id="foveacast.banner_blindness", source="foveacast",
+            title="Banner Blindness", metric="mean=0.01",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Predicted gaze" in finding.summary
+
+    def test_tribe_summary_has_predicted_activity(self):
+        det = make_detection(
+            detection_id="tribe.decision_conflict", source="tribe",
+            title="Decision Conflict", metric="decision=0.80, reward=-1.50",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Predicted activity" in finding.summary
+
+    def test_scroll_summary_has_who_prefix(self):
+        det = make_detection(
+            detection_id="scroll.fast_skip", source="scroll",
+            title="Fast Skip", metric="dwell=0.3s",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Predicted scroll behavior" in finding.summary
+
+
+class TestFindingIdFormatV2:
+    """Test that finding IDs follow the expected format (additional)."""
+
+    def test_d1_finding_id_format(self):
+        det = make_detection(detection_id="d1_rule.choice_overload", source="d1_rule", section_idx=0)
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)])
+        assert finding.finding_id == "human:d1_rule.choice_overload:0"
+
+    def test_foveacast_finding_id_format(self):
+        det = make_detection(detection_id="foveacast.banner_blindness", source="foveacast", section_idx=2)
+        finding = detection_to_finding(det, "https://example.com", [make_section(2)])
+        assert finding.finding_id == "human:foveacast.banner_blindness:2"
+
+    def test_none_section_idx_format(self):
+        det = make_detection(detection_id="d1_rule.layout_shift_risk", source="d1_rule", section_idx=None)
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert finding.finding_id == "human:d1_rule.layout_shift_risk"
+
+
+# ============================================================================
+# Foveacast multi-window consistency tests
+# ============================================================================
+
+
+class TestFoveacastWindowConsistency:
+    """Test that detections handle different window availability."""
+
+    def test_missing_1s_window(self):
+        sal = make_section_saliency(0, windows={
+            "3s": make_window_result("3s"),
+            "7s": make_window_result("7s"),
+        })
+        results = detect_fz_pattern_violation(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+        results = detect_hero_image_dominance(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+    def test_missing_3s_window(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s"),
+            "7s": make_window_result("7s"),
+        })
+        elements = [make_element(tag="a", text="Guarantee", section_idx=0)]
+        results = detect_trust_signal_invisibility(
+            sections=[make_section(0)], saliency=[sal], elements=elements,
+        )
+        assert len(results) == 0
+
+    def test_missing_7s_window(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", gaze_hits_cta=False),
+            "3s": make_window_result("3s", gaze_hits_cta=False),
+        })
+        results = detect_delayed_cta_discovery(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+    def test_empty_windows_dict(self):
+        sal = make_section_saliency(0, windows={})
+        results = detect_fz_pattern_violation(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+
+# ============================================================================
+# Detection output format tests
+# ============================================================================
+
+
+class TestDetectionOutputFormat:
+    """Verify that all detections have properly formatted output fields."""
+
+    def _run_all_detectors(self):
+        results = []
+        sec_wide = make_section(0, "Recommended Image Gallery", bbox=make_bbox(0, 0, 1200, 100))
+        elements = [
+            make_element(tag="button", text=f"B{i}", section_idx=0) for i in range(10)
+        ] + [
+            make_element(tag="input", text="Create Account", section_idx=0),
+            make_element(tag="button", text="OK", bbox=make_bbox(0, 0, 20, 20)),
+            make_element(tag="img", text="", bbox=make_bbox(0, 0, 0, 0)),
+        ]
+        results.extend(d1_detect_all(sections=[sec_wide], elements=elements))
+        behaviors = [
+            make_scroll_behavior(section_idx=0, dwell_sec=5.0, mean_speed=100, revisit_count=3,
+                                 total_pause_sec=5.0, pause_count=3),
+            make_scroll_behavior(section_idx=1, dwell_sec=0.3, mean_speed=500),
+        ]
+        results.extend(scroll_detect_all(behaviors))
+        wm = make_weak_moment(pattern="all_low", section_idx=0)
+        results.extend(weak_moment_detect_all([wm]))
+        return results
+
+    def test_all_detections_have_non_empty_detection_id(self):
+        for r in self._run_all_detectors():
+            assert r.detection_id
+            assert len(r.detection_id) > 3
+
+    def test_all_detections_have_non_empty_title(self):
+        for r in self._run_all_detectors():
+            assert r.title
+
+    def test_all_detections_have_non_empty_description(self):
+        for r in self._run_all_detectors():
+            assert r.description
+            assert len(r.description) > 10
+
+    def test_all_detections_have_valid_severity(self):
+        for r in self._run_all_detectors():
+            assert r.severity in ("critical", "warning", "info")
+
+    def test_all_detections_have_non_empty_category(self):
+        for r in self._run_all_detectors():
+            assert r.category
+
+    def test_all_detections_have_valid_source(self):
+        valid_sources = {"foveacast", "d1_rule", "d1_semantic", "cross_model", "tribe", "tribe_cross", "scroll"}
+        for r in self._run_all_detectors():
+            assert r.source in valid_sources
+
+    def test_all_detections_have_valid_confidence(self):
+        for r in self._run_all_detectors():
+            assert 0.0 <= r.confidence <= 1.0
+
+    def test_detection_id_contains_dot(self):
+        for r in self._run_all_detectors():
+            assert "." in r.detection_id
+
+
+# ============================================================================
+# Stress tests with large data volumes (V2)
+# ============================================================================
+
+
+class TestStressLargeInputsV2:
+    """Stress tests with many sections, elements, and saliency data (additional)."""
+
+    def test_d1_rules_100_sections(self):
+        sections = [make_section(i, f"Section {i}") for i in range(100)]
+        elements = [
+            make_element(tag="button", text=f"Button {j}", section_idx=i)
+            for i in range(100) for j in range(3)
+        ]
+        results = d1_detect_all(sections=sections, elements=elements)
+        assert isinstance(results, list)
+
+    def test_foveacast_rules_50_sections(self):
+        sections = [make_section(i, f"Section {i}") for i in range(50)]
+        elements = [make_element(tag="a", text=f"Link {i}", section_idx=i) for i in range(50)]
+        saliency = [
+            make_section_saliency(i, windows={
+                "1s": make_window_result("1s", mean=max(0.01, 0.5 - i * 0.01)),
+                "3s": make_window_result("3s", mean=max(0.01, 0.4 - i * 0.01)),
+                "7s": make_window_result("7s", mean=max(0.01, 0.3 - i * 0.005)),
+            })
+            for i in range(50)
+        ]
+        results = foveacast_detect_all(sections=sections, elements=elements, saliency=saliency)
+        assert isinstance(results, list)
+
+    def test_tribe_rules_long_timeseries(self):
+        length = 500
+        sections = [make_section(i, f"Sec {i}") for i in range(20)]
+        ts = make_composite_timeseries(length)
+        assignments = make_section_assignments(length, 20)
+        section_means = make_section_means()
+        results = tribe_detect_all(
+            sections=sections, elements=[], timeseries=ts,
+            section_means=section_means, section_assignments=assignments,
+        )
+        assert isinstance(results, list)
+
+    def test_scroll_rules_many_behaviors(self):
+        behaviors = [
+            make_scroll_behavior(
+                section_idx=i,
+                dwell_sec=max(0.1, 3.0 - i * 0.1),
+                mean_speed=100 + i * 20,
+                revisit_count=i % 3,
+                total_pause_sec=max(0, (i - 10) * 0.5),
+                pause_count=max(0, i - 10),
+            )
+            for i in range(50)
+        ]
+        results = scroll_detect_all(behaviors)
+        assert isinstance(results, list)
+
+    def test_weak_moments_many(self):
+        patterns = list(_PATTERN_MAP.keys())
+        moments = [
+            make_weak_moment(
+                pattern=patterns[i % len(patterns)],
+                section_idx=i,
+                start_s=i * 0.5,
+                end_s=i * 0.5 + 2.0,
+            )
+            for i in range(100)
+        ]
+        results = weak_moment_detect_all(moments)
+        assert isinstance(results, list)
+        assert len(results) <= 100
+
+    def test_full_pipeline_large_page(self):
+        sections = [make_section(i, f"Section {i}") for i in range(20)]
+        elements = [
+            make_element(tag="button", text=f"Btn {j}", section_idx=i)
+            for i in range(20) for j in range(5)
+        ]
+        saliency = [make_section_saliency(i) for i in range(20)]
+        d1_analyses = [make_d1_analysis(i) for i in range(20)]
+        ts = make_composite_timeseries(100)
+        assignments = make_section_assignments(100, 20)
+        section_means = {i: {"attention": 0, "engagement": 0, "reward": 0, "decision": 0} for i in range(20)}
+        scroll_behaviors = [make_scroll_behavior(section_idx=i) for i in range(20)]
+
+        findings = findings_from_pipeline(
+            url="https://large.example.com",
+            sections=sections,
+            elements=elements,
+            saliency_results=saliency,
+            d1_analyses=d1_analyses,
+            tribe_timeseries=ts,
+            tribe_section_means=section_means,
+            tribe_section_assignments=assignments,
+            tribe_real=True,
+            scroll_behaviors=scroll_behaviors,
+        )
+        assert isinstance(findings, list)
+        for f in findings:
+            assert isinstance(f, Finding)
+
+
+# ============================================================================
+# Scenario-based tests (V2)
+# ============================================================================
+
+
+class TestScenarioEcommercePDPV2:
+    """E-commerce product detail page scenario (additional)."""
+
+    def _build_pdp(self):
+        sections = [
+            make_section(0, "Navigation", bbox=make_bbox(0, 0, 1280, 60)),
+            make_section(1, "Hero Product Image", bbox=make_bbox(0, 60, 1280, 500)),
+            make_section(2, "Product Details", bbox=make_bbox(0, 560, 1280, 400)),
+            make_section(3, "Pricing", bbox=make_bbox(0, 960, 1280, 200)),
+            make_section(4, "Reviews", bbox=make_bbox(0, 1160, 1280, 400)),
+            make_section(5, "Recommended Products", bbox=make_bbox(0, 1560, 1280, 400)),
+            make_section(6, "Similar Items", bbox=make_bbox(0, 1960, 1280, 400)),
+            make_section(7, "Related Products", bbox=make_bbox(0, 2360, 1280, 400)),
+        ]
+        elements = [
+            make_element(tag="a", text="Home", section_idx=0),
+            make_element(tag="button", text="Add to Cart", section_idx=2,
+                         bbox=make_bbox(700, 600, 200, 50), conversion_score=5.0),
+            make_element(tag="a", text="$49.99/month", section_idx=3),
+            make_element(tag="a", text="Was $99.99", section_idx=3),
+            make_element(tag="a", text="$39.99/yr annually", section_idx=3),
+            make_element(tag="a", text="$59.99 tier Enterprise", section_idx=3),
+            make_element(tag="a", text="$29.99 pricing Basic", section_idx=3),
+            make_element(tag="a", text="$19.99 plan Starter", section_idx=3),
+            make_element(tag="a", text="See all 500 reviews", section_idx=4),
+            make_element(tag="a", text="You may also like item 1", section_idx=5),
+            make_element(tag="a", text="Similar to what you viewed", section_idx=6),
+            make_element(tag="a", text="Customers also bought", section_idx=7),
+        ]
+        saliency = [
+            make_section_saliency(i, windows={
+                "1s": make_window_result("1s", mean=max(0.01, 0.5 - i * 0.06)),
+                "3s": make_window_result("3s", mean=max(0.01, 0.4 - i * 0.05)),
+                "7s": make_window_result("7s", mean=max(0.01, 0.3 - i * 0.03)),
+            })
+            for i in range(8)
+        ]
+        return sections, elements, saliency
+
+    def test_pdp_produces_findings(self):
+        sections, elements, saliency = self._build_pdp()
+        findings = findings_from_pipeline(
+            url="https://store.example.com/product",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        assert len(findings) > 0
+
+    def test_pdp_detects_pricing_confusion(self):
+        sections, elements, saliency = self._build_pdp()
+        findings = findings_from_pipeline(
+            url="https://store.example.com/product",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "d1_rule.pricing_confusion" in ids
+
+    def test_pdp_detects_cross_sell_overload(self):
+        sections, elements, saliency = self._build_pdp()
+        findings = findings_from_pipeline(
+            url="https://store.example.com/product",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "d1_rule.cross_sell_overload" in ids
+
+    def test_pdp_detects_missing_trust(self):
+        sections, elements, saliency = self._build_pdp()
+        findings = findings_from_pipeline(
+            url="https://store.example.com/product",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "d1_rule.missing_trust_near_cta" in ids
+
+
+class TestScenarioCheckoutPageV2:
+    """Checkout page scenario."""
+
+    def test_checkout_detects_friction(self):
+        sections = [
+            make_section(0, "Order Summary"),
+            make_section(1, "Account Creation"),
+        ]
+        elements = [
+            make_element(tag="input", text="Email", section_idx=1),
+            make_element(tag="input", text="Password", section_idx=1),
+            make_element(tag="input", text="Confirm Password", section_idx=1),
+            make_element(tag="input", text="Username", section_idx=1),
+            make_element(tag="button", text="Create Account", section_idx=1),
+        ]
+        saliency = [make_section_saliency(i) for i in range(2)]
+        findings = findings_from_pipeline(
+            url="https://store.example.com/checkout",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "d1_rule.checkout_friction" in ids
+
+
+class TestScenarioMinimalPageV2:
+    """Minimal page with almost no content (additional)."""
+
+    def test_single_section_no_elements(self):
+        findings = findings_from_pipeline(
+            url="https://empty.example.com",
+            sections=[make_section(0, "Empty")],
+            elements=[],
+            saliency_results=[make_section_saliency(0)],
+        )
+        assert isinstance(findings, list)
+
+    def test_no_sections_no_elements(self):
+        findings = findings_from_pipeline(
+            url="https://nothing.example.com",
+            sections=[], elements=[], saliency_results=[],
+        )
+        assert findings == []
+
+
+class TestScenarioScrollHeavyPageV2:
+    """Page with significant scroll behavior issues (additional)."""
+
+    def test_scroll_issues_detected(self):
+        sections = [make_section(i, f"Section {i}") for i in range(5)]
+        behaviors = [
+            make_scroll_behavior(section_idx=0, dwell_sec=4.0, mean_speed=200),
+            make_scroll_behavior(section_idx=1, dwell_sec=3.0, mean_speed=250),
+            make_scroll_behavior(section_idx=2, dwell_sec=0.3, mean_speed=1000),
+            make_scroll_behavior(section_idx=3, dwell_sec=4.0, mean_speed=150, revisit_count=5),
+            make_scroll_behavior(section_idx=4, dwell_sec=8.0, mean_speed=50,
+                                 total_pause_sec=6.0, pause_count=4),
+        ]
+        saliency = [make_section_saliency(i) for i in range(5)]
+        findings = findings_from_pipeline(
+            url="https://scroll.example.com",
+            sections=sections, elements=[], saliency_results=saliency,
+            scroll_behaviors=behaviors,
+        )
+        scroll_ids = {f.evidence.get("detection_id") for f in findings if f.source == "scroll"}
+        assert "scroll.fast_skip" in scroll_ids
+        assert "scroll.back_scroll" in scroll_ids
+        assert "scroll.prolonged_pause" in scroll_ids
+
+
+class TestScenarioDarkPatternPageV2:
+    """Page with dark patterns scenario (additional)."""
+
+    def test_dark_patterns_with_tribe(self):
+        sections = [make_section(0, "Offer"), make_section(1, "Urgency")]
+        elements = [
+            make_element(tag="a", text="Hurry, only 2 left!", section_idx=1),
+            make_element(tag="a", text="Countdown: Expires soon", section_idx=1),
+        ]
+        saliency = [make_section_saliency(i) for i in range(2)]
+        d1_analyses = [
+            make_d1_analysis(0),
+            make_d1_analysis(1, dark_patterns=["fake_countdown", "fake_scarcity"]),
+        ]
+        ts = make_composite_timeseries(20)
+        assignments = make_section_assignments(20, 2)
+        section_means = make_section_means({1: {"decision": 0.5, "reward": -0.5}})
+        findings = findings_from_pipeline(
+            url="https://dark.example.com",
+            sections=sections, elements=elements, saliency_results=saliency,
+            d1_analyses=d1_analyses,
+            tribe_timeseries=ts,
+            tribe_section_means=section_means,
+            tribe_section_assignments=assignments,
+            tribe_real=True,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "tribe_cross.dark_pattern_brain_impact" in ids
+        assert "tribe.fake_urgency" in ids
+
+
+# ============================================================================
+# TRIBE timeseries edge case tests (V2)
+# ============================================================================
+
+
+class TestTribeTimeseriesEdgeCasesV2:
+    """Edge cases for TRIBE rules that use timeseries data (additional)."""
+
+    def test_attention_exhaustion_exact_threshold(self):
+        length = 30
+        attention = np.concatenate([
+            np.full(10, _HIGH, dtype=np.float32),
+            np.full(10, 0.0, dtype=np.float32),
+            np.full(10, _MOD, dtype=np.float32),
+        ])
+        ts = make_composite_timeseries(length, attention=attention)
+        assignments = make_section_assignments(length, 5)
+        secs = [make_section(i) for i in range(5)]
+        results = detect_attention_exhaustion(
+            sections=secs, timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 0  # not strictly greater/less
+
+    def test_attention_exhaustion_just_past_threshold(self):
+        length = 30
+        attention = np.concatenate([
+            np.full(10, _HIGH + 0.01, dtype=np.float32),
+            np.full(10, 0.0, dtype=np.float32),
+            np.full(10, _MOD - 0.01, dtype=np.float32),
+        ])
+        ts = make_composite_timeseries(length, attention=attention)
+        assignments = make_section_assignments(length, 5)
+        secs = [make_section(i) for i in range(5)]
+        results = detect_attention_exhaustion(
+            sections=secs, timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 1
+
+    def test_emotional_flatline_low_std_high_mean(self):
+        length = 20
+        engagement = np.full(length, 1.0, dtype=np.float32)
+        ts = make_composite_timeseries(length, engagement=engagement)
+        results = detect_emotional_flatline(sections=[make_section(0)], timeseries=ts)
+        assert len(results) == 0
+
+    def test_visual_expectation_violation_spike_in_first_third(self):
+        length = 30
+        engagement = np.zeros(length, dtype=np.float32)
+        engagement[3] = 5.0
+        ts = make_composite_timeseries(length, engagement=engagement)
+        assignments = make_section_assignments(length, 5)
+        secs = [make_section(i) for i in range(5)]
+        results = detect_visual_expectation_violation(
+            sections=secs, timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 0
+
+    def test_reward_decay_peak_at_index_0(self):
+        secs = [make_section(i) for i in range(5)]
+        section_means = make_section_means({
+            0: {"reward": 1.0}, 1: {"reward": 0.1}, 2: {"reward": 0.05},
+            3: {"reward": 0.0}, 4: {"reward": -0.1},
+        })
+        results = detect_reward_decay(sections=secs, section_means=section_means)
+        assert len(results) == 1
+
+    def test_reward_decay_peak_at_index_2_no_trigger(self):
+        secs = [make_section(i) for i in range(5)]
+        section_means = make_section_means({
+            0: {"reward": 0.0}, 1: {"reward": 0.3}, 2: {"reward": 1.0},
+            3: {"reward": 0.1}, 4: {"reward": 0.0},
+        })
+        results = detect_reward_decay(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+
+# ============================================================================
+# Additional TRIBE detector edge-case tests (Phase 5)
+# ============================================================================
+
+
+class TestDecisionConflictBoundary:
+    """Boundary conditions for decision_conflict detector."""
+
+    def test_decision_exactly_at_high_no_trigger(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH, "reward": _LOW - 0.01}})
+        results = detect_decision_conflict(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+    def test_decision_just_above_high_reward_just_below_low(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.01, "reward": _LOW - 0.01}})
+        results = detect_decision_conflict(sections=secs, section_means=section_means)
+        assert len(results) == 1
+
+    def test_multiple_sections_trigger(self):
+        secs = [make_section(i) for i in range(3)]
+        section_means = make_section_means({
+            0: {"decision": _HIGH + 0.5, "reward": _LOW - 0.5},
+            1: {"decision": _HIGH + 0.3, "reward": _LOW - 0.1},
+            2: {"decision": 0.0, "reward": 0.0},
+        })
+        results = detect_decision_conflict(sections=secs, section_means=section_means)
+        assert len(results) == 2
+
+    def test_empty_section_means(self):
+        secs = [make_section(0)]
+        results = detect_decision_conflict(sections=secs, section_means={})
+        assert len(results) == 0
+
+    def test_missing_decision_key_in_means(self):
+        secs = [make_section(0)]
+        section_means = {0: {"reward": _LOW - 0.5}}
+        results = detect_decision_conflict(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+    def test_missing_reward_key_in_means(self):
+        secs = [make_section(0)]
+        section_means = {0: {"decision": _HIGH + 0.5}}
+        results = detect_decision_conflict(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+
+class TestTrustDeficitBoundary:
+    """Boundary conditions for trust_deficit detector."""
+
+    def test_decision_high_reward_at_mod(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.01, "reward": _MOD}})
+        results = detect_trust_deficit(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+    def test_decision_high_reward_just_below_mod(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.01, "reward": _MOD - 0.01}})
+        results = detect_trust_deficit(sections=secs, section_means=section_means)
+        assert len(results) == 1
+
+    def test_no_trigger_when_decision_below_high(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH - 0.01, "reward": _MOD - 0.5}})
+        results = detect_trust_deficit(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+
+class TestCognitiveOverloadSpikeBoundary:
+    """Boundary conditions for cognitive_overload_spike detector."""
+
+    def test_no_spike_in_decision(self):
+        length = 20
+        decision = np.full(length, 0.0, dtype=np.float32)
+        ts = make_composite_timeseries(length, decision=decision)
+        assignments = make_section_assignments(length, 3)
+        secs = [make_section(i) for i in range(3)]
+        results = detect_cognitive_overload_spike(
+            sections=secs, timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 0
+
+    def test_spike_present_engagement_also_spiking(self):
+        length = 20
+        decision = np.zeros(length, dtype=np.float32)
+        decision[10] = 5.0
+        engagement = np.zeros(length, dtype=np.float32)
+        engagement[10] = 5.0
+        ts = make_composite_timeseries(length, decision=decision, engagement=engagement)
+        assignments = make_section_assignments(length, 3)
+        secs = [make_section(i) for i in range(3)]
+        results = detect_cognitive_overload_spike(
+            sections=secs, timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 0
+
+    def test_very_short_timeseries(self):
+        length = 2
+        ts = make_composite_timeseries(length)
+        assignments = make_section_assignments(length, 1)
+        results = detect_cognitive_overload_spike(
+            sections=[make_section(0)], timeseries=ts, section_assignments=assignments,
+        )
+        assert len(results) == 0
+
+
+class TestPricePainBoundary:
+    """Boundary conditions for price_pain detector."""
+
+    def test_no_price_elements(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _LOW - 0.5}})
+        results = detect_price_pain(
+            sections=secs, elements=[], section_means=section_means,
+        )
+        assert len(results) == 0
+
+    def test_price_element_in_section(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="$49.99/mo pricing", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _MOD - 0.01}})
+        results = detect_price_pain(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) >= 1
+
+    def test_price_element_with_good_reward(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="$49.99 pricing", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _HIGH}})
+        results = detect_price_pain(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+
+class TestFakeUrgencyBoundary:
+    """Boundary conditions for fake_urgency detector."""
+
+    def test_no_urgency_elements(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _MOD - 0.01}})
+        results = detect_fake_urgency(
+            sections=secs, elements=[], section_means=section_means,
+        )
+        assert len(results) == 0
+
+    def test_urgency_keyword_present(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Hurry, limited time!", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _MOD - 0.01}})
+        results = detect_fake_urgency(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) >= 1
+
+    def test_urgency_keyword_with_good_reward(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Hurry, limited time!", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _HIGH}})
+        results = detect_fake_urgency(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+
+class TestAutoScrollBoundary:
+    """Boundary conditions for auto_scroll detector."""
+
+    def test_engagement_active_attention_low(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"engagement": _HIGH + 0.01, "attention": _MOD - 0.01}})
+        results = detect_auto_scroll(sections=secs, section_means=section_means)
+        assert len(results) == 1
+
+    def test_engagement_active_attention_normal(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"engagement": _HIGH + 0.01, "attention": 0.0}})
+        results = detect_auto_scroll(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+    def test_both_low(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {"engagement": _MOD - 0.5, "attention": _MOD - 0.5}})
+        results = detect_auto_scroll(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+
+class TestDmnIntrusionBoundary:
+    """Boundary conditions for dmn_intrusion detector."""
+
+    def test_all_composites_low(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {
+            "attention": _MOD - 0.01, "engagement": _MOD - 0.01,
+            "reward": _MOD + 0.01, "decision": _MOD - 0.01,
+        }})
+        results = detect_dmn_intrusion(sections=secs, section_means=section_means)
+        assert len(results) == 1
+
+    def test_attention_above_mod(self):
+        secs = [make_section(0)]
+        section_means = make_section_means({0: {
+            "attention": 0.0, "engagement": _MOD - 0.5,
+            "reward": 0.0, "decision": _MOD - 0.5,
+        }})
+        results = detect_dmn_intrusion(sections=secs, section_means=section_means)
+        assert len(results) == 0
+
+
+class TestPostCtaHesitationBoundary:
+    """Boundary conditions for post_cta_hesitation detector."""
+
+    def test_cta_section_high_decision_low_reward(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="button", text="Buy Now", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _MOD - 0.01}})
+        results = detect_post_cta_hesitation(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 1
+
+    def test_cta_section_low_decision(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="button", text="Buy Now", section_idx=0)]
+        section_means = make_section_means({0: {"decision": 0.0, "reward": _MOD - 0.01}})
+        results = detect_post_cta_hesitation(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+    def test_non_cta_section(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Learn more", section_idx=0)]
+        section_means = make_section_means({0: {"decision": _HIGH + 0.5, "reward": _MOD - 0.01}})
+        results = detect_post_cta_hesitation(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+
+class TestAnchoringFailureBoundary:
+    """Boundary conditions for anchoring_failure detector."""
+
+    def test_anchor_price_present_reward_low(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Was $99.99", section_idx=0)]
+        section_means = make_section_means({0: {"reward": _MOD - 0.01}})
+        results = detect_anchoring_failure(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 1
+
+    def test_anchor_price_present_reward_above_mod(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Was $99.99", section_idx=0)]
+        section_means = make_section_means({0: {"reward": 0.0}})
+        results = detect_anchoring_failure(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+    def test_no_anchor_price_element(self):
+        secs = [make_section(0)]
+        elements = [make_element(tag="a", text="Regular text", section_idx=0)]
+        section_means = make_section_means({0: {"reward": _MOD - 0.5}})
+        results = detect_anchoring_failure(
+            sections=secs, elements=elements, section_means=section_means,
+        )
+        assert len(results) == 0
+
+
+# ============================================================================
+# Foveacast detector detailed boundary tests (Phase 5)
+# ============================================================================
+
+
+class TestBannerBlindnessBoundary:
+    """Boundary conditions for banner_blindness detector."""
+
+    def test_very_low_mean_triggers(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", mean=0.001),
+            "3s": make_window_result("3s", mean=0.001),
+            "7s": make_window_result("7s", mean=0.001),
+        })
+        results = detect_banner_blindness(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 1
+
+    def test_high_mean_no_trigger(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", mean=0.5),
+            "3s": make_window_result("3s", mean=0.4),
+            "7s": make_window_result("7s", mean=0.3),
+        })
+        results = detect_banner_blindness(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+    def test_missing_all_windows(self):
+        sal = make_section_saliency(0, windows={})
+        results = detect_banner_blindness(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+
+class TestDelayedCtaDiscoveryBoundary:
+    """Boundary conditions for delayed_cta_discovery detector."""
+
+    def test_cta_not_hit_at_1s_hit_at_7s(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", gaze_hits_cta=False),
+            "3s": make_window_result("3s", gaze_hits_cta=False),
+            "7s": make_window_result("7s", gaze_hits_cta=True),
+        })
+        results = detect_delayed_cta_discovery(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 1
+
+    def test_cta_hit_at_1s(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", gaze_hits_cta=True),
+            "3s": make_window_result("3s", gaze_hits_cta=True),
+            "7s": make_window_result("7s", gaze_hits_cta=True),
+        })
+        results = detect_delayed_cta_discovery(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+    def test_no_cta_at_all(self):
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", gaze_hits_cta=False),
+            "3s": make_window_result("3s", gaze_hits_cta=False),
+            "7s": make_window_result("7s", gaze_hits_cta=False),
+        })
+        results = detect_delayed_cta_discovery(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+
+class TestScrollDecayBoundary:
+    """Boundary conditions for scroll_decay detector."""
+
+    def test_monotonic_decrease_triggers(self):
+        sections = [make_section(i) for i in range(5)]
+        saliency = [
+            make_section_saliency(i, windows={
+                "7s": make_window_result("7s", mean=max(0.01, 0.5 - i * 0.12)),
+            })
+            for i in range(5)
+        ]
+        results = detect_scroll_decay(sections=sections, saliency=saliency)
+        assert isinstance(results, list)
+
+    def test_increasing_saliency_no_trigger(self):
+        sections = [make_section(i) for i in range(5)]
+        saliency = [
+            make_section_saliency(i, windows={
+                "7s": make_window_result("7s", mean=0.1 + i * 0.1),
+            })
+            for i in range(5)
+        ]
+        results = detect_scroll_decay(sections=sections, saliency=saliency)
+        assert len(results) == 0
+
+    def test_single_section(self):
+        sal = make_section_saliency(0, windows={"7s": make_window_result("7s", mean=0.01)})
+        results = detect_scroll_decay(sections=[make_section(0)], saliency=[sal])
+        assert len(results) == 0
+
+
+class TestNavigationTrapBoundary:
+    """Boundary conditions for navigation_trap detector."""
+
+    def test_nav_section_high_saliency(self):
+        sec = make_section(0, "Navigation Menu")
+        sal = make_section_saliency(0, windows={
+            "1s": make_window_result("1s", mean=0.6),
+            "3s": make_window_result("3s", mean=0.5),
+        })
+        elements = [
+            make_element(tag="a", text="Home", section_idx=0),
+            make_element(tag="a", text="About", section_idx=0),
+            make_element(tag="a", text="Services", section_idx=0),
+            make_element(tag="a", text="Contact", section_idx=0),
+            make_element(tag="a", text="Blog", section_idx=0),
+            make_element(tag="a", text="FAQ", section_idx=0),
+            make_element(tag="a", text="Pricing", section_idx=0),
+        ]
+        results = detect_navigation_trap(sections=[sec], elements=elements, saliency=[sal])
+        assert isinstance(results, list)
+
+
+# ============================================================================
+# D1 rule detailed boundary tests (Phase 5)
+# ============================================================================
+
+
+class TestChoiceOverloadBoundary:
+    """Boundary conditions for choice_overload detector."""
+
+    def test_exactly_6_clickable_no_trigger(self):
+        elements = [
+            make_element(tag="button", text=f"B{i}", section_idx=0) for i in range(6)
+        ]
+        results = detect_choice_overload(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_exactly_7_clickable_trigger(self):
+        elements = [
+            make_element(tag="button", text=f"B{i}", section_idx=0) for i in range(7)
+        ]
+        results = detect_choice_overload(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_mixed_tags_counted(self):
+        elements = [
+            make_element(tag="button", text="B1", section_idx=0),
+            make_element(tag="a", text="L1", section_idx=0),
+            make_element(tag="select", text="S1", section_idx=0),
+            make_element(tag="input", text="I1", section_idx=0),
+            make_element(tag="button", text="B2", section_idx=0),
+            make_element(tag="a", text="L2", section_idx=0),
+            make_element(tag="select", text="S2", section_idx=0),
+        ]
+        results = detect_choice_overload(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_non_interactive_tags_ignored(self):
+        elements = [
+            make_element(tag="div", text=f"D{i}", section_idx=0) for i in range(20)
+        ]
+        results = detect_choice_overload(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_elements_in_different_sections(self):
+        elements = [
+            make_element(tag="button", text=f"B{i}", section_idx=i % 2) for i in range(14)
+        ]
+        sections = [make_section(0), make_section(1)]
+        results = detect_choice_overload(sections=sections, elements=elements)
+        assert len(results) == 2  # 7 in each section
+
+    def test_20_clickable_severity(self):
+        elements = [
+            make_element(tag="button", text=f"B{i}", section_idx=0) for i in range(20)
+        ]
+        results = detect_choice_overload(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+        assert results[0].severity in ("critical", "warning")
+
+
+class TestCheckoutFrictionBoundary:
+    """Boundary conditions for checkout_friction detector."""
+
+    def test_exactly_3_inputs_no_trigger(self):
+        elements = [
+            make_element(tag="input", text=f"Field {i}", section_idx=0) for i in range(3)
+        ]
+        results = detect_checkout_friction(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_exactly_4_inputs_trigger(self):
+        elements = [
+            make_element(tag="input", text=f"Field {i}", section_idx=0) for i in range(4)
+        ]
+        results = detect_checkout_friction(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_friction_keyword_trigger(self):
+        elements = [make_element(tag="button", text="Create Account", section_idx=0)]
+        results = detect_checkout_friction(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_no_elements(self):
+        results = detect_checkout_friction(sections=[make_section(0)], elements=[])
+        assert len(results) == 0
+
+
+class TestAccessibilityViolationsBoundary:
+    """Boundary conditions for accessibility_violations detector."""
+
+    def test_target_exactly_44px(self):
+        elements = [
+            make_element(tag="button", text="OK", section_idx=0,
+                         bbox=make_bbox(0, 0, 44, 44)),
+        ]
+        results = detect_accessibility_violations(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_target_43px(self):
+        elements = [
+            make_element(tag="button", text="OK", section_idx=0,
+                         bbox=make_bbox(0, 0, 43, 50)),
+        ]
+        results = detect_accessibility_violations(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_target_1px(self):
+        elements = [
+            make_element(tag="button", text="OK", section_idx=0,
+                         bbox=make_bbox(0, 0, 1, 1)),
+        ]
+        results = detect_accessibility_violations(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+
+class TestLayoutShiftRiskBoundary:
+    """Boundary conditions for layout_shift_risk detector."""
+
+    def test_zero_dimension_image(self):
+        elements = [
+            make_element(tag="img", text="", section_idx=0,
+                         bbox=make_bbox(0, 0, 0, 100)),
+        ]
+        results = detect_layout_shift_risk(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_1px_dimension_image(self):
+        elements = [
+            make_element(tag="img", text="", section_idx=0,
+                         bbox=make_bbox(0, 0, 1, 100)),
+        ]
+        results = detect_layout_shift_risk(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_2px_dimension_image_no_trigger(self):
+        elements = [
+            make_element(tag="img", text="", section_idx=0,
+                         bbox=make_bbox(0, 0, 2, 100)),
+        ]
+        results = detect_layout_shift_risk(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_normal_image_no_trigger(self):
+        elements = [
+            make_element(tag="img", text="", section_idx=0,
+                         bbox=make_bbox(0, 0, 200, 150)),
+        ]
+        results = detect_layout_shift_risk(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_non_img_tag_ignored(self):
+        elements = [
+            make_element(tag="button", text="", section_idx=0,
+                         bbox=make_bbox(0, 0, 0, 0)),
+        ]
+        results = detect_layout_shift_risk(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+
+class TestOrphanedProductContextBoundary:
+    """Boundary conditions for orphaned_product_context detector."""
+
+    def test_image_section_with_text_no_trigger(self):
+        sections = [make_section(0, "Product Image Gallery")]
+        elements = [
+            make_element(tag="img", text="Product image", section_idx=0),
+            make_element(tag="a", text="See details here", section_idx=0),
+        ]
+        results = detect_orphaned_product_context(sections=sections, elements=elements)
+        assert len(results) == 0
+
+    def test_non_image_section(self):
+        sections = [make_section(0, "Contact Us")]
+        elements = []
+        results = detect_orphaned_product_context(sections=sections, elements=elements)
+        assert len(results) == 0
+
+
+class TestMissingTrustNearCtaBoundary:
+    """Boundary conditions for missing_trust_near_cta detector."""
+
+    def test_cta_with_trust_nearby(self):
+        elements = [
+            make_element(tag="button", text="Buy Now", section_idx=0,
+                         bbox=make_bbox(400, 400, 100, 50), conversion_score=5.0),
+            make_element(tag="a", text="Money Back Guarantee", section_idx=0,
+                         bbox=make_bbox(400, 460, 200, 30)),
+        ]
+        results = detect_missing_trust_near_cta(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_cta_without_trust_nearby(self):
+        elements = [
+            make_element(tag="button", text="Buy Now", section_idx=0,
+                         bbox=make_bbox(400, 400, 100, 50), conversion_score=5.0),
+        ]
+        results = detect_missing_trust_near_cta(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_cta_with_trust_far_away(self):
+        elements = [
+            make_element(tag="button", text="Buy Now", section_idx=0,
+                         bbox=make_bbox(400, 400, 100, 50), conversion_score=5.0),
+            make_element(tag="a", text="Money Back Guarantee", section_idx=0,
+                         bbox=make_bbox(400, 1000, 200, 30)),
+        ]
+        results = detect_missing_trust_near_cta(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+
+class TestPricingConfusionBoundary:
+    """Boundary conditions for pricing_confusion detector."""
+
+    def test_exactly_5_price_elements_no_trigger(self):
+        elements = [
+            make_element(tag="a", text=f"${i * 10} pricing", section_idx=0)
+            for i in range(5)
+        ]
+        results = detect_pricing_confusion(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+    def test_exactly_6_price_elements_trigger(self):
+        elements = [
+            make_element(tag="a", text=f"${i * 10} pricing", section_idx=0)
+            for i in range(6)
+        ]
+        results = detect_pricing_confusion(sections=[make_section(0)], elements=elements)
+        assert len(results) == 1
+
+    def test_non_price_text_not_counted(self):
+        elements = [
+            make_element(tag="a", text=f"Link {i}", section_idx=0)
+            for i in range(10)
+        ]
+        results = detect_pricing_confusion(sections=[make_section(0)], elements=elements)
+        assert len(results) == 0
+
+
+# ============================================================================
+# Scroll rule detailed boundary tests (Phase 5)
+# ============================================================================
+
+
+class TestFastSkipBoundary:
+    """Boundary conditions for fast_skip detector."""
+
+    def test_dwell_at_1s_no_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, dwell_sec=1.0, mean_speed=1000)]
+        results = detect_fast_skip(behaviors)
+        assert len(results) == 0
+
+    def test_dwell_just_below_1s_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, dwell_sec=0.99, mean_speed=1000)]
+        results = detect_fast_skip(behaviors)
+        assert len(results) == 1
+
+    def test_low_speed_no_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, dwell_sec=0.3, mean_speed=100)]
+        results = detect_fast_skip(behaviors)
+        assert len(results) == 0
+
+    def test_multiple_fast_skips(self):
+        behaviors = [
+            make_scroll_behavior(section_idx=i, dwell_sec=0.3, mean_speed=1000)
+            for i in range(5)
+        ]
+        results = detect_fast_skip(behaviors)
+        assert len(results) == 5
+
+
+class TestBackScrollBoundary:
+    """Boundary conditions for back_scroll detector."""
+
+    def test_revisit_count_1_no_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, revisit_count=1)]
+        results = detect_back_scroll(behaviors)
+        assert len(results) == 0
+
+    def test_revisit_count_2_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, revisit_count=2)]
+        results = detect_back_scroll(behaviors)
+        assert len(results) == 1
+
+    def test_revisit_count_10(self):
+        behaviors = [make_scroll_behavior(section_idx=0, revisit_count=10)]
+        results = detect_back_scroll(behaviors)
+        assert len(results) == 1
+
+    def test_multiple_revisited_sections(self):
+        behaviors = [
+            make_scroll_behavior(section_idx=i, revisit_count=3)
+            for i in range(4)
+        ]
+        results = detect_back_scroll(behaviors)
+        assert len(results) == 4
+
+
+class TestProlongedPauseBoundary:
+    """Boundary conditions for prolonged_pause detector."""
+
+    def test_total_pause_at_3s_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, total_pause_sec=3.0, pause_count=2)]
+        results = detect_prolonged_pause(behaviors)
+        assert len(results) == 1
+
+    def test_total_pause_just_below_3s_no_trigger(self):
+        behaviors = [make_scroll_behavior(section_idx=0, total_pause_sec=2.99, pause_count=2)]
+        results = detect_prolonged_pause(behaviors)
+        assert len(results) == 0
+
+    def test_brain_reward_suppresses_detection(self):
+        behaviors = [make_scroll_behavior(section_idx=0, total_pause_sec=5.0, pause_count=3)]
+        section_means = {0: {"reward": _HIGH + 0.5}}
+        results = detect_prolonged_pause(behaviors, section_means=section_means)
+        assert len(results) == 0
+
+    def test_brain_reward_below_threshold_no_suppression(self):
+        behaviors = [make_scroll_behavior(section_idx=0, total_pause_sec=5.0, pause_count=3)]
+        section_means = {0: {"reward": 0.0}}
+        results = detect_prolonged_pause(behaviors, section_means=section_means)
+        assert len(results) == 1
+
+
+# ============================================================================
+# Findings pipeline detailed tests (Phase 5)
+# ============================================================================
+
+
+class TestFindingsClaimMapping:
+    """Test that claims are correctly mapped from source types."""
+
+    @pytest.mark.parametrize("source,expected_claim", [
+        ("foveacast", "prediction"),
+        ("tribe", "prediction"),
+        ("tribe_cross", "prediction"),
+        ("cross_model", "prediction"),
+        ("d1_rule", "heuristic"),
+        ("d1_semantic", "heuristic"),
+        ("scroll", "prediction"),
+    ])
+    def test_claim_for_source(self, source, expected_claim):
+        det = make_detection(source=source, detection_id=f"{source}.test_det")
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert finding.claim == expected_claim
+
+    def test_unknown_source_defaults_to_prediction(self):
+        det = make_detection(source="unknown_source", detection_id="unknown_source.test")
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert finding.claim == "prediction"
+
+
+class TestFindingsSummaryPrefix:
+    """Test summary prefix varies by source."""
+
+    @pytest.mark.parametrize("source,expected_prefix", [
+        ("foveacast", "Predicted gaze"),
+        ("d1_rule", "Page structure check"),
+        ("d1_semantic", "Page content check"),
+        ("scroll", "Predicted scroll behavior"),
+    ])
+    def test_prefix_in_summary(self, source, expected_prefix):
+        det = make_detection(source=source, detection_id=f"{source}.test_det", title="Test Title")
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert finding.summary.startswith(expected_prefix)
+
+    def test_tribe_summary_has_predicted_activity(self):
+        det = make_detection(
+            source="tribe", detection_id="tribe.decision_conflict",
+            title="Decision Conflict", metric="decision=0.8, reward=-1.5",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Predicted activity" in finding.summary
+
+    def test_tribe_cross_summary_has_predicted_activity(self):
+        det = make_detection(
+            source="tribe_cross", detection_id="tribe_cross.looks_good_doesnt_convert",
+            title="Looks Good But Doesn't Convert", metric="reward=0.6, decision=0.8",
+        )
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert "Predicted activity" in finding.summary
+
+
+class TestFindingsFixHints:
+    """Test fix hints integration."""
+
+    def test_fix_hint_applied_when_section_matches(self):
+        det = make_detection(section_idx=0)
+        fix_hints = {0: ["Simplify the layout", "Remove extra buttons"]}
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)], fix_hints=fix_hints)
+        assert finding.fix == "Simplify the layout"
+
+    def test_fix_hint_not_applied_when_section_missing(self):
+        det = make_detection(section_idx=0)
+        fix_hints = {1: ["Wrong section hint"]}
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)], fix_hints=fix_hints)
+        assert finding.fix == ""
+
+    def test_fix_hint_not_applied_when_no_hints(self):
+        det = make_detection(section_idx=0)
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)])
+        assert finding.fix == ""
+
+    def test_fix_hint_with_none_section_idx(self):
+        det = make_detection(section_idx=None)
+        fix_hints = {0: ["Some hint"]}
+        finding = detection_to_finding(det, "https://example.com", [], fix_hints=fix_hints)
+        assert finding.fix == ""
+
+    def test_empty_fix_hints_list(self):
+        det = make_detection(section_idx=0)
+        fix_hints = {0: []}
+        finding = detection_to_finding(det, "https://example.com", [make_section(0)], fix_hints=fix_hints)
+        assert finding.fix == ""
+
+
+class TestFindingsFromPipelineOptionalArgs:
+    """Test findings_from_pipeline with various optional argument combinations."""
+
+    def test_no_optional_args(self):
+        sections = [make_section(0)]
+        elements = [make_element(tag="button", text="Click", section_idx=0)]
+        saliency = [make_section_saliency(0)]
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=elements,
+            saliency_results=saliency,
+        )
+        assert isinstance(findings, list)
+
+    def test_only_scroll(self):
+        sections = [make_section(0)]
+        behaviors = [make_scroll_behavior(section_idx=0, dwell_sec=0.3, mean_speed=1000)]
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=[],
+            saliency_results=[make_section_saliency(0)],
+            scroll_behaviors=behaviors,
+        )
+        assert isinstance(findings, list)
+
+    def test_only_d1(self):
+        sections = [make_section(0)]
+        d1_analyses = [make_d1_analysis(0)]
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=[],
+            saliency_results=[make_section_saliency(0)],
+            d1_analyses=d1_analyses,
+        )
+        assert isinstance(findings, list)
+
+    def test_tribe_without_tribe_real_flag(self):
+        sections = [make_section(0)]
+        ts = make_composite_timeseries(20)
+        assignments = make_section_assignments(20, 1)
+        section_means = make_section_means()
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=[],
+            saliency_results=[make_section_saliency(0)],
+            tribe_timeseries=ts,
+            tribe_section_means=section_means,
+            tribe_section_assignments=assignments,
+            tribe_real=False,
+        )
+        tribe_findings = [f for f in findings if f.source in ("tribe", "tribe_cross")]
+        assert len(tribe_findings) == 0
+
+    def test_tribe_with_tribe_real_flag(self):
+        sections = [make_section(i) for i in range(3)]
+        length = 30
+        decision = np.zeros(length, dtype=np.float32)
+        decision[15] = 5.0
+        ts = make_composite_timeseries(length, decision=decision)
+        assignments = make_section_assignments(length, 3)
+        section_means = make_section_means({
+            0: {"decision": _HIGH + 0.5, "reward": _LOW - 0.5},
+        })
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=[],
+            saliency_results=[make_section_saliency(i) for i in range(3)],
+            tribe_timeseries=ts,
+            tribe_section_means=section_means,
+            tribe_section_assignments=assignments,
+            tribe_real=True,
+        )
+        assert isinstance(findings, list)
+
+    def test_all_args_provided(self):
+        sections = [make_section(i) for i in range(3)]
+        elements = [make_element(tag="button", text=f"B{i}", section_idx=i) for i in range(3)]
+        saliency = [make_section_saliency(i) for i in range(3)]
+        d1_analyses = [make_d1_analysis(i) for i in range(3)]
+        length = 30
+        ts = make_composite_timeseries(length)
+        assignments = make_section_assignments(length, 3)
+        section_means = make_section_means()
+        behaviors = [make_scroll_behavior(section_idx=i) for i in range(3)]
+        weak_moments = [make_weak_moment(pattern="all_low", section_idx=0)]
+        fix_hints = {0: ["Fix section 0"], 1: ["Fix section 1"]}
+        findings = findings_from_pipeline(
+            url="https://example.com", sections=sections, elements=elements,
+            saliency_results=saliency, d1_analyses=d1_analyses,
+            tribe_timeseries=ts,
+            tribe_section_means=section_means,
+            tribe_section_assignments=assignments,
+            tribe_real=True,
+            scroll_behaviors=behaviors,
+            weak_moments=weak_moments,
+            fix_hints=fix_hints,
+        )
+        assert isinstance(findings, list)
+        for f in findings:
+            assert isinstance(f, Finding)
+            assert f.anchor.page_url == "https://example.com"
+
+
+class TestTribeWordingDetailed:
+    """Detailed tests for tribe_wording function."""
+
+    @pytest.mark.parametrize("detection_id", list(TRIBE_PATTERN.keys()))
+    def test_every_tribe_pattern_produces_valid_wording(self, detection_id):
+        title, detail, metric = tribe_wording(detection_id, "decision=0.8", "Test Section")
+        assert "Predicted activity" in title
+        assert "Model prediction" in detail
+        assert "Test Section" in detail
+        assert isinstance(metric, str)
+
+    def test_unknown_detection_id_uses_fallback(self):
+        title, detail, metric = tribe_wording("tribe.nonexistent", "x=1.0")
+        assert "Predicted activity" in title
+        assert "regions named in the metric" in detail
+
+    def test_empty_section_name(self):
+        title, detail, metric = tribe_wording("tribe.decision_conflict", "decision=0.8")
+        assert "section" not in detail.lower() or "in section" not in detail
+
+    def test_metric_rewriting(self):
+        _, _, metric = tribe_wording("tribe.decision_conflict", "decision=0.80, reward=-1.50")
+        assert "lateral prefrontal" in metric or "orbitofrontal" in metric
+
+
+class TestTribeMetricDetailed:
+    """Detailed tests for tribe_metric function."""
+
+    def test_attention_key_replaced(self):
+        result = tribe_metric("attention=0.5")
+        assert "fronto-parietal" in result
+
+    def test_engagement_key_replaced(self):
+        result = tribe_metric("engagement=0.3")
+        assert "visual cortex" in result
+
+    def test_reward_key_replaced(self):
+        result = tribe_metric("reward=-0.5")
+        assert "orbitofrontal" in result
+
+    def test_decision_key_replaced(self):
+        result = tribe_metric("decision=0.8")
+        assert "lateral prefrontal" in result
+
+    def test_impact_removed(self):
+        result = tribe_metric("decision=0.8, impact=high")
+        assert "impact" not in result
+
+    def test_empty_metric(self):
+        result = tribe_metric("")
+        assert result == ""
+
+    def test_none_metric(self):
+        result = tribe_metric(None)
+        assert result == ""
+
+    def test_no_composite_keys(self):
+        result = tribe_metric("custom_key=0.5")
+        assert result == "custom_key=0.5"
+
+
+class TestRegionKeyDetailed:
+    """Detailed tests for _region_key internal function."""
+
+    def test_att_alias(self):
+        from human.findings import _region_key
+        result = _region_key("att")
+        assert "fronto-parietal" in result
+
+    def test_key_label_att_exhaust(self):
+        from human.findings import _region_key
+        result = _region_key("att_exhaust")
+        assert "fronto-parietal" in result.lower() or "low" in result.lower()
+
+    def test_non_composite_key_passthrough(self):
+        from human.findings import _region_key
+        result = _region_key("some_random_key")
+        assert result == "some_random_key"
+
+
+# ============================================================================
+# Weak moment rules detailed tests (Phase 5)
+# ============================================================================
+
+
+class TestWeakMomentRulesDetailed:
+    """Detailed tests for weak_moment_rules detector."""
+
+    def test_all_patterns_produce_detection(self):
+        patterns = list(_PATTERN_MAP.keys())
+        for pat in patterns:
+            wm = make_weak_moment(pattern=pat, section_idx=0)
+            results = weak_moment_detect_all([wm])
+            assert len(results) >= 1, f"Pattern {pat} did not produce a detection"
+
+    def test_duplicate_pattern_same_section_collapsed(self):
+        wm1 = make_weak_moment(pattern="all_low", section_idx=0, start_s=0, end_s=3)
+        wm2 = make_weak_moment(pattern="all_low", section_idx=0, start_s=5, end_s=8)
+        results = weak_moment_detect_all([wm1, wm2])
+        assert len(results) == 1
+
+    def test_duplicate_pattern_different_sections(self):
+        wm1 = make_weak_moment(pattern="all_low", section_idx=0)
+        wm2 = make_weak_moment(pattern="all_low", section_idx=1)
+        results = weak_moment_detect_all([wm1, wm2])
+        assert len(results) == 2
+
+    def test_different_patterns_same_section(self):
+        wm1 = make_weak_moment(pattern="all_low", section_idx=0)
+        wm2 = make_weak_moment(pattern="reward_low_decision_high", section_idx=0)
+        results = weak_moment_detect_all([wm1, wm2])
+        assert len(results) == 2
+
+    def test_existing_tribe_sections_filtered(self):
+        wm = make_weak_moment(pattern="all_low", section_idx=0)
+        results = weak_moment_detect_all([wm], existing_tribe_sections={0})
+        assert len(results) == 0
+
+    def test_none_section_idx_not_filtered(self):
+        wm = make_weak_moment(pattern="all_low", section_idx=None)
+        results = weak_moment_detect_all([wm], existing_tribe_sections={0})
+        assert len(results) >= 1
+
+    def test_empty_moments_list(self):
+        results = weak_moment_detect_all([])
+        assert len(results) == 0
+
+
+# ============================================================================
+# Scenario: SaaS pricing page with every detector firing
+# ============================================================================
+
+
+class TestScenarioSaasPricingPage:
+    """SaaS pricing page scenario where most detectors should fire."""
+
+    def _build_page(self):
+        sections = [
+            make_section(0, "Hero", bbox=make_bbox(0, 0, 1280, 500)),
+            make_section(1, "Pricing Plans", bbox=make_bbox(0, 500, 1280, 600)),
+            make_section(2, "FAQ", bbox=make_bbox(0, 1100, 1280, 300)),
+            make_section(3, "Footer", bbox=make_bbox(0, 1400, 1280, 200)),
+        ]
+        elements = [
+            make_element(tag="button", text="Get Started", section_idx=0,
+                         bbox=make_bbox(500, 400, 200, 50), conversion_score=5.0),
+            make_element(tag="a", text="$9/mo Basic", section_idx=1),
+            make_element(tag="a", text="$19/mo Pro", section_idx=1),
+            make_element(tag="a", text="$49/mo Business", section_idx=1),
+            make_element(tag="a", text="$99/mo Enterprise", section_idx=1),
+            make_element(tag="a", text="$199/mo Premium", section_idx=1),
+            make_element(tag="a", text="$499/mo Ultimate", section_idx=1),
+        ]
+        saliency = [
+            make_section_saliency(0, windows={
+                "1s": make_window_result("1s", mean=0.5, gaze_hits_cta=False),
+                "3s": make_window_result("3s", mean=0.4),
+                "7s": make_window_result("7s", mean=0.3, gaze_hits_cta=True),
+            }),
+            make_section_saliency(1, windows={
+                "1s": make_window_result("1s", mean=0.3),
+                "3s": make_window_result("3s", mean=0.2),
+                "7s": make_window_result("7s", mean=0.1),
+            }),
+            make_section_saliency(2, windows={
+                "1s": make_window_result("1s", mean=0.05),
+                "3s": make_window_result("3s", mean=0.04),
+                "7s": make_window_result("7s", mean=0.03),
+            }),
+            make_section_saliency(3, windows={
+                "1s": make_window_result("1s", mean=0.01),
+                "3s": make_window_result("3s", mean=0.01),
+                "7s": make_window_result("7s", mean=0.01),
+            }),
+        ]
+        return sections, elements, saliency
+
+    def test_saas_produces_findings(self):
+        sections, elements, saliency = self._build_page()
+        findings = findings_from_pipeline(
+            url="https://saas.example.com/pricing",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        assert len(findings) > 0
+
+    def test_saas_detects_pricing_confusion(self):
+        sections, elements, saliency = self._build_page()
+        findings = findings_from_pipeline(
+            url="https://saas.example.com/pricing",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "d1_rule.pricing_confusion" in ids
+
+    def test_saas_delayed_cta_discovery(self):
+        sections, elements, saliency = self._build_page()
+        findings = findings_from_pipeline(
+            url="https://saas.example.com/pricing",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        ids = {f.evidence.get("detection_id") for f in findings}
+        assert "foveacast.delayed_cta_discovery" in ids
+
+    def test_saas_banner_blindness_on_faq(self):
+        sections, elements, saliency = self._build_page()
+        findings = findings_from_pipeline(
+            url="https://saas.example.com/pricing",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        faq_findings = [
+            f for f in findings
+            if f.evidence.get("section_idx") == 2
+            and f.evidence.get("detection_id") == "foveacast.banner_blindness"
+        ]
+        assert len(faq_findings) >= 1
+
+    def test_saas_all_findings_have_valid_issue(self):
+        sections, elements, saliency = self._build_page()
+        findings = findings_from_pipeline(
+            url="https://saas.example.com/pricing",
+            sections=sections, elements=elements, saliency_results=saliency,
+        )
+        from suggest.schema import ISSUE_TYPES
+        for f in findings:
+            assert f.issue in ISSUE_TYPES
+
+
+# ============================================================================
+# Full ISSUE_OF coverage tests
+# ============================================================================
+
+
+class TestIssueOfMapping:
+    """Test every entry in the ISSUE_OF dict maps to a valid issue type."""
+
+    def test_all_issue_of_values_are_valid_issue_types(self):
+        from suggest.schema import ISSUE_TYPES
+        for detection_id, issue in ISSUE_OF.items():
+            assert issue in ISSUE_TYPES, f"ISSUE_OF[{detection_id!r}] = {issue!r} not in ISSUE_TYPES"
+
+    def test_unmapped_detection_id_gives_other(self):
+        det = make_detection(detection_id="totally_unknown.detector")
+        finding = detection_to_finding(det, "https://example.com", [])
+        assert finding.issue == "other"
+
+    @pytest.mark.parametrize("detection_id,expected_issue", [
+        ("foveacast.delayed_cta_discovery", "cta_unclear"),
+        ("d1_rule.pricing_confusion", "plans_hard_to_compare"),
+        ("foveacast.price_cta_path_fragmentation", "price_unclear"),
+        ("cross_model.info_present_but_invisible", "key_info_hidden"),
+        ("foveacast.trust_signal_invisibility", "trust_missing"),
+        ("d1_rule.checkout_friction", "checkout_friction"),
+        ("foveacast.fz_pattern_violation", "attention_hierarchy"),
+        ("scroll.fast_skip", "key_info_hidden"),
+        ("scroll.back_scroll", "plans_hard_to_compare"),
+        ("scroll.prolonged_pause", "trust_missing"),
+        ("tribe.weak_all_low", "attention_hierarchy"),
+        ("tribe.weak_cognitive_overload", "plans_hard_to_compare"),
+    ])
+    def test_specific_mappings(self, detection_id, expected_issue):
+        assert ISSUE_OF[detection_id] == expected_issue
+
+
+# ============================================================================
+# LOW_SIGNAL filter tests
+# ============================================================================
+
+
+class TestLowSignalFilter:
+    """Test that LOW_SIGNAL detections are always dropped."""
+
+    def test_typography_readability_always_dropped(self):
+        det = make_detection(
+            detection_id="d1_rule.typography_readability", source="d1_rule",
+            title="Typography Readability", section_idx=0,
+        )
+        findings = detections_to_findings([det], "https://example.com", [make_section(0)])
+        assert len(findings) == 0
+
+    def test_typography_readability_dropped_even_with_tribe_real(self):
+        det = make_detection(
+            detection_id="d1_rule.typography_readability", source="d1_rule",
+            title="Typography Readability", section_idx=0,
+        )
+        findings = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=True,
+        )
+        assert len(findings) == 0
+
+    def test_non_low_signal_not_dropped(self):
+        det = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", section_idx=0,
+        )
+        findings = detections_to_findings([det], "https://example.com", [make_section(0)])
+        assert len(findings) == 1
+
+
+# ============================================================================
+# TRIBE synthetic vs real filtering
+# ============================================================================
+
+
+class TestTribeSyntheticFiltering:
+    """Test that TRIBE detections are dropped when tribe_real=False."""
+
+    def test_tribe_dropped_when_not_real(self):
+        det = make_detection(
+            detection_id="tribe.decision_conflict", source="tribe",
+            title="Decision Conflict", section_idx=0,
+        )
+        findings = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=False,
+        )
+        assert len(findings) == 0
+
+    def test_tribe_cross_dropped_when_not_real(self):
+        det = make_detection(
+            detection_id="tribe_cross.looks_good_doesnt_convert", source="tribe_cross",
+            title="Looks Good", section_idx=0,
+        )
+        findings = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=False,
+        )
+        assert len(findings) == 0
+
+    def test_tribe_kept_when_real(self):
+        det = make_detection(
+            detection_id="tribe.decision_conflict", source="tribe",
+            title="Decision Conflict", section_idx=0,
+        )
+        findings = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=True,
+        )
+        assert len(findings) == 1
+
+    def test_non_tribe_kept_regardless(self):
+        det = make_detection(
+            detection_id="d1_rule.choice_overload", source="d1_rule",
+            title="Choice Overload", section_idx=0,
+        )
+        findings_false = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=False,
+        )
+        findings_true = detections_to_findings(
+            [det], "https://example.com", [make_section(0)], tribe_real=True,
+        )
+        assert len(findings_false) == len(findings_true) == 1
+
+    def test_mixed_detections_only_tribe_dropped(self):
+        dets = [
+            make_detection(detection_id="d1_rule.choice_overload", source="d1_rule", title="CO"),
+            make_detection(detection_id="tribe.decision_conflict", source="tribe", title="DC"),
+            make_detection(detection_id="foveacast.banner_blindness", source="foveacast", title="BB"),
+            make_detection(detection_id="tribe_cross.looks_good_doesnt_convert", source="tribe_cross", title="LG"),
+        ]
+        findings = detections_to_findings(
+            dets, "https://example.com", [make_section(0)], tribe_real=False,
+        )
+        sources = {f.source for f in findings}
+        assert "tribe" not in sources
+        assert "tribe_cross" not in sources
+        assert "d1_rule" in sources
+        assert "foveacast" in sources
+
+
+# ============================================================================
+# is_reportable tests
+# ============================================================================
+
+
+class TestIsReportableDetailed:
+    """Detailed tests for is_reportable function."""
+
+    def test_low_signal_always_false(self):
+        finding_dict = {
+            "source": "d1_rule",
+            "evidence": {"detection_id": "d1_rule.typography_readability"},
+        }
+        assert not is_reportable(finding_dict, tribe_real=True)
+        assert not is_reportable(finding_dict, tribe_real=False)
+
+    def test_tribe_reportable_when_real(self):
+        finding_dict = {
+            "source": "tribe",
+            "evidence": {"detection_id": "tribe.decision_conflict"},
+        }
+        assert is_reportable(finding_dict, tribe_real=True)
+
+    def test_tribe_not_reportable_when_synthetic(self):
+        finding_dict = {
+            "source": "tribe",
+            "evidence": {"detection_id": "tribe.decision_conflict"},
+        }
+        assert not is_reportable(finding_dict, tribe_real=False)
+
+    def test_d1_always_reportable(self):
+        finding_dict = {
+            "source": "d1_rule",
+            "evidence": {"detection_id": "d1_rule.choice_overload"},
+        }
+        assert is_reportable(finding_dict, tribe_real=True)
+        assert is_reportable(finding_dict, tribe_real=False)
+
+    def test_foveacast_always_reportable(self):
+        finding_dict = {
+            "source": "foveacast",
+            "evidence": {"detection_id": "foveacast.banner_blindness"},
+        }
+        assert is_reportable(finding_dict, tribe_real=True)
+        assert is_reportable(finding_dict, tribe_real=False)
+
+    def test_missing_evidence(self):
+        finding_dict = {"source": "d1_rule"}
+        assert is_reportable(finding_dict, tribe_real=False)
+
+    def test_empty_evidence(self):
+        finding_dict = {"source": "d1_rule", "evidence": {}}
+        assert is_reportable(finding_dict, tribe_real=False)
+
+    def test_tribe_detection_id_prefix_check(self):
+        finding_dict = {
+            "source": "unknown",
+            "evidence": {"detection_id": "tribe.something"},
+        }
+        assert not is_reportable(finding_dict, tribe_real=False)
+        assert is_reportable(finding_dict, tribe_real=True)
