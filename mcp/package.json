@@ -10,7 +10,8 @@
     "smoke": "node test/live-smoke.ts",
     "smoke:resolve": "node test/live-resolve.ts",
     "trial:coupon": "node scripts/trial-coupon.ts",
-    "trial:bilt-flow": "node scripts/trial-bilt-flow.ts"
+    "trial:bilt-flow": "node scripts/trial-bilt-flow.ts",
+    "demo:bilt": "node demo/bilt/server.ts"
   },
   "engines": {
     "node": ">=23.6"
