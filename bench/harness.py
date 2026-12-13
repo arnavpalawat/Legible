@@ -257,6 +257,8 @@ def run_agent(
     cmd = build_command(system_prompt, task_prompt, mcp_config, list(allowed_tools), model, max_turns, claude_bin)
     env = dict(os.environ)
     env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"  # no CLAUDE.md / memory in the agent's context
+    # Remove CLAUDECODE so spawned `claude -p` doesn't detect a parent Claude Code session and refuse to run
+    env.pop("CLAUDECODE", None)
     if extra_env:
         env.update(extra_env)
     own_cwd = cwd is None
