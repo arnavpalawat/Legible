@@ -117,8 +117,15 @@ class Server:
             from loop.fakes import FakeCritic, FakeEngine, FakeScanner  # noqa: PLC0415
             loop = Loop(cfg, FakeEngine(a.out), FakeCritic(), FakeScanner(), budget, emitter=self.emitter)
         else:
-            loop = Loop(cfg, FixPassEngine(), ClaudeCritic(model=a.critic_model), NullScanner(), budget,
-                        emitter=self.emitter)
+            from loop.__main__ import make_scanner  # noqa: PLC0415
+            scanner = make_scanner(a)
+            # Use Qwen critic on Modal if --critic-model starts with "qwen" or "Qwen"
+            if a.critic_model.lower().startswith("qwen"):
+                from loop.qwen_critic import QwenCritic  # noqa: PLC0415
+                critic = QwenCritic(model=a.critic_model)
+            else:
+                critic = ClaudeCritic(model=a.critic_model)
+            loop = Loop(cfg, FixPassEngine(), critic, scanner, budget, emitter=self.emitter)
 
         try:
             t = loop.run()
