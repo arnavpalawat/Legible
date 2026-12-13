@@ -51,8 +51,8 @@ ORIGINS = r"https?://localhost(:\d+)?|https://.*\.netlify\.app|https://.*\.verce
 
 app = modal.App("loop-viz-server")
 
-MAX_ROUNDS_CAP = 5
-BUDGET_USD_CAP = 20.0
+MAX_ROUNDS_CAP = int(os.environ.get("LOOP_MAX_ROUNDS_CAP", "10"))
+BUDGET_USD_CAP = float(os.environ.get("LOOP_BUDGET_USD_CAP", "50.0"))
 
 
 def real_run_allowed(token: str | None, expected: str | None = None) -> bool:
@@ -113,8 +113,10 @@ def web():
         url: str = Query(..., description="Whop store URL"),
         dry_run: str = Query("0", alias="dry-run"),
         token: str = Query("", description="required for a real run"),
-        max_rounds: int = Query(5, alias="max-rounds"),
-        budget_usd: float = Query(20.0, alias="budget-usd"),
+        max_rounds: int = Query(MAX_ROUNDS_CAP, alias="max-rounds"),
+        budget_usd: float = Query(BUDGET_USD_CAP, alias="budget-usd"),
+        screen_runs: int = Query(5, alias="screen-runs"),
+        relaxed: str = Query("0", description="1 to relax guardrails"),
     ):
         await websocket.accept()
 
@@ -155,8 +157,9 @@ def web():
                 budget = B.Budget(usd_limit=budget_usd, agent_run_limit=None)
                 cfg = Config(
                     url=url, out_dir=out, max_rounds=max_rounds,
-                    screen_runs=20, ship=False, dry_run=is_dry,
-                    resume=False, allow_unchecked_human=True,  # recorded waiver in the trajectory
+                    screen_runs=screen_runs, ship=False, dry_run=is_dry,
+                    resume=False, allow_unchecked_human=True,
+                    relaxed_guardrails=(relaxed == "1"),
                 )
                 if is_dry:
                     from loop.fakes import FakeCritic, FakeEngine, FakeScanner
