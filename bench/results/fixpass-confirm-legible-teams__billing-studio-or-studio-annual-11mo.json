@@ -1,0 +1,70 @@
+{
+ "original": [
+  3,
+  11
+ ],
+ "fix": [
+  3,
+  10
+ ],
+ "control": [
+  4,
+  10
+ ],
+ "p_fix": 1.0,
+ "p_control": 0.6594427244582044,
+ "batches": {
+  "original": [
+   "3/11"
+  ],
+  "fix": [
+   "3/10"
+  ],
+  "control": [
+   "4/10"
+  ]
+ },
+ "regression": [],
+ "model2": {
+  "original": [
+   0,
+   0
+  ],
+  "fix": [
+   0,
+   0
+  ],
+  "p": 1.0
+ },
+ "live": [
+  4,
+  20
+ ],
+ "p_parity": 0.675719460369071,
+ "parity_gap": false,
+ "checks": {
+  "fix_beats_original": false,
+  "control_not_significant": true,
+  "no_regression": true,
+  "model2_not_worse": false,
+  "planned_n_reached": false
+ },
+ "accepted": false,
+ "task_id": "legible-teams/billing-studio-or-studio-annual-11mo",
+ "fix_sha256": "13aea555c6fb4b4b47ad680b7ab56c853108807b0d75ce726c1da10800f6bde9",
+ "infra_excluded": {},
+ "planned_n_short": [
+  "main original: 11/45",
+  "main fix: 10/45",
+  "main control: 10/45",
+  "regression legible-teams/seats_period-3-seats-12mo original: 0/10",
+  "regression legible-teams/seats_period-3-seats-12mo fix: 0/10",
+  "regression legible-teams/billing-studio-or-studio-annual-9mo original: 0/10",
+  "regression legible-teams/billing-studio-or-studio-annual-9mo fix: 0/10",
+  "regression legible-teams/seats_period-3-seats-8mo original: 0/10",
+  "regression legible-teams/seats_period-3-seats-8mo fix: 0/10",
+  "model2 original: 0/30",
+  "model2 fix: 0/30"
+ ],
+ "status": "incomplete"
+}

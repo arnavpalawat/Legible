@@ -105,8 +105,8 @@ def test_failure_classes(tasks):
 
 def test_browser_product_page_counts_and_wrong_page_is_located(tasks):
     t = tasks["codementor-elite/four-sessions"]
-    ok = _rr(channel="browser", checkout="https://whop.com/codementor-elite/plan-b-17/", turns=2)
-    assert grader.grade(t, ok).success and ok.shortest_turns == 2
+    ok = _rr(channel="browser", checkout="https://whop.com/codementor-elite/plan-b-17/", turns=3)
+    assert grader.grade(t, ok).success and ok.shortest_turns == 3
     steps = [Step(n=1, tool="browser_navigate", args={}, url=t.url),
              Step(n=2, tool="browser_click", args={}, url="https://whop.com/codementor-elite/plan-c-22/")]
     bad = grader.grade(t, _rr(channel="browser", checkout=steps[1].url, steps=steps, turns=2))

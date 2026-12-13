@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useIndex, useReport } from "./data";
+import { useIndex, useLiveReport, useReport } from "./data";
 import { AppProvider, initialSlug, TABS, useApp, type AppState } from "./state";
 import type { Index } from "./types";
 import { cx, Empty, Icon, Skeleton } from "./components/ui";
@@ -331,11 +331,15 @@ function Workspace() {
 
 function IndexedApp({ index }: { index: Index }) {
   const [slug, setSlugRaw] = useState(() => initialSlug(index));
-  const { data, error } = useReport(slug);
+  const staticReport = useReport(slug);
+  const live = useLiveReport();
   const [requested, setRequested] = useState(slug);
   useEffect(() => setRequested(slug), [slug]);
-  const report = data?.store.slug === slug ? data : null;
-  const reportError = requested === slug ? error : null;
+  // Live mode: when a WebSocket is connected and has a report, prefer it over static JSON
+  const report = live.connected && live.report ? live.report
+    : staticReport.data?.store.slug === slug ? staticReport.data : null;
+  const reportError = live.connected ? live.error
+    : requested === slug ? staticReport.error : null;
   return (
     <AppProvider index={index} report={report} reportError={reportError} slug={slug} setSlugRaw={setSlugRaw}>
       <Workspace />

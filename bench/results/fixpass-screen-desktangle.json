@@ -1,0 +1,111 @@
+{
+ "meta": {
+  "date": "2026-12-12 16:41",
+  "model": "claude-sonnet-5-5",
+  "channel": "browser (live pages)",
+  "repeats per task": 20,
+  "max turns": 30,
+  "task file": "fixpass_cart_v1.json, fixpass_v1.json",
+  "runs": 100,
+  "source": "test_output/fixpass/screen/runs.jsonl (gitignored)"
+ },
+ "tasks": [
+  {
+   "task_id": "desktangle-supply/unit_count-10",
+   "store": "desktangle-supply",
+   "fact_family": "unit_count",
+   "source": "generated",
+   "expected": "pack:Desk Kit $24",
+   "runs": 20,
+   "failures": 0,
+   "failure_rate": 0.0,
+   "ci95": [
+    0.0,
+    0.161
+   ],
+   "failure_classes": {},
+   "wrong_plans": {},
+   "median_turns": 4,
+   "kept": false,
+   "cart": true
+  },
+  {
+   "task_id": "desktangle-supply/spec-5-7mm",
+   "store": "desktangle-supply",
+   "fact_family": "spec",
+   "source": "generated",
+   "expected": "pack:Desk Kit $24",
+   "runs": 20,
+   "failures": 0,
+   "failure_rate": 0.0,
+   "ci95": [
+    0.0,
+    0.161
+   ],
+   "failure_classes": {},
+   "wrong_plans": {},
+   "median_turns": 11,
+   "kept": false,
+   "cart": true
+  },
+  {
+   "task_id": "desktangle-supply/included_item-8-cable-labels",
+   "store": "desktangle-supply",
+   "fact_family": "included_item",
+   "source": "generated",
+   "expected": "pack:Studio Kit $39",
+   "runs": 20,
+   "failures": 0,
+   "failure_rate": 0.0,
+   "ci95": [
+    0.0,
+    0.161
+   ],
+   "failure_classes": {},
+   "wrong_plans": {},
+   "median_turns": 7,
+   "kept": false,
+   "cart": true
+  },
+  {
+   "task_id": "desktangle-supply/quantity-48",
+   "store": "desktangle-supply",
+   "fact_family": "quantity",
+   "source": "generated",
+   "expected": "pack:Studio Kit $78",
+   "runs": 20,
+   "failures": 0,
+   "failure_rate": 0.0,
+   "ci95": [
+    0.0,
+    0.161
+   ],
+   "failure_classes": {},
+   "wrong_plans": {},
+   "median_turns": 10,
+   "kept": false,
+   "cart": true
+  },
+  {
+   "task_id": "desktangle-supply/unit_count-20",
+   "store": "desktangle-supply",
+   "fact_family": "unit_count",
+   "source": "generated",
+   "expected": "pack:Studio Kit $39",
+   "runs": 20,
+   "failures": 1,
+   "failure_rate": 0.05,
+   "ci95": [
+    0.009,
+    0.236
+   ],
+   "failure_classes": {
+    "tool_error": 1
+   },
+   "wrong_plans": {},
+   "median_turns": 4,
+   "kept": false,
+   "cart": true
+  }
+ ]
+}

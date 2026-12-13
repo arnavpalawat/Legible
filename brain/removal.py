@@ -36,6 +36,18 @@ effect_hotspots = number of items with |effect| > mean(|effect|) + 2 * std(|effe
                   (population std over all N items). With N <= 5 this can never
                   fire: max z-score of one outlier is (N-1)/sqrt(N).
 
+Scope (``select_scope``). Long real pages (hundreds of items) cannot afford a
+removal per item per baseline per shuffle, so the map can be scoped. Mode
+``all`` tests every rendered item. Mode ``local`` tests: the items in the
+innermost sections of the choice and the runner-up, every item under their
+parent sections (sibling plan cards included), and any item anywhere whose
+text shares a content word with the task (words in more than
+``COMMON_WORD_ITEMS`` items, like the brand name, are skipped as too common).
+``auto`` (default) = ``all`` up to ``SCOPE_MAX_ALL`` rendered items, else
+``local``. Every untested item is listed in ``scope.untested``; ranks,
+focus, hotspots, controls and surface-edit facts are over tested items only,
+and the text says "of N tested".
+
 Hero (§7): minimal-pair edits on the top context items (whole-line removal of a
 text block, or one phrase of it) plus surface edits, scored over the same
 shuffles. A shuffle is *eligible* for an edit if the unedited page chose the
@@ -60,7 +72,7 @@ from itertools import combinations
 from typing import Iterable
 
 from brain.gate import GateRun, required
-from brain.prompt import BASELINES, Baseline, Permutation, rendered_items
+from brain.prompt import BASELINES, Baseline, Permutation, rendered_items, section_parents
 from brain.schema import (
     BrainRecommendation,
     Hero,
@@ -76,6 +88,144 @@ from brain.scorer import Job, Scorer, margin_between
 HESITATION_NATS = 1.0  # margin below this (p ratio < e:1) is called hesitation
 LOW_VALID_MASS = 0.8  # spec G1
 NOISE_NATS = 1.0  # an item is signal only if |effect| exceeds this (and 2 * std_err)
+SCOPE_MAX_ALL = 150  # auto scope tests every item on pages up to this many rendered items
+COMMON_WORD_ITEMS = 10  # a task word in more items than this is too common to pick items by
+
+_STOP = set("""
+a an and any are as at be been but by can could do does for from get give go got had has have i i'll im
+in into is it its just let like me my myself need of on one or our out over please so some that the their
+them then there these they this those to up us use using want was way we what when where which who whole
+will with would you your all also find show buy make take one""".split())
+
+
+def _words(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z0-9']+", (text or "").lower()):
+        w = w.strip("'")
+        if w.endswith("'s"):
+            w = w[:-2]
+        if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if len(w) >= 3 and w not in _STOP:
+            out.add(w)
+    return out
+
+
+@dataclass
+class Scope:
+    """Which items the removal map tests (see module docstring)."""
+
+    mode: str  # "all" | "local"
+    requested: str  # "auto" | "all" | "local"
+    rule: str
+    tested: list[str]  # refs, rendered order
+    untested: list[str]
+    reasons: dict[str, list[str]] = field(default_factory=dict)  # tested ref -> why it is in scope
+    task_words: list[str] = field(default_factory=list)  # words used to pick items
+    common_words: list[str] = field(default_factory=list)  # task words skipped as too common
+
+    @property
+    def local(self) -> bool:
+        return self.mode != "all"
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d.pop("reasons")
+        d["n_rendered"] = len(self.tested) + len(self.untested)
+        d["n_tested"] = len(self.tested)
+        d["n_untested"] = len(self.untested)
+        d["tested"] = [{"ref": r, "why": self.reasons.get(r, [])} for r in self.tested]
+        return d
+
+
+def select_scope(
+    snapshot: Snapshot,
+    task: str,
+    choice: str,
+    runner_up: str,
+    mode: str = "auto",
+    max_all: int = SCOPE_MAX_ALL,
+    common_items: int = COMMON_WORD_ITEMS,
+    contrast: str | None = None,
+) -> Scope:
+    """``contrast`` (with ``--contrast``): the ref the map's Δ is measured against;
+    in ``local`` mode its neighbourhood is tested too, like the runner-up's."""
+    items = rendered_items(snapshot)
+    refs = [it.ref for it in items]
+    if mode not in ("auto", "all", "local"):
+        raise ValueError(f"unknown scope {mode!r}")
+    if mode == "all" or (mode == "auto" and len(items) <= max_all):
+        why = "every rendered item" + (f" (page has {len(items)} <= {max_all})" if mode == "auto" else "")
+        return Scope("all", mode, why, refs, [], {r: ["all"] for r in refs})
+
+    by_ref = {it.ref: it for it in items}
+    names = {s.idx: s.name for s in snapshot.sections}
+    parents = section_parents(snapshot.sections)
+    kids: dict[int, list[int]] = {}
+    for c, par in parents.items():
+        if par is not None:
+            kids.setdefault(par, []).append(c)
+
+    def subtree(idx: int) -> set[int]:
+        out, stack = set(), [idx]
+        while stack:
+            i = stack.pop()
+            if i not in out:
+                out.add(i)
+                stack.extend(kids.get(i, []))
+        return out
+
+    reasons: dict[str, list[str]] = {}
+
+    def add(ref: str, why: str) -> None:
+        reasons.setdefault(ref, [])
+        if why not in reasons[ref]:
+            reasons[ref].append(why)
+
+    anchors = [(choice, "choice"), (runner_up, "runner-up")]
+    if contrast and contrast not in (choice, runner_up):
+        anchors.append((contrast, "contrast ref"))
+    for ref, who in anchors:
+        it = by_ref.get(ref)
+        if it is None:
+            continue
+        add(ref, who)
+        sec = it.section_idx
+        if sec is None:
+            continue
+        for other in items:
+            if other.section_idx == sec:
+                add(other.ref, f"in the {who}'s section {sec} ({names.get(sec, '')!r})")
+        par = parents.get(sec)
+        if par is None:
+            continue
+        sub = subtree(par)
+        under = [o for o in items if o.section_idx in sub]
+        if len(under) > max_all:  # a page-wide wrapper, not a card group: adds nothing
+            continue
+        for o in under:
+            add(o.ref, f"under the {who}'s parent section {par} ({names.get(par, '')!r})")
+
+    tw = _words(task)
+    df = Counter(w for it in items for w in _words(it.text) if w in tw)
+    common = sorted(w for w in tw if df[w] > common_items)
+    use = {w for w in tw if 0 < df[w] <= common_items}
+    for it in items:
+        hit = sorted(_words(it.text) & use)
+        if hit:
+            add(it.ref, "shares task word(s) " + ", ".join(repr(w) for w in hit))
+
+    tested = [r for r in refs if r in reasons]
+    untested = [r for r in refs if r not in reasons]
+    extra = " (and the contrast ref's)" if len(anchors) > 2 else ""
+    rule = (
+        f"local (page has {len(items)} rendered items > {max_all}): the choice's and the runner-up's "
+        f"innermost sections{extra}, every item under their parent sections (none from a parent whose subtree "
+        f"exceeds {max_all} items: a page-wide wrapper), and any item sharing a content word with the task "
+        f"(words in more than {common_items} items skipped as too common)"
+    )
+    return Scope("local", mode, rule, tested, untested, reasons, sorted(use), common)
+
 
 
 def mean_effect(e: ItemEffect) -> float:
@@ -119,6 +269,12 @@ class RemovalMap:
     sections_raw: list[SectionEffect] = field(default_factory=list)  # every item, |effect| summed
     sections_signed: list[SectionEffect] = field(default_factory=list)  # context + signal, signed sum
     base_valid: list[bool] = field(default_factory=list)  # per shuffle: unperturbed valid_mass ok
+    scope: Scope | None = None  # None = every rendered item tested
+
+    def of_n(self) -> str:
+        """'N' or 'N tested' for rank text."""
+        n = len(self.effects)
+        return f"{n} tested" if self.scope is not None and self.scope.local else f"{n}"
 
     def by_ref(self) -> dict[str, ItemEffect]:
         return {e.ref: e for e in self.effects}
@@ -211,6 +367,7 @@ def removal_map(
     n_pairs: int = 4,
     threshold_nats: float = NOISE_NATS,
     min_valid_mass: float = LOW_VALID_MASS,
+    scope: Scope | None = None,
     contrast: str | None = None,
 ) -> RemovalMap:
     """``contrast``: measure every Δ as the lead of the choice over this ref instead
@@ -221,6 +378,9 @@ def removal_map(
     base_margins = [margin_between(s, choice, runner_up) for s in gate.shuffled]
     base_ok = [s.valid_mass >= min_valid_mass for s in gate.shuffled]
     items = rendered_items(snapshot)
+    if scope is not None:
+        keep = set(scope.tested)
+        items = [it for it in items if it.ref in keep]
 
     variants = [{"neutralize": [it.ref], "baseline": b} for it in items for b in baselines]
     chunks = _score_variants(scorer, snapshot, task, perms, variants)
@@ -269,6 +429,7 @@ def removal_map(
         sections_raw=_section_sums(snapshot, effects, lambda e: True),
         sections_signed=_section_sums(snapshot, effects, ctx_signal, signed=True),
         base_valid=base_ok,
+        scope=scope,
     )
     if n_pairs >= 2:
         rmap.pairs = pairwise(scorer, snapshot, task, gate, rmap, baselines, n_pairs)
@@ -376,13 +537,16 @@ def anchor_for(snapshot: Snapshot, button: Item) -> Item | None:
     return min(pool, key=lambda it: math.dist(_center(it.bbox), (bx, by)))
 
 
-def surface_edits(snapshot: Snapshot, buttons: list[Item], max_len: int = 160) -> list[tuple[str, str, dict]]:
+def surface_edits(
+    snapshot: Snapshot, buttons: list[Item], max_len: int = 160, facts: set[str] | None = None
+) -> list[tuple[str, str, dict]]:
     """'Surface' edits (spec §7 fix shape): take a fact already on the page
     (a text block from another section, e.g. an FAQ answer or a note) and show
     it next to a button by appending it to that button's anchor line.
 
     Visible to every visitor and made only of the page's own words, so it is a
-    real page fix (no hidden text, no new claims). Returns
+    real page fix (no hidden text, no new claims). ``facts``: if given, only
+    these refs may be surfaced (the removal map's tested items). Returns
     (fact ref, description, text_override)."""
     out: list[tuple[str, str, dict]] = []
     for b in buttons:
@@ -391,6 +555,8 @@ def surface_edits(snapshot: Snapshot, buttons: list[Item], max_len: int = 160) -
             continue
         for f in rendered_items(snapshot):
             if f.clickable or f.section_idx == b.section_idx or f.role == "heading":
+                continue
+            if facts is not None and f.ref not in facts:
                 continue
             fact = " ".join(f.text.split())
             if not (12 <= len(fact) <= max_len):
@@ -545,6 +711,7 @@ def control_match(snapshot: Snapshot, rmap: RemovalMap, target: Item, control: I
         "length_matched": abs(chars - target_len) <= 0.4 * target_len,
         "rank": e.rank,
         "of": len(rmap.effects),
+        "of_tested_only": rmap.scope is not None and rmap.scope.local,
         "effect": mean_effect(e),
         "signal": rmap.is_signal(control.ref),
         "same_section": group(control.section_idx) == group(target.section_idx),  # same parent section
@@ -581,7 +748,8 @@ def find_hero(
     if surface:
         # Show an existing page fact next to the runner-up (or the choice).
         buttons = [by_ref[r] for r in (rmap.runner_up, rmap.choice) if by_ref.get(r) and by_ref[r].clickable]
-        for ref, d, ov in surface_edits(snapshot, buttons):
+        facts = set(rmap.scope.tested) if rmap.scope is not None and rmap.scope.local else None
+        for ref, d, ov in surface_edits(snapshot, buttons, facts=facts):
             edits.append((ref, d, ov))
             texts.append(_surfaced_fact(d))
     tried = evaluate_edits(scorer, snapshot, task, gate, rmap.choice, rmap.runner_up, edits, min_valid_mass, texts)
@@ -760,7 +928,21 @@ def build_recommendations(
 
     if rmap is None:
         return recs
-    n = len(rmap.effects)
+    n = rmap.of_n()
+    if rmap.scope is not None and rmap.scope.local:
+        sc = rmap.scope
+        recs.append(
+            BrainRecommendation(
+                title=f"Removal map covers {len(sc.tested)} of {len(sc.tested) + len(sc.untested)} page items",
+                description=(
+                    f"Only items near the choice and the runner-up, or sharing a word with the task, were tested "
+                    f"({sc.rule}). {len(sc.untested)} items were not tested and are greyed out on the map; "
+                    "they are not evidence of no effect."
+                ),
+                severity="info",
+                metric=f"scope: {len(sc.tested)}/{len(sc.tested) + len(sc.untested)}",
+            )
+        )
     shown = 0
     for e in rmap.effects:
         if shown >= max_items:
@@ -821,7 +1003,7 @@ def build_recommendations(
                 f" Control: the same edit on {label(hero.control_ref)}, a {matched}{m['role']} line "
                 f"({m['chars']} characters vs {m['target_chars']} for the edited text; "
                 f"{'same' if m['same_section'] else 'different'} page section; removal-map rank {m['rank']} of "
-                f"{m['of']}, effect {m['effect']:+.2f} nats, "
+                f"{n}, effect {m['effect']:+.2f} nats, "
                 f"{'above' if m['signal'] else 'below'} the noise threshold) moved the lead by "
                 f"{c.delta_margin:+.2f} nats and flipped the choice in {c.flips} of {c.eligible} eligible "
                 f"shuffles."
@@ -837,7 +1019,8 @@ def build_recommendations(
                     f"({h.flips} of {h.k} overall)")
         else:
             held = f"it held in at least {required(K)} of {K} label shuffles"
-        rank_txt = (f"the edited item ranks {hero.rank} of {n} in the removal map")
+        rank_txt = (f"the edited item ranks {hero.rank} of {n} in the removal map" if hero.rank
+                    else "the edited item was not tested in the removal map (outside its scope)")
         if hero.flipped:
             if h is not None and h.new_choice_counts:
                 dest = ", ".join(f"{label(r)} in {k}" for r, k in h.new_choice_counts.items())

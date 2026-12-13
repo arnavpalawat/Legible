@@ -73,10 +73,12 @@ WAIVER_WARNING = ("WARNING: --allow-unchecked-human is on. Fixes can be accepted
 
 
 class Loop:
-    def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None):
+    def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None,
+                 emitter=None):
         self.cfg, self.engine, self.critic = cfg, engine, critic
         self.scanner = scanner or human_guard.NullScanner()
         self.budget = budget or B.Budget(usd_limit=0.0)
+        self.emitter = emitter  # optional LoopEmitter for live streaming
         self.history = History()
         self.path = Path(cfg.out_dir) / "trajectory.json"
         self.stop_reason: str | None = None
@@ -112,6 +114,8 @@ class Loop:
             "human_scanner": {"type": type(self.scanner).__name__, "scans": getattr(self.scanner, "records", None)},
         })
         self._emit("budget", self.budget.to_dict())
+        if self.emitter:
+            self.emitter.on_checkpoint({"status": status, "budget": self.budget.to_dict()})
         return path
 
     def _restore(self) -> None:
@@ -155,6 +159,8 @@ class Loop:
                                  "accepted": [a["task_id"] for a in self.history.accepted],
                                  "human_check_waived": [a["task_id"] for a in self.history.accepted
                                                         if a.get("human_check") == "waived"]})
+        if self.emitter:
+            self.emitter.on_stop(self.stop_reason or "unknown", self.stop_detail)
         return load_checkpoint(self.path)
 
     def _run(self) -> None:
@@ -184,6 +190,8 @@ class Loop:
             if s.get("kept") and s.get("task_id") in by_id:
                 summary = {k: s.get(k) for k in ("runs", "failures", "failure_rate", "ci95", "failure_classes")}
                 self.history.add_task(s["task_id"], summary, by_id[s["task_id"]].get("fact_family"))
+        if self.emitter:
+            self.emitter.on_screen(self.history.tasks, rows)
         self.checkpoint()
         if not self.history.tasks:
             raise _Stop(STOP_NOTHING_FAILING)
@@ -207,6 +215,8 @@ class Loop:
             round_no = min(tk[t]["attempts"] for t in todo) + 1
             if round_no != last_round:
                 self._emit("round.start", {"open": todo}, round_no)
+                if self.emitter:
+                    self.emitter.on_round(round_no)
                 last_round = round_no
             for tid in todo:
                 if tk[tid]["attempts"] + 1 == round_no or tk[tid].get("confirm_started"):
@@ -318,6 +328,8 @@ class Loop:
         self.history.tasks[tid].pop("confirm_started", None)
         # The fix pass's own counts and p-values are not used; the decision's counts come from the raw rows.
         rec["confirm"] = {k: v for k, v in (res or {}).items() if k in ("accepted", "results_file", "checks")}
+        if self.emitter:
+            self.emitter.on_confirm(rec)
         decision = accept.evaluate(self.history.tasks[tid].get("prereg"), evidence, task_id=tid, patch=fx["patch"],
                                    control=fx["control"], engine_accepted=(res or {}).get("accepted") is True)
         rec["decision"] = decision
@@ -330,8 +342,12 @@ class Loop:
                        for p in ("main", "model2")}}, round_no, tid)
         if decision["accepted"]:
             self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
+            if self.emitter:
+                self.emitter.on_accept(rec)
             return done("accepted", ["human check waived"] if human_waived else [])
         self.history.set_state(tid, NOT_CONFIRMED)
+        if self.emitter:
+            self.emitter.on_accept(rec)
         return done("not_confirmed", decision["reasons"])
 
     def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict,
@@ -363,6 +379,8 @@ class Loop:
         fp_ok = fx.get("accepted") is True
         self._emit_check(rec, "fixpass", "Fix pass's own checks", "pass" if fp_ok else "fail",
                          "" if fp_ok else "the fix pass's own code checks rejected the patch")
+        if self.emitter:
+            self.emitter.on_fix(rec)
         if fx.get("accepted") is not True:
             return reject("rejected", ["the fix pass's own code checks rejected the patch"])
 
@@ -370,6 +388,8 @@ class Loop:
         g_fix = guardrails.check_patch(patch, catalog=catalog, page_html=page_html, page_files=page_files)
         g_ctrl = guardrails.check_patch(control, catalog=catalog, page_html=page_html, page_files=page_files)
         rec["guardrails"] = {"fix": g_fix, "control": g_ctrl}
+        if self.emitter:
+            self.emitter.on_guardrails(rec)
         blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
         self._emit_gates(rec, patch, control, catalog, page_html, page_files, blocking)
         if blocking:
@@ -389,10 +409,14 @@ class Loop:
                          "; ".join(verdict.get("reasons") or []) or ("no concerns" if ok else "(no reason)"),
                          model=verdict.get("model"), quality=verdict.get("quality"),
                          flags={k: verdict.get(k) for k in ("confusing", "agent_targeted", "misleading")})
+        if self.emitter:
+            self.emitter.on_critic(rec)
         if verdict.get("veto") is not False:
             return reject("rejected", ["critic veto: " + "; ".join(verdict.get("reasons") or ["(no reason)"])])
 
         rec["human"] = self._human_check(patch)
+        if self.emitter:
+            self.emitter.on_human(rec)
         status = rec["human"]["status"]
         hx = {"layers_used": rec["human"].get("layers_used"), "warnings": rec["human"].get("warnings", [])}
         label = "Human guardrail (real models only)"

@@ -539,3 +539,179 @@ def test_surface_edits_use_page_facts_next_to_button():
         fact = new.split(" · ", 1)[1]
         assert fact in page_texts  # only the page's own words
         assert next(i for i in s.items if i.ref == fact_ref).section_idx != button.section_idx
+
+
+# ---------------------------------------------------------------------------
+# Scope (long pages): which items the removal map tests, and saying so
+# ---------------------------------------------------------------------------
+
+
+def _nested_snapshot():
+    from brain.schema import Item, Snapshot, SnapshotSection
+
+    sections = [
+        SnapshotSection(0, "Header", (0, 0, 1200, 80)),
+        SnapshotSection(1, "Plans", (0, 100, 1200, 600)),
+        SnapshotSection(2, "Monthly", (20, 200, 500, 400)),
+        SnapshotSection(3, "Team", (600, 200, 500, 400)),
+        SnapshotSection(4, "FAQ", (0, 800, 1200, 300)),
+        SnapshotSection(5, "Footer", (0, 1200, 1200, 100)),
+    ]
+    I = Item
+    items = [
+        I("el:0", "element", "link", "Acme Studio", (10, 10, 100, 20), 0, True),
+        I("text:0:0", "text", "text", "Acme Studio templates", (200, 10, 300, 20), 0, False),
+        I("text:1:0", "text", "heading", "Pick an Acme Studio plan", (20, 120, 400, 40), 1, False),
+        I("text:2:0", "text", "price", "$24 per month", (40, 250, 200, 30), 2, False),
+        I("el:1", "element", "link", "Get Monthly", (40, 500, 200, 40), 2, True),
+        I("text:3:0", "text", "price", "$499 per year", (620, 250, 200, 30), 3, False),
+        I("text:3:1", "text", "listitem", "One plan for a group", (620, 300, 200, 30), 3, False),
+        I("el:2", "element", "link", "Get Team", (620, 500, 200, 40), 3, True),
+        I("text:4:0", "text", "text", "Can my whole group share a seat?", (20, 850, 600, 30), 4, False),
+        I("text:4:1", "text", "text", "Acme Studio ships weekly.", (20, 900, 600, 30), 4, False),
+        I("text:5:0", "text", "text", "Copyright Acme Studio", (20, 1220, 300, 20), 5, False),
+        I("el:3", "element", "link", "Privacy", (400, 1220, 100, 20), 5, True),
+    ]
+    return Snapshot("nested", "https://example.test", "shot.png", (1200, 1300), sections, items)
+
+
+TEAM_TASK = "I run a small studio and want one Acme Studio plan that covers the whole group. Get me the checkout link."
+
+
+def test_scope_auto_is_all_on_small_pages():
+    from brain.removal import select_scope
+
+    s = _nested_snapshot()
+    sc = select_scope(s, TEAM_TASK, "el:2", "el:1", "auto", max_all=150)
+    assert sc.mode == "all" and sc.untested == [] and len(sc.tested) == len(s.items)
+
+
+def test_scope_local_rule():
+    from brain.removal import select_scope
+
+    s = _nested_snapshot()
+    sc = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3)
+    # both cards, the parent section's own lines, and FAQ / feature lines sharing a task word
+    assert set(sc.tested) == {"text:1:0", "text:2:0", "el:1", "text:3:0", "text:3:1", "el:2", "text:4:0"}
+    assert set(sc.untested) == {"el:0", "text:0:0", "text:4:1", "text:5:0", "el:3"}
+    assert set(sc.tested) | set(sc.untested) == {i.ref for i in s.items}
+    assert "studio" in sc.common_words and "acme" in sc.common_words  # in > 3 items: too common
+    assert "group" in sc.task_words and "whole" not in sc.task_words  # stopword
+    assert any("task word" in w and "'group'" in w for w in sc.reasons["text:4:0"])
+    assert "choice" in sc.reasons["el:2"] and "runner-up" in sc.reasons["el:1"]
+    d = sc.to_dict()
+    assert d["n_tested"] == 7 and d["n_untested"] == 5 and d["n_rendered"] == 12
+    assert {t["ref"] for t in d["tested"]} == set(sc.tested) and all(t["why"] for t in d["tested"])
+
+
+def test_scope_parent_cap_skips_page_wide_wrapper():
+    from brain.removal import select_scope
+
+    s = _nested_snapshot()
+    sc = select_scope(s, "Get the team option", "el:2", "el:1", "local", max_all=3, common_items=3)
+    # parent subtree (6 items) > 3: a page-wide wrapper, so only the two cards (and task-word lines)
+    assert {"text:2:0", "el:1", "text:3:0", "text:3:1", "el:2"} <= set(sc.tested)
+    assert "text:1:0" not in sc.tested  # the wrapper's own heading
+
+
+def test_scoped_map_reports_untested_and_greys_them(tmp_path):
+    from PIL import Image
+
+    from brain.run import explain, write_outputs
+
+    s = make_snapshot()
+    sc = FakeScorer()
+    shot = tmp_path / "shot.png"
+    Image.new("RGB", s.page_size, (230, 230, 230)).save(shot)
+    s.screenshot_path = str(shot)
+    result, extras = explain(sc, s, TASK, k=5, scope="local", log=lambda *_: None)
+    scope = extras["scope"]
+    assert scope["mode"] == "local"
+    tested = {t["ref"] for t in scope["tested"]}
+    assert {e.ref for e in result.elements} == tested
+    assert set(scope["untested"]) == {"el:0", "el:1", "text:2:0", "el:5"}  # header and footer
+    texts = [r.description for r in result.recommendations]
+    assert any("not tested" in t for t in texts)
+    assert any(f"of {len(tested)} tested" in t for t in texts)
+    d = json.loads(write_outputs(result, extras, s, tmp_path / "out", log=lambda *_: None).read_text())
+    assert d["scope"]["n_untested"] == 4
+    img = Image.open(tmp_path / "out" / "effect_map.png").convert("RGB")
+    assert img.getpixel((40, 15)) != (230, 230, 230)  # untested el:0: greyed
+    below = [e for e in d["elements"] if not e["signal"] and not e["own_label"]]
+    assert below
+    b = below[0]["bbox"]
+    assert img.getpixel((int(b[0]) + 3, int(b[1]) + 3)) == (230, 230, 230)  # tested, below noise: untouched
+
+
+def test_scope_all_matches_unscoped_map(fake_run):
+    from brain.removal import select_scope
+
+    s, sc, gate, rmap = fake_run
+    scope = select_scope(s, TASK, gate.base.choice, gate.base.runner_up, "all")
+    r2 = removal_map(sc, s, TASK, gate, n_pairs=4, scope=scope)
+    assert [(e.ref, e.delta_margin) for e in r2.effects] == [(e.ref, e.delta_margin) for e in rmap.effects]
+    assert r2.of_n() == str(len(rmap.effects))
+
+
+def test_scope_local_includes_contrast_neighbourhood():
+    from brain.removal import select_scope
+
+    s = _nested_snapshot()
+    plain = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3)
+    assert "el:3" not in plain.tested and "text:5:0" not in plain.tested
+    sc = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3, contrast="el:3")
+    # the contrast ref (footer "Privacy") and its section are tested too, with a reason
+    assert {"el:3", "text:5:0"} <= set(sc.tested)
+    assert "contrast ref" in sc.reasons["el:3"]
+    assert set(plain.tested) <= set(sc.tested)
+    assert "contrast ref" in sc.rule
+    # a contrast equal to the runner-up adds nothing
+    same = select_scope(s, TEAM_TASK, "el:2", "el:1", "local", max_all=150, common_items=3, contrast="el:1")
+    assert same.tested == plain.tested and same.rule == plain.rule
+
+
+def test_explain_scope_contrast_and_edits_together(tmp_path):
+    """--scope, --contrast and --edits in one run: the scoped map is measured
+    against the contrast ref, and the proposed edit is scored as the hero."""
+    from brain.run import explain, write_outputs
+
+    s = make_snapshot()
+    sc = FakeScorer()
+    edits = {
+        "hero": {"description": "drop the student note", "edited_text": "",
+                 "edits": [{"find": "Students save 50% with code STUDENT", "replace": "Questions? Ask us"}]},
+        "control": {"description": "reword the heading", "edited_text": "",
+                    "edits": [{"find": "Choose your plan", "replace": "Pick a plan now"}]},
+    }
+    result, extras = explain(sc, s, TASK, k=5, scope="local", contrast="el:4", edits=edits,
+                             log=lambda *_: None)
+    assert extras["contrast"] == "el:4"
+    assert extras["scope"]["mode"] == "local"
+    assert "el:4" in {t["ref"] for t in extras["scope"]["tested"]}
+    assert {e.ref for e in result.elements} == {t["ref"] for t in extras["scope"]["tested"]}
+    assert extras["proposed_edits"] == edits and "auto_hero" in extras
+    assert result.hero is not None and result.hero.edit == "drop the student note"
+    roles = [e["role"] for e in extras["hero_edits"]]
+    assert roles[:2] == ["hero", "control"] and all(r not in ("hero", "control") for r in roles[2:])
+    assert "timing" in extras and "hero" in extras["timing"]
+    from brain.scorer import margin_between
+
+    gate = shuffle_gate(sc, s, TASK, k=5)
+    for rec, s0 in zip(extras["shuffles"], gate.shuffled):  # unedited margin is over the contrast ref too
+        assert rec["unedited_margin"] == pytest.approx(margin_between(s0, "el:2", "el:4"))
+    write_outputs(result, extras, s, tmp_path / "out", log=lambda *_: None)
+    assert (tmp_path / "out" / "result.json").exists()
+
+
+def test_scoped_edit_on_untested_item_does_not_claim_a_rank():
+    """--scope local + --edits on an item outside the scope: rank 0 means untested, and the text says so."""
+    from brain.run import explain
+
+    s = make_snapshot()
+    edits = {"hero": {"description": "reword the footer", "edited_text": "",
+                      "edits": [{"find": "Copyright 2026 Example Inc.", "replace": "Copyright Example"}]}}
+    result, extras = explain(FakeScorer(), s, TASK, k=5, scope="local", edits=edits, log=lambda *_: None)
+    assert "text:2:0" in extras["scope"]["untested"]
+    assert result.hero is not None and result.hero.rank == 0
+    texts = " ".join(r.description for r in result.recommendations)
+    assert "rank 0" not in texts and "ranks 0" not in texts
