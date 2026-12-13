@@ -15,19 +15,19 @@ export default function Header({ url, stage }: HeaderProps) {
         <motion.div
           className="w-6 h-6 rounded-lg flex items-center justify-center"
           style={{
-            background: "linear-gradient(135deg, #00f0ff22, #a855f722)",
-            border: "1px solid rgba(0,240,255,0.15)",
+            background: "linear-gradient(135deg, rgba(255,138,61,0.13), rgba(167,139,250,0.10))",
+            border: "1px solid rgba(255,138,61,0.15)",
           }}
           animate={{
             boxShadow: [
-              "0 0 8px rgba(0,240,255,0.1)",
-              "0 0 16px rgba(168,85,247,0.15)",
-              "0 0 8px rgba(0,240,255,0.1)",
+              "0 0 8px rgba(255,138,61,0.1)",
+              "0 0 16px rgba(255,138,61,0.2)",
+              "0 0 8px rgba(255,138,61,0.1)",
             ],
           }}
           transition={{ duration: 4, repeat: Infinity }}
         >
-          <span className="text-[10px] font-bold" style={{ color: "#00f0ff" }}>
+          <span className="text-[10px] font-bold" style={{ color: "#ff8a3d" }}>
             L
           </span>
         </motion.div>
@@ -44,11 +44,12 @@ export default function Header({ url, stage }: HeaderProps) {
       {/* Stage indicator */}
       <div className="flex items-center gap-2">
         <motion.div
-          className="w-1.5 h-1.5 rounded-full bg-cyan-400"
+          className="w-1.5 h-1.5 rounded-full"
+          style={{ backgroundColor: "#ff8a3d" }}
           animate={{ opacity: [0.3, 1, 0.3] }}
           transition={{ duration: 1.5, repeat: Infinity }}
         />
-        <span className="text-[9px] font-mono uppercase tracking-wider text-cyan-400/60">
+        <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: "rgba(255,138,61,0.6)" }}>
           {stage.replace(/_/g, " ")}
         </span>
       </div>

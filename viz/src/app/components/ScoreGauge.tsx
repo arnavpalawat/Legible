@@ -90,7 +90,7 @@ export default function ScoreGauge({
               initial={{ opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
               className="text-xs font-mono"
-              style={{ color: delta > 0 ? "#00ff88" : "#ff3366" }}
+              style={{ color: delta > 0 ? "#4cc38a" : "#e5484d" }}
             >
               {delta > 0 ? "+" : ""}
               {delta.toFixed(1)}

@@ -32,11 +32,11 @@ export default function Timeline({
 
           let color = "rgba(255,255,255,0.08)";
           if (iter) {
-            if (i === 0) color = "#00f0ff";
-            else if (iter.accepted) color = "#00ff88";
-            else color = "#ff3366";
+            if (i === 0) color = "#ff8a3d";
+            else if (iter.accepted) color = "#4cc38a";
+            else color = "#e5484d";
           }
-          if (isCurrent && !iter) color = "#ffaa00";
+          if (isCurrent && !iter) color = "#e2a336";
 
           return (
             <div key={i} className="flex items-center flex-1">

@@ -8,14 +8,14 @@ interface PipelineStripProps {
 }
 
 const stageColors: Record<string, string> = {
-  mirroring: "#a855f7",
-  human_eval: "#00f0ff",
-  agent_eval: "#00f0ff",
-  suggesting: "#ffaa00",
-  policy: "#a855f7",
-  critic: "#ff3366",
-  applying: "#00ff88",
-  re_eval: "#00f0ff",
+  mirroring: "#a78bfa",
+  human_eval: "#ff8a3d",
+  agent_eval: "#ff8a3d",
+  suggesting: "#e2a336",
+  policy: "#a78bfa",
+  critic: "#e5484d",
+  applying: "#4cc38a",
+  re_eval: "#ff8a3d",
 };
 
 export default function PipelineStrip({ currentStage }: PipelineStripProps) {

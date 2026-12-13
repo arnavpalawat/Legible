@@ -31,7 +31,7 @@ export default function BudgetBar({ used, total, timeElapsed }: BudgetBarProps) 
 
   const widthPct = useTransform(widthSpring, (v) => `${v}%`);
   const barColor =
-    pct < 60 ? "#00ff88" : pct < 85 ? "#ffaa00" : "#ff3366";
+    pct < 60 ? "#4cc38a" : pct < 85 ? "#e2a336" : "#e5484d";
 
   const mins = Math.floor(timeElapsed / 60);
   const secs = Math.floor(timeElapsed % 60);

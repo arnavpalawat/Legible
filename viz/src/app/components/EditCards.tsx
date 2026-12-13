@@ -8,10 +8,10 @@ interface EditCardsProps {
 }
 
 const statusConfig = {
-  pending: { border: "rgba(0,240,255,0.3)", bg: "rgba(0,240,255,0.05)", label: "PENDING", labelColor: "#00f0ff" },
-  accepted: { border: "rgba(0,255,136,0.3)", bg: "rgba(0,255,136,0.05)", label: "ACCEPTED", labelColor: "#00ff88" },
-  rejected: { border: "rgba(255,51,102,0.3)", bg: "rgba(255,51,102,0.05)", label: "REJECTED", labelColor: "#ff3366" },
-  vetoed: { border: "rgba(255,51,102,0.5)", bg: "rgba(255,51,102,0.08)", label: "CRITIC VETO", labelColor: "#ff3366" },
+  pending: { border: "rgba(255,138,61,0.3)", bg: "rgba(255,138,61,0.05)", label: "PENDING", labelColor: "#ff8a3d" },
+  accepted: { border: "rgba(76,195,138,0.3)", bg: "rgba(76,195,138,0.05)", label: "ACCEPTED", labelColor: "#4cc38a" },
+  rejected: { border: "rgba(229,72,77,0.3)", bg: "rgba(229,72,77,0.05)", label: "REJECTED", labelColor: "#e5484d" },
+  vetoed: { border: "rgba(229,72,77,0.5)", bg: "rgba(229,72,77,0.08)", label: "CRITIC VETO", labelColor: "#e5484d" },
 };
 
 export default function EditCards({ edits }: EditCardsProps) {
@@ -59,8 +59,8 @@ export default function EditCards({ edits }: EditCardsProps) {
                       key={a}
                       className="text-[7px] font-mono uppercase tracking-wider px-1 py-0.5 rounded"
                       style={{
-                        color: a === "human" ? "#00f0ff" : "#a855f7",
-                        backgroundColor: a === "human" ? "rgba(0,240,255,0.1)" : "rgba(168,85,247,0.1)",
+                        color: a === "human" ? "#ff8a3d" : "#a78bfa",
+                        backgroundColor: a === "human" ? "rgba(255,138,61,0.1)" : "rgba(167,139,250,0.1)",
                       }}
                     >
                       {a}
@@ -72,10 +72,10 @@ export default function EditCards({ edits }: EditCardsProps) {
                       style={{
                         color:
                           edit.criticScore >= 7
-                            ? "#00ff88"
+                            ? "#4cc38a"
                             : edit.criticScore >= 5
-                              ? "#ffaa00"
-                              : "#ff3366",
+                              ? "#e2a336"
+                              : "#e5484d",
                       }}
                     >
                       {edit.criticScore.toFixed(1)}
@@ -111,9 +111,9 @@ export default function EditCards({ edits }: EditCardsProps) {
                   className="absolute inset-0 pointer-events-none rounded-lg"
                   animate={{
                     boxShadow: [
-                      "inset 0 0 20px rgba(0,255,136,0.05)",
-                      "inset 0 0 40px rgba(0,255,136,0.1)",
-                      "inset 0 0 20px rgba(0,255,136,0.05)",
+                      "inset 0 0 20px rgba(76,195,138,0.05)",
+                      "inset 0 0 40px rgba(76,195,138,0.1)",
+                      "inset 0 0 20px rgba(76,195,138,0.05)",
                     ],
                   }}
                   transition={{ duration: 3, repeat: Infinity }}

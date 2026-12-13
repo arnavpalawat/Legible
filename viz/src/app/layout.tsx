@@ -27,7 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
-      <body className="min-h-screen bg-[#06060b] text-[#e0e0e8] overflow-hidden">
+      <body className="min-h-screen bg-[var(--bg)] text-[var(--text)] overflow-hidden">
         <div className="aura-bg">
           <div className="aura-orb-3" />
         </div>
