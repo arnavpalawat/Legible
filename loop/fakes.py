@@ -9,8 +9,14 @@ The scripted store has two failing tasks that exercise every branch of the loop:
 from __future__ import annotations
 
 import json
+import os
 import re
+import time
 from pathlib import Path
+
+# Seconds to sleep between stages so the viz can show real-time progression.
+# Set FAKE_DELAY=2 (or any float) to slow down dry runs for dashboard demos.
+FAKE_DELAY = float(os.environ.get("FAKE_DELAY", "0"))
 
 PAGE_HTML = """<!doctype html><html><head><title>Demo Studio</title></head><body>
 <h1>Demo Studio</h1><p>Design assets for small studios.</p>
@@ -84,6 +90,8 @@ class FakeEngine:
 
     def screen(self, store_url: str, tasks: list[dict], runs: int) -> dict:
         self.calls.append("screen")
+        if FAKE_DELAY:
+            time.sleep(FAKE_DELAY)
         rows, summaries = [], []
         for t in tasks:
             fails, _ = _SCREEN[t["task_id"]]
@@ -96,6 +104,8 @@ class FakeEngine:
 
     def write_fix(self, task: dict, screen_rows: list[dict] | None) -> dict:
         self.calls.append(f"write_fix:{task['task_id']}")
+        if FAKE_DELAY:
+            time.sleep(FAKE_DELAY * 2)  # writer takes longer
         k = self.writes.get(task["task_id"], 0)
         self.writes[task["task_id"]] = k + 1
         script = _FIXES[task["task_id"]]
@@ -109,6 +119,8 @@ class FakeEngine:
         the fix pass's summary dict. The loop decides from the rows, not from this dict."""
         tid = task["task_id"]
         self.calls.append(f"confirm:{tid}")
+        if FAKE_DELAY:
+            time.sleep(FAKE_DELAY * 3)  # confirm is the longest stage
         good = tid == "demo-seats"
         fails = {"original": 20, "fix": 3 if good else 8, "control": 19 if good else 9}
         n = self.n_per_arm
@@ -159,6 +171,8 @@ class FakeCritic:
 
     def review(self, page_text: str, edits: list[dict]) -> dict:
         self.calls += 1
+        if FAKE_DELAY:
+            time.sleep(FAKE_DELAY)
         rep = [e for e in edits if re.search(r"\b(\w+)\W+\1\b", e.get("replace", ""), re.I)
                and not re.search(r"\b(\w+)\W+\1\b", e.get("find", ""), re.I)]
         return {"veto": bool(rep), "confusing": bool(rep), "agent_targeted": False, "misleading": False,
@@ -176,6 +190,8 @@ class FakeScanner:
 
     def scan(self, store_url: str, edits: list[dict]) -> dict | None:
         self.calls += 1
+        if FAKE_DELAY:
+            time.sleep(FAKE_DELAY)
         text = PAGE_HTML
         for e in edits:
             text = text.replace(e["find"], e["replace"])

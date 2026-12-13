@@ -189,14 +189,17 @@ class LoopEmitter:
 
     def on_fix(self, rec: dict) -> None:
         """Called after a fix is written (before guardrails)."""
+        self._update_fix(rec)
         self._emit("fix", {"task_id": rec.get("task_id"), "round": rec.get("round")})
 
     def on_guardrails(self, rec: dict) -> None:
         """Called after guardrails check."""
+        self._update_fix(rec)
         self._emit("guardrails", {"task_id": rec.get("task_id")})
 
     def on_critic(self, rec: dict) -> None:
         """Called after critic review."""
+        self._update_fix(rec)
         self._emit("critic", {"task_id": rec.get("task_id")})
 
     def on_human(self, rec: dict) -> None:

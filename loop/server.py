@@ -1,17 +1,29 @@
-"""WebSocket server wrapping the loop CLI for live streaming to the React visualizer.
+"""WebSocket server wrapping the loop for live streaming to the viz/ dashboard.
 
-    python -m loop.server --url https://designforge-pro.whop.site/ --out loop_out/df --port 8765
-    python -m loop.server --url https://demo-studio.whop.site/ --dry-run --out /tmp/loop-dry
+    python -m loop.server --port 8765
+    python -m loop.server --relaxed-guardrails --skip-confirm --port 8765
 
-Accepts the same arguments as `python -m loop` plus `--port` (default 8765).
-Runs the loop in a background thread and broadcasts Report-shaped updates to all connected
-WebSocket clients. Late-connecting clients get the full current state via an `init` event.
+Each unique store URL gets ONE loop session. Multiple WebSocket clients (including
+reconnects from the viz) join the same session and all receive events. A reconnecting
+client gets the full current state via an ``init`` event, then continues streaming.
+
+Connect from the landing page or directly:
+
+    ws://localhost:8765/ws?url=https://designforge-pro.whop.site/
+
+The viz/ dashboard URL:
+    http://localhost:3000/?ws=ws://localhost:8765/ws?url=<store_url>
+
+Query params for /ws:
+    url         — Whop store URL to optimize (required)
+    max-rounds  — max optimization rounds (default: 5)
+    budget-usd  — budget limit in USD (default: 20)
+    screen-runs — shopper runs per task per round (default: 5)
 
 WebSocket protocol (server -> client):
     {"event": "init",   "report": Report}         — full state on connect
     {"event": "screen", "report": Report}          — after screen pass
     {"event": "fix",    "report": Report, ...}     — after fix written
-    {"event": "budget", "report": Report}          — after checkpoint
     {"event": "stop",   "report": Report, ...}     — loop stopped
     ... and other stage events (guardrails, critic, human, confirm, accept, round)
 
@@ -23,9 +35,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sys
 import threading
-from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 try:
     import websockets
@@ -35,42 +48,26 @@ except ImportError:
     sys.exit(1)
 
 from loop import budget as B
-from loop.qwen_critic import MODEL as DEFAULT_MODEL, QwenCritic
 from loop.emitter import LoopEmitter
-from loop.engine import EngineUnavailable, FixPassEngine
-from loop.human_guard import NullScanner
 from loop.orchestrator import Config, Loop
 
+MAX_ROUNDS_CAP = 10
+BUDGET_USD_CAP = 50.0
 
-class Server:
-    def __init__(self, port: int = 8765):
-        self.port = port
+
+class _Session:
+    """One loop running against one URL. Multiple WS clients share it."""
+
+    def __init__(self, url: str, slug: str, emitter: LoopEmitter, aio_loop: asyncio.AbstractEventLoop):
+        self.url = url
+        self.slug = slug
+        self.emitter = emitter
+        self.aio_loop = aio_loop
         self.clients: set = set()
-        self.emitter: LoopEmitter | None = None
-        self.aio_loop: asyncio.AbstractEventLoop | None = None
-        self._loop_result: dict | None = None
-        self._loop_error: str | None = None
-
-    async def handler(self, ws):
-        self.clients.add(ws)
-        try:
-            # Send full current state on connect
-            if self.emitter:
-                init_msg = json.dumps({"event": "init", "report": self.emitter.current_report()})
-                await ws.send(init_msg)
-
-            async for msg in ws:
-                try:
-                    data = json.loads(msg)
-                    if data.get("action") == "ping":
-                        await ws.send(json.dumps({"event": "pong"}))
-                except (json.JSONDecodeError, TypeError):
-                    pass
-        finally:
-            self.clients.discard(ws)
+        self.done = threading.Event()
+        self.error: str | None = None
 
     def broadcast(self, event: str, payload: dict) -> None:
-        """Called by the emitter from the loop thread. Bridges to asyncio."""
         if not self.aio_loop or not self.clients:
             return
         report = payload.get("report", {})
@@ -79,102 +76,142 @@ class Server:
         asyncio.run_coroutine_threadsafe(self._broadcast(msg), self.aio_loop)
 
     async def _broadcast(self, msg: str) -> None:
-        if not self.clients:
-            return
         dead = set()
-        for ws in self.clients:
+        for ws in list(self.clients):
             try:
                 await ws.send(msg)
-            except websockets.exceptions.ConnectionClosed:
+            except Exception:
                 dead.add(ws)
         self.clients -= dead
 
-    def run_loop(self, args) -> None:
-        """Run the loop synchronously in a background thread."""
-        from loop.__main__ import parse_args, summary  # noqa: PLC0415
 
-        try:
-            a = parse_args(args)
-        except SystemExit:
-            self._loop_error = "invalid arguments"
+class Server:
+    def __init__(self, port: int = 8765, relaxed: bool = False, skip_confirm: bool = False):
+        self.port = port
+        self.relaxed = relaxed
+        self.skip_confirm = skip_confirm
+        self._sessions: dict[str, _Session] = {}  # url -> session
+        self._aio_loop: asyncio.AbstractEventLoop | None = None
+
+    def _get_or_create_session(self, url: str, slug: str, max_rounds: int,
+                               budget_usd: float, screen_runs: int) -> _Session:
+        """Return existing session for this URL, or create a new one."""
+        if url in self._sessions:
+            session = self._sessions[url]
+            if not session.done.is_set():
+                return session  # still running, join it
+            # finished — clean up and start fresh
+            del self._sessions[url]
+
+        emitter = LoopEmitter(url, slug)
+        session = _Session(url, slug, emitter, self._aio_loop)
+        emitter.add_listener(session.broadcast)
+        self._sessions[url] = session
+
+        out = f"/tmp/loop-out/{slug}"
+
+        def run_loop():
+            try:
+                budget = B.Budget(usd_limit=budget_usd, agent_run_limit=None)
+                cfg = Config(
+                    url=url, out_dir=out, max_rounds=max_rounds,
+                    screen_runs=screen_runs, ship=False, dry_run=False,
+                    resume=False, allow_unchecked_human=True,
+                    relaxed_guardrails=self.relaxed,
+                    skip_confirm=self.skip_confirm,
+                )
+                from loop.qwen_critic import QwenCritic
+                from loop.engine import FixPassEngine
+                from loop.human_guard import NullScanner
+                loop = Loop(cfg, FixPassEngine(), QwenCritic(), NullScanner(),
+                            budget, emitter=emitter)
+                t = loop.run()
+                print(f"[{slug}] loop finished: {t.get('stop_reason', '?')}")
+            except Exception as e:
+                session.error = f"{type(e).__name__}: {e}"
+                print(f"[{slug}] loop error: {session.error}", file=sys.stderr)
+            finally:
+                session.done.set()
+
+        thread = threading.Thread(target=run_loop, daemon=True)
+        thread.start()
+        print(f"[{slug}] started REAL loop for {url}")
+        return session
+
+    async def handler(self, ws):
+        """Handle one WebSocket connection: join (or create) a session for the URL."""
+        path = ws.request.path if hasattr(ws, 'request') and ws.request else (ws.path if hasattr(ws, 'path') else '/ws')
+        qs = parse_qs(urlparse(path).query)
+
+        url = (qs.get("url") or [""])[0]
+        if not url:
+            await ws.send(json.dumps({"event": "error", "detail": "url query param required"}))
+            await ws.close()
             return
 
-        url = a.url
-        slug = url.rstrip("/").split("/")[-1].split(".")[0] if "/" in url else url
+        max_rounds = min(int((qs.get("max-rounds") or ["5"])[0]), MAX_ROUNDS_CAP)
+        budget_usd = min(float((qs.get("budget-usd") or ["20"])[0]), BUDGET_USD_CAP)
+        screen_runs = max(1, min(int((qs.get("screen-runs") or ["5"])[0]), 20))
+        slug = re.sub(r"[^A-Za-z0-9_-]", "", url.rstrip("/").split("/")[-1].split(".")[0])[:40] or "store"
 
-        budget = B.Budget(usd_limit=a.budget_usd,
-                          sec_limit=a.budget_minutes * 60 if a.budget_minutes is not None else None,
-                          agent_run_limit=a.max_agent_runs)
-        cfg = Config(url=a.url, out_dir=a.out, max_rounds=a.max_rounds, screen_runs=a.screen_runs,
-                     ship=a.ship, dry_run=a.dry_run, resume=a.resume,
-                     allow_unchecked_human=a.allow_unchecked_human,
-                     relaxed_guardrails=getattr(a, 'relaxed_guardrails', False),
-                     skip_confirm=getattr(a, 'skip_confirm', False),
-                     extra={"critic_model": a.critic_model})
+        session = self._get_or_create_session(url, slug, max_rounds, budget_usd, screen_runs)
+        session.clients.add(ws)
 
-        self.emitter = LoopEmitter(url, slug)
-        self.emitter.add_listener(self.broadcast)
-
-        if a.dry_run:
-            from loop.fakes import FakeCritic, FakeEngine, FakeScanner  # noqa: PLC0415
-            loop = Loop(cfg, FakeEngine(a.out), FakeCritic(), FakeScanner(), budget, emitter=self.emitter)
-        else:
-            from loop.__main__ import make_scanner  # noqa: PLC0415
-            scanner = make_scanner(a)
-            critic = QwenCritic(model=a.critic_model)
-            loop = Loop(cfg, FixPassEngine(), critic, scanner, budget, emitter=self.emitter)
+        # Send full current state
+        init_msg = json.dumps({"event": "init", "report": session.emitter.current_report()})
+        await ws.send(init_msg)
+        is_new = len(session.clients) == 1 and not session.done.is_set()
+        print(f"[{slug}] client {'connected' if is_new else 'reconnected'} ({len(session.clients)} total)")
 
         try:
-            t = loop.run()
-            self._loop_result = t
-            print(summary(t))
-            print(f"trajectory: {loop.path}")
-            # Generate patch output files
-            try:
-                from loop.patch_output import generate  # noqa: PLC0415
-                files = generate(loop.path)
-                for name, path in files.items():
-                    print(f"  {name}: {path}")
-            except Exception as pe:  # noqa: BLE001
-                print(f"warning: patch output generation failed: {pe}", file=sys.stderr)
-        except EngineUnavailable as e:
-            self._loop_error = str(e)
-            print(f"error: {e}", file=sys.stderr)
-        except Exception as e:  # noqa: BLE001
-            self._loop_error = f"{type(e).__name__}: {e}"
-            print(f"error: {e}", file=sys.stderr)
+            while not session.done.is_set():
+                try:
+                    msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
+                    data = json.loads(msg)
+                    if data.get("action") == "ping":
+                        await ws.send(json.dumps({"event": "pong"}))
+                except asyncio.TimeoutError:
+                    continue
+                except websockets.exceptions.ConnectionClosed:
+                    break
 
-    async def serve(self, loop_args: list[str]) -> None:
-        self.aio_loop = asyncio.get_event_loop()
+            # Send final state if loop just finished
+            if session.done.is_set():
+                final = json.dumps({
+                    "event": "stop",
+                    "report": session.emitter.current_report(),
+                    "error": session.error,
+                })
+                try:
+                    await ws.send(final)
+                except websockets.exceptions.ConnectionClosed:
+                    pass
+        except websockets.exceptions.ConnectionClosed:
+            pass
+        finally:
+            session.clients.discard(ws)
+            print(f"[{slug}] client disconnected ({len(session.clients)} remaining)")
 
-        # Start the loop in a background thread
-        loop_thread = threading.Thread(target=self.run_loop, args=(loop_args,), daemon=True)
-        loop_thread.start()
-
+    async def serve_forever(self) -> None:
+        self._aio_loop = asyncio.get_event_loop()
         print(f"WebSocket server listening on ws://localhost:{self.port}")
-        print(f"Connect from the React app: VITE_WS_URL=ws://localhost:{self.port} npm run dev")
-
+        print(f"Connect: ws://localhost:{self.port}/ws?url=<store_url>")
         async with serve(self.handler, "localhost", self.port):
-            # Wait for the loop thread to finish
-            while loop_thread.is_alive():
-                await asyncio.sleep(0.5)
-
-            # Keep server alive briefly so clients can get the final state
-            print("Loop finished. Server will stay up for 30s for final state reads...")
-            await asyncio.sleep(30)
+            await asyncio.Future()  # run forever
 
 
 def main(argv: list[str] | None = None) -> int:
-    import argparse  # noqa: PLC0415
+    import argparse
 
-    # Extract --port before passing remaining args to the loop parser
-    pre = argparse.ArgumentParser(add_help=False)
-    pre.add_argument("--port", type=int, default=8765)
-    known, remaining = pre.parse_known_args(argv)
+    p = argparse.ArgumentParser(prog="python -m loop.server")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--relaxed-guardrails", action="store_true")
+    p.add_argument("--skip-confirm", action="store_true")
+    a = p.parse_args(argv)
 
-    server = Server(port=known.port)
+    server = Server(port=a.port, relaxed=a.relaxed_guardrails, skip_confirm=a.skip_confirm)
     try:
-        asyncio.run(server.serve(remaining))
+        asyncio.run(server.serve_forever())
     except KeyboardInterrupt:
         print("\nServer stopped.")
     return 0
