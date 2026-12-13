@@ -55,10 +55,10 @@ export function liveNote(d: Discover): string {
     `(checked ${d.live.checked}). The agents.md text is the real one Legible's MCP serves for this store. The recorded run that follows was given the MCP address directly.`;
 }
 export const discoverBeats = (d: Discover | undefined, runEndpoint: string) => !d ? [] : [
-  { tool: 'website', action: `Lands on the store website, ${shownUrl(d.site_url).replace(/\/$/, '')}` },
-  { tool: 'website', action: `Finds the footer link “${d.label}”, which points to /agents.md` },
-  { tool: 'agents.md', action: `Opens /agents.md and reads the store's MCP address. The same address is in /.well-known/ai-catalog.json.` },
-  { tool: 'connect', action: `Connects to the store's MCP server: ${shownUrl(runEndpoint)}` },
+  { tool: 'website', action: `An agent lands on the store website, ${shownUrl(d.site_url).replace(/\/$/, '')}.` },
+  { tool: 'website', action: `It can find the footer link “${d.label}”, which points to /agents.md.` },
+  { tool: 'agents.md', action: `/agents.md gives the store's MCP address. The same address is in /.well-known/ai-catalog.json.` },
+  { tool: 'connect', action: `The recorded run below connected to this address: ${shownUrl(runEndpoint)}` },
 ];
 
 const CSS = `
@@ -162,7 +162,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`), label = h('p', { className: 'k' });
   const close = h('button', { className: 'rp-x', type: 'button', ariaLabel: 'Close' }, '×');
   const tab = (key: typeof mode, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchTo(key)); return [key, b] as const; };
-  const tabs = [tab('before', 'Web page, before the fix'), tab('after', 'Web page, after the fix'), tab('mcp', "Same agent, via the store's MCP")];
+  const tabs = [tab('before', 'Web page, before the fix'), tab('after', 'Web page, after the fix'), tab('mcp', "Same model and task, via the store's MCP")];
   const stage = h('div', { className: 'rp-stage' }), side = h('div', { className: 'rp-side' });
   const play = h('button', { className: 'play', type: 'button' }, 'Play') as HTMLButtonElement;
   const back = h('button', { type: 'button', ariaLabel: 'Previous step' }, '‹ Back'), next = h('button', { type: 'button', ariaLabel: 'Next step' }, 'Step ›');
@@ -207,11 +207,13 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
       ? `${t.wrong} of ${t.runs} runs on this page picked the wrong plan. This replay is the first of those ${t.wrong}, in run order; the other ${t.runs - t.wrong} picked ${R.right.title}.`
       : `${t.wrong} of ${t.runs} runs on the fixed page picked the wrong plan. This replay is the first run, in run order.`;
   }
+  // After a replay that ended on the right plan: the store's checkout for that plan, for the person watching. It is the
+  // live product, not part of the recording; the Whop link is the one the replayed run itself returned.
   function pay(): HTMLElement {
-    let whop = '';
-    try { whop = JSON.parse(R.mcp.card?.result || '{}').checkout_url || ''; } catch { whop = ''; }
-    return h('div', { className: 'rp-pay' }, h('p', { className: 'k' }, 'Checkout'), h('h4', {}, 'How do you want to pay?'),
-      h('p', { className: 'note' }, `${R.right.title}, ${R.right.price}. The agent stops at checkout and hands over the link. You pay; agents never pay.`),
+    let whop = mode === 'mcp' ? '' : R.web[mode].run.checkout;
+    if (mode === 'mcp') try { whop = JSON.parse(R.mcp.card?.result || '{}').checkout_url || ''; } catch { whop = ''; }
+    return h('div', { className: 'rp-pay' }, h('p', { className: 'k' }, 'After the replay: checkout (live, not part of the recording)'), h('h4', {}, 'How do you want to pay?'),
+      h('p', { className: 'note' }, `${R.right.title}, ${R.right.price}. The agent stopped at checkout and handed over the link. You pay; agents never pay.`),
       h('div', { className: 'row' },
         h('a', { href: /^https:\/\/whop\.com\//.test(whop) ? whop : payHref(R.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay with Whop'),
         h('a', { href: payHref(R.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay with Bilt (staging)')));
@@ -285,7 +287,9 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
       } else if (m.id != null) send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Not available in a replay' } });
     };
     addEventListener('message', onMsg);
-    cleanups.push(() => removeEventListener('message', onMsg));
+    const off = () => removeEventListener('message', onMsg);
+    offs.set(f, off);  // removed with the card (stepping back), or when the dialog closes or the tab switches
+    cleanups.push(off);
     return f;
   }
 
@@ -326,11 +330,11 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
       const have = [...mcpBox.children] as HTMLElement[];
       let keep = 0;
       while (keep < have.length && keep < want.length && have[keep].dataset.key === want[keep][0]) keep++;
-      have.slice(keep).forEach(x => x.remove());
+      have.slice(keep).forEach(x => { offs.get(x)?.(); x.remove(); });
       want.slice(keep).forEach(([key, make]) => { const x = make(); x.dataset.key = key; mcpBox.append(x); });
       mcpBox.scrollTo({ top: mcpBox.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
     }
-    const how = D.slice(0, Math.min(at + 1, D.length)).map((b, i) => h('li', { className: 'how' + (i === at ? ' now' : '') }, h('span', { className: 'k' }, `${b.tool} · how it finds the MCP`), b.action));
+    const how = D.slice(0, Math.min(at + 1, D.length)).map((b, i) => h('li', { className: 'how' + (i === at ? ' now' : '') }, h('span', { className: 'k' }, `${b.tool} · illustration, not recorded`), b.action));
     const calls = t < 0 ? [] : m.steps.slice(0, Math.min(t + 1, n)).map((st, i) => h('li', { className: i === t ? 'now' : '' },
       h('span', { className: 'k' }, `${String(i + 1).padStart(2, '0')} · tool call`), st.tool));
     const list = h('ol', { className: 'rp-steps' }, ...how, ...calls);
@@ -349,7 +353,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
 
   function render() {
     tabs.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === mode)));
-    label.textContent = mode === 'mcp' && at < D.length ? `How an agent finds the store's MCP, then: ${runLabel(run())}`
+    label.textContent = mode === 'mcp' && at < D.length ? `Illustration, not a recording: how an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}`
       : runLabel(run()) + (mode === 'mcp' ? ', through the store MCP' : `, on the page ${mode === 'before' ? 'before' : 'after'} the fix`);
     if (mode === 'mcp') renderMcp(); else renderWeb();
     play.textContent = playing ? 'Pause' : at >= beats() - 1 ? 'Replay' : 'Play';
@@ -368,7 +372,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
     timer = setTimeout(() => { at++; render(); schedule(); }, beatMs(text, kind) / speed);
   }
   const go = (i: number) => { at = Math.max(0, Math.min(beats() - 1, i)); render(); schedule(); };
-  const cleanups: (() => void)[] = [];
+  const cleanups: (() => void)[] = [], offs = new WeakMap<Element, () => void>();
   const cleanup = () => { while (cleanups.length) cleanups.pop()!(); };
   function switchTo(k: typeof mode) { mode = k; cleanup(); mcpBox.replaceChildren(); at = 0; render(); schedule(); }
   play.addEventListener('click', () => { if (!playing && at >= beats() - 1) at = 0; playing = !playing; render(); schedule(); });
