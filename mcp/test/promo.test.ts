@@ -7,16 +7,19 @@ import { createWhop } from "../src/whop.ts";
 import { registerPromoTools, PROMO_NOT_CONFIGURED, promoStores } from "../src/promo.ts";
 
 const KEY = "whop_promo_key_never_shown";
-const variant = (id: string, account: string, price = "$10.00 / month") => ({
+const variant = (id: string, account: string, price = "$10.00 / month", due = { currency: "usd", amount: price.match(/[\d.]+/)![0] }) => ({
   id, title: "Monthly", description: null, formatted_price: price, billing_type: "renewal", billing_period: 30,
   trial_period_days: null, expiration_days: null, visibility: "visible", purchase_url: `https://whop.com/checkout/${id}`,
-  account: { id: account }, product: { id: "prod_1", title: "Course" },
+  account: { id: account }, product: { id: "prod_1", title: "Course" }, initial_price_due: due,
 });
 const routes: Record<string, unknown> = {
   "/companies/acme": { id: "biz_acme", title: "Acme", route: "acme", description: null },
+  "/variants/plan_o": variant("plan_o", "biz_other"),
   "/variants/plan_1": variant("plan_1", "biz_acme"),
   "/variants/plan_big": variant("plan_big", "biz_acme", "$199.00"),
-  "/variants/plan_eur": variant("plan_eur", "biz_acme", "€10.00"),
+  "/variants/plan_eur": variant("plan_eur", "biz_acme", "€10.00", { currency: "eur", amount: "10.00" }),
+  "/variants/plan_trial": variant("plan_trial", "biz_acme", "$10.00 / month", { currency: "usd", amount: "0.00" }),
+  "/companies/other": { id: "biz_other", title: "Other", route: "other", description: null },
   "/variants/plan_other": variant("plan_other", "biz_other"),
 };
 const whop = createWhop((async (u: string | URL) => {
@@ -35,7 +38,8 @@ function fakePromo(status = 200) {
   return { posts, fetchImpl };
 }
 
-async function connect(slug: string, opts: Parameters<typeof registerPromoTools>[3]) {
+async function connect(slug: string, opts: Parameters<typeof registerPromoTools>[3] = {}) {
+  opts = { ownCompany: "biz_acme", ...opts };
   const server = new McpServer({ name: "store", version: "0" });
   server.registerTool("noop", { description: "x" }, async () => ({ content: [] })); // a store always has tools
   registerPromoTools(server, { key: slug, company: () => whop.company(slug) }, whop, opts);
@@ -99,7 +103,8 @@ test("refuses other stores' plans, non-dollar plans, tiny values; surfaces Whop 
   const promo = fakePromo();
   const c = await connect("acme", { stores: new Set(["acme"]), apiKey: KEY, fetchImpl: promo.fetchImpl });
   assert.match((await call(c, { plan_id: "plan_other", points: 800 })).text, /No plan plan_other/);
-  assert.match((await call(c, { plan_id: "plan_eur", points: 800 })).text, /dollar-priced/);
+  assert.match((await call(c, { plan_id: "plan_eur", points: 800 })).text, /US-dollar first payment/);
+  assert.match((await call(c, { plan_id: "plan_trial", points: 800 })).text, /US-dollar first payment/);
   assert.match((await call(c, { plan_id: "plan_1", points: 10 })).text, /at least \$1\.00/);
   assert.equal(promo.posts.length, 0);
 
@@ -114,4 +119,24 @@ test("refuses other stores' plans, non-dollar plans, tiny values; surfaces Whop 
   const e = await connect("acme", { stores: new Set(["acme"]), apiKey: KEY, fetchImpl: echo });
   const er = await call(e, { plan_id: "plan_1", points: 800 });
   assert.ok(!er.text.includes(KEY)); assert.match(er.text, /\[redacted\]/);
+});
+
+test("never writes to a store that isn't WHOP_COMPANY_ID, even if it is opted in", async () => {
+  const promo = fakePromo();
+  const c = await connect("other", { stores: new Set(["other"]), apiKey: KEY, fetchImpl: promo.fetchImpl, ownCompany: "biz_acme" });
+  const r = await call(c, { plan_id: "plan_o", points: 800 });
+  assert.ok(r.isError); assert.match(r.text, /NOT_OWN_STORE/);
+  assert.equal(promo.posts.length, 0);
+});
+
+test("without WHOP_COMPANY_ID it is not configured", async () => {
+  const promo = fakePromo();
+  const server = new McpServer({ name: "store", version: "0" });
+  registerPromoTools(server, { key: "acme", company: () => whop.company("acme") }, whop,
+    { stores: new Set(["acme"]), backend: { apiKey: KEY, fetchImpl: promo.fetchImpl, base: "https://x" } });
+  const client = new Client({ name: "agent", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a); await client.connect(b);
+  const r = await call(client, { plan_id: "plan_1", points: 800 });
+  assert.equal(r.text, PROMO_NOT_CONFIGURED); assert.equal(promo.posts.length, 0);
 });
