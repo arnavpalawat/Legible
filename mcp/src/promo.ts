@@ -45,11 +45,14 @@ export function backendOf(opts: PromoOptions): PromoBackend {
   };
 }
 
+// Codes minted by this process (warm instance). Module-level: handler.ts builds a fresh MCP server per request, so a
+// counter inside registerPromoTools reset on every request and never capped anything.
+let minted = 0;
+
 export function registerPromoTools(server: McpServer, store: PromoStore, whop: Whop, opts: PromoOptions = {}) {
   if (!(opts.stores ?? promoStores()).has(store.key.toLowerCase())) return;
   const backend = backendOf(opts);
   const now = opts.now ?? Date.now;
-  let minted = 0;
 
   server.registerTool("create_points_coupon", {
     title: "Create points coupon (dummy points value)",
@@ -89,9 +92,15 @@ export function registerPromoTools(server: McpServer, store: PromoStore, whop: W
 
     const code = `BILT-${randomBytes(5).toString("hex").toUpperCase()}`;
     const expires_at = new Date(now() + TTL_MS).toISOString();
-    const r = await mintPromo(backend, { companyId: company.id, code, cents, plan: v, expiresAt: expires_at, idempotencyKey: randomUUID() });
-    if (!r.ok) return fail(`Whop didn't create the code (${r.status}): ${r.detail}. Use create_checkout_link for the normal price.`);
+    // Reserved before the mint, so concurrent calls can't all pass the cap; given back if Whop doesn't create it.
+    if (minted >= MAX_PER_PROCESS) return fail("[LIMIT] Too many coupons from this server right now. Try again later.");
     minted++;
+    const r = await mintPromo(backend, { companyId: company.id, code, cents, plan: v, expiresAt: expires_at, idempotencyKey: randomUUID() })
+      .catch((): { ok: false; status: number; detail: string } => ({ ok: false, status: 0, detail: "network error" }));
+    if (!r.ok) {
+      minted--;
+      return fail(`Whop didn't create the code (${r.status}): ${r.detail}. Use create_checkout_link for the normal price.`);
+    }
     return json({
       coupon_code: code,
       discount: `${usd(cents)} off the first payment`,

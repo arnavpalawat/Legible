@@ -32,6 +32,7 @@ export const MAX_POINTS = 1000;          // $12.50 at the demo rate; points are 
 const MIN_LEFT_CENTS = 100;              // the coupon always leaves at least $1.00 for Bilt
 const HOUR = 3600_000;
 export const LIMITS = {
+  info: { n: 300, ms: HOUR },            // page loads per IP per hour
   checkout: { n: 5, ms: HOUR },          // Bilt checkouts per IP per hour
   coupon: { n: 3, ms: HOUR },            // points coupons per IP per hour
   status: { n: 240, ms: HOUR },          // status reads per IP per hour (the page polls every 10 s for a while)
@@ -61,7 +62,7 @@ export interface PayDeps {
 
 // Per-IP sliding windows, per warm instance (Netlify functions are stateless; this bounds one instance).
 type Window = Map<string, number[]>;
-const windows: Record<keyof typeof LIMITS, Window> = { checkout: new Map(), coupon: new Map(), status: new Map() };
+const windows: Record<keyof typeof LIMITS, Window> = { info: new Map(), checkout: new Map(), coupon: new Map(), status: new Map() };
 let couponsMinted = 0;
 /** Tests only. */
 export const resetPayLimits = () => { for (const w of Object.values(windows)) w.clear(); couponsMinted = 0; };
@@ -98,6 +99,12 @@ export async function handlePay(req: Request, deps: PayDeps): Promise<Response> 
         "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-robots-tag": "noindex",
       },
     });
+  }
+
+  // Reads are limited per IP before any Whop or MCP work, so the public endpoints can't be used to flood Whop.
+  const ip = clientIp(req);
+  if ((action === "info" || action === "status") && !allow(action, ip, now)) {
+    return json(429, { error: "Too many requests. Wait a minute." });
   }
 
   const base = `${url.origin}/mcp`;
@@ -145,7 +152,6 @@ export async function handlePay(req: Request, deps: PayDeps): Promise<Response> 
     if (action === "status") {
       if (req.method !== "GET") return json(405, { error: "Use GET" });
       if (!tools.has("bilt_checkout_status")) return json(404, { error: "Pay with Bilt isn't offered by this store." });
-      if (!allow("status", clientIp(req), now)) return json(429, { error: "Too many status checks. Wait a minute." });
       const link = url.searchParams.get("link") ?? "";
       if (!link || link.length > 4096) return json(400, { error: "Pass link=<the checkout link>." });
       const r = await call("bilt_checkout_status", { checkout_link: link });
@@ -167,7 +173,6 @@ export async function handlePay(req: Request, deps: PayDeps): Promise<Response> 
     if (points > pointsCap) {
       return json(400, { error: `At most ${pointsCap.toLocaleString("en-US")} points per checkout here (demo points value).` });
     }
-    const ip = clientIp(req);
     if (!allow("checkout", ip, now, true)) return json(429, { error: "Too many Bilt checkouts from here. Try again later." });
     if (points > 0) {
       if (couponsMinted >= MAX_COUPONS) return json(429, { error: "Points are busy right now. Try without points, or later." });
@@ -177,9 +182,12 @@ export async function handlePay(req: Request, deps: PayDeps): Promise<Response> 
 
     let code: string | undefined;
     if (points > 0) {
+      couponsMinted++; // reserved before the mint, so concurrent requests can't all pass the cap
       const c = await call("create_points_coupon", { plan_id: v.id, points });
-      if (!c.ok || typeof c.data?.coupon_code !== "string") return json(400, { error: c.text.slice(0, 400) || "Couldn't apply the points." });
-      couponsMinted++;
+      if (!c.ok || typeof c.data?.coupon_code !== "string") {
+        couponsMinted--;
+        return json(400, { error: c.text.slice(0, 400) || "Couldn't apply the points." });
+      }
       code = c.data.coupon_code;
     }
     const r = await call("checkout_with_bilt", { plan_id: v.id, ...(code ? { coupon_code: code } : {}) });
