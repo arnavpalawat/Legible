@@ -20,6 +20,11 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { BiltCheckoutError, biltCheckout, mockCheckout, type CartLine, type CheckoutProvider } from "../../assistant/src/checkout.ts";
 import type { Company, Variant } from "./whop.ts";
+import { archivePromo, checkPromo, findPromo, firstPaymentCents, promoBackend, promoGuard, type PromoBackend } from "./whop-promo.ts";
+import { DUMMY_LABEL, centsToPoints } from "./points-dummy.ts";
+
+export { firstPaymentCents };
+export const BILT_CASH_LABEL = "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet.";
 
 export const BILT_NOT_CONFIGURED =
   "[NOT_CONFIGURED] Pay with Bilt is not configured on this server (it needs BILT_CHECKOUT_CLIENT_SECRET in the server " +
@@ -56,21 +61,17 @@ interface Sealed {
   m?: 1;      // mock session (benchmark run): no Bilt page
 }
 
-// "19.00" -> 1900. Only positive USD amounts with at most two decimals.
-export function firstPaymentCents(v: Pick<Variant, "initial_price_due">): number | undefined {
-  const due = v.initial_price_due;
-  if (!due || due.currency?.toLowerCase() !== "usd" || !/^\d+(\.\d{1,2})?$/.test(due.amount ?? "")) return undefined;
-  const [whole, frac = ""] = due.amount.split(".");
-  const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
-  return cents > 0 && Number.isSafeInteger(cents) ? cents : undefined;
-}
-
 export interface BiltStoreOptions {
   stores?: Set<string>;          // default BILT_CHECKOUT_STORES
   provider?: CheckoutProvider;   // undefined: not configured
   secret?: string;               // derives the link key; with no secret (mock), a random per-process key
+  promo?: PromoBackend;          // coupon lookups; default promoBackend() at call time (env, or the dev mock)
   now?: () => number;
 }
+
+// What a coupon is, from its code's prefix (promo.ts mints BILT-, bilt-cash.ts mints BILTCASH-; Whop lowercases).
+export const couponKind = (code: string) =>
+  /^biltcash-/i.test(code) ? "bilt_cash" as const : /^bilt-/i.test(code) ? "points" as const : "other" as const;
 
 export type BiltStoreCheckout = ReturnType<typeof createBiltStoreCheckout>;
 
@@ -80,6 +81,8 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
   const key = opts.secret
     ? createHmac("sha256", opts.secret).update("legible/bilt-store-link/v1").digest()
     : randomBytes(32);
+  const promo = () => opts.promo ?? promoBackend();
+  const spent = new Set<string>(); // coupon ids priced into a Bilt checkout by this instance (a second call can't race)
   let opened = 0;
   let minted = 0;
   const mintedPerLink = new Map<string, number>();
@@ -134,13 +137,18 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         "Pay with Bilt: opens a Bilt Checkout session for one plan of this store and returns a link for the person. " +
         "This is Bilt's STAGING environment: only test cards work and no real money moves. The person opens the link " +
         "and pays on Bilt's own hosted checkout page; you never pay and never see payment details. The title and price " +
-        "come from this store's Whop data (the plan's first payment), not from you. This tool does not apply Bilt Cash " +
-        "or points. Demo: the payee is Bilt's test merchant, so paying here does not start a Whop membership. Nothing is " +
+        "come from this store's Whop data (the plan's first payment), not from you. To put Bilt points or Bilt Cash " +
+        "toward it, first get a coupon code (create_points_coupon or apply_bilt_cash) and pass it as coupon_code: the " +
+        "checkout is then the first payment minus that coupon, read from Whop, and the coupon is used up. If you have the " +
+        "member's available credit, call check_affordability first. Demo: the payee is Bilt's test merchant, so paying here does not start a Whop membership. Nothing is " +
         "paid until bilt_checkout_status reports COMPLETED. Use it when the person asks to pay with Bilt; otherwise use " +
         "create_checkout_link.",
-      inputSchema: { plan_id: z.string().describe("Plan ID from search_products, prefixed plan_") },
+      inputSchema: {
+        plan_id: z.string().describe("Plan ID from search_products, prefixed plan_"),
+        coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan"),
+      },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    }, async ({ plan_id }) => {
+    }, async ({ plan_id, coupon_code }) => {
       if (!opts.provider) return fail(BILT_NOT_CONFIGURED);
       if (opened >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
       const [company, v] = await Promise.all([store.company(), store.ownPlan(plan_id)]);
@@ -152,32 +160,83 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           `${v.trial_period_days ? `, ${v.trial_period_days}-day trial` : ""}). Use create_checkout_link for this plan.`);
       }
       const what = [v.product?.title, v.title].filter(Boolean).join(" - ") || plan_id;
-      const title = `${company.title}: ${what} (first payment)`.slice(0, 100);
+      let price = cents;
+      let suffix = " (first payment)";
+      let coupon: { code: string; amount_off: string; kind: string; points?: number; dummy_data?: true; label?: string } | undefined;
+      if (coupon_code?.trim()) {
+        // The discount is whatever Whop says this code is worth, for this plan, right now. Never the model's number.
+        const b = promo();
+        const refused = promoGuard(b, company.id, "Coupons with pay with Bilt");
+        if (refused) return fail(refused);
+        let p;
+        try {
+          p = await findPromo(b, company.id, coupon_code);
+        } catch {
+          return fail("Couldn't look up that coupon on Whop just now. Try again, or check out without it.");
+        }
+        if (!p) return fail(`No coupon "${coupon_code.trim()}" in this store. Pass a code create_points_coupon or apply_bilt_cash returned, or omit coupon_code.`);
+        const ok = checkPromo(p, v, company.id, now());
+        if (!ok.ok) return fail(`Coupon "${coupon_code.trim()}" can't be used on this plan: ${ok.reason}.`);
+        if (spent.has(p.id)) return fail(`Coupon "${coupon_code.trim()}" is already used in a Bilt checkout.`);
+        const kind = couponKind(p.code);
+        const off = Math.min(ok.offCents, cents);
+        price = cents - off;
+        coupon = {
+          code: coupon_code.trim(), amount_off: usd(off), kind,
+          ...(kind === "points" ? { points: centsToPoints(off), dummy_data: true as const, label: DUMMY_LABEL } : {}),
+          ...(kind === "bilt_cash" ? { dummy_data: true as const, label: BILT_CASH_LABEL } : {}),
+        };
+        if (price === 0) {
+          // Nothing left for Bilt: the person redeems the code on Whop's own checkout. The code stays usable there.
+          return json({
+            nothing_left_to_pay: true, plan_id: v.id, plan_price: v.formatted_price, first_payment: usd(cents),
+            coupon, amount_due_with_bilt: usd(0), checkout_url: v.purchase_url, paid: false,
+            note: "The coupon covers the whole first payment, so there is nothing left to pay with Bilt and no Bilt " +
+              "checkout was opened. Give the person the Whop link and the code; they enter the code at Whop's checkout " +
+              "themselves. Later renewals are charged at the normal price." + (coupon.label ? ` ${coupon.label}` : ""),
+          });
+        }
+        // Used up before the session opens, so the same code can't also be redeemed on Whop (or in a second checkout).
+        spent.add(p.id);
+        if (!(await archivePromo(b, company.id, p.id).catch(() => false))) {
+          spent.delete(p.id);
+          return fail("Couldn't mark the coupon as used on Whop, so no Bilt checkout was opened. Try again, or check out without it.");
+        }
+        suffix = kind === "points" ? ` (first payment after ${centsToPoints(off)}-point coupon (demo points value))`
+          : kind === "bilt_cash" ? ` (first payment after ${usd(off)} Bilt Cash coupon (demo))`
+          : ` (first payment after ${usd(off)} coupon)`;
+      }
+      const title = `${company.title}: ${what}`.slice(0, 100 - suffix.length) + suffix;
       const n = randomBytes(12).toString("base64url");
       const { order, customer } = orderKeys(n);
       opened++;
       try {
-        const s = await opts.provider.createSession(cartOf({ p: v.id, t: title, c: cents }), customer, order);
+        const s = await opts.provider.createSession(cartOf({ p: v.id, t: title, c: price }), customer, order);
         // s.checkoutUrl holds the launch code: dropped here, never returned or logged. A click mints a fresh one.
         const sessionEnd = Date.parse(s.expiresAt);
         const e = Math.floor(Math.min(now() + LINK_TTL_MS, Number.isFinite(sessionEnd) ? sessionEnd : Infinity) / 1000);
-        const token = seal({ p: v.id, t: title, c: cents, n, i: s.sessionId, e, ...(s.mock ? { m: 1 as const } : {}) }, storeKey);
+        const token = seal({ p: v.id, t: title, c: price, n, i: s.sessionId, e, ...(s.mock ? { m: 1 as const } : {}) }, storeKey);
         return json({
           checkout_link: `${store.linkBase}/${encodeURIComponent(store.key)}/${LINK_SEGMENT}/${token}`,
           plan_id: v.id,
           line_item: title,
-          amount: usd(cents),
+          amount: usd(price),
           plan_price: v.formatted_price,
+          ...(coupon ? { first_payment: usd(cents), coupon } : {}),
           environment: s.mock ? "MOCK (benchmark run): no Bilt session was opened" : ENVIRONMENT,
           link_expires_at: new Date(e * 1000).toISOString(),
           status: "OPEN",
           paid: false,
           note: "Give this link to the person. They pay on Bilt's hosted page themselves; nothing has been paid yet. " +
-            "Only the first payment is in this checkout, and no Bilt Cash or points are applied by this tool. " +
+            (coupon ? `Only the first payment minus the coupon (${coupon.amount_off}) is in this checkout, and the coupon is now used up. ` +
+              (coupon.label ? `${coupon.label} ` : "")
+              : "Only the first payment is in this checkout, and no Bilt Cash or points are applied by this tool. ") +
             "Call bilt_checkout_status with the link to see whether it was paid.",
         });
       } catch (err) {
-        return fail(`${biltError(err)}Bilt Checkout didn't open a session. Use create_checkout_link instead.`);
+        return fail(`${biltError(err)}Bilt Checkout didn't open a session. ` + (coupon
+          ? `The coupon ${coupon.code} was already marked used; get a new one if the person still wants it.`
+          : "Use create_checkout_link instead."));
       }
     });
 

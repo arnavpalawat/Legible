@@ -6,7 +6,8 @@ import { handle } from "../src/handler.ts";
 import { createWhop } from "../src/whop.ts";
 import type { CallLog } from "../src/log.ts";
 import { biltCheckout, mockCheckout } from "../../assistant/src/checkout.ts";
-import { BILT_NOT_CONFIGURED, biltFromEnv, createBiltStoreCheckout, firstPaymentCents } from "../src/bilt-store-checkout.ts";
+import { BILT_CASH_LABEL, BILT_NOT_CONFIGURED, biltFromEnv, createBiltStoreCheckout, firstPaymentCents } from "../src/bilt-store-checkout.ts";
+import { mintPromo, mockPromoBackend, type PromoBackend } from "../src/whop-promo.ts";
 
 const SECRET = "bilt-client-secret-never-shown";
 const due = (amount: string, currency = "usd") => ({ currency, amount, decimals: 2 });
@@ -56,8 +57,8 @@ function fakeBilt(opts: { createStatus?: number; status?: string } = {}) {
 }
 
 const NOW = Date.parse("2026-12-12T12:00:00Z");
-function setup(o: { stores?: string[]; provider?: ReturnType<typeof fakeBilt>["provider"] | ReturnType<typeof mockCheckout>; now?: () => number } = {}) {
-  const bilt = createBiltStoreCheckout({ stores: new Set(o.stores ?? ["acme"]), provider: o.provider, secret: SECRET, now: o.now ?? (() => NOW) });
+function setup(o: { stores?: string[]; provider?: ReturnType<typeof fakeBilt>["provider"] | ReturnType<typeof mockCheckout>; now?: () => number; promo?: PromoBackend } = {}) {
+  const bilt = createBiltStoreCheckout({ stores: new Set(o.stores ?? ["acme"]), provider: o.provider, secret: SECRET, now: o.now ?? (() => NOW), promo: o.promo });
   const lines: CallLog[] = [];
   const fetchHere = ((url: string | URL, init?: RequestInit) => handle(new Request(url, init), whop, { log: (e) => lines.push(e), bilt })) as typeof fetch;
   async function connect(slug: string) {
@@ -83,7 +84,7 @@ test("the Bilt tools and instructions appear only on opted-in stores", async () 
   assert.match(on.getInstructions() ?? "", /checkout_with_bilt/);
   const tool = (await on.listTools()).tools.find((t) => t.name === "checkout_with_bilt")!;
   for (const words of [/STAGING/, /test cards/, /hosted checkout page/, /never pay/, /not from you/, /COMPLETED/]) assert.match(tool.description!, words);
-  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id"], "the model can't pass a price or title");
+  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id", "coupon_code"], "the model can't pass a price or title");
 
   const off = (await connect("other")).client;
   assert.ok(!(await off.listTools()).tools.some((t) => t.name.includes("bilt")));
@@ -251,4 +252,76 @@ test("hostile upstream codes become UNKNOWN; one link can't use every re-mint; o
   assert.ok(!(await c.call("bilt_checkout_status", { checkout_link: link })).isError);
   t += 24 * 3600_000;
   assert.match((await c.call("bilt_checkout_status", { checkout_link: link })).text, /too old/);
+});
+
+// A code in the (in-memory) Whop promo list of biz_acme, as create_points_coupon / apply_bilt_cash would mint it.
+async function mint(promo: PromoBackend, code: string, cents: number, extra: { plan?: string; product?: string; expiresAt?: string } = {}) {
+  const r = await mintPromo(promo, { companyId: "biz_acme", code, cents, plan: { id: extra.plan ?? "plan_1", product: { id: extra.product ?? "prod_1", title: "Course" } },
+    expiresAt: extra.expiresAt ?? "2099-01-01T00:00:00Z", idempotencyKey: "k" });
+  assert.ok(r.ok);
+}
+
+test("a coupon is priced from Whop: Bilt is asked for the first payment minus the coupon, and the coupon is used up", async () => {
+  const bilt = fakeBilt();
+  const promo = mockPromoBackend("biz_acme");
+  await mint(promo, "BILT-AAAA", 400); // 320 points at the dummy 1.25c
+  const { connect, click } = setup({ provider: bilt.provider, promo });
+  const s = await connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "bilt-aaaa" });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.amount, "$6.00"); assert.equal(r.data.first_payment, "$10.00");
+  assert.equal(r.data.coupon.amount_off, "$4.00"); assert.equal(r.data.coupon.points, 320);
+  assert.equal(r.data.coupon.dummy_data, true); assert.match(r.data.coupon.label, /DUMMY DATA/);
+  assert.match(r.data.note, /DUMMY DATA/);
+  assert.deepEqual(bilt.posts[0].body.lineItems, [{ integratorSkuId: "plan_1",
+    title: "Acme: Course - Monthly (first payment after 320-point coupon (demo points value))",
+    lineItemType: "PRODUCT", quantity: 1, unitPriceCents: 600, amountCents: 600, currency: "USD" }]);
+  // A click re-mints at the same discounted price.
+  assert.equal((await click(r.data.checkout_link)).status, 302);
+  assert.equal(bilt.posts[1].body.lineItems[0].amountCents, 600);
+  // Used up: archived on Whop, so neither Whop nor a second Bilt checkout takes it again.
+  const again = await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-AAAA" });
+  assert.ok(again.isError); assert.match(again.text, /archived/);
+  assert.equal(bilt.posts.length, 2);
+});
+
+test("a coupon that covers the whole first payment opens no Bilt checkout and keeps the code for Whop", async () => {
+  const bilt = fakeBilt();
+  const promo = mockPromoBackend("biz_acme");
+  await mint(promo, "BILT-FULL", 1000);
+  const s = await setup({ provider: bilt.provider, promo }).connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-FULL" });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.nothing_left_to_pay, true); assert.equal(r.data.amount_due_with_bilt, "$0.00");
+  assert.equal(r.data.checkout_url, "https://whop.com/checkout/plan_1"); assert.match(r.data.note, /DUMMY DATA/);
+  assert.equal(bilt.posts.length, 0);
+  const listed = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
+  assert.equal(listed.data[0].status, "active");
+});
+
+test("a Bilt Cash coupon is labelled as a demo in the line item and the result", async () => {
+  const bilt = fakeBilt();
+  const promo = mockPromoBackend("biz_acme");
+  await mint(promo, "BILTCASH-1234", 250);
+  const s = await setup({ provider: bilt.provider, promo }).connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILTCASH-1234" });
+  assert.equal(r.data.amount, "$7.50"); assert.equal(r.data.coupon.label, BILT_CASH_LABEL);
+  assert.match(bilt.posts[0].body.lineItems[0].title, /after \$2\.50 Bilt Cash coupon \(demo\)\)$/);
+});
+
+test("coupons are refused when unknown, for another product, expired, or on a store that isn't ours; Bilt is never called", async () => {
+  const bilt = fakeBilt();
+  const promo = mockPromoBackend("biz_acme");
+  await mint(promo, "BILT-PROD", 400, { product: "prod_9" });
+  await mint(promo, "BILT-OLD", 400, { expiresAt: "2026-12-01T00:00:00Z" });
+  const env = setup({ provider: bilt.provider, promo, stores: ["acme", "other"] });
+  const s = await env.connect("acme");
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "NOPE" })).text, /No coupon "NOPE"/);
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-PROD" })).text, /different product/);
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-OLD" })).text, /expired/);
+  const o = await env.connect("other");
+  assert.match((await o.call("checkout_with_bilt", { plan_id: "plan_other", coupon_code: "BILT-PROD" })).text, /NOT_OWN_STORE/);
+  const unconfigured = await setup({ provider: bilt.provider, promo: { fetchImpl: fetch, base: "x" } }).connect("acme");
+  assert.match((await unconfigured.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "BILT-PROD" })).text, /NOT_CONFIGURED/);
+  assert.equal(bilt.posts.length, 0);
 });
