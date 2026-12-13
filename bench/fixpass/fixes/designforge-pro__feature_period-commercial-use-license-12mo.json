@@ -1,0 +1,29 @@
+{
+ "task_id": "designforge-pro/feature_period-commercial-use-license-12mo",
+ "store": "designforge-pro",
+ "fact_family": "license",
+ "written": "2026-12-12 21:15",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x45) in 45 of 45 visits; the plan that fits them is Pro Annual.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed a plan with a specific license did not reach a checkout (tool_error x45) in 45 of 45 visits; the plan that fits them is Pro Annual.",
+  "page_outline_chars": 1148,
+  "traces": 6,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "2797c9739a587baf2fa293b094bc49656704bbbba8e06f1a53e9f476b79bed5f",
+ "fix": [],
+ "control": [],
+ "diagnosis": "",
+ "why_visible_and_useful_to_people": "",
+ "attempts": 3,
+ "checks": {
+  "fix": [
+   "no answer"
+  ],
+  "control": [
+   "no answer"
+  ]
+ },
+ "accepted": false
+}
