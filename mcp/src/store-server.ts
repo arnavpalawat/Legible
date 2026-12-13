@@ -8,6 +8,7 @@ import { registerPromoTools } from "./promo.ts";
 import { biltFromEnv, type BiltStoreCheckout } from "./bilt-store-checkout.ts";
 import { registerBiltCashTools } from "./bilt-cash.ts";
 import { registerOverdraftTool } from "./overdraft.ts";
+import { CARD_RESULT_KEY, WHOP_CARD_URI, cardToolMeta, registerCheckoutCards } from "./checkout-card.ts";
 
 const productUrl = (store: string, product: string) => `https://whop.com/${store}/${product}/`;
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -294,11 +295,18 @@ export function createStoreServer(ref: StoreRef, whop: Whop, { resolver, base, r
       "pays; this tool never charges anyone.",
     inputSchema: { plan_id: z.string().describe("Plan ID from search_products (or list_plans), prefixed plan_") },
     annotations: { readOnlyHint: true, openWorldHint: false },
+    _meta: cardToolMeta(WHOP_CARD_URI), // MCP Apps hosts show the checkout card; others ignore it
   }, async ({ plan_id }) => {
-    const v = await ownPlan(plan_id);
+    const [{ company }, v] = await Promise.all([load(), ownPlan(plan_id)]);
     if (!v) return noPlan(plan_id);
-    return json({ checkout_url: v.purchase_url, price: v.formatted_price, note: "Give this link to the person; they complete payment themselves." });
+    return {
+      ...json({ checkout_url: v.purchase_url, price: v.formatted_price, note: "Give this link to the person; they complete payment themselves." }),
+      _meta: { [CARD_RESULT_KEY]: { store: company.title, plan: [v.product?.title, v.title].filter(Boolean).join(" - ") || v.id, plan_id: v.id } },
+    };
   });
+
+  // The checkout cards (MCP Apps ui:// resources) for create_checkout_link and checkout_with_bilt.
+  registerCheckoutCards(server, { bilt: withBilt });
 
   // Only on stores listed in WHOP_PROMO_STORES (by the name the MCP was opened with), and only with WHOP_PROMO_API_KEY.
   registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);

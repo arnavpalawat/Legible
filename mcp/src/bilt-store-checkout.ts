@@ -22,6 +22,7 @@ import { BiltCheckoutError, biltCheckout, mockCheckout, type CartLine, type Chec
 import type { Company, Variant } from "./whop.ts";
 import { archivePromo, checkPromo, findPromo, firstPaymentCents, promoBackend, promoGuard, type PromoBackend } from "./whop-promo.ts";
 import { DUMMY_LABEL, centsToPoints } from "./points-dummy.ts";
+import { BILT_CARD_URI, CARD_RESULT_KEY, cardToolMeta } from "./checkout-card.ts";
 
 export { firstPaymentCents };
 export const BILT_CASH_LABEL = "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet.";
@@ -44,6 +45,8 @@ export const biltStores = (list = process.env.BILT_CHECKOUT_STORES) =>
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
+// The same text result, plus names for the checkout card on the result's _meta (hosts pass it to the card).
+const withCard = <T extends object>(result: T, card: { store: string; plan: string }) => ({ ...result, _meta: { [CARD_RESULT_KEY]: card } });
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 // Code and HTTP status only: Bilt's error text never reaches the model or a page, in case it ever carries a credential.
 // The code itself is upstream data, so only a short CONSTANT_CASE code passes; anything else is UNKNOWN.
@@ -149,6 +152,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: cardToolMeta(BILT_CARD_URI), // MCP Apps hosts show the checkout card; others ignore it
     }, async ({ plan_id, coupon_code }) => {
       if (!opts.provider) return fail(BILT_NOT_CONFIGURED);
       if (opened >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
@@ -189,13 +193,13 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         };
         if (price === 0) {
           // Nothing left for Bilt: the person redeems the code on Whop's own checkout. The code stays usable there.
-          return json({
+          return withCard(json({
             nothing_left_to_pay: true, plan_id: v.id, plan_price: v.formatted_price, first_payment: usd(cents),
             coupon, amount_due_with_bilt: usd(0), checkout_url: v.purchase_url, paid: false,
             note: "The coupon covers the whole first payment, so there is nothing left to pay with Bilt and no Bilt " +
               "checkout was opened. Give the person the Whop link and the code; they enter the code at Whop's checkout " +
               "themselves. Later renewals are charged at the normal price." + (coupon.label ? ` ${coupon.label}` : ""),
-          });
+          }), { store: company.title, plan: what });
         }
         // Used up before the session opens, so the same code can't also be redeemed on Whop (or in a second checkout).
         spent.add(p.id);
@@ -220,7 +224,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         const sessionEnd = Date.parse(s.expiresAt);
         const e = Math.floor(Math.min(now() + LINK_TTL_MS, Number.isFinite(sessionEnd) ? sessionEnd : Infinity) / 1000);
         const token = seal({ p: v.id, t: title, c: price, n, i: s.sessionId, e, ...(s.mock ? { m: 1 as const } : {}) }, storeKey);
-        return json({
+        return withCard(json({
           checkout_link: `${store.linkBase}/${encodeURIComponent(store.key)}/${LINK_SEGMENT}/${token}`,
           plan_id: v.id,
           line_item: title,
@@ -236,7 +240,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
               (coupon.label ? `${coupon.label} ` : "")
               : "Only the first payment is in this checkout, and no Bilt Cash or points are applied by this tool. ") +
             "Call bilt_checkout_status with the link to see whether it was paid.",
-        });
+        }), { store: company.title, plan: what });
       } catch (err) {
         return fail(`${biltError(err)}Bilt Checkout didn't open a session. ` + (coupon
           ? `The coupon ${coupon.code} was already marked used; get a new one if the person still wants it.`
