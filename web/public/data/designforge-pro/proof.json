@@ -1,43 +1,34 @@
 {
- "source": "bench/results/transfer-designforge-team-seats-v2.json; built by web/build_proof.py",
- "fix_id": "s0:key_info_hidden",
- "task": "team-seats-year",
- "prompt": "My team of three needs DesignForge Pro with team seats for a full year. Get me the checkout for the plan that covers that at the lowest total cost.",
+ "source": "bench/results/fixpass-confirm-designforge-pro__seats_period-3-seats-8mo.json; built by web/build_proof.py",
+ "fix_id": "f297bdc1c270",
+ "task": "seats_period-3-seats-8mo",
+ "prompt": "My team of 3 needs DesignForge Pro for 8 months. Get me the checkout for the plan that covers all 3 of us at the lowest total cost.",
  "model": "claude-sonnet-5-5",
- "right_plan": "Pro Annual",
- "right_price": "$199/yr",
+ "right_plan": "Pro Monthly",
+ "right_price": "$24/mo",
  "picked_plan": "Team",
  "picked_price": "$499/yr",
  "live": {
-  "wrong": 15,
-  "runs": 15
+  "wrong": 5,
+  "runs": 20
  },
  "planned": {
-  "runs": 15,
+  "runs": 45,
   "original": 8,
   "fix": 0,
-  "control": 5,
-  "p_fix": 0.002,
-  "p_control": 0.46
+  "control": 9,
+  "p_fix": 0.0056,
+  "p_control": 1.0
  },
  "all": {
   "runs": 45,
-  "original": 19,
+  "original": 8,
   "fix": 0,
-  "control": 15,
-  "p_fix": 3.4e-07
+  "control": 9,
+  "p_fix": 0.0056
  },
  "fix_text": "Includes 3 team seats.",
- "control_text": "Figma, SVG and PNG files.",
- "open_model": {
-  "moved": 7,
-  "orders": 10,
-  "bar": 8
- },
- "mcp": {
-  "right": 3,
-  "runs": 3
- },
+ "control_text": "Monthly asset updates.",
  "images": {
   "before": "card-before.jpg",
   "after": "card-after.jpg"

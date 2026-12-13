@@ -1,4 +1,4 @@
-"""DesignForge Pro's tested fix, as numbers the Overview can show: web/public/data/designforge-pro/proof.json.
+"""DesignForge Pro's ACCEPTED fix (pre-registered confirm), as numbers the Overview can show: web/public/data/designforge-pro/proof.json.
 
     python3 web/build_proof.py
 
@@ -25,6 +25,10 @@ TASKS = ROOT / "bench/tasks/whop_transfer_v2.json"
 SPEC = ROOT / "bench/transfer/designforge_team_seats_spec.json"
 REPORT = ROOT / "web/public/data/designforge-pro/report.json"
 OUT = ROOT / "web/public/data/designforge-pro/proof.json"
+TASK_ID = "designforge-pro/seats_period-3-seats-8mo"
+CONFIRM = ROOT / "bench/results/fixpass-confirm-designforge-pro__seats_period-3-seats-8mo.json"
+FIX = ROOT / "bench/fixpass/fixes/designforge-pro__seats_period-3-seats-8mo.json"
+FIXPASS_TASKS = ROOT / "bench/tasks/fixpass_v1.json"
 BATCH = 15  # the pre-registered batch size (note 1 of the result file)
 
 
@@ -37,59 +41,35 @@ def fisher_two_sided(a: int, n1: int, b: int, n2: int) -> float:
 
 
 def main() -> None:
-    t = json.loads(TRANSFER.read_text())
-    report = json.loads(REPORT.read_text())
-    spec = json.loads(SPEC.read_text())
-    by = {r["task_id"].split("~")[1]: r for r in t["by_task"]}
-    wrong = lambda v, n=None: sum(o != "ok" for o in by[v]["outcomes"][:n])  # noqa: E731
-    total = len(by["original"]["outcomes"])
+    """The ACCEPTED fix (docs/fix-pass.md): designforge seats-3-8mo, from its pre-registered confirm.
 
-    planned = {v: wrong(v, BATCH) for v in ("original", "fix", "control")}
-    allruns = {v: wrong(v) for v in ("original", "fix", "control")}
-    p_fix = fisher_two_sided(planned["fix"], BATCH, planned["original"], BATCH)
-    p_ctl = fisher_two_sided(planned["control"], BATCH, planned["original"], BATCH)
-    p_fix_all = fisher_two_sided(allruns["fix"], total, allruns["original"], total)
-    # the result file's own statement must agree
-    note = t["meta"]["note 1"]
-    assert f"batch 1 {planned['original']}/15, {planned['fix']}/15, {planned['control']}/15" in note, note
-    assert f"fix {allruns['fix']}/{total} vs original {allruns['original']}/{total} p=3.4e-7" in t["meta"]["note 2"]
-    assert round(p_fix, 3) == 0.002 and round(p_fix_all * 1e7, 1) == 3.4, (p_fix, p_fix_all)
-
-    live = re.search(r"On the live page the same task was wrong in (\d+)/(\d+) runs", note)
-    live_wrong, live_runs = int(live[1]), int(live[2])
-    # the 5 live runs in report.json are part of that 15
-    year = [x for x in report["bench"]["tasks"] if x["task"] == "team-seats-year"]
-    live_in_report = next(x for x in year if x["channel"] == "browser")
-    mcp = next(x for x in year if x["channel"] == "mcp")
-    assert all(o == "wrong_plan" for o in live_in_report["outcomes"]) and len(live_in_report["outcomes"]) <= live_runs
-
-    task = next(x for x in json.loads(TASKS.read_text())["tasks"] if x["task_id"].endswith("~original"))
-    team_price = re.search(r"Team is \$(\d+)/year", task["reasoning"])[1]
-    expected_price = by["original"]["expected"].split()[-1]  # "$199/yr"
-
-    fix = next(f for f in report["fixes"] if f["id"] == "s0:key_info_hidden")
-    om = re.search(r"from 'Choose plan' \((\w[\w ]*)\) to 'Choose plan' \((\w[\w ]*)\) in (\d+) of (\d+) page orders "
-                   r"\(below our (\d+)-in-(\d+) bar", fix["detail"])
-    picked, right = om[1], om[2]
-
-    edit = lambda name: spec["variants"][next(k for k, v in spec["variants"].items() if v["name"] == name)]["edits"][0]  # noqa: E731
+    The earlier team-seats-year rerun is not shown: the fix pass rejected that fix (it regressed
+    seats-3-8mo 4/10 -> 10/10 and failed parity with the live page).
+    """
+    res = json.loads(CONFIRM.read_text())
+    assert res["accepted"] is True and res["task_id"] == TASK_ID, "proof.json only ever shows an accepted fix"
+    fixes = json.loads(FIX.read_text())
+    task = next(t for t in json.loads(FIXPASS_TASKS.read_text())["tasks"] if t["task_id"] == TASK_ID)
+    (o, n), (f, nf), (c, nc) = res["original"], res["fix"], res["control"]
+    assert n == nf == nc
+    p_fix, p_ctl = fisher_two_sided(f, n, o, n), fisher_two_sided(c, n, o, n)
+    assert abs(p_fix - res["p_fix"]) < 1e-9 and abs(p_ctl - res["p_control"]) < 1e-9, "p-values drifted from the result"
     added = lambda e: e["replace"][len(e["find"]):].strip()  # noqa: E731
-
+    live_wrong, live_runs = res["live"]
+    planned = {"runs": n, "original": o, "fix": f, "control": c}
     out = {
-        "source": "bench/results/transfer-designforge-team-seats-v2.json; built by web/build_proof.py",
-        "fix_id": fix["id"],
-        "task": "team-seats-year",
+        "source": f"{CONFIRM.relative_to(ROOT)}; built by web/build_proof.py",
+        "fix_id": res["fix_sha256"][:12],
+        "task": TASK_ID.split("/")[1],
         "prompt": task["prompt"],
-        "model": by["original"]["model"],
-        "right_plan": right, "right_price": expected_price,
-        "picked_plan": picked, "picked_price": f"${team_price}/yr",
+        "model": "claude-sonnet-5-5",
+        "right_plan": "Pro Monthly", "right_price": task["expected_price"],
+        "picked_plan": "Team", "picked_price": "$499/yr",
         "live": {"wrong": live_wrong, "runs": live_runs},
-        "planned": {"runs": BATCH, **planned, "p_fix": round(p_fix, 3), "p_control": round(p_ctl, 2)},
-        "all": {"runs": total, **allruns, "p_fix": float(f"{p_fix_all:.1e}")},
-        "fix_text": added(edit("fix")),
-        "control_text": added(edit("control")),
-        "open_model": {"moved": int(om[3]), "orders": int(om[4]), "bar": int(om[5])},
-        "mcp": {"right": sum(o == "ok" for o in mcp["outcomes"]), "runs": len(mcp["outcomes"])},
+        "planned": {**planned, "p_fix": float(f"{p_fix:.2g}"), "p_control": round(p_ctl, 2)},
+        "all": {**planned, "p_fix": float(f"{p_fix:.2g}")},
+        "fix_text": added(fixes["fix"][0]),
+        "control_text": added(fixes["control"][0]),
         "images": {"before": "card-before.jpg", "after": "card-after.jpg"},
     }
     OUT.write_text(json.dumps(out, indent=1) + "\n")
