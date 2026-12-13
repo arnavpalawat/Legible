@@ -29,6 +29,11 @@ OUT = CF.OUT
 def store_for_url(store_url: str) -> dict:
     """The catalog for a store URL: a <slug>.whop.site page (company route from TEST_STORES, else the slug), or
     our own Whop-hosted product (whop.com/momentum-labs-57cd/...). Read-only; the catalog is saved for reuse."""
+    from loop import seeded  # noqa: PLC0415
+
+    sd = seeded.lookup(store_url)
+    if sd is not None:  # a seeded copy (loop/seeded): the live store's facts, saved under the seeded store's id
+        return C.load(sd["id"])
     host = urlsplit(store_url).netloc.lower()
     if host.endswith(".whop.site"):
         slug = host[: -len(".whop.site")]
@@ -64,10 +69,14 @@ def generate_tasks(store_url: str, max_per_store: int = G.MAX_PER_STORE) -> list
 def screen(store_url: str, tasks: list[dict], runs: int = 20, model: str = CF.MODEL) -> dict:
     """Live-page screen. Returns {"tasks": [per-task summary: runs, failures, failure_rate, ci95, failure_classes,
     kept, ...], "rows": [one dict per run], "runs_path": str}."""
+    from loop import seeded  # noqa: PLC0415
+
     cat = store_for_url(store_url)
     out = OUT / "api" / cat["store"] / "screen"
+    # A seeded copy has no live page: it is screened as served at its own port inside the browser container.
+    files = seeded.site_files(store_url) if seeded.is_seeded(store_url) else None
     rows = runner.run_grid(tasks, repeats=runs, models=[model], out=out, titles=SC.plan_titles(),
-                           product_titles=SC.product_titles())
+                           product_titles=SC.product_titles(), site_files=files)
     rows = SC.regrade(rows, tasks)
     CF.register(tasks, rows)
     return {"tasks": SC.summarize(rows, tasks), "rows": rows, "runs_path": str(out / "runs.jsonl")}

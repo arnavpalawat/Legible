@@ -30,7 +30,8 @@ REPO = Path(__file__).resolve().parent.parent.parent
 V2 = REPO / "bench" / "tasks" / "whop_checkout_v2.json"
 NAMES = {"glowup-fitness": "GlowUp Fitness", "codementor-elite": "CodeMentor Elite",
          "cryptovault-signals": "CryptoVault Signals", "designforge-pro": "DesignForge Pro",
-         "legible-teams": "Legible for Teams", "desktangle-supply": "DeskTangle Supply"}
+         "legible-teams": "Legible for Teams", "desktangle-supply": "DeskTangle Supply",
+         "desktangle-seeded": "DeskTangle Supply"}  # loop/seeded: the shopper is never told it is a copy
 V2_FAMILIES = {
     "glowup-fitness/beginner-cheapest": "feature",
     "glowup-fitness/strength-and-endurance": "feature",
@@ -402,6 +403,8 @@ def build(catalogs: list[dict], max_per_store: int = MAX_PER_STORE, include_v2: 
     tasks = v2_tasks() if include_v2 else []
     validate_v2(tasks, catalogs)
     for cat in catalogs:
+        if cat.get("seeded_from"):  # a seeded copy (loop/seeded) asks its live store's questions: not in this file
+            continue
         mine = [t for t in tasks if t["store"] == cat["store"]]
         tasks += generate(cat, max_per_store, existing=mine)
     return {

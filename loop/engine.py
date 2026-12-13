@@ -56,8 +56,8 @@ def _api():
 
 
 class FixPassEngine:
-    """Real engine. Shopper runs are ``claude -p`` on the local login with browsers on Modal (the fix pass's
-    runner); nothing heavy runs in this process."""
+    """Real engine. Shopper runs are ``claude -p`` inside Modal containers (bench.modal_shopper) with browsers on
+    Modal (the fix pass's runner); nothing heavy runs in this process."""
 
     def generate_tasks(self, store_url: str) -> list[dict]:
         return _api().generate_tasks(store_url)
@@ -85,8 +85,10 @@ class FixPassEngine:
 
         from bench import static_site  # noqa: PLC0415
 
-        if urlsplit(store_url).netloc.lower().endswith(".whop.site"):
-            return static_site.mirror(store_url)
+        from loop import seeded  # noqa: PLC0415
+
+        if urlsplit(store_url).netloc.lower().endswith(".whop.site") or seeded.is_seeded(store_url):
+            return static_site.mirror(store_url)  # a seeded URL gives the seeded copy (loop/seeded)
         return {"index.html": static_site._get(store_url)}
 
     def evidence_dir(self, task: dict) -> str:

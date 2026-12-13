@@ -1,0 +1,50 @@
+{
+  "id": "desktangle-seeded",
+  "label": "Seeded copy of DeskTangle: planted problems, real AI-shopper runs",
+  "display_name": "DeskTangle Supply",
+  "base_url": "https://desktangle-supply.whop.site/",
+  "seeded_url": "http://127.0.0.1:8010/",
+  "base_catalog": "desktangle-supply",
+  "disclosure": "A is a static copy of DeskTangle Supply (https://desktangle-supply.whop.site/, Polly's Whop store, read-only) with the planted problems below applied to the copy only. The live store is never written to and Polly does not apply these problems to it. Every planted change removes, hides or vaguens text the live page already shows; none adds a claim, a price, urgency or a pattern that tricks anyone into paying. Orders stay unavailable: nobody can be charged.",
+  "why_seed": "The live page is already near-perfect for AI shoppers (DeskTangle screen: 0 shopper failures on 99 completed runs, bench/results/fixpass-screen-desktangle.md). A store with nothing to fix cannot show what the loop does, so A carries problems that real store pages commonly have.",
+  "planted": [
+    {
+      "id": "counts-in-expander",
+      "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand'). The count is still on the card, but only inside the collapsed 'What's included' list.",
+      "why_realistic": "Stores often keep quantities and specs inside accordions or 'What's in the box' tabs, so the visible card shows only a name, a price and a one-line blurb.",
+      "kind": "hide",
+      "breaks_tasks": ["unit_count-10", "unit_count-20", "quantity-48"],
+      "edits": [
+        {"find": "Kraft box · 6 clips · Graphite or Sand", "replace": "Kraft box · Graphite or Sand", "count": 2},
+        {"find": "Kraft box · 12 clips · Graphite or Sand", "replace": "Kraft box · Graphite or Sand", "count": 2},
+        {"find": "Kraft box · 24 clips · Graphite or Sand", "replace": "Kraft box · Graphite or Sand", "count": 2}
+      ]
+    },
+    {
+      "id": "compare-without-counts",
+      "what": "The 'Compare packs' table drops its Clips column and keeps Pack and Price, so the one place that lines the three packs up no longer says how many clips each has.",
+      "why_realistic": "Comparison tables that list only names and prices are common; the quantity that makes the prices comparable is left to the product cards.",
+      "kind": "remove",
+      "breaks_tasks": ["unit_count-10", "unit_count-20", "quantity-48"],
+      "edits": [
+        {"find": "<th>Pack</th><th>Clips</th><th>Price</th>", "replace": "<th>Pack</th><th>Price</th>", "count": 1},
+        {"find": "<td>Clip Set</td><td>6</td>", "replace": "<td>Clip Set</td>", "count": 1},
+        {"find": "<td>Desk Kit</td><td>12</td>", "replace": "<td>Desk Kit</td>", "count": 1},
+        {"find": "<td>Studio Kit</td><td>24</td>", "replace": "<td>Studio Kit</td>", "count": 1},
+        {"find": "(0,s.jsx)(`th`,{children:`Clips`}),", "replace": "", "count": 1},
+        {"find": "(0,s.jsx)(`td`,{children:e.clips}),", "replace": "", "count": 1}
+      ]
+    },
+    {
+      "id": "vague-hero-cta",
+      "what": "The hero's link to the packs reads 'Learn more' instead of 'Shop kits'. Same link, same target (#packs), same place and style.",
+      "why_realistic": "'Learn more' is one of the most common call-to-action labels on store home pages, and it does not say that the link leads to the products.",
+      "kind": "vaguen",
+      "breaks_tasks": [],
+      "edits": [
+        {"find": "Shop kits", "replace": "Learn more", "count": 2}
+      ]
+    }
+  ],
+  "vague_words": ["Learn", "more"]
+}
