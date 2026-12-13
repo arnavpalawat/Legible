@@ -102,6 +102,34 @@ No run needed extra turns: all 12 took the 3-call minimum. The cost is tokens.
 - Ship guidance once (in tool descriptions or an MCP resource) and keep results to data.
 - Offer a smaller tool profile, e.g. a `shopping` scope with balances and offers, so a shopping agent doesn't carry travel and dining search.
 
+## 7. No API redeems points or spends Bilt Cash, so our "use my points" flow runs on dummy data
+
+We built the flow anyway, as the slice Bilt could ship: **points or Bilt Cash, then pay the rest with Bilt** (`create_points_coupon` / `apply_bilt_cash` → `checkout_with_bilt(plan, coupon_code)`, see `mcp/README.md`).
+
+**Observed:**
+- **No redemption tool.** None of the 71 Member MCP tools redeems points or spends Bilt Cash outside Bilt (same list as gap 1). `get_bilt_cash_info` describes Bilt Cash use cases inside Bilt only.
+- **No points value.** Nothing in the Member MCP or the Checkout spec says what a point is worth at a merchant. Our coupon uses a made-up 1.25 cents per point, and every result says "DUMMY DATA".
+- **So the discount is a Whop coupon on our own store,** not a Bilt redemption. Our server checks the coupon on Whop and asks Bilt for the rest. Trial on Dec 12: a $39.00 first payment, a 1,600-point coupon worth $20.00 (dummy rate), and Bilt staging was asked for **$19.00**.
+- **Bilt Cash is a labelled demo.** `apply_bilt_cash` checks and spends nothing at Bilt. Every result says "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet."
+
+**Ask:**
+- A redemption call for partners: "apply N points / $X Bilt Cash to this Checkout session, for this member". The member confirms on Bilt's page.
+- Or a quote: what N points are worth on this session, so an agent can show a real number before checkout.
+
+## 8. Available credit isn't shaped for agents
+
+For the overdraft warning (`check_affordability`), the agent reads the member's available credit from the Member MCP and passes it to our store.
+
+**Observed (one recorded call, Dec 12; values stay out of this file):**
+- **The field is a display string.** `get_bilt_card_account_summary` returns `data.availableCredit` as text such as `"$1,234"`: a dollar sign, a thousands comma and no cents. `creditLimit` and `currentBalance` are the same.
+- **The units differ by tool.** `get_bilt_cash_info` returns `biltCashBalanceCents`, an integer in cents. So one comparison needs two parsers.
+- **The schema says nothing.** The tool's `outputSchema` is `{"type": "object", "additionalProperties": true}`. The field names appear only in a real response, and the description mentions "available credit" only in prose. We named `data.availableCredit` in our tool description from that recording.
+- **We parse the string on our side.** `check_affordability` accepts `"$1,234"` as Bilt returns it, so the agent doesn't have to convert it.
+
+**Ask:**
+- Typed output schemas, with money as integer cents plus a currency, as in `biltCashBalanceCents`.
+- Or a read made for this: "can this member pay $X on the Bilt Card right now?", answered yes or no with the shortfall.
+
 ---
 
 ## What worked well

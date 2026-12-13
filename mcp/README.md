@@ -41,8 +41,9 @@ Opt-in per store. Two tools are added next to `create_checkout_link`, and the se
 
 | Tool | What it does |
 |---|---|
-| `checkout_with_bilt(plan_id)` | Opens a **Bilt Checkout staging** session whose one line item is the plan's first payment. The title and price come from Whop (`initial_price_due` of a plan this store owns), never from the model. Returns `/mcp/<store>/bilt-checkout/<token>` for the person to click |
+| `checkout_with_bilt(plan_id, coupon_code?)` | Opens a **Bilt Checkout staging** session whose one line item is the plan's first payment. The title and price come from Whop (`initial_price_due` of a plan this store owns), never from the model. Returns `/mcp/<store>/bilt-checkout/<token>` for the person to click. With `coupon_code` (see "Points + pay the rest" below), the line item is the first payment minus the coupon |
 | `bilt_checkout_status(checkout_link)` | Reads the session from Bilt. `paid` is true only when Bilt says `COMPLETED` |
+| `check_affordability(plan_id, card_available_usd?, bilt_cash_usd?, coupon_code?)` | Read-only overdraft check (`src/overdraft.ts`). The agent passes the member's numbers from Bilt's Member MCP: `data.availableCredit` from `get_bilt_card_account_summary` (the display string, e.g. `"$1,234"`, is accepted as is) and `data.biltCashBalanceCents / 100` from `get_bilt_cash_info`. Returns the first payment (minus a valid coupon) and either `ok` or "this would put you over your available credit by $X". It never calls Bilt |
 
 - **The person pays on Bilt's hosted page.** The agent never pays. Staging takes test cards only, so no real money moves.
 - **Demo limit:** the payee is Bilt's hackathon test merchant, so paying doesn't start the Whop membership. The tool description says so.
@@ -65,7 +66,7 @@ Opt-in per store. Two tools are added next to `create_checkout_link`, and the se
   - `BILT_CHECKOUT_CLIENT_ID`: optional, default `partner-bilt-hackathon`.
 - **Local benchmark runs:** `BILT_CHECKOUT_MOCK=1 npm run dev` makes no Bilt call. Deployed code has no mock switch.
 - **The member's own Bilt context** (points, Bilt Cash) comes from Bilt's Member MCP, connected next to the store's. The store MCP never sees the member's Bilt account. The member sign-in redirect is localhost-only, so a hosted MCP couldn't hold it anyway.
-- **Benchmark:** `bench/bilt_channel.py`, `bench/tasks/whop_bilt_v1.json`, results in `bench/results/bilt-sonnet-5-5.*`. Gaps found: `docs/bilt-gaps.md`.
+- **Benchmark:** `bench/bilt_channel.py`, `bench/tasks/whop_bilt_v1.json` and `whop_bilt_v2.json`, results in `bench/results/bilt-*`. Gaps found: `docs/bilt-gaps.md`.
 
 ## Bilt record-and-replay MCP
 
@@ -107,9 +108,30 @@ Both variants also carry two gateway tools, so A and B differ only by the treatm
 
 ## Points coupon tool (store MCP, `src/promo.ts`)
 
-`create_points_coupon(plan_id, points)` values the points at a **dummy** 1.25¢ each, mints a Whop promo code with `POST /promo_codes`, and returns the code with the plan's checkout link. The person enters the code at checkout and pays. No Bilt points are checked or spent, and every result says so.
+`create_points_coupon(plan_id, points)` values the points at a **dummy** 1.25¢ each, mints a Whop promo code with `POST /promo_codes`, and returns the code with the plan's checkout link. The person enters the code at checkout and pays, or the agent passes it to `checkout_with_bilt`. No Bilt points are checked or spent, and every result says so.
 
-- **The code:** flat amount off, the first payment only, single use (`stock: 1`), one per customer, scoped to the plan and its product, expires in 24 hours. It is capped at the plan price and at $50. Dollar-priced plans only.
-- **Opt-in per store:** the tool appears only on stores listed in `WHOP_PROMO_STORES` (comma-separated). It works only when `WHOP_PROMO_API_KEY`, a Whop key with `promo_code:create`, is set; otherwise it answers `[NOT_CONFIGURED]`. Both come from the server environment only.
-- **Not yet registered** in `createStoreServer`: PR #13 changes its signature. After #13 merges, add `registerPromoTools(server, { key: ref.key, company: async () => (await load()).company }, whop);` before `return server`.
+- **The code:** flat amount off, the first payment only, single use (`stock: 1`), one per customer, scoped to the plan and its product, expires in 24 hours. It is capped at the plan's first payment (`initial_price_due`) and at $50. US-dollar first payments above $0 only.
+- **The member's balance:** the tool can't see the Bilt account, so it takes an optional `available_points` (Bilt's `get_loyalty_user` `data.availablePoints`, read by the agent) and refuses to use more with `[NOT_ENOUGH_POINTS]`. Added after the v2 benchmark, where 2 of 4 runs minted an 800-point coupon for a member with fewer points.
+- **Opt-in per store:** the tool appears only on stores listed in `WHOP_PROMO_STORES` (comma-separated).
+- **Our store only:** it writes only to `WHOP_COMPANY_ID` (Momentum Labs). On any other store it answers `[NOT_OWN_STORE]`, even if that store is listed. It needs `WHOP_PROMO_API_KEY` (a Whop key with promo code access) and `WHOP_COMPANY_ID`; without them it answers `[NOT_CONFIGURED]`. All of it comes from the server environment only (`src/whop-promo.ts`).
 - At most 25 codes per warm instance.
+
+## Points + pay the rest with Bilt (store MCP)
+
+`create_points_coupon(plan, points)` → `checkout_with_bilt(plan, coupon_code)`.
+- **The price is read from Whop.** `checkout_with_bilt` looks the code up with `GET /promo_codes` for the store's company (case-insensitive). It must be active, unexpired, flat-dollar, for this plan's product (and plan, where Whop says), with a use left and no customer conditions. The line item is the first payment minus `amount_off`. The model passes only the plan id and the code, never an amount.
+- **The coupon is used up** before the session opens: it is archived on Whop (`DELETE /promo_codes/{id}`), so it can't also be redeemed at Whop's checkout or in a second Bilt checkout.
+- **The line item says what happened**, e.g. "Legible for Teams - Studio (first payment after 1600-point coupon (demo points value))", and the result carries the dummy-data label.
+- **If the coupon covers the whole first payment,** no Bilt session is opened. The result says "nothing left to pay", returns the Whop link, and leaves the code for the person to enter there.
+- **Our store only,** like the coupon tools: on any other store a `coupon_code` is refused with `[NOT_OWN_STORE]` and nothing is opened.
+- **Trial:** `npm run trial:bilt-flow [plan_id] [points]` runs the whole flow on our store with a real Whop coupon and a real Bilt staging session, and prints what Bilt was asked for. Dec 12: Studio, $39.00 first payment; 1,600 points (dummy) = $20.00 coupon; Bilt staging asked for **$19.00**; session `OPEN`; coupon archived afterwards.
+
+## Bilt Cash demo (store MCP, `src/bilt-cash.ts`)
+
+`apply_bilt_cash(plan_id, amount_usd)` shows what "spend Bilt Cash on a Whop checkout" could look like. **Bilt has no API to spend Bilt Cash outside Bilt**, so it checks and spends nothing at Bilt. It mints a single-use `BILTCASH-…` Whop code worth `amount_usd` (capped at $50 and the first payment), with the same safety as `create_points_coupon`. Every result, errors included, says: "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet." The code works with `checkout_with_bilt` like a points coupon.
+- **Opt-in per store:** `WHOP_BILT_CASH_STORES` (comma-separated), plus `WHOP_PROMO_API_KEY` and `WHOP_COMPANY_ID`.
+- The tool description tells the agent to cap the amount at the member's balance from Bilt's `get_bilt_cash_info`. That is the model's number, so this is a capped demo discount, not a price.
+
+## Local benchmark mocks
+
+`BILT_CHECKOUT_MOCK=1 WHOP_PROMO_MOCK=1 WHOP_COMPANY_ID=biz_… npm run dev`: no Bilt session is opened and coupons live in memory for `WHOP_COMPANY_ID`, so nothing is written to Whop and no key is needed. Both switches exist only in `src/dev.ts`; deployed code has no mock. The Bilt benchmark runs this inside each Modal shopper container (`bench/modal_bilt.py`, `bench/tasks/whop_bilt_v2.json`).
