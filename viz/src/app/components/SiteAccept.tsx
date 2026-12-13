@@ -47,8 +47,10 @@ async function call<T>(path: string, body?: object, retried = false): Promise<T>
   return d as T;
 }
 
-export function SiteAcceptButton({ tallies }: { tallies?: string }) {
+export function SiteAcceptButton({ tallies, openSignal = 0 }: { tallies?: string; openSignal?: number }) {
   const [open, setOpen] = useState(false);
+  // The replay's "Apply this change" (in its iframe) asks the dashboard to open this dialog.
+  useEffect(() => { if (openSignal > 0) setOpen(true); }, [openSignal]);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="btn">{DF ? "Accept on DesignForge" : "Accept on our store"}</button>

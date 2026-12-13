@@ -194,7 +194,10 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const swBox = h('span', { className: 'rp-sw', role: 'group', ariaLabel: 'Pay with' }, sws[0][1], sws[1][1]);
   // The 4th tab: the website before/after module (./beforeafter.js), if it is there. Hidden when it is not.
   const baBox = h('div', { hidden: true });
-  let baMounted = false, baMod: { mountBeforeAfter: (el: HTMLElement, o: { store: string }) => unknown } | null = null;
+  let baMounted = false, baMod: { mountBeforeAfter: (el: HTMLElement, o: { store: string; onAccept?: () => void }) => unknown } | null = null;
+  // Inside the loop dashboard's iframe, Apply asks the dashboard to open its Accept changes dialog (the dashboard
+  // checks the sender's origin; the message carries no data).
+  const inDashboard = window.parent !== window;
   tabs[3][1].hidden = true;
   import(new URL('beforeafter.js', HERE).href).then(m => { if (typeof m?.mountBeforeAfter === 'function') { baMod = m; tabs[3][1].hidden = false; } }).catch(() => {});
   const stage = h('div', { className: 'rp-stage' }), side = h('div', { className: 'rp-side' });
@@ -435,7 +438,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
     swBox.hidden = mode !== 'mcp';
     main.hidden = ctl.hidden = mode === 'ba'; baBox.hidden = mode !== 'ba';
     if (mode === 'ba') {
-      if (!baMounted && baMod) { baMounted = true; try { baMod.mountBeforeAfter(baBox, { store: R.store }); } catch { tabs[3][1].hidden = true; } }
+      if (!baMounted && baMod) { baMounted = true; try { baMod.mountBeforeAfter(baBox, { store: R.store, onAccept: inDashboard ? () => window.parent.postMessage({ type: 'legible:accept' }, '*') : undefined }); } catch { tabs[3][1].hidden = true; } }
       return;
     }
     const illus = mode === 'mcp' && !bilt() && at < D.length;

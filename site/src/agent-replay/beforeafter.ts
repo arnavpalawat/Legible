@@ -58,8 +58,8 @@ const loopback = (h: string) => ['localhost', '127.0.0.1', '[::1]'].includes(h);
 /** Apply is live only on the owner's own machine: the page and the loop server both on loopback, and a run id given. */
 export function acceptPlan(o: Pick<Options, 'loop' | 'run' | 'onAccept'>, pageHost: string): { url: string; enabled: boolean; note: string } {
   const off = { url: '', enabled: false, note: "Applies on the store owner's laptop" };
+  if (o.onAccept) return { url: '', enabled: true, note: 'Opens Accept changes' };  // the dashboard's own dialog does the gating
   if (!loopback(pageHost)) return off;
-  if (o.onAccept) return { url: '', enabled: true, note: 'Opens Accept changes' };
   try {
     const u = new URL(o.loop || '');
     if (!/^https?:$/.test(u.protocol) || !loopback(u.hostname) || !o.run || !/^[A-Za-z0-9._-]+$/.test(o.run)) return off;

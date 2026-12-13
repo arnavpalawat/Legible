@@ -193,6 +193,18 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
   // Counts down once, then continues into the replay; "Stay here", or opening/closing it by hand, stops it for good.
   const [count, setCount] = useState<number | null>(AUTO_CONTINUE_SECONDS);
   const src = file.handoff ? handoffUrl(file.handoff.path) : null;
+  const [acceptSignal, setAcceptSignal] = useState(0);
+  // "Apply this change" in the replay's before/after tab: close the replay, open Accept changes.
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const siteOrigin = (() => { try { return new URL(SITE_URL, window.location.href).origin; } catch { return ""; } })();
+      if ((e.origin !== window.location.origin && e.origin !== siteOrigin) || e.data?.type !== "legible:accept") return;
+      setOpen(false);
+      setAcceptSignal(n => n + 1);
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
   const ctx = file.handoff?.context;
   const added = ctx ? addedText(ctx.fix) : "";
   const tallies = tallyLine(ctx);
@@ -246,7 +258,7 @@ export function DemoHandoff({ file, onReplay }: { file: DemoFile; onReplay: () =
               Stay
             </button>
           )}
-          <SiteAcceptButton tallies={tallies} />
+          <SiteAcceptButton tallies={tallies} openSignal={acceptSignal} />
           <button type="button" onClick={onReplay} className="btn">
             Replay
           </button>
