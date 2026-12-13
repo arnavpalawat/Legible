@@ -140,10 +140,16 @@ function CheckoutBody({
   planId,
   fallbackUrl,
   theme,
+  environment,
+  metadata,
+  onComplete,
 }: {
   planId: string;
   fallbackUrl: string;
   theme: Theme;
+  environment?: "production" | "sandbox";
+  metadata?: Record<string, string>;
+  onComplete?: () => void;
 }) {
   const [status, setStatus] = useState<CheckoutStatus>("loading");
   const [load, setLoad] = useState<WhopLoad | null>(null);
@@ -214,8 +220,16 @@ function CheckoutBody({
           )}
         >
           <WhopErrorBoundary onError={handleError}>
-            <WhopElements elements={load} appearance={appearance}>
-              <Checkout plan={planId}>
+            <WhopElements elements={load} appearance={appearance} environment={environment}>
+              <Checkout
+                plan={planId}
+                metadata={metadata}
+                // Display only: the unlock comes from Whop's payment.succeeded webhook on our server, and the
+                // page polls the server for it (https://docs.whop.com/developer/guides/embed-checkout.md#1-3).
+                onComplete={(completion) => {
+                  if (completion.result === "payment") onComplete?.();
+                }}
+              >
                 <CheckoutElement
                   onReady={handleReady}
                   onError={handleError}
@@ -236,8 +250,13 @@ export default function CheckoutModal(props: {
   fallbackUrl: string;
   price: string;
   theme: "dark" | "light";
+  environment?: "production" | "sandbox";
+  /** Copied by Whop onto the payment and its webhooks. Informational only: never used to decide who is unlocked. */
+  metadata?: Record<string, string>;
+  /** The buyer paid inside the element. Start waiting for the server-side unlock; don't unlock from this. */
+  onComplete?: () => void;
 }) {
-  const { open, onClose, planId, fallbackUrl, price, theme } = props;
+  const { open, onClose, planId, fallbackUrl, price, theme, environment, metadata, onComplete } = props;
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -391,6 +410,9 @@ export default function CheckoutModal(props: {
             planId={planId}
             fallbackUrl={fallbackUrl}
             theme={theme}
+            environment={environment}
+            metadata={metadata}
+            onComplete={onComplete}
           />
         </div>
 

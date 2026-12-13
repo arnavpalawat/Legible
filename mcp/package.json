@@ -12,9 +12,12 @@
     "trial:coupon": "node scripts/trial-coupon.ts",
     "trial:bilt-flow": "node scripts/trial-bilt-flow.ts"
   },
-  "engines": { "node": ">=23.6" },
+  "engines": {
+    "node": ">=23.6"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@netlify/blobs": "^8.2.0",
     "zod": "^4.0.0"
   }
 }

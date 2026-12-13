@@ -105,6 +105,47 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 - **AI shoppers on A vs B:** 24/24 wrong vs 0/24 (Sonnet), and 15/15 vs 3/15 (Haiku).
 - **Real visitors:** two ads, one per site; first-step rate B vs A from the pre-registered test (fingerprint `8fde732c…`, posted before any traffic) **(measure on the day, after the ads run)**. Say plainly that A is a seeded copy and B is a hand-designed fix, and that the two ads reach different people (it's not a randomized split).
 
+## Beat 5b: a creator buys Legible: sign in → checkout → unlock (≈25 s)
+
+**Say:** "Legible is for creators who sell on Whop. They sign in with Whop, pay in the embedded Whop checkout, and Legible Pro unlocks the moment Whop tells our server they paid."
+
+**Show** (https://legibleperi.netlify.app/app/, after Shah's redeploy; or locally, see below):
+1. Open a store report and scroll to **Get Legible for your store**. Click **Sign in with Whop**. Whop's consent screen, then back to the same page: "Signed in with Whop as @you".
+2. Click **Get Legible, $19/mo**. Whop's checkout opens inside our page. Pay.
+3. The checkout closes, "Payment done. Waiting for Whop to confirm it to our server…", and within seconds, **without a reload**: "Legible Pro is on", the badge "unlocked by Whop's payment webhook", and the store's ranked **fix pack** with a **Download fix pack (.json)** button.
+
+**What happens underneath (say one line of it):** Whop sends `payment.succeeded` to `/api/whop/webhook`. We verify Whop's signature, record the unlock for the Whop user who paid, and the page, which was polling `/api/whop/session`, flips. The browser never decides who has paid.
+
+**Paying for real:** Whop's embedded checkout has no sandbox yet ("not yet generally available" in `@whop/elements`), so the demo is a real $19 payment on our own plan. Pay with a second Whop account, not the Momentum Labs owner (team members don't count as customers), then refund it from the Whop dashboard (Payments → the payment → Refund). A refund also ends Pro once Whop's membership updates.
+
+**Locally:** `npm --prefix mcp run dev` with the env vars from `mcp/README.md` ("Sign in with Whop + Legible Pro") and `WHOP_OAUTH_REDIRECT_URI=http://localhost:5199/api/whop/callback`, then `npm --prefix web run dev`. The webhook can't reach localhost, so locally the unlock comes from Whop's membership check instead.
+
+## Whop integration
+
+Whop does the work at four points, all live in our code:
+
+| Whop piece | Where | What it does |
+|---|---|---|
+| **Sign in with Whop** (OAuth 2.1 + PKCE) | `mcp/src/whop-auth.ts`, `/api/whop/login` and `/callback` | Who the creator is. We keep only their Whop user id in a sealed cookie; Whop's tokens are dropped and revoked. |
+| **Embedded checkout** (`@whop/elements`) | `web/src/components/CheckoutModal.tsx` | They pay inside our page, for our plan. |
+| **`payment.succeeded` webhook** | `mcp/src/whop-webhook.ts`, `/api/whop/webhook` | The unlock. Signature-checked (Standard Webhooks), idempotent by `webhook-id`, our company and Legible products only. |
+| **Membership check** (`GET /users/{id}/access/{product}`) | `mcp/src/legible-pro.ts` | Keeps Pro honest: annual plans stay on, refunds and cancellations turn it off. |
+
+Also on Whop: every store's MCP reads the Whop API (`/mcp/<store>`), promo codes for points and Bilt Cash, and fixes shipped to whop.site pages through App Builds (`whopsite/`).
+
+## How it makes money
+
+- **Who pays:** creators who sell on Whop: courses, communities, software, coaching. Their store pages are where people and AI shoppers pick the wrong plan or leave.
+- **How much, for what** (Legible plans on Whop, sold by Momentum Labs; descriptions as on Whop, Dec 12):
+  - **Solo, $19/month:** 10 store scans a month with ranked fixes for every scan, one seat. **Legible Monthly, $19/month:** one store, the human + AI-shopper scan, ranked fixes for both, and an agent-ready MCP endpoint.
+  - **Studio, $39/month** (or $390/year): 30 scans a month, ranked fixes and a before/after report for every scan, 3 team seats.
+  - **Team, $99/month:** 100 scans a month, ranked fixes and a before/after report, 10 team seats.
+  - Every plan unlocks **Legible Pro** in the app: the downloadable fix pack for your store.
+- **How we find them:**
+  - **Whop ads**, aimed at creators.
+  - **The Whop app store:** Legible as an app creators install next to their store.
+  - **Creators already in our benchmark:** we have scanned their stores, so we send them their report and their first fix.
+
 ## Beat 6: close (≈20 s)
 
 **Say:** "One loop: measure how agents and people shop, fix the page, prove it, and let the agent pay with Bilt. For Bilt, it puts points and Bilt Cash at every creator checkout, through the agents people already use."
@@ -135,3 +176,6 @@ Use our own store, Momentum Labs, for points and Bilt Cash: those make real Whop
 | Points + Bilt Cash + overdraft tools merged | krish-agent | done |
 | Netlify env for our store: `WHOP_PROMO_API_KEY`, `WHOP_COMPANY_ID` (now required), `WHOP_PROMO_STORES` and `WHOP_BILT_CASH_STORES` = `momentum-labs-57cd`, `momentum-labs-57cd` in `BILT_CHECKOUT_STORES`, then redeploy | Krish | to do |
 | Record Beat 1 and Beat 3 runs with time and tokens | Krish | to do |
+| Whop dashboard: OAuth app (redirect `https://legibleperi.netlify.app/api/whop/callback`) and a `payment.succeeded` webhook to `https://legibleperi.netlify.app/api/whop/webhook` | Krish | to do |
+| Netlify env for sign-in + unlock (`mcp/README.md`, "Sign in with Whop + Legible Pro"), then redeploy | Shah | to do |
+| Beat 5b rehearsal: a real $19 payment from a second Whop account, then refund it | Krish | after redeploy |
