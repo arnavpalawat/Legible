@@ -84,6 +84,17 @@ try {
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, props: Record<string, unknown> = {}, ...kids: (Node | string | null)[]): HTMLElement => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k): k is Node | string => k !== null && k !== '')); return n; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// --- Demo tab: plays a recorded optimization run in the loop dashboard. Only where the dashboard has an address (try.json's
+//     vizUrl, a local demo build) and a demo store is named (data/demo.json); the store is data, not page text. ---
+if (TRY?.vizUrl) get('demo.json').then(({ store }: { store?: string }) => {
+  if (!store) return;
+  const viz = new URL(TRY!.vizUrl!, location.href);
+  viz.search = '?demo=' + encodeURIComponent(store);
+  const tab = $<HTMLAnchorElement>('demotab');
+  tab.href = viz.href;
+  tab.hidden = false;
+}).catch(() => {});  // no demo.json: no tab
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), smooth = (x: number) => x * x * (3 - 2 * x);
 
 // --- The story: one sentence per step, and what the network shows while that step is on screen ---

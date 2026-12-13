@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assemble, DATA } from "../src/build.ts";
+import { assemble, DATA, DEMO_STORE } from "../src/build.ts";
 
 const PAGE = new URL("../index.html", import.meta.url), APP = new URL("../src/app.ts", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(p, "utf8"));
@@ -30,6 +30,15 @@ test("the scan button is on only while a scan API is named", () => {
   assert.deepEqual(json(join(out, "data", "try.json")), { vizUrl: "http://localhost:3000/?ws=ws://localhost:8765/ws&url=" });
   assemble(out);
   assert.equal(existsSync(join(out, "data", "try.json")), false);
+});
+
+test("the Demo tab is on only while a demo store is named, and the store comes from data, not the page", () => {
+  const out = mkdtempSync(join(tmpdir(), "site-"));
+  assemble(out);
+  assert.deepEqual(json(join(out, "data", "demo.json")), { store: DEMO_STORE });
+  assert.match(readFileSync(PAGE, "utf8"), /<a [^>]*id="demotab"[^>]*aria-label="Watch a demo run"[^>]*hidden/);
+  assemble(out, DATA, "", "", "");
+  assert.equal(existsSync(join(out, "data", "demo.json")), false);
 });
 
 test("nothing about a store is written into the page", () => {
