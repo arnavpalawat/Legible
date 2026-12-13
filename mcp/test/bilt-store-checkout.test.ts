@@ -90,7 +90,7 @@ test("the Bilt tools and instructions appear only on opted-in stores", async () 
   assert.match(on.getInstructions() ?? "", /checkout_with_bilt/);
   const tool = (await on.listTools()).tools.find((t) => t.name === "checkout_with_bilt")!;
   for (const words of [/STAGING/, /test cards/, /hosted checkout page/, /never pay/, /not from you/, /COMPLETED/]) assert.match(tool.description!, words);
-  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id", "points", "available_points", "coupon_code"], "the model can't pass a price or title");
+  assert.deepEqual(Object.keys((tool.inputSchema as any).properties), ["plan_id", "points", "available_points", "bilt_cash_usd", "available_bilt_cash_usd", "coupon_code"], "the model can't pass a price or title");
   for (const words of [/get_loyalty_user/, /ASK the member/, /not actually deducted/, /demo/, /any store/]) assert.match(tool.description!, words);
 
   const off = (await connect("other")).client;
@@ -486,4 +486,94 @@ test("Pay with Bilt is on every store by default; the kill switch turns it off e
   const call = await connectWith(whop, killed, "other");
   const r = await call("checkout_with_bilt", { plan_id: "plan_other" });
   assert.ok(r.isError); assert.match(r.text, /not found/i);
+});
+
+// Bilt Cash applied on the Bilt side (checkout_with_bilt(bilt_cash_usd)), alone or with points: no Whop write, any store.
+const NO_DEDUCTION_RE = /Bilt staging: no points or Bilt Cash are actually deducted/;
+
+test("points and Bilt Cash together: Bilt is asked for the rest, the line item shows both, nothing is written to Whop", async () => {
+  const bilt = fakeBilt();
+  const rec = recordingWhop();
+  const promo = recordingPromo();
+  const b = createBiltStoreCheckout({ stores: biltStores(undefined, undefined), provider: bilt.provider, secret: SECRET, now: () => NOW, promo: promo.b });
+  const call = await connectWith(rec.whop, b, "acme");
+  // $50.00 first payment − 200 points ($2.50) − $5.00 Bilt Cash = $42.50
+  const r = await call("checkout_with_bilt", { plan_id: "plan_big", points: 200, available_points: 5000, bilt_cash_usd: 5, available_bilt_cash_usd: 20 });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.amount, "$42.50");
+  assert.equal(r.data.first_payment, "$50.00");
+  assert.equal(r.data.points_applied.amount_off, "$2.50");
+  assert.equal(r.data.bilt_cash_applied.amount_off, "$5.00");
+  assert.equal(r.data.bilt_cash_applied.dummy_data, true);
+  assert.equal(r.data.deducted, false);
+  assert.match(r.data.note, NO_DEDUCTION_RE);
+  assert.match(r.data.environment, /STAGING/);
+  assert.equal(bilt.posts[0].body.lineItems[0].amountCents, 4250);
+  const title = bilt.posts[0].body.lineItems[0].title;
+  assert.match(title, /− 200 Bilt points \(\$2\.50, demo points value\) − \$5\.00 Bilt Cash \(demo, nothing deducted\)$/);
+  assert.ok(title.length <= 100, title);
+  assert.equal(r.data.line_item, title);
+  assert.deepEqual(rec.calls.filter((c) => c.method !== "GET"), [], "the store was never written to");
+  assert.deepEqual(promo.calls, [], "no Whop promo call");
+});
+
+test("Bilt Cash alone works on a store that isn't ours, and says nothing is deducted", async () => {
+  const bilt = fakeBilt();
+  const rec = recordingWhop();
+  const b = createBiltStoreCheckout({ stores: biltStores(undefined, undefined), provider: bilt.provider, secret: SECRET, now: () => NOW });
+  const call = await connectWith(rec.whop, b, "other");
+  const r = await call("checkout_with_bilt", { plan_id: "plan_other", bilt_cash_usd: 3.25, available_bilt_cash_usd: 3.25 });
+  assert.ok(!r.isError, r.text);
+  assert.equal(r.data.amount, "$6.75");
+  assert.equal(r.data.points_applied, undefined);
+  assert.match(bilt.posts[0].body.lineItems[0].title, /^Other: Course - Monthly \$10\.00 − \$3\.25 Bilt Cash \(demo, nothing deducted\)$/);
+  assert.deepEqual(rec.calls.filter((c) => c.method !== "GET"), []);
+});
+
+test("Bilt Cash caps: the balance, $50 per checkout, the $1.00 floor with points, whole cents, not with a coupon", async () => {
+  const bilt = fakeBilt();
+  const s = await setup({ provider: bilt.provider }).connect("acme");
+  const refused = async (args: Record<string, unknown>, re: RegExp) => {
+    const r = await s.call("checkout_with_bilt", args);
+    assert.ok(r.isError, JSON.stringify(args));
+    assert.match(r.text, re, JSON.stringify(args));
+    assert.match(r.text, NO_DEDUCTION_RE, JSON.stringify(args));
+  };
+  // Over the balance (and the balance is required).
+  await refused({ plan_id: "plan_big", bilt_cash_usd: 10, available_bilt_cash_usd: 9.99 }, /^\[NOT_ENOUGH_BILT_CASH\]/);
+  await refused({ plan_id: "plan_big", bilt_cash_usd: 10 }, /^\[NEED_BILT_CASH_BALANCE\]/);
+  // Over $50 per checkout, even with the balance for it.
+  await refused({ plan_id: "plan_big", bilt_cash_usd: 50.01, available_bilt_cash_usd: 500 }, /^\[TOO_MUCH_BILT_CASH\] At most \$50\.00/);
+  // The $1.00 floor: $10.00 first payment.
+  await refused({ plan_id: "plan_1", bilt_cash_usd: 9.01, available_bilt_cash_usd: 100 }, /^\[TOO_LITTLE_LEFT\]/);
+  assert.equal((await s.call("checkout_with_bilt", { plan_id: "plan_1", bilt_cash_usd: 9, available_bilt_cash_usd: 100 })).data.amount, "$1.00");
+  // ...with points: 400 points ($5.00) + $4.01 leaves $0.99.
+  await refused({ plan_id: "plan_1", points: 400, bilt_cash_usd: 4.01, available_bilt_cash_usd: 100 }, /^\[TOO_LITTLE_LEFT\]/);
+  assert.equal((await s.call("checkout_with_bilt", { plan_id: "plan_1", points: 400, bilt_cash_usd: 4, available_bilt_cash_usd: 100 })).data.amount, "$1.00");
+  // $50 on a $50.00 plan would leave nothing.
+  await refused({ plan_id: "plan_big", bilt_cash_usd: 50, available_bilt_cash_usd: 500 }, /^\[TOO_LITTLE_LEFT\]/);
+  // Not with a coupon; whole cents only; never zero or negative (schema).
+  await refused({ plan_id: "plan_1", bilt_cash_usd: 2, available_bilt_cash_usd: 10, coupon_code: "BILTCASH-X" }, /not both/);
+  await refused({ plan_id: "plan_1", bilt_cash_usd: 2.005, available_bilt_cash_usd: 10 }, /whole cents/);
+  for (const bad of [0, -5]) assert.ok((await s.call("checkout_with_bilt", { plan_id: "plan_1", bilt_cash_usd: bad, available_bilt_cash_usd: 10 })).isError, String(bad));
+  // Only the two that passed opened a session.
+  assert.equal(bilt.posts.length, 2);
+});
+
+test("check_affordability counts points and Bilt Cash together, under checkout_with_bilt's own rules", async () => {
+  const s = await setup({ provider: fakeBilt().provider }).connect("acme");
+  const a = await s.call("check_affordability", { plan_id: "plan_big", card_available_usd: "$40", bilt_cash_usd: 20, points: 200, bilt_cash_to_use_usd: 5 });
+  assert.ok(!a.isError, a.text);
+  assert.equal(a.data.amount_due, "$42.50");
+  assert.equal(a.data.verdict, "over_available_credit");
+  assert.match(a.data.bilt_cash_used.note, /counted/);
+  const over = await s.call("check_affordability", { plan_id: "plan_big", bilt_cash_usd: 4, bilt_cash_to_use_usd: 5 });
+  assert.equal(over.data.amount_due, "$50.00");
+  assert.match(over.data.bilt_cash_used.note, /not counted: more than the member's Bilt Cash balance/);
+  const floor = await s.call("check_affordability", { plan_id: "plan_1", points: 400, bilt_cash_to_use_usd: 4.01 });
+  assert.equal(floor.data.amount_due, "$5.00");
+  assert.match(floor.data.bilt_cash_used.note, /less than \$1\.00/);
+  const cap = await s.call("check_affordability", { plan_id: "plan_big", bilt_cash_to_use_usd: 50.01 });
+  assert.match(cap.data.bilt_cash_used.note, /more than \$50\.00/);
+  assert.match(a.data.note, /no points or Bilt Cash are actually deducted/);
 });

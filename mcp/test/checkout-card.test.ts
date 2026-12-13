@@ -143,7 +143,7 @@ test("checkout_with_bilt text keeps its fields and order; the card's names ride 
   assert.ok(!withPoints.isError, withPoints.content[0].text);
   const p = JSON.parse(withPoints.content[0].text);
   assert.deepEqual(Object.keys(p),
-    ["checkout_link", "plan_id", "line_item", "amount", "plan_price", "first_payment", "points_applied", "environment", "link_expires_at", "status", "paid", "note"]);
+    ["checkout_link", "plan_id", "line_item", "amount", "plan_price", "first_payment", "points_applied", "deducted", "environment", "link_expires_at", "status", "paid", "note"]);
   assert.equal(p.amount, "$7.50");
   assert.deepEqual({ points: p.points_applied.points, off: p.points_applied.amount_off }, { points: 200, off: "$2.50" });
   assert.match(cardHtml("bilt"), /points_applied/);
