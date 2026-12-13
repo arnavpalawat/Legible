@@ -102,6 +102,20 @@ class Loop:
         self._emit("check", {"gate": gate, "label": label, "status": status, "detail": (detail or "")[:400],
                              **extra}, rec.get("round"), rec.get("task_id"))
 
+    def _seeded_info(self) -> dict | None:
+        """A seeded copy (loop/seeded): what was planted, for the trajectory and the replay. None for a real page."""
+        from loop import seeded  # noqa: PLC0415
+
+        s = seeded.lookup(self.cfg.url)
+        if s is None:
+            return None
+        return {"id": s["id"], "label": s["label"], "base_url": s["base_url"], "disclosure": s["disclosure"],
+                "planted": [{k: p[k] for k in ("id", "what", "why_realistic", "kind", "breaks_tasks")}
+                            for p in s["planted"]]}
+
+    def _screen_where(self) -> str:
+        return "seeded copy A (static, on Modal)" if self._seeded_info() else "live page"
+
     # --- checkpoint ------------------------------------------------------------------------------------
     def checkpoint(self, status: str = "running") -> Path:
         cfg = {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(self.cfg).items()}
@@ -143,7 +157,8 @@ class Loop:
             "url": self.cfg.url, "dry_run": self.cfg.dry_run, "simulated": self.cfg.dry_run, "resume": self.cfg.resume,
             "ship": self.cfg.ship, "max_rounds": self.cfg.max_rounds, "screen_runs": self.cfg.screen_runs,
             "allow_unchecked_human": self.cfg.allow_unchecked_human,
-            "where": {"screen": "live page", "confirm": "copies of the page (original, fix, same-size control)"},
+            "where": {"screen": self._screen_where(), "confirm": "copies of the page (original, fix, same-size control)"},
+            "seeded": self._seeded_info(),
             "budget": self.budget.to_dict()})
         try:
             self._run()
@@ -175,7 +190,7 @@ class Loop:
         if not ok:
             raise _Stop(STOP_BUDGET, f"before the screen: {why}")
         self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs, "task_ids": list(by_id),
-                                    "where": "live page"})
+                                    "where": self._screen_where()})
         screened = self.engine.screen(url, tasks, runs=self.cfg.screen_runs)
         rows = screened.get("rows") or []
         for r in rows:  # the batch has returned: every run below already happened

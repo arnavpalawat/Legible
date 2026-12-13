@@ -5,14 +5,16 @@
   "base_url": "https://desktangle-supply.whop.site/",
   "seeded_url": "http://127.0.0.1:8010/",
   "base_catalog": "desktangle-supply",
-  "disclosure": "A is a static copy of DeskTangle Supply (https://desktangle-supply.whop.site/, Polly's Whop store, read-only) with the planted problems below applied to the copy only. The live store is never written to and Polly does not apply these problems to it. Every planted change removes, hides or vaguens text the live page already shows; none adds a claim, a price, urgency or a pattern that tricks anyone into paying. Orders stay unavailable: nobody can be charged.",
+  "disclosure": "A is a static copy of DeskTangle Supply (https://desktangle-supply.whop.site/, Polly's Whop store, read-only) with the planted problems below applied to the copy only. The live store is never written to, and Polly does not apply these problems to it. Every planted change removes or vaguens text the live page already shows; none adds a claim, a price, urgency or a pattern that tricks anyone into paying. Orders stay unavailable: nobody can be charged.",
   "why_seed": "The live page is already near-perfect for AI shoppers (DeskTangle screen: 0 shopper failures on 99 completed runs, bench/results/fixpass-screen-desktangle.md). A store with nothing to fix cannot show what the loop does, so A carries problems that real store pages commonly have.",
+  "combined_effect": "Together, counts-off-cards, compare-without-counts and included-list-without-counts leave A with no clip count in its text. The packs' names, prices, blurbs, colors, mounting plates, cable fit and extras are all still there, but how many clips each pack holds can only be estimated from the product photos. Nothing on A is false; it is less specific than the live page.",
+  "pilot": "The planted set was chosen after one two-run sanity check (claude -p on Modal) on an earlier A that kept the counts inside the collapsed 'What's included' lists: the shopper opened all three lists and found the counts, so hiding them in an expander alone would not have given the loop anything to fix. Those two runs are not counted anywhere.",
   "planted": [
     {
-      "id": "counts-in-expander",
-      "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand'). The count is still on the card, but only inside the collapsed 'What's included' list.",
-      "why_realistic": "Stores often keep quantities and specs inside accordions or 'What's in the box' tabs, so the visible card shows only a name, a price and a one-line blurb.",
-      "kind": "hide",
+      "id": "counts-off-cards",
+      "what": "Each pack card's visible spec line loses its clip count ('Kraft box · 12 clips · Graphite or Sand' becomes 'Kraft box · Graphite or Sand').",
+      "why_realistic": "Product cards often show only a name, a price and a one-line blurb, and leave out how many items are in the pack.",
+      "kind": "remove",
       "breaks_tasks": ["unit_count-10", "unit_count-20", "quantity-48"],
       "edits": [
         {"find": "Kraft box · 6 clips · Graphite or Sand", "replace": "Kraft box · Graphite or Sand", "count": 2},
@@ -33,6 +35,21 @@
         {"find": "<td>Studio Kit</td><td>24</td>", "replace": "<td>Studio Kit</td>", "count": 1},
         {"find": "(0,s.jsx)(`th`,{children:`Clips`}),", "replace": "", "count": 1},
         {"find": "(0,s.jsx)(`td`,{children:e.clips}),", "replace": "", "count": 1}
+      ]
+    },
+    {
+      "id": "included-list-without-counts",
+      "what": "Inside each card's collapsed 'What's included' list, the clip line loses its number ('12 magnetic clips' becomes 'Magnetic clips'). The other lines (mounting plates, cable fit, placement card, cable labels) are unchanged.",
+      "why_realistic": "'In the box' lists that name the parts without saying how many of each are common.",
+      "kind": "vaguen",
+      "breaks_tasks": ["unit_count-10", "unit_count-20", "quantity-48"],
+      "edits": [
+        {"find": "<li>6 magnetic clips</li>", "replace": "<li>Magnetic clips</li>", "count": 1},
+        {"find": "<li>12 magnetic clips</li>", "replace": "<li>Magnetic clips</li>", "count": 1},
+        {"find": "<li>24 magnetic clips</li>", "replace": "<li>Magnetic clips</li>", "count": 1},
+        {"find": "`6 magnetic clips`", "replace": "`Magnetic clips`", "count": 1},
+        {"find": "`12 magnetic clips`", "replace": "`Magnetic clips`", "count": 1},
+        {"find": "`24 magnetic clips`", "replace": "`Magnetic clips`", "count": 1}
       ]
     },
     {

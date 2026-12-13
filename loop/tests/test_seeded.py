@@ -17,11 +17,12 @@ HTML = ("<a class=\"low\" href=\"#packs\">Shop kits</a><p class=\"spec\">Kraft b
         "<p class=\"spec\">Kraft box · 12 clips · Graphite or Sand</p><p class=\"spec\">Kraft box · 24 clips · Graphite"
         " or Sand</p><table><tr><th>Pack</th><th>Clips</th><th>Price</th></tr><tr><td>Clip Set</td><td>6</td>"
         "<td>$14.00</td></tr><tr><td>Desk Kit</td><td>12</td><td>$24.00</td></tr><tr><td>Studio Kit</td><td>24</td>"
-        "<td>$39.00</td></tr></table><details><summary>What&#x27;s included</summary><li>12 magnetic clips</li>"
-        "</details>")
+        "<td>$39.00</td></tr></table><details><summary>What&#x27;s included</summary><li>6 magnetic clips</li>"
+        "<li>2 adhesive mounting plates</li></details><li>12 magnetic clips</li><li>24 magnetic clips</li>")
 JS = ("spec:`Kraft box · 6 clips · Graphite or Sand`,spec:`Kraft box · 12 clips · Graphite or Sand`,"
       "spec:`Kraft box · 24 clips · Graphite or Sand`,(0,s.jsx)(`th`,{children:`Pack`}),(0,s.jsx)(`th`,{children:"
-      "`Clips`}),(0,s.jsx)(`td`,{children:e.name}),(0,s.jsx)(`td`,{children:e.clips}),children:`Shop kits`")
+      "`Clips`}),(0,s.jsx)(`td`,{children:e.name}),(0,s.jsx)(`td`,{children:e.clips}),children:`Shop kits`,"
+      "inc:[`6 magnetic clips`],inc:[`12 magnetic clips`],inc:[`24 magnetic clips`]")
 BASE = {"index.html": HTML.encode(), "assets/routes-x.js": JS.encode(), "img/a.png": b"\x89PNG"}
 
 
@@ -44,11 +45,12 @@ def test_planted_edits_may_not_add_claims(replace):
         desktangle.seeded_files(bad, base=BASE)
 
 
-def test_seeded_copy_hides_counts_and_keeps_the_rest():
+def test_seeded_copy_drops_clip_counts_and_keeps_the_rest():
     a = desktangle.seeded_files(SPEC, base=BASE)
     html, js = a["index.html"].decode(), a["assets/routes-x.js"].decode()
     assert "6 clips" not in html and "12 clips ·" not in html and "<th>Clips</th>" not in html
-    assert "12 magnetic clips" in html  # still on the page, inside the collapsed list
+    assert "magnetic clips" not in html and "<li>Magnetic clips</li>" in html  # named, no longer counted
+    assert "2 adhesive mounting plates" in html  # other lines untouched
     assert "e.clips" not in js and "Learn more" in html and "Shop kits" not in js
     assert "$14.00" in html and a["img/a.png"] == BASE["img/a.png"]
 
