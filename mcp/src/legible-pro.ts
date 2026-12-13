@@ -49,6 +49,7 @@ export function proConfigFromEnv(env: Record<string, string | undefined> = proce
 export interface UnlockRecord {
   user_id: string; payment_id: string; product_id: string; plan_id: string | null; membership_id: string | null;
   event_id: string; until: string; // ISO time the unlock runs out
+  recorded_at?: string;             // when the webhook recorded it (ISO)
 }
 
 export interface UnlockStore {
@@ -117,11 +118,27 @@ export type Entitlement =
   | { unlocked: true; source: "membership"; product_id: string }
   | { unlocked: false; reason: "no_purchase" | "check_failed" };
 
+// Whop's membership can lag the payment webhook by a moment, so a fresh webhook unlock stands on its own for this
+// long. After that the live check must not say "no Legible membership": a refund or a cancelled membership then
+// ends Pro without waiting out the 35 days. If the check itself fails (Whop down, key lacks scope), the webhook's
+// record still stands.
+export const WEBHOOK_GRACE_MS = 15 * 60_000;
+
 export async function entitlement(userId: string, store: UnlockStore, cfg: ProConfig, fetchImpl: Fetch = fetch,
   now = Date.now()): Promise<Entitlement> {
   const rec = await store.getUnlock(userId);
-  if (rec && Date.parse(rec.until) > now) return { unlocked: true, source: "webhook", payment_id: rec.payment_id, until: rec.until };
-  if (!cfg.apiKey) return { unlocked: false, reason: "check_failed" };
+  const fresh = rec && Date.parse(rec.until) > now ? rec : null;
+  const viaWebhook = (r: UnlockRecord): Entitlement => ({ unlocked: true, source: "webhook", payment_id: r.payment_id, until: r.until });
+  if (fresh && now - Date.parse(fresh.recorded_at ?? "") < WEBHOOK_GRACE_MS) return viaWebhook(fresh);
+  if (!cfg.apiKey) return fresh ? viaWebhook(fresh) : { unlocked: false, reason: "check_failed" };
+  const m = await membership(userId, cfg, fetchImpl);
+  if (fresh) return m.product || m.failed ? viaWebhook(fresh) : { unlocked: false, reason: "no_purchase" };
+  if (m.product) return { unlocked: true, source: "membership", product_id: m.product };
+  return { unlocked: false, reason: m.failed ? "check_failed" : "no_purchase" };
+}
+
+/** Does Whop say this user is a customer of a Legible product right now? `failed`: some check couldn't be read. */
+async function membership(userId: string, cfg: ProConfig, fetchImpl: Fetch): Promise<{ product?: string; failed: boolean }> {
   let failed = false;
   for (const product of cfg.productIds) {
     try {
@@ -131,10 +148,10 @@ export async function entitlement(userId: string, store: UnlockStore, cfg: ProCo
       });
       if (!res.ok) { failed ||= res.status !== 404; continue; }
       const body = (await res.json()) as { has_access?: boolean; access_level?: string };
-      if (body.has_access === true && body.access_level === "customer") return { unlocked: true, source: "membership", product_id: product };
+      if (body.has_access === true && body.access_level === "customer") return { product, failed };
     } catch { failed = true; }
   }
-  return { unlocked: false, reason: failed ? "check_failed" : "no_purchase" };
+  return { failed };
 }
 
 // ---------- the paid feature: a store's fix pack ----------

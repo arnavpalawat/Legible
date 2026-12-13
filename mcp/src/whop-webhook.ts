@@ -117,7 +117,7 @@ async function unlockFromPayment(ev: Envelope, eventId: string, deps: WebhookDep
   const until = new Date(Math.min(paidMs, Date.now()) + UNLOCK_DAYS * 86_400_000).toISOString();
   await deps.store.unlock(userId, {
     user_id: userId, payment_id: String(p.id ?? ""), product_id: product, plan_id: p.variant_id ?? null,
-    membership_id: p.membership_id ?? null, event_id: eventId, until,
+    membership_id: p.membership_id ?? null, event_id: eventId, until, recorded_at: new Date().toISOString(),
   });
   deps.onUnlock?.(userId);
   return { unlocked: userId, payment: String(p.id ?? "") };

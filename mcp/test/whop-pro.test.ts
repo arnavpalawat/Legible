@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { entitlement, memoryStore, proConfigFromEnv, type ProConfig } from "../src/legible-pro.ts";
+import { entitlement, memoryStore, proConfigFromEnv, WEBHOOK_GRACE_MS, type ProConfig } from "../src/legible-pro.ts";
 import { handleWhopApi } from "../src/whop-api.ts";
 import { seal, SESSION_COOKIE, type AuthConfig } from "../src/whop-auth.ts";
 
@@ -65,16 +65,29 @@ test("membership check: only `customer` on a Legible product counts; admin and n
   assert.deepEqual(await entitlement("user_cust", store, { ...PRO, apiKey: undefined }, f), { unlocked: false, reason: "check_failed" });
 });
 
-test("a webhook unlock counts until it runs out; then the membership check decides", async () => {
+test("a webhook unlock stands alone briefly, then a refund/cancel (Whop: no membership) ends it; a failed check doesn't", async () => {
   const store = memoryStore();
-  const rec = { user_id: "user_w", payment_id: "pay_9", product_id: "prod_legible", plan_id: null, membership_id: null, event_id: "msg_9" };
-  await store.unlock("user_w", { ...rec, until: new Date(Date.now() + 86_400_000).toISOString() });
-  const { f, calls } = fakeFetch();
-  const e = await entitlement("user_w", store, PRO, f);
+  const base = { user_id: "user_w", payment_id: "pay_9", product_id: "prod_legible", plan_id: null, membership_id: null, event_id: "msg_9",
+    until: new Date(Date.now() + 30 * 86_400_000).toISOString() };
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  await store.unlock("user_w", { ...base, recorded_at: ago(60_000) }); // a minute old: Whop's membership may lag
+  const none = fakeFetch();
+  const e = await entitlement("user_w", store, PRO, none.f);
   assert.equal(e.unlocked && e.source, "webhook");
-  assert.equal(calls.length, 0, "no Whop call needed");
-  store.unlocks.set("user_w", { ...rec, until: new Date(Date.now() - 1000).toISOString() });
-  assert.deepEqual(await entitlement("user_w", store, PRO, f), { unlocked: false, reason: "no_purchase" });
+  assert.equal(none.calls.length, 0, "no Whop call needed inside the grace window");
+
+  store.unlocks.set("user_w", { ...base, recorded_at: ago(WEBHOOK_GRACE_MS + 1) });
+  assert.deepEqual(await entitlement("user_w", store, PRO, none.f), { unlocked: false, reason: "no_purchase" }, "refunded / cancelled");
+  const cust = await entitlement("user_w", store, PRO, fakeFetch({ user_w: { prod_legible: "customer" } }).f);
+  assert.equal(cust.unlocked && cust.source, "webhook", "still a customer: the webhook unlock stands");
+  const down = await entitlement("user_w", store, PRO, fakeFetch({}, { fail: true }).f);
+  assert.equal(down.unlocked && down.source, "webhook", "Whop unreachable: trust the verified webhook");
+  const nokey = await entitlement("user_w", store, { ...PRO, apiKey: undefined }, none.f);
+  assert.equal(nokey.unlocked && nokey.source, "webhook");
+
+  store.unlocks.set("user_w", { ...base, recorded_at: ago(60_000), until: ago(1000) });
+  assert.deepEqual(await entitlement("user_w", store, PRO, none.f), { unlocked: false, reason: "no_purchase" }, "ran out");
 });
 
 test("session: signed out, then signed in without Pro; the browser can't claim Pro", async () => {
