@@ -95,9 +95,9 @@ def refusals(fixes: list[dict]) -> list[str]:
     if not fixes:
         probs.append("no accepted fixes")
     for f in fixes:
-        if f.get("confirmed") is False:
-            probs.append(f"{f.get('task_id')}: not confirmed by shopper runs (--skip-confirm)")
-        if f.get("guardrails", "pass") != "pass":
+        if f.get("confirmed") is not True:
+            probs.append(f"{f.get('task_id')}: not confirmed by shopper runs")
+        if f.get("guardrails") != "pass":
             probs.append(f"{f.get('task_id')}: failed the loop guardrails ({f.get('guardrails')})")
         if not f.get("patch"):
             probs.append(f"{f.get('task_id')}: empty patch")
@@ -146,7 +146,7 @@ def load_patch(out_dir: Path | str) -> dict:
 
 
 def ship(url: str, fixes: list[dict], *, catalog: dict | None, out_dir: Path | str, promote: bool = False,
-         client=None, log_path=None, label: str = "") -> dict:
+         client=None, log_path=None, label: str = "", demo_test_app: bool = False) -> dict:
     """Ship the accepted fixes of one run as one whop.site build. Returns the patch dict (also written to
     OUT/site_patch.json). A refused patch writes the file with status "refused" and no build."""
     from whopsite import edit  # noqa: PLC0415
@@ -154,6 +154,12 @@ def ship(url: str, fixes: list[dict], *, catalog: dict | None, out_dir: Path | s
 
     out_dir = Path(out_dir)
     probs = refusals(fixes)
+    if demo_test_app:  # the demo draft on OUR test app only (loop/site_demo.py): the fix is labelled unconfirmed
+        from whopsite import live_check  # noqa: PLC0415
+
+        probs = [p for p in probs if not p.endswith("not confirmed by shopper runs")]
+        if _client(client).app_for_url(url)["id"] != live_check.TEST_APP:
+            probs.append("the unconfirmed demo draft is only allowed on our test app")
     base = {"schema": SCHEMA, "store_url": url, "created_at": _now(), "promote_requested": promote,
             "fixes": [{k: f.get(k) for k in ("task_id", "round", "patch", "evidence", "human_check")} for f in fixes],
             "edits": [], "draft_build_id": None, "before_build_id": None, "actions": []}

@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
            "evidence": {"note": "Demo: the same 'Includes 3 team seats.' fix the DesignForge replay tested (recorded "
                                 "there). Not confirmed by shopper runs on this store."}}
     res = site_ship.ship(URL, [fix], catalog=live_check.catalog_from_whop(w), out_dir=a.runs_dir / RUN_ID,
-                         client=w, label="demo draft")
+                         client=w, label="demo draft", demo_test_app=True)
     print(f"status: {res.get('status')}  draft: {res.get('draft_build_id')}  live: {res.get('before_build_id')}"
           + (f"  problems: {res.get('problems')}" if res.get("problems") else ""))
     return 0 if res.get("status") == "draft" else 1

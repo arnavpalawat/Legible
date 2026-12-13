@@ -72,10 +72,19 @@ def load_env(path: str | Path | None = None) -> dict:
     return {k: env.get(k, "") for k in ("WHOP_API_KEY", "WHOP_COMPANY_ID")}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):  # a 3xx comes back as the response: the key never follows a redirect
+        return None
+
+
+_NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+
 def urllib_transport(method: str, url: str, headers: dict, body: bytes | None) -> tuple[int, dict, bytes]:
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    opener = _NO_REDIRECT if any(k.lower() == "authorization" for k in headers) else urllib.request.build_opener()
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with opener.open(req, timeout=120) as r:
             return r.status, dict(r.headers), r.read()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers or {}), e.read()

@@ -235,14 +235,14 @@ def main(argv: list[str] | None = None) -> int:
                    help="a *.whop.site store: ship accepted fixes as a DRAFT build (owner's own WHOP_API_KEY); the "
                         "owner accepts it from the dashboard (owner API) or with `python -m loop accept OUT`")
     p.add_argument("--owner-port", type=int, default=None,
-                   help="local owner API for accept/undo/history/revert (loop/owner_api.py; default: --port + 1; "
-                        "0 turns it off). Binds 127.0.0.1 only")
+                   help="local owner API for accept/undo/history/revert (loop/owner_api.py; default: --port + 1 with --ship, "
+                        "else off; 0 turns it off). Binds 127.0.0.1 only")
     p.add_argument("--runs-dir", default="/tmp/loop-out", help="where run out dirs live (default /tmp/loop-out)")
     a = p.parse_args(argv)
     if a.ship and (a.relaxed_guardrails or a.skip_confirm):
         p.error("--ship cannot be combined with --relaxed-guardrails or --skip-confirm")
 
-    owner_port = a.port + 1 if a.owner_port is None else a.owner_port
+    owner_port = (a.port + 1 if a.ship else 0) if a.owner_port is None else a.owner_port
     if owner_port:
         from loop.owner_api import OwnerAPI, serve as serve_owner  # noqa: PLC0415
 

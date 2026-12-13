@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import threading
@@ -39,8 +40,16 @@ from loop import site_ship
 
 DEFAULT_RUNS = Path("/tmp/loop-out")
 _RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
-_LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
 _LOCAL_HOSTS = {"localhost", "127.0.0.1"}
+# Browser origins allowed to call (the viz dashboard): not every localhost page. Add more with
+# LEGIBLE_OWNER_ORIGINS=http://localhost:3001,... (localhost origins only).
+_LOCAL_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1):\d{1,5}$")
+ALLOWED_ORIGINS = {"http://localhost:3000", "http://127.0.0.1:3000"} | {
+    o.strip() for o in os.environ.get("LEGIBLE_OWNER_ORIGINS", "").split(",") if _LOCAL_ORIGIN.match(o.strip())}
+
+
+def _allowed(origin: str | None) -> bool:
+    return origin in ALLOWED_ORIGINS
 
 
 class OwnerAPI:
@@ -141,7 +150,7 @@ def make_handler(api: OwnerAPI, port: int):
         # -- guards ---------------------------------------------------------------------------------
         def _origin_ok(self) -> bool:
             o = self.headers.get("Origin")
-            return o is None or bool(_LOCAL_ORIGIN.match(o))
+            return o is None or bool(_allowed(o))
 
         def _host_ok(self) -> bool:
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
@@ -154,7 +163,7 @@ def make_handler(api: OwnerAPI, port: int):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             o = self.headers.get("Origin")
-            if o and _LOCAL_ORIGIN.match(o):
+            if o and _allowed(o):
                 self.send_header("Access-Control-Allow-Origin", o)
                 self.send_header("Vary", "Origin")
             self.end_headers()
@@ -184,7 +193,7 @@ def make_handler(api: OwnerAPI, port: int):
         # -- verbs -----------------------------------------------------------------------------------
         def do_OPTIONS(self):  # CORS preflight: only localhost origins
             o = self.headers.get("Origin")
-            if not self._host_ok() or not o or not _LOCAL_ORIGIN.match(o):
+            if not self._host_ok() or not o or not _allowed(o):
                 self._send(403, {"error": "local only"})
                 return
             self.send_response(204)
