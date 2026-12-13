@@ -26,6 +26,7 @@ def _empty_report(url: str, store_slug: str) -> dict:
         "sections": [],
         "human": {
             "has_scan": False,
+            "scanning": False,
             "scanned_at": None,
             "tribe": None,
             "n_findings": 0,
@@ -222,6 +223,10 @@ class LoopEmitter:
                         "scroll": "scroll analysis" if layers.get("scroll") else "not used",
                     },
                 }
+            # Pass TRIBE brain timeseries through for the viz brain visualization
+            tribe_ts = human_data.get("tribe_timeseries")
+            if tribe_ts and isinstance(tribe_ts, dict) and tribe_ts.get("timestamps"):
+                self._report["human"]["tribe"] = tribe_ts
         self._emit("human", {"task_id": rec.get("task_id")})
 
     def on_confirm(self, rec: dict) -> None:
@@ -264,6 +269,46 @@ class LoopEmitter:
             loop["round"] = round_no
             self._report["loop"] = loop
         self._emit("round", {"round": round_no})
+
+    def on_human_scan_start(self) -> None:
+        """Called when the human scan begins (Phase 1, Thread A)."""
+        with self._lock:
+            self._report["human"]["scanning"] = True
+        self._emit("human_scan_start")
+
+    def on_human_scan_done(self, scan_result: dict | None) -> None:
+        """Called when the human scan completes. Populates TRIBE, quality, and human_score."""
+        with self._lock:
+            self._report["human"]["scanning"] = False
+            self._report["human"]["has_scan"] = True
+            if scan_result:
+                # Populate TRIBE timeseries
+                brain = (scan_result.get("brain") or {}).get("timeseries")
+                if brain and isinstance(brain, dict) and brain.get("timestamps"):
+                    self._report["human"]["tribe"] = {
+                        k: list(brain[k])
+                        for k in ("attention", "engagement", "reward", "decision", "timestamps")
+                        if k in brain
+                    }
+                # Populate quality labels
+                meta = scan_result.get("meta") or {}
+                dq = meta.get("data_quality") or {}
+                self._report["human"]["quality"] = {
+                    "raw": dq,
+                    "labels": {
+                        "gaze": "Foveacast gaze model" if dq.get("gaze") == "real_model" else "not used",
+                        "brain": "TRIBE v2" if meta.get("tribe_real") else "not used",
+                        "scroll": "scroll analysis" if dq.get("scroll") == "real_model" else "not used",
+                    },
+                }
+                scores = scan_result.get("scores") or {}
+                if "human_score" in scores:
+                    self._report["human"]["human_score"] = scores["human_score"]
+        self._emit("human_scan_done")
+
+    def on_analysis(self, n_suggestions: int) -> None:
+        """Called after Phase 2 analysis merges human + agent findings into suggestions."""
+        self._emit("analysis", {"n_suggestions": n_suggestions})
 
     # --- Internal helpers ---
 

@@ -10,10 +10,18 @@ Usage (critic):
 Usage (writer / any text generation):
     from loop.qwen_critic import qwen_complete
     text = qwen_complete(system_prompt, user_prompt)
+
+Usage (shopper agent — decides browser actions from page markdown):
+    from loop.qwen_critic import qwen_agent_decide
+    decision = qwen_agent_decide(system_prompt, page_markdown, task, history)
+    # -> {"reasoning": "...", "actions": [...], "done": bool, "final_answer": str|None}
 """
 
 from __future__ import annotations
 
+import json
+import logging
+import re
 import sys
 from pathlib import Path
 
@@ -90,3 +98,82 @@ class QwenCritic:
             }
         verdict["model"] = self.model
         return verdict
+
+
+# ---------------------------------------------------------------------------
+# Agent decision function (used by bench/string_shopper.py)
+# ---------------------------------------------------------------------------
+
+log = logging.getLogger(__name__)
+
+
+def _parse_agent_json(raw: str) -> dict:
+    """Extract the JSON object from Qwen's agent response, tolerating markdown fences."""
+    cleaned = raw.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    cleaned = cleaned.strip()
+
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if match:
+            parsed = json.loads(match.group())
+        else:
+            raise
+
+    return {
+        "reasoning": parsed.get("reasoning", ""),
+        "actions": parsed.get("actions", []),
+        "done": bool(parsed.get("done", False)),
+        "final_answer": parsed.get("final_answer"),
+    }
+
+
+def qwen_agent_decide(
+    system_prompt: str,
+    page_markdown: str,
+    task: str,
+    history: list[dict] | None = None,
+    model: str = MODEL,
+    max_page_chars: int = 12000,
+) -> dict:
+    """Ask Qwen to decide the next browser actions given a page and task.
+
+    This is a local-side convenience that calls ``qwen_complete`` (which manages
+    the Modal app context). For the hot-loop in ``StringQwenRunner`` where the
+    app is already running, call ``run_qwen.remote(...)`` directly instead.
+
+    Args:
+        system_prompt: The full system prompt (SHOPPER_RULES + action schema).
+        page_markdown: Current page content as markdown (truncated to *max_page_chars*).
+        task: The shopping task prompt.
+        history: List of previous turn dicts with ``actions`` and ``reasoning`` keys.
+        model: Qwen model name.
+        max_page_chars: Truncate page markdown to this many characters.
+
+    Returns:
+        Dict with keys: ``reasoning``, ``actions``, ``done``, ``final_answer``.
+
+    Raises:
+        json.JSONDecodeError: If Qwen's response cannot be parsed as JSON after
+            cleaning. Callers should handle this and retry or skip.
+    """
+    # Build history section
+    history = history or []
+    if history:
+        hist_lines = ["PREVIOUS ACTIONS:"]
+        for i, turn in enumerate(history, 1):
+            actions_str = json.dumps(turn.get("actions", []), indent=None)
+            hist_lines.append(f"  Turn {i}: {actions_str}")
+            if turn.get("reasoning"):
+                hist_lines.append(f"    Reasoning: {turn['reasoning']}")
+        history_section = "\n".join(hist_lines)
+    else:
+        history_section = "PREVIOUS ACTIONS: (none — this is the first turn)"
+
+    user_prompt = f"TASK: {task}\n\n{history_section}\n\nCURRENT PAGE:\n{page_markdown[:max_page_chars]}\n"
+
+    raw = qwen_complete(system_prompt, user_prompt, model, max_new_tokens=2048)
+    return _parse_agent_json(raw)

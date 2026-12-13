@@ -565,6 +565,10 @@ class Loop:
             self.budget.charge(scans=max(0, int(self.scanner.gpu_calls) - int(counted)))
         result = human_guard.check(self.baseline_scan, after, patch)
         result["scan_sha256"] = {"before": scan_sha256(self.baseline_scan), "after": scan_sha256(after)}
+        # Pass TRIBE timeseries through for the viz brain model (only from real scans)
+        ts = ((after or {}).get("brain") or {}).get("timeseries") if human_guard._tribe_ok(after or {}) else None
+        if ts and isinstance(ts, dict) and ts.get("timestamps"):
+            result["tribe_timeseries"] = {k: list(ts[k]) for k in ("attention", "engagement", "reward", "decision", "timestamps") if k in ts}
         return result
 
     # --- ship --------------------------------------------------------------------------------------------
