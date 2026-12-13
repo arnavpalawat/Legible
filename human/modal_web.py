@@ -121,7 +121,8 @@ def status_of(job_id: str) -> dict:
     if job is None:
         return {"status": "failed", "error": "This scan could not be found."}
     host = job["url"].split("//", 1)[1].rstrip("/")
-    if job.get("status"):  # finished earlier: the answer was kept
+    # finished earlier: the answer was kept. One kept before results carried images is read again from the scan's output.
+    if job.get("status") and (job["status"] != "done" or "images" in job["result"]):
         return {"host": host, **{k: job[k] for k in ("status", "result", "error") if k in job}}
     call = modal.FunctionCall.from_id(job_id)
     try:
@@ -140,7 +141,7 @@ def status_of(job_id: str) -> dict:
         if result is None:
             print(f"scan {job_id} wrote no result:\n{files.get('log.txt', b'').decode(errors='replace')[-3000:]}")
         done = {"status": "done", "result": result} if result else {"status": "failed", "error": "The scan could not read this page."}
-    jobs.put("job:" + job_id, {**job, **done, "finished": time.time()})
+    jobs.put("job:" + job_id, {**job, **done, "finished": job.get("finished", time.time())})
     return {"host": host, **done}
 
 
