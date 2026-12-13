@@ -1,0 +1,94 @@
+// node --test site/src/agent-replay/replay.test.ts
+// The replay shows recorded runs only: these check the exported data hangs together, the page holds no secrets, and the
+// standalone build puts every file the page loads in place.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { assembleAgentReplay, DATA } from "./build.ts";
+import { agentsHead, discoverBeats, liveNote, payHref, runLabel, scrollFor, type Replay } from "./replay.ts";
+
+const json = (p: string) => JSON.parse(readFileSync(p, "utf8"));
+const stores: string[] = json(join(DATA, "index.json")).stores;
+const replays: [string, Replay][] = stores.map(s => [s, json(join(DATA, `${s}.json`))]);
+
+test("every listed store has a replay, and every image it names exists", () => {
+  assert.ok(stores.length);
+  for (const [s, R] of replays) {
+    const frames = [...R.web.before.frames, ...R.web.after.frames, ...(R.mcp.discover?.frames ?? [])];
+    for (const f of frames) assert.ok(existsSync(join(DATA, f.src)), `${s}: ${f.src}`);
+  }
+});
+
+test("each web step points at a real image, and its highlight lies on it", () => {
+  for (const [s, R] of replays) for (const key of ["before", "after"] as const) {
+    const w = R.web[key];
+    assert.equal(w.steps.length, w.run.steps, `${s} ${key}: one replay step per recorded step`);
+    assert.ok(w.frames[w.end_frame], `${s} ${key}: end frame`);
+    for (const st of w.steps) {
+      const f = w.frames[st.frame];
+      assert.ok(f, `${s} ${key}: frame ${st.frame}`);
+      if (st.box) assert.ok(st.box[0] >= 0 && st.box[1] >= 0 && st.box[0] + st.box[2] <= f.w + 1 && st.box[1] + st.box[3] <= f.h + 1, `${s} ${key}: box ${st.box}`);
+      if (st.tool === "browser_click") assert.ok(st.box, `${s} ${key}: a click without a box: ${st.action}`);
+    }
+  }
+});
+
+test("the endings and tallies match the runs: before is a wrong run, after a right one, and the counts say so", () => {
+  for (const [s, R] of replays) {
+    assert.equal(R.web.before.run.ok, false, s);
+    assert.ok(R.web.before.tally.wrong >= 1 && R.web.before.tally.wrong <= R.web.before.tally.runs, s);
+    assert.equal(R.web.after.run.ok, true, s);
+    assert.ok(R.right.title && R.right.price && R.right.plan_id, s);
+    for (const r of [R.web.before.run, R.web.after.run, R.mcp.run]) {
+      assert.match(runLabel(r), /^Replay of a real run: claude-[a-z0-9-]+, \d{4}-\d{2}-\d{2}$/);
+      assert.ok(r.seconds > 0 && r.input_tokens > 0 && r.output_tokens > 0, `${s}: recorded numbers`);
+    }
+  }
+});
+
+test("the MCP replay ends in a real checkout link for the right plan, found through the store's agents.md", () => {
+  for (const [s, R] of replays) {
+    const card = R.mcp.card!;
+    assert.ok(card, s);
+    const res = JSON.parse(card.result);
+    assert.match(res.checkout_url, /^https:\/\/whop\.com\//);
+    assert.equal(card.arguments.plan_id, R.right.plan_id);
+    assert.equal(R.mcp.steps.at(-1)!.tool, card.tool);
+    const d = R.mcp.discover!;
+    assert.ok(d.agents_md.text.includes(d.endpoint), `${s}: agents.md names the endpoint`);
+    assert.ok(agentsHead(d.agents_md.text).includes(R.mcp.endpoint), `${s}: the endpoint the run used is in the part shown`);
+    assert.ok(d.ai_catalog.text.includes(d.endpoint));
+    assert.ok(d.box, `${s}: footer link box`);
+    assert.equal(discoverBeats(d, R.mcp.endpoint).length, 4);
+    if (!(d.live.footer_link && d.live.agents_md && d.live.ai_catalog)) assert.match(liveNote(d), /^What agent_ready adds/);
+  }
+});
+
+test("no secrets in the replay data or code", () => {
+  const SECRET = /(sk-ant-|sk_live|sk_test|whsec_|apik_|Bearer\s+[A-Za-z0-9]|client_secret|CLAUDE_CODE_OAUTH_TOKEN|MODAL_TOKEN)/;
+  const files = [join(import.meta.dirname, "replay.ts"), join(import.meta.dirname, "page.html"), ...stores.map(s => join(DATA, `${s}.json`))];
+  for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), SECRET, f);
+});
+
+test("helpers", () => {
+  assert.equal(payHref({ store: "a-b", plan_id: "plan_1" }), "https://legibleperi.netlify.app/pay/a-b/plan_1");
+  assert.equal(payHref({ store: "x", plan_id: "plan_2" }, "/"), "/pay/x/plan_2");
+  assert.equal(scrollFor([0, 900, 100, 40], 1400, 600), 620);
+  assert.equal(scrollFor([0, 10, 100, 40], 1400, 600), 0);
+  assert.equal(scrollFor([0, 1380, 100, 10], 1400, 600), 800);
+  assert.equal(agentsHead("# T\n\nbody\n\n## Install\nx"), "# T\n\nbody");
+});
+
+test("the standalone build puts the page, the script, the data and the checkout card in place", () => {
+  const out = assembleAgentReplay(mkdtempSync(join(tmpdir(), "replay-")));
+  for (const f of ["agent-replay.html", "agent-replay/replay.js", "agent-replay/card-whop.html", "agent-replay/card-bilt.html", "agent-replay/data/index.json"]) {
+    assert.ok(existsSync(join(out, f)), f);
+  }
+  assert.match(readFileSync(join(out, "agent-replay.html"), "utf8"), /from '\.\/agent-replay\/replay\.js'/);
+  execFileSync(process.execPath, ["--check", join(out, "agent-replay", "replay.js")]);  // the compiled script parses
+  assert.ok(!readdirSync(join(out, "agent-replay", "data", stores[0])).includes("geometry.json"));
+  assert.match(readFileSync(join(out, "agent-replay", "card-whop.html"), "utf8"), /ui\/notifications\/tool-result/);
+});

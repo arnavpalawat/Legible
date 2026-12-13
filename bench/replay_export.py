@@ -20,13 +20,18 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import ssl
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 REPO = Path(__file__).resolve().parent.parent
 TASK_FILE = REPO / "bench" / "tasks" / "fixpass_v1.json"
-OUT = REPO / "site" / "replays"
+OUT = REPO / "site" / "src" / "agent-replay" / "data"
+MCP_ORIGIN = "https://legibleperi.netlify.app"
+DISCOVER_PORT = "8011"  # the store page copy with agent_ready's footer link added (a port no confirm variant uses)
 
 CODE = re.compile(r"### Ran Playwright code\s*```js\s*(.*?)\s*```", re.S)
 PAGE_URL = re.compile(r"- Page URL: (\S+)")
@@ -167,6 +172,48 @@ def mcp_steps(calls: list[dict]) -> tuple[list[dict], dict]:
     return steps, plans
 
 
+def fetch(url: str) -> tuple[int, str]:
+    try:
+        import certifi  # noqa: PLC0415
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = ssl.create_default_context()
+    req = urllib.request.Request(url, headers={"user-agent": "legible-replay-export"})
+    try:
+        with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+
+
+def discovery(site_url: str, title: str) -> dict:
+    """How an agent finds this store's MCP from its website: the footer link, /agents.md and /.well-known/ai-catalog.json
+    that whopsite.agent_ready adds. The agents.md text is the real one the store MCP serves for this store; `live` says
+    which of the three the store's own site serves today (checked now), so the page can label the rest as what
+    agent_ready adds rather than what is live."""
+    from whopsite.agent_ready import ai_catalog, footer_html  # noqa: PLC0415
+    from whopsite.live_check import LINK_LABEL  # noqa: PLC0415
+
+    host = urlsplit(site_url).hostname or ""
+    endpoint = f"{MCP_ORIGIN}/mcp/{host}"
+    status, agents = fetch(endpoint + "/agents.md")
+    if status != 200 or endpoint not in agents:
+        raise SystemExit(f"{endpoint}/agents.md: {status}, or it does not name {endpoint}")
+    s_md, live_md = fetch(site_url.rstrip("/") + "/agents.md")
+    s_cat, live_cat = fetch(site_url.rstrip("/") + "/.well-known/ai-catalog.json")
+    _, page = fetch(site_url)
+    return {
+        "site_url": site_url, "endpoint": endpoint, "label": LINK_LABEL, "footer_html": footer_html(LINK_LABEL),
+        "agents_md": {"url": f"{site_url.rstrip('/')}/agents.md", "served_from": endpoint + "/agents.md", "text": agents},
+        "ai_catalog": {"url": f"{site_url.rstrip('/')}/.well-known/ai-catalog.json",
+                       "text": ai_catalog(host, endpoint, title, site_url).decode()},
+        "live": {"checked": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                 "footer_link": 'href="/agents.md"' in page,
+                 "agents_md": s_md == 200 and endpoint in live_md,
+                 "ai_catalog": s_cat == 200 and endpoint in live_cat},
+    }
+
+
 def run_meta(r: dict, date: str) -> dict:
     return {"model": r["model"], "date": date, "repeat": r["repeat"], "seconds": r["seconds"],
             "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"], "steps": len(r["steps"]),
@@ -242,6 +289,17 @@ def main() -> None:
     doc["mcp"] = {"run": run_meta(m, mdate), "steps": msteps, "final": mcalls[-1]["say"], "card": card,
                   "tally": {"runs": len(mrows), "wrong": sum(not x["success"] for x in mrows)},
                   "endpoint": f"https://legibleperi.netlify.app/mcp/{task.get('mcp_slug') or task['store']}"}
+    doc["right"]["title"] = plans.get(task["expected_plan"], {}).get("title", "")
+    disc = discovery(task["url"], (plans.get(task["expected_plan"]) or {}).get("store") or a.store)
+    orig = port_of["original"]
+    files = {str(p.relative_to(confirm / "site" / orig)): p.read_bytes()
+             for p in (confirm / "site" / orig).rglob("*") if p.is_file()}
+    files["index.html"] = files["index.html"].replace(b"</body>", disc["footer_html"].encode() + b"</body>", 1)
+    sites[DISCOVER_PORT] = files
+    label_js = disc["label"].replace("'", "\\'")
+    capture_plans.append({"id": "discover", "port": DISCOVER_PORT, "noclick": True,
+                          "clicks": [{"n": 0, "code": f"page.getByRole('link', {{ name: '{label_js}' }})"}]})
+    doc["mcp"]["discover"] = disc
     doc["pay"] = {"store": task.get("mcp_slug") or task["store"], "plan_id": task["expected_plan"]}
 
     if not a.no_capture:
@@ -263,7 +321,12 @@ def main() -> None:
                               "errors": res["errors"]}
         (out_dir / "geometry.json").write_text(json.dumps(geo, indent=1))
     geo = json.loads((out_dir / "geometry.json").read_text())
+    if "discover" in geo:
+        g = geo["discover"]
+        doc["mcp"]["discover"].update(frames=g["frames"], box=g["boxes"].get("0"), capture_errors=g["errors"] or None)
     for key, g in geo.items():
+        if key not in doc["web"]:
+            continue
         w = doc["web"][key]
         w["frames"] = g["frames"]
         frame = 0

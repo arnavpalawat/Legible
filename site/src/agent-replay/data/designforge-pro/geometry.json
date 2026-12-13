@@ -56,5 +56,27 @@
   },
   "after": {},
   "errors": {}
+ },
+ "discover": {
+  "frames": [
+   {
+    "src": "designforge-pro/discover-0.jpg",
+    "w": 1024,
+    "h": 1394
+   }
+  ],
+  "boxes": {
+   "0": [
+    417.9,
+    1366.5,
+    188.1,
+    13.6
+   ]
+  },
+  "frame_of": {
+   "0": 0
+  },
+  "after": {},
+  "errors": {}
  }
 }

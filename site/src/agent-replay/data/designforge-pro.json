@@ -5,7 +5,8 @@
  "right": {
   "plan_id": "plan_357YMsGk4HPet",
   "price": "$24/mo",
-  "why": "Plans with >= 3 team seats (catalog text): Team $499, Pro Annual $199, Pro Monthly $192 for 8 months; lowest = Pro Monthly."
+  "why": "Plans with >= 3 team seats (catalog text): Team $499, Pro Annual $199, Pro Monthly $192 for 8 months; lowest = Pro Monthly.",
+  "title": "Pro Monthly"
  },
  "source": {
   "web_runs": "test_output/fixpass/confirm/designforge-pro__seats_period-3-seats-8mo/main/runs.jsonl",
@@ -225,7 +226,42 @@
    "runs": 4,
    "wrong": 0
   },
-  "endpoint": "https://legibleperi.netlify.app/mcp/designforge-pro-2627"
+  "endpoint": "https://legibleperi.netlify.app/mcp/designforge-pro-2627",
+  "discover": {
+   "site_url": "https://designforge-pro.whop.site/",
+   "endpoint": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site",
+   "label": "Plans and checkout links for this store",
+   "footer_html": "<footer style=\"padding:16px 24px;font:14px/1.4 system-ui,sans-serif;text-align:center\"><a href=\"/agents.md\">Plans and checkout links for this store</a></footer>",
+   "agents_md": {
+    "url": "https://designforge-pro.whop.site/agents.md",
+    "served_from": "https://legibleperi.netlify.app/mcp/designforge-pro.whop.site/agents.md",
+    "text": "# DesignForge Pro: for AI agents\n\nDesign assets, interface resources, and creative starter materials for independent and team workflows. Explore the collection at designforge-pro.whop.site.\n\nThis store has an MCP server. Use it instead of browsing the store page.\n\n- **Endpoint:** https://legibleperi.netlify.app/mcp/designforge-pro.whop.site (Streamable HTTP, no sign-in)\n- **Same store by its whop.com route:** https://legibleperi.netlify.app/mcp/designforge-pro-2627\n- **Tools:** `search_products`, `list_plans`, `get_plan`, `get_reviews`, `get_policies`, `create_checkout_link`\n- **Buying:** `create_checkout_link` returns a link. A person opens it and pays. Agents cannot pay.\n\n## Install\n\nClaude Code:\n```bash\nclaude mcp add --transport http whop-designforge-pro-2627 https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\n```\n\nClaude (web or desktop): Settings → Connectors → Add custom connector → paste `https://legibleperi.netlify.app/mcp/designforge-pro.whop.site`.\n\nCursor (`~/.cursor/mcp.json`):\n```json\n{ \"mcpServers\": { \"whop-designforge-pro-2627\": { \"url\": \"https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\" } } }\n```\n\nChatGPT: in developer mode, add a connector with the URL `https://legibleperi.netlify.app/mcp/designforge-pro.whop.site`.\n"
+   },
+   "ai_catalog": {
+    "url": "https://designforge-pro.whop.site/.well-known/ai-catalog.json",
+    "text": "{\n \"specVersion\": \"1.0\",\n \"entries\": [\n  {\n   \"identifier\": \"urn:air:designforge-pro.whop.site:mcp:store\",\n   \"type\": \"application/mcp-server-card+json\",\n   \"data\": {\n    \"$schema\": \"https://github.com/modelcontextprotocol/experimental-ext-server-card/blob/main/schema.json\",\n    \"name\": \"app.netlify.legibleperi/designforge-pro.whop.site\",\n    \"version\": \"1.0.0\",\n    \"title\": \"DesignForge Pro store\",\n    \"websiteUrl\": \"https://designforge-pro.whop.site/\",\n    \"description\": \"Products, plans, policies and checkout links for DesignForge Pro. Checkout links only: a person opens the link and pays.\",\n    \"remotes\": [\n     {\n      \"type\": \"streamable-http\",\n      \"url\": \"https://legibleperi.netlify.app/mcp/designforge-pro.whop.site\"\n     }\n    ]\n   }\n  }\n ]\n}\n"
+   },
+   "live": {
+    "checked": "2026-12-13",
+    "footer_link": false,
+    "agents_md": false,
+    "ai_catalog": false
+   },
+   "frames": [
+    {
+     "src": "designforge-pro/discover-0.jpg",
+     "w": 1024,
+     "h": 1394
+    }
+   ],
+   "box": [
+    417.9,
+    1366.5,
+    188.1,
+    13.6
+   ],
+   "capture_errors": null
+  }
  },
  "pay": {
   "store": "designforge-pro-2627",

@@ -96,7 +96,7 @@ def locate(page, code: str):
 
 @app.function(cpu=1.0, memory=2048, timeout=10 * 60, retries=0)
 def capture(sites: dict, plans: list) -> list:
-    """sites: {port: {relpath: bytes}}; plans: [{id, port, clicks: [{n, code}]}].
+    """sites: {port: {relpath: bytes}}; plans: [{id, port, clicks: [{n, code}], noclick?: bool}] (noclick: boxes only).
     Returns [{id, width, heights, frames: [jpeg bytes], boxes: {n: [x, y, w, h] | None}, frame_of: {n: k} (the image
     shown while step n runs), after: {n: k} (the image after an in-page click), errors: {n: str}}] with frames and boxes at OUT_WIDTH."""
     import functools
@@ -151,7 +151,7 @@ def capture(sites: dict, plans: list) -> list:
                                            "return [r.left + scrollX, r.top + scrollY, r.width, r.height]; }")
                     res["boxes"][n] = [round(v * scale, 1) for v in r]
                     href = loc.first.evaluate("e => e.closest('a') ? e.closest('a').href : ''")
-                    if href and not href.startswith(f"http://127.0.0.1:{plan['port']}"):
+                    if plan.get("noclick") or (href and not href.startswith(f"http://127.0.0.1:{plan['port']}")):
                         continue  # leaves the page (whop.com): box only, as recorded
                     loc.first.click(timeout=5000)
                     page.wait_for_timeout(600)
