@@ -151,7 +151,7 @@ async function promote(c: Conf, f: Fetch, id: string, action: string, sleep: (ms
   if (!(await w.builds()).some((b) => b.id === id)) throw new HttpError(409, "Whop does not list that build under this app.");
   await w.promote(id);
   let live = false;
-  for (let i = 0; i < 6 && !live; i++) { // Whop usually swaps within seconds; the card re-checks the page anyway
+  for (let i = 0; i < 3 && !live; i++) { // short: Netlify's 10 s function limit; the card keeps re-checking the page
     live = !!(await w.build(id)).is_production;
     if (!live) await sleep(1000);
   }
