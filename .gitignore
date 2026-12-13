@@ -15,5 +15,9 @@ __pycache__/
 # ad test: exported visitor events and analysis outputs stay local
 adtest/data/
 
+# loop and benchmark test output (local runs, trajectories)
+test_output/
+loop_out/
+
 # the published folder, assembled by `python3 -m ui.show -o mcp/site` (see mcp/netlify.toml)
 mcp/site/
