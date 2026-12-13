@@ -18,6 +18,8 @@ function Cell({ a, current }: { a?: Attempt; current: boolean }) {
       ? "accepted"
       : out === "not_confirmed"
         ? "confirm said no"
+        : out === "unconfirmed"
+          ? "not tested"
         : firstFailure(a) ?? out ?? "";
   return (
     <span

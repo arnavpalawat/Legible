@@ -319,7 +319,7 @@ class Loop:
             human_waived = bool(started.get("human_waived"))
         else:
             prior = self.engine.prior_confirm(task)
-            if prior and not self.cfg.skip_confirm:
+            if prior:  # always on: never re-fix a task whose pre-registered confirm already ran
                 self.history.set_state(tid, NOT_CONFIRMED)
                 return done("not_confirmed", [f"a pre-registered confirm already exists for this task ({prior}); "
                                               "one confirm per task"])
@@ -332,14 +332,15 @@ class Loop:
                 return self.history.record(rec)
             human_waived = bool((rec.get("human") or {}).get("waived"))
 
-            # skip_confirm: auto-accept the patch without running shopper confirm tests
+            # skip_confirm: apply the patch WITHOUT shopper confirm runs. Its own outcome, "unconfirmed"
+            # ("not tested"), so nothing downstream can mistake it for a confirmed accept.
             if self.cfg.skip_confirm:
                 patch = fx.get("patch") or []
                 self.history.accept(tid, round_no, patch,
-                                    human_check="waived" if human_waived else "skip_confirm")
+                                    human_check="waived" if human_waived else "pass", confirmed=False)
                 if self.emitter:
                     self.emitter.on_accept(rec)
-                return done("accepted", ["confirm skipped (--skip-confirm)"]
+                return done("unconfirmed", ["not tested: confirm skipped (--skip-confirm)"]
                             + (["human check waived"] if human_waived else []))
             evidence_dir = self.engine.evidence_dir(task)
             # The loop's own pre-registration, hashed into trajectory.json BEFORE the confirm starts. A resume

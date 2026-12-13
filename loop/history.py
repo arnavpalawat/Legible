@@ -24,6 +24,7 @@ from pathlib import Path
 SCHEMA = "loop_trajectory/1.0"
 OPEN, CONFIRMED, NOT_CONFIRMED, EXHAUSTED, ROLLED_BACK = "open", "confirmed", "not_confirmed", "exhausted", "rolled_back"
 CONFIRM_ERROR = "confirm_error"  # the confirm raised; only --resume may finish that same confirm
+UNCONFIRMED = "unconfirmed"  # applied with --skip-confirm: no shopper run tested it ("not tested")
 
 
 def _now() -> str:
@@ -76,11 +77,13 @@ class History:
                             break
         return sorted(set(probs))
 
-    def accept(self, task_id: str, round_no: int, patch: list[dict], human_check: str = "pass") -> None:
-        """*human_check*: "pass", or "waived" when --allow-unchecked-human let an unchecked fix through."""
+    def accept(self, task_id: str, round_no: int, patch: list[dict], human_check: str = "pass",
+               confirmed: bool = True) -> None:
+        """*human_check*: "pass", or "waived" when --allow-unchecked-human let an unchecked fix through.
+        *confirmed*: False when --skip-confirm applied the patch with no shopper confirm ("not tested")."""
         self.accepted.append({"task_id": task_id, "round": round_no, "patch": patch, "human_check": human_check,
-                              "at": _now()})
-        self.set_state(task_id, CONFIRMED)
+                              "confirmed": confirmed, "at": _now()})
+        self.set_state(task_id, CONFIRMED if confirmed else UNCONFIRMED)
 
     def rollback(self, task_id: str, reason: str) -> dict | None:
         """Drop *task_id*'s accepted patch from the stack; the page reverts to the state without it."""

@@ -286,10 +286,12 @@ export const STATE_LABEL: Record<string, string> = {
   exhausted: "no fix passed",
   rolled_back: "rolled back",
   confirm_error: "confirm error",
+  unconfirmed: "not tested",
 };
 
 export const OUTCOME_LABEL: Record<string, string> = {
   accepted: "accepted",
+  unconfirmed: "not tested (confirm skipped)",
   rejected: "rejected before confirm",
   not_confirmed: "rejected by confirm",
   error: "error",

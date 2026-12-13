@@ -105,6 +105,8 @@ def _attempt_to_fix(rec: dict, task_lookup: dict) -> dict:
 
     outcome = rec.get("outcome") or ""
     verified = None
+    if outcome == "unconfirmed":
+        verified = "Not tested (confirm skipped)"
     if outcome == "accepted":
         decision = rec.get("decision") or {}
         counts = decision.get("counts") or {}
