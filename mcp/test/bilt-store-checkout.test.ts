@@ -452,6 +452,31 @@ test("checkout_with_bilt is limited per IP on the public MCP; another IP still w
   assert.ok(!(await two("checkout_with_bilt", { plan_id: "plan_1" })).isError);
 });
 
+test("a store's own campaign code is refused and left active (only BILT-/BILTCASH- codes are used up)", async () => {
+  const bilt = fakeBilt();
+  const promo = mockPromoBackend("biz_acme");
+  await mint(promo, "WELCOME10", 300);
+  const s = await setup({ provider: bilt.provider, promo }).connect("acme");
+  const r = await s.call("checkout_with_bilt", { plan_id: "plan_1", coupon_code: "WELCOME10" });
+  assert.ok(r.isError); assert.match(r.text, /isn't a Bilt points or Bilt Cash code/);
+  const listed = await (await promo.fetchImpl(`${promo.base}/promo_codes?account_id=biz_acme`)).json();
+  assert.equal(listed.data[0].status, "active", "not archived");
+  assert.equal(bilt.posts.length, 0);
+});
+
+test("the session cap is a sliding hour, and failed Bilt calls don't use it up", async () => {
+  let t = NOW;
+  const failing = await setup({ provider: fakeBilt({ createStatus: 500 }).provider, now: () => t }).connect("acme");
+  for (let i = 0; i < 30; i++) { resetMintLimit(); assert.doesNotMatch((await failing.call("checkout_with_bilt", { plan_id: "plan_1" })).text, /^\[LIMIT\]/); }
+  const s = await setup({ provider: fakeBilt().provider, now: () => t }).connect("acme");
+  for (let i = 0; i < 25; i++) { resetMintLimit(); assert.ok(!(await s.call("checkout_with_bilt", { plan_id: "plan_1" })).isError); }
+  resetMintLimit();
+  assert.match((await s.call("checkout_with_bilt", { plan_id: "plan_1" })).text, /^\[LIMIT\]/);
+  t += 60 * 60_000 + 1;
+  resetMintLimit();
+  assert.ok(!(await s.call("checkout_with_bilt", { plan_id: "plan_1" })).isError, "open again an hour later");
+});
+
 test("Pay with Bilt is on every store by default; the kill switch turns it off everywhere", async () => {
   assert.deepEqual([...biltStores(undefined, undefined)], ["*"]);
   assert.deepEqual([...biltStores("momentum-labs-57cd", undefined)], ["*"], "an old store list no longer limits");

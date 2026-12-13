@@ -40,7 +40,8 @@ export const BILT_NOT_CONFIGURED =
   "[NOT_CONFIGURED] Pay with Bilt is not configured on this server (it needs BILT_CHECKOUT_CLIENT_SECRET in the server " +
   "environment). Use create_checkout_link to give the person the store's normal checkout instead.";
 export const LINK_SEGMENT = "bilt-checkout";
-const MAX_SESSIONS = 25;           // sessions opened per warm instance, so a looping agent can't flood Bilt staging
+const MAX_SESSIONS = 25;           // sessions opened per warm instance per SESSION_WINDOW_MS, so a looping agent can't flood Bilt staging
+const SESSION_WINDOW_MS = 60 * 60_000; // a sliding hour: the cap pauses Pay with Bilt, it doesn't switch it off for the instance's life
 const MAX_MINTS = 200;             // click re-mints per warm instance
 const MAX_MINTS_PER_LINK = 10;     // per link per warm instance, so one link (or a preview bot) can't use them all
 const STATUS_GRACE_S = 24 * 3600;  // status reads keep working a day past the link's expiry, then the link is dead
@@ -98,7 +99,8 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
     : randomBytes(32);
   const promo = () => opts.promo ?? promoBackend();
   const spent = new Set<string>(); // coupon ids priced into a Bilt checkout by this instance (a second call can't race)
-  let opened = 0;
+  let openedAt: number[] = []; // when this instance opened each Bilt session in the last SESSION_WINDOW_MS
+  const opened = () => (openedAt = openedAt.filter((t) => now() - t < SESSION_WINDOW_MS)).length;
   let minted = 0;
   const mintedPerLink = new Map<string, number>();
 
@@ -183,7 +185,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         return fail(`[TOO_MANY_POINTS] At most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")} points per checkout (demo points value). ` +
           "Ask the person to pick a smaller number. No checkout was opened.");
       }
-      if (opened >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
+      if (opened() >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
       const [company, v] = await Promise.all([store.company(), store.ownPlan(plan_id)]);
       if (!v) return fail(`No plan ${plan_id} in this store. Call search_products to see every plan ID.`);
       const cents = firstPaymentCents(v);
@@ -228,6 +230,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         if (!ok.ok) return fail(`Coupon "${coupon_code.trim()}" can't be used on this plan: ${ok.reason}.`);
         if (spent.has(p.id)) return fail(`Coupon "${coupon_code.trim()}" is already used in a Bilt checkout.`);
         const kind = couponKind(p.code);
+        // Only codes our own tools minted (BILT-, BILTCASH-). Any other code is the store's own campaign code: taking it
+        // here would archive it for everyone (using a code up archives it) without anyone paying.
+        if (kind === "other") return fail(`Coupon "${coupon_code.trim()}" isn't a Bilt points or Bilt Cash code. Pass a code create_points_coupon or apply_bilt_cash returned, or use points.`);
         const off = Math.min(ok.offCents, cents);
         price = cents - off;
         coupon = {
@@ -262,8 +267,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       const n = randomBytes(12).toString("base64url");
       const { order, customer } = orderKeys(n);
       // Checked again after the Whop reads, so concurrent calls can't all pass the cap while they waited.
-      if (opened >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
-      opened++;
+      if (opened() >= MAX_SESSIONS) return fail("[LIMIT] This server has opened its Bilt checkouts for now. Use create_checkout_link, or try again later.");
+      const slot = now();
+      openedAt.push(slot);
       try {
         const s = await opts.provider.createSession(cartOf({ p: v.id, t: title, c: price }), customer, order);
         // s.checkoutUrl holds the launch code: dropped here, never returned or logged. A click mints a fresh one.
@@ -291,6 +297,9 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
             "Call bilt_checkout_status with the link to see whether it was paid.",
         }), { store: company.title, plan: what });
       } catch (err) {
+        // No session opened: give the slot back, so a failing Bilt can't use up the cap.
+        const at = openedAt.indexOf(slot);
+        if (at >= 0) openedAt.splice(at, 1);
         return fail(`${biltError(err)}Bilt Checkout didn't open a session. ` + (coupon
           ? `The coupon ${coupon.code} was already marked used; get a new one if the person still wants it.`
           : "Use create_checkout_link instead."));

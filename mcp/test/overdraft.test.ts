@@ -67,6 +67,15 @@ test("a coupon counts only as much as Whop says it is worth", async () => {
   assert.equal(bad.data.amount_due, "$39.00"); assert.match(bad.data.coupon.note, /not counted/);
 });
 
+test("points count as checkout_with_bilt would take them: demo value, within the cap only", async () => {
+  const c = await connect();
+  const r = await call(c, { plan_id: "plan_39", card_available_usd: "$35", points: 400 });
+  assert.equal(r.data.amount_due, "$34.00"); assert.equal(r.data.verdict, "ok");
+  assert.match(r.data.points.note, /demo points value/);
+  const over = await call(c, { plan_id: "plan_39", card_available_usd: "$35", points: 1001 });
+  assert.equal(over.data.amount_due, "$39.00"); assert.match(over.data.points.note, /not counted: at most 1,000/);
+});
+
 test("bad inputs and plans are refused", async () => {
   const c = await connect();
   assert.match((await call(c, { plan_id: "plan_nope" })).text, /No plan plan_nope/);

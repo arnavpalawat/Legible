@@ -79,7 +79,7 @@
     <h2>MCP calls</h2>
     <div class="legend">
       <span><span class="badge bilt">Bilt Member MCP</span> mock member data in this demo (real tool names)</span>
-      <span><span class="badge store">Store MCP</span> live: real Whop coupon, real Bilt staging checkout</span>
+      <span><span class="badge store">Store MCP</span> live: real Whop prices, real Bilt staging checkout (points come off the Bilt amount; demo value, not deducted)</span>
     </div>
     <div id="calls"></div>
   </section>
@@ -88,7 +88,7 @@
 const STORE = "momentum-labs-57cd";
 const FALLBACK_PLAN = "plan_HMWGCXGFB4syP"; // Legible Monthly, $19.00
 const POINTS = 200;
-const PROMPT = "Get me Legible Monthly from Momentum Labs. Use 200 of my Bilt points, warn me if I'd go over my limit, and pay the rest with Bilt.";
+const PROMPT = "Get me Legible Monthly from Momentum Labs and pay with Bilt. I'd like to use some points. Warn me if I'd go over my limit.";
 const MEMBER = { points: 4210, tier: "Blue", cash: 15.0 };
 const $ = (id) => document.getElementById(id);
 const fmt = (o) => JSON.stringify(o, null, 2);
@@ -203,25 +203,25 @@ function findPlan(o) {
 const STEPS = [
   { server: "bilt", tool: "get_loyalty_user", args: () => ({}),
     mock: () => ({ data: { availablePoints: MEMBER.points, tier: MEMBER.tier } }),
-    say: (r) => `You have ${r.data.availablePoints.toLocaleString()} Bilt points. Using ${POINTS}.` },
+    say: (r) => `You have ${r.data.availablePoints.toLocaleString()} Bilt points.` },
   { server: "bilt", tool: "get_bilt_card_account_summary", args: () => ({}),
     mock: () => ({ data: { availableCredit: credit() } }),
     say: (r) => `Your Bilt Card has ${r.data.availableCredit} available.` },
   { server: "store", tool: "search_products", args: () => ({ query: "Legible" }),
     after: (r) => { S.plan = findPlan(r.data); },
     say: () => `Found Legible Monthly at Momentum Labs (${S.plan}).` },
-  { server: "store", tool: "create_points_coupon", args: () => ({ plan_id: S.plan, points: POINTS, available_points: MEMBER.points }),
-    after: (r) => { S.coupon = r.data.coupon_code; },
-    say: (r) => `Turned ${POINTS} points into a coupon: ${r.data.discount}. (Points value is a demo rate.)` },
-  { server: "store", tool: "check_affordability", args: () => ({ plan_id: S.plan, card_available_usd: credit(), coupon_code: S.coupon }),
+  // The agent never picks the number of points: it asks the member, and passes the answer to checkout_with_bilt.
+  { ask: `How many of your ${MEMBER.points.toLocaleString()} Bilt points do you want to put toward it? (Demo value: 1.25 cents a point, up to 1,000 per checkout. Bilt staging, so no points are actually deducted.)`,
+    answer: `Use ${POINTS}.` },
+  { server: "store", tool: "check_affordability", args: () => ({ plan_id: S.plan, card_available_usd: credit(), points: POINTS }),
     after: (r) => { S.stop = r.data.verdict !== "ok"; },
     say: (r) => r.data.verdict === "ok"
       ? `${r.data.amount_due} is due today, which fits your available credit.`
       : `Heads up: ${r.data.amount_due} would go over your available credit. ${r.data.warning ?? ""}\nI won't open the checkout unless you tell me to.`,
     warn: (r) => r.data.verdict !== "ok" },
-  { server: "store", tool: "checkout_with_bilt", args: () => ({ plan_id: S.plan, coupon_code: S.coupon }),
+  { server: "store", tool: "checkout_with_bilt", args: () => ({ plan_id: S.plan, points: POINTS, available_points: MEMBER.points }),
     after: (r) => { S.link = r.data.checkout_link; },
-    say: (r) => `Here's your Bilt checkout for ${r.data.amount} (${r.data.first_payment} minus the ${r.data.coupon?.amount_off ?? "points"} coupon). I don't pay: you confirm on Bilt's page.`,
+    say: (r) => `Here's your Bilt checkout for ${r.data.amount} (${r.data.first_payment} minus ${POINTS} points, ${r.data.points_applied?.amount_off ?? ""} at the demo value). It's Bilt staging, and the points aren't actually deducted from your Bilt account. I don't pay: you confirm on Bilt's page.`,
     card: true },
   { server: "store", tool: "bilt_checkout_status", args: () => ({ checkout_link: S.link }), user: "Did it go through?",
     say: (r) => r.data.paid ? `Paid. Bilt reports the checkout ${r.data.status}.` : `Not yet: Bilt reports ${r.data.status}. Pay on Bilt's page, then press Next step again.`,
@@ -257,7 +257,7 @@ function addCall(step, args, r, ms) {
 }
 
 function reset() {
-  S = { plan: null, coupon: null, link: null, stop: false }; i = 0;
+  S = { plan: null, link: null, stop: false }; i = 0;
   $("chat").innerHTML = "<h2>Conversation</h2>"; $("calls").innerHTML = "";
   addMsg("user", PROMPT);
   $("next").disabled = false; $("all").disabled = false;
@@ -267,6 +267,15 @@ async function next() {
   if (busy || i >= STEPS.length || S.stop) return false;
   busy = true; $("next").disabled = true;
   const step = STEPS[i];
+  if (step.ask) {
+    // No MCP call: the agent asks the member, and the member answers.
+    addMsg("agent", step.ask);
+    await new Promise((ok) => setTimeout(ok, 600));
+    addMsg("user", step.answer);
+    i++; busy = false;
+    $("next").disabled = false; $("all").disabled = i >= STEPS.length - 1;
+    return true;
+  }
   if (step.user && !S.askedStatus) { addMsg("user", step.user); S.askedStatus = true; }
   const typing = document.createElement("div"); typing.className = "typing"; typing.textContent = `Claude is calling ${step.tool}…`;
   $("chat").appendChild(typing);
