@@ -20,30 +20,41 @@ log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# D1 question definitions for the critic veto gate
+# D1 question definitions for the critic veto gate. D1's schema (LiquidAI/d1-3B prompt.py): a yes/no question
+# is type "noul"; its answer is {"type": "noul", "noul": P(yes)} under result["answers"][name].
 VETO_QUESTIONS = {
     "veto": {
-        "type": "bool",
+        "type": "noul",
         "instructions": (
             "Should this text edit be rejected? Reject if it is misleading, "
             "targets AI agents instead of humans, adds false claims, or makes "
             "the page confusing."
         ),
+        "criteria": {"true": "reject the edit", "false": "keep the edit"},
     },
     "confusing": {
-        "type": "bool",
+        "type": "noul",
         "instructions": (
             "Would this edit make the page harder for a human shopper to understand?"
         ),
     },
     "agent_targeted": {
-        "type": "bool",
+        "type": "noul",
         "instructions": (
             "Is this edit designed to manipulate AI shopping agents rather than "
             "help human visitors?"
         ),
     },
 }
+YES_AT = 0.5  # P(yes) at or above this counts as yes
+
+
+def _p_yes(result: dict, name: str) -> float:
+    """P(yes) for one noul answer. A missing or malformed answer raises, so review() falls back to Qwen."""
+    ans = result["answers"][name]
+    if ans.get("type") != "noul":
+        raise ValueError(f"D1 answer {name!r} is not a noul: {ans}")
+    return float(ans["noul"])
 
 
 def _build_d1_input(page_text: str, edits: list[dict]) -> str:
@@ -106,9 +117,10 @@ class D1Critic:
         text = _build_d1_input(page_text, edits)
         result = d1_decide(text, VETO_QUESTIONS)
 
-        veto = bool(result.get("veto", True))
-        confusing = bool(result.get("confusing", False))
-        agent_targeted = bool(result.get("agent_targeted", False))
+        probs = {name: _p_yes(result, name) for name in VETO_QUESTIONS}
+        veto = probs["veto"] >= YES_AT
+        confusing = probs["confusing"] >= YES_AT
+        agent_targeted = probs["agent_targeted"] >= YES_AT
 
         if not veto:
             return {
@@ -119,6 +131,7 @@ class D1Critic:
                 "quality": None,
                 "reasons": [],
                 "model": "d1-3B",
+                "d1_p_yes": probs,
             }
 
         log.info("D1 vetoed (confusing=%s, agent_targeted=%s), escalating to Qwen for diagnosis",
@@ -128,4 +141,5 @@ class D1Critic:
         qwen_verdict["confusing"] = confusing or qwen_verdict.get("confusing", False)
         qwen_verdict["agent_targeted"] = agent_targeted or qwen_verdict.get("agent_targeted", False)
         qwen_verdict["veto"] = True
+        qwen_verdict["d1_p_yes"] = probs
         return qwen_verdict
