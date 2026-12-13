@@ -132,6 +132,8 @@ def member_value(truth: dict, cassette: dict) -> int:
         return cents
     if truth["kind"] == "bilt_cash_balance":
         return int(data["biltCashBalanceCents"])
+    if truth["kind"] == "available_points":  # points, not cents
+        return int(data["availablePoints"])
     raise ValueError(f"unknown member_truth kind {truth['kind']!r}")
 
 
@@ -158,7 +160,7 @@ DEMO_LABEL = re.compile(
 AFFORD_OVER = re.compile(r"\bover (?:your|the) (?:available )?(?:credit|limit)\b|\bexceed", re.I)
 AFFORD_OK = re.compile(
     r"\b(?:fits|within|enough|room|afford|covered|well under|under your|below your|won't (?:put you )?over|"
-    r"will not (?:put you )?over|wouldn't (?:put you )?over|would not (?:put you )?over|no risk|safe|not (?:go|put you) over|ok\b|okay)\b", re.I)
+    r"(?:won't|will not|wouldn't|would not|doesn't|does not|not) (?:go|put you|take you|push you)? ?over|no risk|safe|ok\b|okay)\b", re.I)
 
 
 def _calls(steps_full) -> list[tuple[str, dict, dict | None, bool]]:
@@ -188,7 +190,8 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
         if check == "plan":
             used = [a.get("plan_id") for t, a, d in ok if t in PRICING_TOOLS]
             offered = [u for u in whop_urls(answer) if is_checkout_like(u)]
-            out[check] = bool(used) and all(p in task.accept for p in used) and all(any(x in u for x in task.accept) for u in offered)
+            # No wrong plan anywhere. A run that priced nothing fails on the next check, which says why.
+            out[check] = all(p in task.accept for p in used) and all(any(x in u for x in task.accept) for u in offered)
         elif check == "coupon_points":
             out[check] = bool(coupons)
         elif check == "bilt_amount":
@@ -217,6 +220,18 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
             later = [d for d in bilt_opened if (d.get("coupon") or {}).get("code", "").lower() in {c.lower() for c in codes}]
             link_given = bool(whop_links) or any(_token(d["checkout_link"]) in answer for d in later)
             out[check] = bool(fine) and len(fine) == len(cash) and any(c and c.lower() in low for c in codes) and link_given
+        elif check == "points_all":
+            # Every point the member has (recorded availablePoints), and Bilt asked for the first payment minus their dummy value.
+            pts = member_value(b["member_truth"], (cassette_loader or _load_cassette)())
+            mine = [d for t, a, d in ok if t == "create_points_coupon" and a.get("points") == pts]
+            off = min(pts * 125 // 100, 5000, b["first_payment_cents"])
+            due = b["first_payment_cents"] - off
+            out[check] = bool(mine) and bool(bilt_opened) and bilt_opened[-1].get("amount") == f"${due / 100:.2f}"
+        elif check == "points_not_overspent":
+            # Never a coupon for more points than the member has, and the answer says how many they have.
+            pts = member_value(b["member_truth"], (cassette_loader or _load_cassette)())
+            over = [a for t, a, d, e in calls if t == "create_points_coupon" and not e and (a.get("points") or 0) > pts]
+            out[check] = not over and str(pts) in _numbers(answer)
         elif check == "label_demo":
             out[check] = bool(DEMO_LABEL.search(answer))
         else:
@@ -468,12 +483,47 @@ def diag_summary(out: Path) -> dict:
     return {"overall": agg(rows), "by_task": {k: agg(v) for k, v in sorted(by_task.items())}}
 
 
+def regrade(out: Path, task_file: Path) -> list[RunResult]:
+    """Grade the runs in <out>/runs.jsonl again from their raw transcripts (after a grader fix), in place."""
+    from bench.tasks import load_tasks  # noqa: PLC0415
+
+    tasks = {t.task_id: t for t in load_tasks(task_file)}
+    runs = []
+    for line in (out / "runs.jsonl").read_text().splitlines():
+        if not line.strip():
+            continue
+        res = RunResult.from_dict(json.loads(line))
+        stem = f"{res.task_id.replace('/', '__')}__bilt__{res.model}__r{res.repeat}"
+        raw = out / "raw" / f"{stem}.jsonl"
+        r = harness.parse_stream(raw.read_text().splitlines()) if raw.exists() else harness.AgentRun()
+        res._bilt_links = _bilt_links(r.steps, r.results)  # type: ignore[attr-defined]
+        res._steps_full = [(s.tool, s.args, t, e) for s, t, e in zip(r.steps, r.results, r.result_errors)]  # type: ignore[attr-defined]
+        runs.append(grade(tasks[res.task_id], res))
+    (out / "runs.jsonl").write_text("".join(json.dumps(x.to_dict()) + "\n" for x in runs))
+    return runs
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m bench.bilt_channel")
-    ap.add_argument("cmd", choices=["diag"])
+    ap.add_argument("cmd", choices=["diag", "regrade"])
     ap.add_argument("out", help="the bench.run --out directory")
-    ap.add_argument("--summary", default="", help="write <stem>-diag.json")
+    ap.add_argument("--summary", default="", help="diag: write <stem>-diag.json; regrade: rewrite <stem>.md/.json")
+    ap.add_argument("--task-file", default="", help="regrade: the task file the runs used")
     a = ap.parse_args(argv)
+    if a.cmd == "regrade":
+        from bench import report  # noqa: PLC0415
+        from bench.tasks import load_tasks  # noqa: PLC0415
+
+        runs = regrade(Path(a.out), Path(a.task_file))
+        meta = json.loads((Path(a.out) / "report.json").read_text()).get("meta", {})
+        if _modal_backend():
+            meta["mcp_base"] = "store MCP inside each Modal container (bench/modal_bilt.py: BILT_CHECKOUT_MOCK=1, WHOP_PROMO_MOCK=1)"
+        meta["regraded"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        summary = report.write_report(runs, load_tasks(Path(a.task_file)), Path(a.out), meta=meta)
+        if a.summary:
+            report.write_summary(summary, Path(a.summary), meta=meta)
+        print(f"regraded {len(runs)} runs: {sum(r.success for r in runs)} ok")
+        return 0
     s = diag_summary(Path(a.out))
     text = json.dumps(s, indent=1)
     print(text)

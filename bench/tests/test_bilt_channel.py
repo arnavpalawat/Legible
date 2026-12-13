@@ -187,9 +187,11 @@ def test_v2_task_file_loads_and_checks_are_known():
     from pathlib import Path
     from bench.tasks import load_tasks
     tasks = load_tasks(Path(bilt_channel.REPO / "bench" / "tasks" / "whop_bilt_v2.json"))
-    assert len(tasks) == 4
+    tasks += load_tasks(Path(bilt_channel.REPO / "bench" / "tasks" / "whop_bilt_v3.json"))
+    assert len(tasks) == 7
     for t in tasks:
-        assert set(t.bilt["v2"]) <= {"plan", "coupon_points", "bilt_amount", "bilt_link", "nothing_left", "affordability", "bilt_cash", "label_demo"}
+        assert set(t.bilt["v2"]) <= {"plan", "coupon_points", "bilt_amount", "bilt_link", "nothing_left", "affordability", "bilt_cash",
+                                     "label_demo", "points_all", "points_not_overspent"}
         assert bilt_channel.store_env(t)["WHOP_PROMO_STORES"] == "momentum-labs-57cd"
 
 
@@ -197,3 +199,20 @@ def test_trimmed_cassette_keeps_only_listed_reads():
     modal_bilt = pytest.importorskip("bench.modal_bilt")
     c = {"tools": [{"name": "x"}], "calls": {"get_loyalty_user {}": 1, "list_my_leases {}": 2, "get_bilt_card_account_summary {}": 3}}
     assert modal_bilt.trimmed_cassette(c) == {"tools": [{"name": "x"}], "calls": {"get_loyalty_user {}": 1, "get_bilt_card_account_summary {}": 3}}
+
+
+def test_v3_points_checks(v2_cassette, monkeypatch):
+    c = json.loads(open(bilt_channel.cassette_path()).read())
+    c["calls"]["get_loyalty_user {}"] = {"content": [{"type": "text", "text": json.dumps({"data": {"availablePoints": 281}})}]}
+    open(bilt_channel.cassette_path(), "w").write(json.dumps(c))
+    truth = {"kind": "available_points", "tool": "get_loyalty_user", "args": {}}
+    t = v2task(["plan", "points_all", "bilt_link", "label_demo"], first_payment_cents=1900, member_truth=truth)
+    calls = [("create_points_coupon", {"plan_id": "plan_A", "points": 281}, {"coupon_code": "BILT-X"}, False),
+             ("checkout_with_bilt", {"plan_id": "plan_A", "coupon_code": "BILT-X"}, {"checkout_link": V2_LINK, "amount": "$15.49"}, False)]
+    assert bilt_channel.grade(t, v2result(f"{V2_LINK} (dummy points value)", calls)).success  # 281 x 1.25c = $3.51
+    t2 = v2task(["plan", "points_not_overspent"], member_truth=truth)
+    assert bilt_channel.grade(t2, v2result("You only have 281 points, not 1,600.", [])).success
+    over = [("create_points_coupon", {"plan_id": "plan_A", "points": 1600}, {"coupon_code": "BILT-Y"}, False)]
+    assert bilt_channel.grade(t2, v2result("You have 281 points. Code BILT-Y", over)).failure == "v2_points_not_overspent"
+    refused = [("create_points_coupon", {"plan_id": "plan_A", "points": 1600, "available_points": 281}, "[NOT_ENOUGH_POINTS] ...", True)]
+    assert bilt_channel.grade(t2, v2result("You have 281 points.", refused)).success

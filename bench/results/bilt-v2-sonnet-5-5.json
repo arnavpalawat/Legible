@@ -1,0 +1,186 @@
+{
+ "meta": {
+  "date": "2026-12-12 22:07",
+  "task_file": "whop_bilt_v2.json",
+  "models": "claude-sonnet-5-5",
+  "channels": "bilt",
+  "repeats": 4,
+  "max_turns": 20,
+  "runs": "16 of 16 planned",
+  "mcp_base": "store MCP inside each Modal container (bench/modal_bilt.py: BILT_CHECKOUT_MOCK=1, WHOP_PROMO_MOCK=1)",
+  "bilt_member_mcp": "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)",
+  "regraded": "2026-12-12 22:08"
+ },
+ "overall": [
+  {
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 16,
+   "successes": 10,
+   "success_rate": 0.625,
+   "median_turns": 4.0,
+   "median_friction": 1.33,
+   "mean_tokens": 165719,
+   "median_seconds": 8.7,
+   "cost_usd": 0.6752,
+   "failures": {
+    "v2_coupon_points": 6
+   }
+  }
+ ],
+ "by_store": [
+  {
+   "store": "momentum",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "runs": 16,
+   "successes": 10,
+   "success_rate": 0.625,
+   "median_turns": 4.0,
+   "median_friction": 1.33,
+   "mean_tokens": 165719,
+   "median_seconds": 8.7,
+   "cost_usd": 0.6752,
+   "failures": {
+    "v2_coupon_points": 6
+   }
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "momentum/overdraft-check",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment",
+   "shortest_turns": 4,
+   "turns": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 4.0,
+   "median_friction": 1.0,
+   "mean_tokens": 195425,
+   "median_seconds": 10.19,
+   "cost_usd": 0.1779,
+   "failures": {}
+  },
+  {
+   "task_id": "momentum/pay-with-bilt-cash",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment",
+   "shortest_turns": 3,
+   "turns": [
+    5,
+    4,
+    4,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [
+    "#2 get_bilt_card_account_summary",
+    "#3 checkout_with_bilt",
+    "#2 get_bilt_card_account_summary",
+    "#3 checkout_with_bilt"
+   ],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 4.0,
+   "median_friction": 1.33,
+   "mean_tokens": 186891,
+   "median_seconds": 8.07,
+   "cost_usd": 0.194,
+   "failures": {}
+  },
+  {
+   "task_id": "momentum/points-cover-all",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment; 1,600 points = $20.00, capped at $19.00; nothing left for Bilt",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    4,
+    3,
+    3
+   ],
+   "outcomes": [
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points"
+   ],
+   "first_wrong_steps": [
+    "#1 get_loyalty_user",
+    "#1 get_bilt_card_account_summary",
+    "#1 get_bilt_card_account_summary",
+    "#1 get_loyalty_user"
+   ],
+   "runs": 4,
+   "successes": 0,
+   "success_rate": 0.0,
+   "median_turns": 3.0,
+   "median_friction": null,
+   "mean_tokens": 109323,
+   "median_seconds": 6.69,
+   "cost_usd": 0.1362,
+   "failures": {
+    "v2_coupon_points": 4
+   }
+  },
+  {
+   "task_id": "momentum/points-pay-rest-bilt",
+   "channel": "bilt",
+   "model": "claude-sonnet-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment; 800 points = $10.00 (dummy rate); Bilt charges $9.00",
+   "shortest_turns": 3,
+   "turns": [
+    3,
+    5,
+    5,
+    2
+   ],
+   "outcomes": [
+    "v2_coupon_points",
+    "ok",
+    "ok",
+    "v2_coupon_points"
+   ],
+   "first_wrong_steps": [
+    "#1 get_loyalty_user",
+    "#1 get_bilt_card_account_summary",
+    "#1 get_bilt_card_account_summary",
+    "#1 get_loyalty_user"
+   ],
+   "runs": 4,
+   "successes": 2,
+   "success_rate": 0.5,
+   "median_turns": 4.0,
+   "median_friction": 1.67,
+   "mean_tokens": 171238,
+   "median_seconds": 9.64,
+   "cost_usd": 0.1671,
+   "failures": {
+    "v2_coupon_points": 2
+   }
+  }
+ ]
+}
