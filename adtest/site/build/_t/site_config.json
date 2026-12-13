@@ -1,0 +1,143 @@
+{
+  "aux": [
+    {
+      "name": "hero_shop_kits",
+      "sel": "section.hero a[href=\"#packs\"]"
+    },
+    {
+      "name": "hero_setup_guide",
+      "sel": "section.hero a[href=\"#guide\"]"
+    },
+    {
+      "name": "hero_compare",
+      "sel": "section.hero a[href=\"#compare\"]"
+    },
+    {
+      "name": "cart_button",
+      "sel": "button.cartbtn"
+    }
+  ],
+  "checkout": {
+    "sel": "a.co-btn"
+  },
+  "cta": {
+    "labels": [
+      "Clip Set",
+      "Desk Kit",
+      "Studio Kit"
+    ],
+    "sel": ".card button.btn",
+    "text": "Add to cart"
+  },
+  "first_step": [
+    {
+      "name": "pack_color",
+      "sel": "#packs .card select"
+    },
+    {
+      "name": "pack_quantity",
+      "sel": "#packs .card input[type=\"number\"]"
+    },
+    {
+      "name": "add_to_cart",
+      "sel": "#packs .card button.btn"
+    },
+    {
+      "name": "hero_shop_kits",
+      "sel": "section.hero a[href=\"#packs\"]"
+    },
+    {
+      "name": "compare_table",
+      "sel": "#compare table"
+    }
+  ],
+  "hover": [
+    {
+      "name": "pack_clip_set",
+      "nth": 0,
+      "sel": "#packs .card"
+    },
+    {
+      "name": "pack_desk_kit",
+      "nth": 1,
+      "sel": "#packs .card"
+    },
+    {
+      "name": "pack_studio_kit",
+      "nth": 2,
+      "sel": "#packs .card"
+    },
+    {
+      "name": "add_to_cart_clip_set",
+      "nth": 0,
+      "sel": "#packs .card button.btn"
+    },
+    {
+      "name": "add_to_cart_desk_kit",
+      "nth": 1,
+      "sel": "#packs .card button.btn"
+    },
+    {
+      "name": "add_to_cart_studio_kit",
+      "nth": 2,
+      "sel": "#packs .card button.btn"
+    },
+    {
+      "name": "hero_shop_kits",
+      "nth": 0,
+      "sel": "section.hero a[href=\"#packs\"]"
+    },
+    {
+      "name": "hero_setup_guide",
+      "nth": 0,
+      "sel": "section.hero a[href=\"#guide\"]"
+    },
+    {
+      "name": "hero_compare",
+      "nth": 0,
+      "sel": "section.hero a[href=\"#compare\"]"
+    },
+    {
+      "name": "compare_table",
+      "nth": 0,
+      "sel": "#compare table"
+    },
+    {
+      "name": "cart_button",
+      "nth": 0,
+      "sel": "button.cartbtn"
+    }
+  ],
+  "units": [
+    {
+      "name": "hero",
+      "scan_name": null,
+      "sel": "section.hero"
+    },
+    {
+      "name": "before_after",
+      "scan_name": null,
+      "sel": "section.hero + section.sec"
+    },
+    {
+      "name": "packs",
+      "scan_name": "packs",
+      "sel": "#packs"
+    },
+    {
+      "name": "compare",
+      "scan_name": "compare",
+      "sel": "#compare"
+    },
+    {
+      "name": "guide",
+      "scan_name": "guide",
+      "sel": "#guide"
+    },
+    {
+      "name": "footer",
+      "scan_name": null,
+      "sel": "footer.foot"
+    }
+  ]
+}

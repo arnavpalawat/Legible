@@ -1,0 +1,100 @@
+{
+ "store": "designforge-pro",
+ "source": "whop_api",
+ "company_id": "biz_91ZZYV3TtsC33f",
+ "company_route": "designforge-pro-2627",
+ "site_url": "https://designforge-pro.whop.site/",
+ "fetched_at": "2026-12-12T20:11:17Z",
+ "products": [
+  {
+   "id": "prod_6iovK7J3KYEak",
+   "title": "Team",
+   "route": "team-bd",
+   "headline": "",
+   "description": "Full design asset library. Commercial-use license. Monthly asset updates. Figma, SVG and PNG files. Includes 10 team seats and a shared workspace. $499 per year, billed annually."
+  },
+  {
+   "id": "prod_66Pr336w1gaCi",
+   "title": "Pro Annual",
+   "route": "pro-annual-dc",
+   "headline": "",
+   "description": "Full design asset library. Commercial-use license. Monthly asset updates. Figma, SVG and PNG files. Includes 3 team seats. $199 per year, billed annually."
+  },
+  {
+   "id": "prod_6ECv0grpyW44g",
+   "title": "Pro Monthly",
+   "route": "pro-monthly-f7",
+   "headline": "",
+   "description": "Full design asset library. Commercial-use license. Monthly asset updates. Figma, SVG and PNG files. Includes 3 team seats. $24 per month."
+  },
+  {
+   "id": "prod_qHB2tbF3Z9Wul",
+   "title": "Free Tier",
+   "route": "free-tier-41",
+   "headline": "",
+   "description": "Limited sample design assets. Personal-use license. One individual seat. No team seats. Free access."
+  }
+ ],
+ "plans": [
+  {
+   "plan_id": "plan_Ke1ZU7n8vsWwx",
+   "product_id": "prod_6iovK7J3KYEak",
+   "product_title": "Team",
+   "plan_title": "",
+   "description": "",
+   "price": 499.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 365,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_Ke1ZU7n8vsWwx",
+   "product_url": "https://whop.com/designforge-pro-2627/team-bd"
+  },
+  {
+   "plan_id": "plan_4j2r1JE4B2UdI",
+   "product_id": "prod_66Pr336w1gaCi",
+   "product_title": "Pro Annual",
+   "plan_title": "",
+   "description": "",
+   "price": 199.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 365,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_4j2r1JE4B2UdI",
+   "product_url": "https://whop.com/designforge-pro-2627/pro-annual-dc"
+  },
+  {
+   "plan_id": "plan_357YMsGk4HPet",
+   "product_id": "prod_6ECv0grpyW44g",
+   "product_title": "Pro Monthly",
+   "plan_title": "",
+   "description": "",
+   "price": 24.0,
+   "currency": "usd",
+   "billing": "renewal",
+   "billing_period_days": 30,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_357YMsGk4HPet",
+   "product_url": "https://whop.com/designforge-pro-2627/pro-monthly-f7"
+  },
+  {
+   "plan_id": "plan_vnXVefgzkHs6R",
+   "product_id": "prod_qHB2tbF3Z9Wul",
+   "product_title": "Free Tier",
+   "plan_title": "",
+   "description": "",
+   "price": 0.0,
+   "currency": "usd",
+   "billing": "one_time",
+   "billing_period_days": null,
+   "trial_days": 0,
+   "visibility": "visible",
+   "checkout_url": "https://whop.com/checkout/plan_vnXVefgzkHs6R",
+   "product_url": "https://whop.com/designforge-pro-2627/free-tier-41"
+  }
+ ]
+}

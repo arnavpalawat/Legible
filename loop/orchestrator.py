@@ -25,7 +25,7 @@ from pathlib import Path
 import hashlib
 import sys
 
-from loop import accept, budget as B, guardrails, human_guard, prereg
+from loop import accept, budget as B, events as EV, guardrails, human_guard, prereg
 from loop.engine import Engine, EngineUnavailable
 from loop.history import (CONFIRM_ERROR, CONFIRMED, EXHAUSTED, NOT_CONFIRMED, OPEN, History, load_checkpoint,
                           save_checkpoint)
@@ -73,10 +73,12 @@ WAIVER_WARNING = ("WARNING: --allow-unchecked-human is on. Fixes can be accepted
 
 
 class Loop:
-    def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None):
+    def __init__(self, cfg: Config, engine: Engine, critic, scanner=None, budget: B.Budget | None = None,
+                 emitter=None):
         self.cfg, self.engine, self.critic = cfg, engine, critic
         self.scanner = scanner or human_guard.NullScanner()
         self.budget = budget or B.Budget(usd_limit=0.0)
+        self.emitter = emitter  # optional LoopEmitter for live streaming
         self.history = History()
         self.path = Path(cfg.out_dir) / "trajectory.json"
         self.stop_reason: str | None = None
@@ -85,11 +87,24 @@ class Loop:
         self.baseline_scan: dict | None = None
         self.shipped: list[dict] = []
         self.by_id: dict[str, dict] = {}
+        self.events = EV.EventLog(cfg.out_dir)  # display only: OUT/events.jsonl for the viewer and replays
+
+    # --- events (additive: a view of each step, never read back by the loop) --------------------------------
+    def _emit(self, type_: str, payload: dict | None = None, round_no: int | None = None,
+              task_id: str | None = None) -> None:
+        try:
+            self.events.emit(type_, payload, round_no=round_no, task_id=task_id)
+        except Exception as e:  # noqa: BLE001 - the stream must never change what the loop does
+            print(f"warning: loop event {type_} not written: {type(e).__name__}: {e}", file=sys.stderr)
+
+    def _emit_check(self, rec: dict, gate: str, label: str, status: str, detail: str = "", **extra) -> None:
+        self._emit("check", {"gate": gate, "label": label, "status": status, "detail": (detail or "")[:400],
+                             **extra}, rec.get("round"), rec.get("task_id"))
 
     # --- checkpoint ------------------------------------------------------------------------------------
     def checkpoint(self, status: str = "running") -> Path:
         cfg = {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(self.cfg).items()}
-        return save_checkpoint(self.path, {
+        path = save_checkpoint(self.path, {
             "url": self.cfg.url, "status": status, "stop_reason": self.stop_reason, "stop_detail": self.stop_detail,
             "config": cfg, "budget": self.budget.to_dict(), "screen_rows_charged": self.screen_rows_charged,
             "history": self.history.to_dict(), "combined_patch": self.history.combined_patch(),
@@ -97,6 +112,10 @@ class Loop:
             "human_check_waived": [a["task_id"] for a in self.history.accepted if a.get("human_check") == "waived"],
             "human_score": {"value": None, "note": "#55 hook (loop/human_guard.human_score_hook): not used yet"},
         })
+        self._emit("budget", self.budget.to_dict())
+        if self.emitter:
+            self.emitter.on_checkpoint({"status": status, "budget": self.budget.to_dict()})
+        return path
 
     def _restore(self) -> None:
         d = load_checkpoint(self.path)
@@ -118,6 +137,12 @@ class Loop:
             print(WAIVER_WARNING, file=sys.stderr)
         if self.cfg.resume:
             self._restore()
+        self._emit("loop.start", {
+            "url": self.cfg.url, "dry_run": self.cfg.dry_run, "simulated": self.cfg.dry_run, "resume": self.cfg.resume,
+            "ship": self.cfg.ship, "max_rounds": self.cfg.max_rounds, "screen_runs": self.cfg.screen_runs,
+            "allow_unchecked_human": self.cfg.allow_unchecked_human,
+            "where": {"screen": "live page", "confirm": "copies of the page (original, fix, same-size control)"},
+            "budget": self.budget.to_dict()})
         try:
             self._run()
         except _Stop as s:
@@ -128,18 +153,35 @@ class Loop:
         if self.cfg.ship and self.history.accepted:
             self._ship()
         self.checkpoint("stopped")
+        self._emit("loop.stop", {"stop_reason": self.stop_reason, "stop_detail": self.stop_detail,
+                                 "states": {t: v["state"] for t, v in self.history.tasks.items()},
+                                 "accepted": [a["task_id"] for a in self.history.accepted],
+                                 "human_check_waived": [a["task_id"] for a in self.history.accepted
+                                                        if a.get("human_check") == "waived"]})
+        if self.emitter:
+            self.emitter.on_stop(self.stop_reason or "unknown", self.stop_detail)
         return load_checkpoint(self.path)
 
     def _run(self) -> None:
         url = self.cfg.url
         tasks = self.engine.generate_tasks(url)
         by_id = self.by_id = {t["task_id"]: t for t in tasks}
+        self._emit("tasks", {"tasks": [{"task_id": t["task_id"], "fact_family": t.get("fact_family")}
+                                       for t in tasks]})
         need = len(tasks) * self.cfg.screen_runs
         ok, why = self.budget.can_afford(agent_runs=max(0, need - self.screen_rows_charged))
         if not ok:
             raise _Stop(STOP_BUDGET, f"before the screen: {why}")
+        self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs, "task_ids": list(by_id),
+                                    "where": "live page"})
         screened = self.engine.screen(url, tasks, runs=self.cfg.screen_runs)
         rows = screened.get("rows") or []
+        for r in rows:  # the batch has returned: every run below already happened
+            if isinstance(r, dict):
+                self._emit("screen.run", EV.run_row(r), task_id=r.get("task_id"))
+        for s in screened.get("tasks") or []:
+            self._emit("screen.task", EV.screen_task(s), task_id=s.get("task_id"))
+        self._emit("screen.done", {"kept": [s.get("task_id") for s in screened.get("tasks") or [] if s.get("kept")]})
         self.budget.charge(agent_runs=max(0, len(rows) - self.screen_rows_charged))
         self.screen_rows_charged = max(self.screen_rows_charged, len(rows))
 
@@ -147,6 +189,8 @@ class Loop:
             if s.get("kept") and s.get("task_id") in by_id:
                 summary = {k: s.get(k) for k in ("runs", "failures", "failure_rate", "ci95", "failure_classes")}
                 self.history.add_task(s["task_id"], summary, by_id[s["task_id"]].get("fact_family"))
+        if self.emitter:
+            self.emitter.on_screen(self.history.tasks, rows)
         self.checkpoint()
         if not self.history.tasks:
             raise _Stop(STOP_NOTHING_FAILING)
@@ -158,6 +202,7 @@ class Loop:
 
         # Round r = every open task's r-th fix attempt. Counted per task from the history, so a resumed run
         # continues where it stopped instead of granting fresh rounds.
+        last_round = None
         while True:
             # A task with an interrupted confirm (resume) is finished first, whatever its attempt count; a confirm
             # error in this run closes the task (CONFIRM_ERROR), so this cannot loop.
@@ -167,9 +212,22 @@ class Loop:
             if not todo:
                 break
             round_no = min(tk[t]["attempts"] for t in todo) + 1
+            if round_no != last_round:
+                self._emit("round.start", {"open": todo}, round_no)
+                if self.emitter:
+                    self.emitter.on_round(round_no)
+                last_round = round_no
             for tid in todo:
                 if tk[tid]["attempts"] + 1 == round_no or tk[tid].get("confirm_started"):
-                    self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_files, page_text)
+                    n_before = len(self.history.attempts)
+                    self._emit("attempt.start", {"fact_family": by_id[tid].get("fact_family")}, round_no, tid)
+                    try:
+                        self._attempt(round_no, by_id[tid], tasks, rows, catalog, page_files, page_text)
+                    finally:
+                        if len(self.history.attempts) > n_before:
+                            a = self.history.attempts[-1]
+                            self._emit("attempt.end", {"outcome": a.get("outcome"), "reasons": a.get("reasons"),
+                                                       "state": tk[tid]["state"]}, round_no, tid)
                     self.checkpoint()
         states = [v["state"] for v in self.history.tasks.values()]
         if all(s == CONFIRMED for s in states):
@@ -229,10 +287,21 @@ class Loop:
                 live=[int(scr.get("failures") or 0), int(scr.get("runs") or 0)], alphas=accept.ALPHAS,
                 evidence_dir=evidence_dir, evidence_dir_absent=not Path(evidence_dir).exists())
             self.history.tasks[tid]["prereg"] = {"path": plan["path"], "sha256": plan["sha256"]}
+            self._emit("prereg", {**plan["plan"], "sha256": plan["sha256"], "file": Path(plan["path"]).name},
+                       round_no, tid)
             self.history.tasks[tid]["confirm_started"] = {"round": round_no, "patch": fx["patch"],
                                                           "control": fx["control"], "human_waived": human_waived}
             self.checkpoint()
 
+        pr = self.history.tasks[tid].get("prereg") or {}
+        if started:  # the pre-registration was written before the crash; show it again before the runs
+            self._emit("prereg", {**(prereg.load_verified(pr) or {}), "sha256": pr.get("sha256"), "resumed": True},
+                       round_no, tid)
+        self._emit("confirm.start", {
+            "arms": list(accept.ARMS), "n_per_arm": accept.required_n(rate),
+            "n_regression_per_arm": accept.N_REGRESSION, "n_model2_per_arm": accept.N_MODEL2,
+            "other_task_ids": [t["task_id"] for t in others], "planned_runs": confirm_cost,
+            "where": "copies of the page", "prereg_sha256": pr.get("sha256")}, round_no, tid)
         try:
             res = self.engine.confirm(task, fx, rows, others)
         except EngineUnavailable:
@@ -249,18 +318,35 @@ class Loop:
         except Exception as e:  # noqa: BLE001 - no evidence, no accept
             evidence = None
             rec["evidence_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        ev_rows = ((evidence or {}).get("rows") or {}) if isinstance(evidence, dict) else {}
+        ev_rows = ev_rows if isinstance(ev_rows, dict) else {}
+        for part in ("main", "regression", "model2"):  # the confirm has returned: these runs already happened
+            for r in EV.interleave([x for x in (ev_rows.get(part) or []) if isinstance(x, dict)]):
+                self._emit("confirm.run", {"part": part, **EV.run_row(r)}, round_no, tid)
         self.budget.charge(agent_runs=evidence_run_count(evidence) or confirm_cost)
         self.history.tasks[tid].pop("confirm_started", None)
         # The fix pass's own counts and p-values are not used; the decision's counts come from the raw rows.
         rec["confirm"] = {k: v for k, v in (res or {}).items() if k in ("accepted", "results_file", "checks")}
+        if self.emitter:
+            self.emitter.on_confirm(rec)
         decision = accept.evaluate(self.history.tasks[tid].get("prereg"), evidence, task_id=tid, patch=fx["patch"],
                                    control=fx["control"], engine_accepted=(res or {}).get("accepted") is True)
         rec["decision"] = decision
         rec["prereg"] = self.history.tasks[tid].get("prereg")
+        self._emit("confirm.decision", {
+            **{k: decision.get(k) for k in ("accepted", "checks", "reasons", "engine_accepted", "required_n", "counts",
+                                            "evidence_sha256")},
+            "alphas": accept.ALPHAS,
+            "models": {p: sorted({str(r.get("model")) for r in ev_rows.get(p) or [] if isinstance(r, dict)})
+                       for p in ("main", "model2")}}, round_no, tid)
         if decision["accepted"]:
             self.history.accept(tid, round_no, fx["patch"], human_check="waived" if human_waived else "pass")
+            if self.emitter:
+                self.emitter.on_accept(rec)
             return done("accepted", ["human check waived"] if human_waived else [])
         self.history.set_state(tid, NOT_CONFIRMED)
+        if self.emitter:
+            self.emitter.on_accept(rec)
         return done("not_confirmed", decision["reasons"])
 
     def _fix_and_checks(self, rec: dict, task: dict, rows: list[dict], catalog: dict,
@@ -277,11 +363,23 @@ class Loop:
             raise
         except Exception as e:  # noqa: BLE001 - e.g. the writer's prompt-leak guard; the task stays open
             self.budget.charge(writer_calls=1)
+            self._emit_check(rec, "writer", "Fix writer", "fail", f"{type(e).__name__}: {str(e)[:200]}")
             return reject("error", [f"write_fix failed: {type(e).__name__}: {str(e)[:200]}"])
         self.budget.charge(writer_calls=1)
         patch, control = fx.get("patch") or [], fx.get("control") or []
         rec["fix"] = {"patch": patch, "control": control, "failure_class": fx.get("failure_class"),
                       "fixpass_checks": fx.get("checks"), "fixpass_accepted": fx.get("accepted")}
+        self._emit("fix.proposed", {
+            "failure_class": fx.get("failure_class"), "patch": patch, "control": control,
+            "context": EV.edit_context(page_text, patch if isinstance(patch, list) else []),
+            "control_context": EV.edit_context(page_text, control if isinstance(control, list) else []),
+            "where": fx.get("where") if isinstance(fx.get("where"), dict) else None,
+            "bbox": fx.get("bbox")}, rec["round"], rec["task_id"])
+        fp_ok = fx.get("accepted") is True
+        self._emit_check(rec, "fixpass", "Fix pass's own checks", "pass" if fp_ok else "fail",
+                         "" if fp_ok else "the fix pass's own code checks rejected the patch")
+        if self.emitter:
+            self.emitter.on_fix(rec)
         if fx.get("accepted") is not True:
             return reject("rejected", ["the fix pass's own code checks rejected the patch"])
 
@@ -289,32 +387,70 @@ class Loop:
         g_fix = guardrails.check_patch(patch, catalog=catalog, page_html=page_html, page_files=page_files)
         g_ctrl = guardrails.check_patch(control, catalog=catalog, page_html=page_html, page_files=page_files)
         rec["guardrails"] = {"fix": g_fix, "control": g_ctrl}
+        if self.emitter:
+            self.emitter.on_guardrails(rec)
         blocking = [f"fix: {p}" for p in g_fix["blocking"]] + [f"control: {p}" for p in g_ctrl["blocking"]]
+        self._emit_gates(rec, patch, control, catalog, page_html, page_files, blocking)
         if blocking:
             return reject("rejected", blocking)
 
         rec["conflicts"] = self.history.conflicts(patch)
+        self._emit_check(rec, "overlap", "No overlap with an accepted fix", "fail" if rec["conflicts"] else "pass",
+                         "; ".join(rec["conflicts"]))
         if rec["conflicts"]:
             return reject("rejected", rec["conflicts"])
 
         verdict = self.critic.review(page_text, patch)
         self.budget.charge(critic_calls=1)
         rec["critic"] = verdict
+        ok = verdict.get("veto") is False
+        self._emit_check(rec, "critic", "Critic (G6)", "pass" if ok else "fail",
+                         "; ".join(verdict.get("reasons") or []) or ("no concerns" if ok else "(no reason)"),
+                         model=verdict.get("model"), quality=verdict.get("quality"),
+                         flags={k: verdict.get(k) for k in ("confusing", "agent_targeted", "misleading")})
+        if self.emitter:
+            self.emitter.on_critic(rec)
         if verdict.get("veto") is not False:
             return reject("rejected", ["critic veto: " + "; ".join(verdict.get("reasons") or ["(no reason)"])])
 
         rec["human"] = self._human_check(patch)
+        if self.emitter:
+            self.emitter.on_human(rec)
         status = rec["human"]["status"]
+        hx = {"layers_used": rec["human"].get("layers_used"), "warnings": rec["human"].get("warnings", [])}
+        label = "Human guardrail (real models only)"
         if status == "violation":
+            self._emit_check(rec, "human", label, "fail", "; ".join(rec["human"]["violations"]), **hx)
             return reject("rejected", rec["human"]["violations"])
         if status != "pass":
             if not self.cfg.allow_unchecked_human:
+                self._emit_check(rec, "human", label, "unchecked",
+                                 "no real-model scan of the key information and buy button: blocked", **hx)
                 return reject("rejected", ["human guardrail unchecked (no real-model scan of the key information "
                                            "and buy button); blocked unless --allow-unchecked-human"]
                               + rec["human"].get("warnings", []))
             rec["human"]["waived"] = "human check waived (--allow-unchecked-human)"
+            self._emit_check(rec, "human", label, "waived",
+                             "not checked by a real model; waived with --allow-unchecked-human", **hx)
             print(f"WARNING: human check waived for {task['task_id']}", file=sys.stderr)
+        else:
+            self._emit_check(rec, "human", label, "pass",
+                             "predicted attention on the edited text and the buy button did not drop", **hx)
         return fx
+
+    def _emit_gates(self, rec: dict, patch, control, catalog, page_html, page_files, blocking: list[str]) -> None:
+        """One 'check' event per code guardrail (display only: the decision above is check_patch's)."""
+        try:
+            evs = EV.gate_events(EV.gate_results(patch, catalog=catalog, page_html=page_html, page_files=page_files),
+                                 EV.gate_results(control, catalog=catalog, page_html=page_html,
+                                                 page_files=page_files))
+        except Exception as e:  # noqa: BLE001 - display only
+            evs = [{"gate": "guardrails", "label": "Code guardrails", "status": "fail" if blocking else "pass",
+                    "detail": "; ".join(blocking) or f"(per-gate breakdown unavailable: {type(e).__name__})"}]
+        if blocking and not any(e["status"] == "fail" for e in evs):  # never show a pass the loop did not give
+            evs.append({"gate": "guardrails", "label": "Code guardrails", "status": "fail", "detail": "; ".join(blocking)})
+        for e in evs:
+            self._emit_check(rec, **e)
 
     def _human_check(self, patch: list[dict]) -> dict:
         gpu = getattr(self.scanner, "gpu", False)
@@ -345,10 +481,12 @@ class Loop:
             fx = next((a["fix"] for a in reversed(self.history.attempts)
                        if a["task_id"] == tid and a["outcome"] == "accepted"), None) or {}
             fix = {"patch": fx.get("patch", acc["patch"]), "control": fx.get("control", [])}
+            self._emit("ship.start", {"patch": fix["patch"], "simulated": self.cfg.dry_run}, task_id=tid)
             try:
                 self.shipped.append({"task_id": tid, "result": self.engine.ship(self.by_id[tid], fix)})
             except EngineUnavailable:
                 raise
             except Exception as e:  # noqa: BLE001 - recorded; the confirmed fix stays accepted
                 self.shipped.append({"task_id": tid, "error": f"{type(e).__name__}: {str(e)[:200]}"})
+            self._emit("ship.result", {**self.shipped[-1], "simulated": self.cfg.dry_run}, task_id=tid)
             self.checkpoint()

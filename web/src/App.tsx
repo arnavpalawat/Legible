@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useIndex, useReport } from "./data";
+import { useIndex, useLiveReport, useReport } from "./data";
 import { AppProvider, initialSlug, TABS, useApp, type AppState } from "./state";
 import type { Index } from "./types";
 import { cx, Empty, Icon, Skeleton } from "./components/ui";
@@ -8,6 +8,7 @@ import PageView from "./screens/PageView";
 import Fixes from "./screens/Fixes";
 import Runs from "./screens/Runs";
 import AgentReady from "./screens/AgentReady";
+import LoopView, { parseLoopHash } from "./screens/LoopView";
 
 const SCREENS = { overview: Overview, page: PageView, fixes: Fixes, runs: Runs, ready: AgentReady };
 
@@ -242,6 +243,12 @@ function Frame({ app, children }: { app?: AppState; children: ReactNode }) {
           <div className="ml-auto hidden md:block">
             <Navigation app={app} />
           </div>
+          <a
+            href="#/loop"
+            className="inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-ui font-[500] whitespace-nowrap text-fg-2 no-underline ring-1 ring-line-2 transition-colors hover:text-fg"
+          >
+            Loop
+          </a>
           <ThemeToggle app={app} />
         </div>
         <div className="shell pb-2 md:hidden">
@@ -324,11 +331,15 @@ function Workspace() {
 
 function IndexedApp({ index }: { index: Index }) {
   const [slug, setSlugRaw] = useState(() => initialSlug(index));
-  const { data, error } = useReport(slug);
+  const staticReport = useReport(slug);
+  const live = useLiveReport();
   const [requested, setRequested] = useState(slug);
   useEffect(() => setRequested(slug), [slug]);
-  const report = data?.store.slug === slug ? data : null;
-  const reportError = requested === slug ? error : null;
+  // Live mode: when a WebSocket is connected and has a report, prefer it over static JSON
+  const report = live.connected && live.report ? live.report
+    : staticReport.data?.store.slug === slug ? staticReport.data : null;
+  const reportError = live.connected ? live.error
+    : requested === slug ? staticReport.error : null;
   return (
     <AppProvider index={index} report={report} reportError={reportError} slug={slug} setSlugRaw={setSlugRaw}>
       <Workspace />
@@ -336,7 +347,34 @@ function IndexedApp({ index }: { index: Index }) {
   );
 }
 
+/** #/loop... is the optimization-loop viewer; everything else is the store report. */
+function useLoopRoute() {
+  const [route, setRoute] = useState(() => parseLoopHash(window.location.hash));
+  useEffect(() => {
+    const on = () => setRoute(parseLoopHash(window.location.hash));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return route;
+}
+
+function LoopHeader() {
+  return (
+    <>
+      <a href="#/" className="shrink-0 no-underline" aria-label="Legible, store report">
+        <Wordmark />
+      </a>
+    </>
+  );
+}
+
 export default function App() {
+  const loop = useLoopRoute();
+  if (loop) return <LoopView key={loop.name ?? ""} name={loop.name} params={loop.params} header={<LoopHeader />} />;
+  return <StoreApp />;
+}
+
+function StoreApp() {
   const { data: index, error } = useIndex();
   if (error !== null)
     return (

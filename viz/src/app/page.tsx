@@ -1,0 +1,263 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import Header from "./components/Header";
+import PageCompare from "./components/PageCompare";
+import PipelineStrip from "./components/PipelineStrip";
+import ScoreGauge from "./components/ScoreGauge";
+import EditCards from "./components/EditCards";
+import BudgetBar from "./components/BudgetBar";
+import Timeline from "./components/Timeline";
+import {
+  MOCK_ITERATIONS,
+  MOCK_ACTIVE_EDITS,
+  type PipelineStage,
+  type EditCard,
+  type IterationData,
+} from "./lib/mock-data";
+
+// Demo auto-advance: cycles through pipeline stages for each iteration
+const STAGE_SEQUENCE: PipelineStage[] = [
+  "human_eval",
+  "agent_eval",
+  "suggesting",
+  "policy",
+  "critic",
+  "applying",
+  "re_eval",
+  "accept",
+];
+
+export default function Home() {
+  const [iterIdx, setIterIdx] = useState(0);
+  const [stageIdx, setStageIdx] = useState(0);
+  const [displayedIterations, setDisplayedIterations] = useState<IterationData[]>([
+    MOCK_ITERATIONS[0],
+  ]);
+  const [activeEdits, setActiveEdits] = useState<EditCard[]>([]);
+  const [accepted, setAccepted] = useState<boolean | null>(null);
+  const [budgetUsed, setBudgetUsed] = useState(0.1);
+  const [timeElapsed, setTimeElapsed] = useState(0);
+  const [demoRunning, setDemoRunning] = useState(false);
+
+  const currentIter = displayedIterations[displayedIterations.length - 1];
+  const currentStage = demoRunning ? STAGE_SEQUENCE[stageIdx] || "idle" : "idle";
+
+  // Time ticker
+  useEffect(() => {
+    if (!demoRunning) return;
+    const timer = setInterval(() => setTimeElapsed((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [demoRunning]);
+
+  // Demo auto-advance
+  const advanceDemo = useCallback(() => {
+    if (stageIdx < STAGE_SEQUENCE.length - 1) {
+      const nextStageIdx = stageIdx + 1;
+      setStageIdx(nextStageIdx);
+
+      // Show edits when policy stage is reached
+      if (STAGE_SEQUENCE[nextStageIdx] === "policy" && iterIdx + 1 < MOCK_ITERATIONS.length) {
+        setActiveEdits(MOCK_ITERATIONS[iterIdx + 1].edits);
+      }
+
+      // Critic stage: start resolving edits
+      if (STAGE_SEQUENCE[nextStageIdx] === "critic") {
+        setTimeout(() => {
+          if (iterIdx + 1 < MOCK_ITERATIONS.length) {
+            setActiveEdits(MOCK_ITERATIONS[iterIdx + 1].edits);
+          }
+        }, 500);
+      }
+
+      // Accept/reject at the end
+      if (
+        STAGE_SEQUENCE[nextStageIdx] === "accept" &&
+        iterIdx + 1 < MOCK_ITERATIONS.length
+      ) {
+        const nextIter = MOCK_ITERATIONS[iterIdx + 1];
+        setAccepted(nextIter.accepted);
+        setDisplayedIterations((prev) => [...prev, nextIter]);
+        setBudgetUsed((b) => b + 2.3 + Math.random() * 1.5);
+      }
+    } else {
+      // Move to next iteration
+      const nextIterIdx = iterIdx + 1;
+      if (nextIterIdx < MOCK_ITERATIONS.length - 1) {
+        setIterIdx(nextIterIdx);
+        setStageIdx(0);
+        setActiveEdits([]);
+        setAccepted(null);
+      } else {
+        // Demo complete
+        setDemoRunning(false);
+        setActiveEdits(MOCK_ACTIVE_EDITS);
+      }
+    }
+  }, [stageIdx, iterIdx]);
+
+  useEffect(() => {
+    if (!demoRunning) return;
+    const delay = currentStage === "accept" || currentStage === "re_eval" ? 2500 : 1600;
+    const timer = setTimeout(advanceDemo, delay);
+    return () => clearTimeout(timer);
+  }, [demoRunning, stageIdx, advanceDemo, currentStage]);
+
+  const startDemo = () => {
+    setDemoRunning(true);
+    setIterIdx(0);
+    setStageIdx(0);
+    setDisplayedIterations([MOCK_ITERATIONS[0]]);
+    setActiveEdits([]);
+    setAccepted(null);
+    setBudgetUsed(0.1);
+    setTimeElapsed(0);
+  };
+
+  return (
+    <div className="h-screen flex flex-col p-4 gap-3">
+      {/* Header */}
+      <Header url="https://desktangle-supply.whop.site/" stage={currentStage} />
+
+      {/* Main content area */}
+      <div className="flex-1 flex gap-3 min-h-0">
+        {/* Left: Pipeline strip */}
+        <div className="w-[100px] shrink-0 glass-card rounded-xl flex flex-col items-center justify-center">
+          <PipelineStrip currentStage={currentStage as PipelineStage} />
+        </div>
+
+        {/* Center: Page comparison iframes */}
+        <div className="flex-1 flex flex-col min-h-0 gap-3">
+          <PageCompare
+            originalUrl="/mock-store/original.html"
+            optimizedUrl={
+              iterIdx > 0 || stageIdx >= 5
+                ? "/mock-store/optimized.html"
+                : "/mock-store/original.html"
+            }
+            iteration={iterIdx + (stageIdx >= 6 ? 1 : 0)}
+            accepted={accepted}
+          />
+        </div>
+
+        {/* Right: Edit cards + scores */}
+        <div className="w-[300px] shrink-0 flex flex-col gap-3 min-h-0">
+          {/* Score gauges */}
+          <div className="glass-card rounded-xl p-4">
+            <div className="flex items-center justify-around">
+              <ScoreGauge
+                label="Human"
+                score={currentIter?.humanScore ?? 0}
+                color="#00f0ff"
+                glowColor="rgba(0,240,255,0.3)"
+                delta={currentIter?.deltaHuman}
+                size={100}
+              />
+              <ScoreGauge
+                label="Agent"
+                score={currentIter?.agentScore ?? 0}
+                color="#a855f7"
+                glowColor="rgba(168,85,247,0.3)"
+                delta={currentIter?.deltaAgent}
+                size={100}
+              />
+              <ScoreGauge
+                label="Composite"
+                score={currentIter?.composite ?? 0}
+                color="#00ff88"
+                glowColor="rgba(0,255,136,0.3)"
+                size={100}
+              />
+            </div>
+          </div>
+
+          {/* Edit cards */}
+          <div className="flex-1 min-h-0 glass-card rounded-xl p-3">
+            <EditCards
+              edits={
+                activeEdits.length > 0
+                  ? activeEdits
+                  : currentIter?.edits?.length > 0
+                    ? currentIter.edits
+                    : MOCK_ACTIVE_EDITS
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom bar */}
+      <div className="glass-card rounded-xl p-3 flex flex-col gap-2">
+        <Timeline
+          iterations={displayedIterations}
+          currentIteration={iterIdx + (stageIdx >= 6 ? 1 : 0)}
+          maxIterations={7}
+        />
+        <BudgetBar used={budgetUsed} total={50} timeElapsed={timeElapsed} />
+      </div>
+
+      {/* Start demo button (overlay when idle) */}
+      <AnimatePresence>
+        {!demoRunning && displayedIterations.length <= 1 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center"
+            style={{ background: "rgba(6,6,11,0.7)", backdropFilter: "blur(8px)" }}
+          >
+            <motion.button
+              onClick={startDemo}
+              className="group relative px-8 py-4 rounded-2xl font-mono text-sm font-semibold tracking-wider uppercase cursor-pointer"
+              style={{
+                background: "linear-gradient(135deg, rgba(0,240,255,0.1), rgba(168,85,247,0.1))",
+                border: "1px solid rgba(0,240,255,0.2)",
+                color: "#00f0ff",
+              }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.98 }}
+              animate={{
+                boxShadow: [
+                  "0 0 20px rgba(0,240,255,0.1), 0 0 60px rgba(168,85,247,0.05)",
+                  "0 0 40px rgba(0,240,255,0.2), 0 0 80px rgba(168,85,247,0.1)",
+                  "0 0 20px rgba(0,240,255,0.1), 0 0 60px rgba(168,85,247,0.05)",
+                ],
+              }}
+              transition={{ duration: 3, repeat: Infinity }}
+            >
+              <span className="relative z-10">Start Optimization Loop</span>
+              <motion.div
+                className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity"
+                style={{
+                  background: "linear-gradient(135deg, rgba(0,240,255,0.15), rgba(168,85,247,0.15))",
+                }}
+              />
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Restart button (when demo complete) */}
+      <AnimatePresence>
+        {!demoRunning && displayedIterations.length > 1 && (
+          <motion.button
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            onClick={startDemo}
+            className="fixed bottom-6 right-6 z-50 px-4 py-2 rounded-lg font-mono text-[10px] uppercase tracking-wider cursor-pointer"
+            style={{
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              color: "rgba(255,255,255,0.4)",
+            }}
+            whileHover={{ scale: 1.05, borderColor: "rgba(0,240,255,0.3)" }}
+          >
+            Replay Demo
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -43,7 +43,9 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 UA = "Mozilla/5.0 (compatible; WhopBench static mirror)"
-_ASSET_REF = re.compile(r"""["'`(](/assets/[A-Za-z0-9_.\-/]+)""")
+# /assets/ bundles, plus images a bundle names by absolute path (/img/hero.png on the cart stores).
+_ASSET_REF = re.compile(r"""["'`(](/assets/[A-Za-z0-9_.\-/]+|/(?:img|images|static)/[A-Za-z0-9_.\-/]+"""
+                        r"""\.(?:png|jpe?g|webp|gif|svg|avif))""")
 _REL_JS = re.compile(r"""["'`](\./[A-Za-z0-9_.\-]+\.(?:js|css))["'`]""")
 TEXT_EXT = {".html", ".js", ".css"}
 

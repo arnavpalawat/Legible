@@ -1,0 +1,23 @@
+{
+  "rrweb": {
+    "version": "2.4.0",
+    "license": "MIT (https://github.com/rrweb-io/rrweb)",
+    "tarball": "https://registry.npmjs.org/rrweb/-/rrweb-2.4.0.tgz",
+    "tarball_integrity": "sha512-TBxpTLSjktAgSLzV42g380eKEOCe16mxLdAAZQJIkKql+4NTiSX9LxHplBxVPAc6T2drNFeNW2RtVy0QfQe+mQ==",
+    "file": "package/dist/rrweb.umd.min.cjs -> adtest/site/vendor/rrweb-2.4.0.min.js",
+    "sha256": "de68badde2dd798643356809cca6dbee6280a7096777f7f3c5239f7fff6bbbad",
+    "use": "session recording on the ad test page (served from /_t/, never a CDN)"
+  },
+  "rrweb-player": {
+    "version": "2.4.0",
+    "license": "MIT (https://github.com/rrweb-io/rrweb)",
+    "tarball": "https://registry.npmjs.org/rrweb-player/-/rrweb-player-2.4.0.tgz",
+    "tarball_integrity": "sha512-gsVjOBmt9kvNaIbLO6c0YJdd9mX0xNAtDl0mfGLRJRawrL3cy/s7Ab9odAcsRytibG86mDU58glgMfFC9QAm6g==",
+    "files": {
+      "package/dist/rrweb-player.umd.min.cjs -> adtest/report_assets/rrweb-player-2.4.0.min.js": "e2d9bc879d3c3ac6239c1384adb9406e106e98c1f5562eab16da6af4c6771681",
+      "package/dist/style.min.css -> adtest/report_assets/rrweb-player-2.4.0.min.css": "63ba945e91b6e71d13e525f9d0bd07f3c1077e70e86e90d6c4f612a63cabbd2e"
+    },
+    "use": "replaying sessions in the local analysis report only (not served to visitors)"
+  },
+  "verified": "tarball sha512 matched the npm registry's dist.integrity on 2026-12-12"
+}

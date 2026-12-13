@@ -1,0 +1,15 @@
+{
+ "store": "legible-teams",
+ "company_id": "biz_fiPt4aSxJGWK7C",
+ "product_id": "prod_crfIGq6NqgXYS",
+ "route": "legible-for-teams",
+ "url": "https://whop.com/momentum-labs-57cd/legible-for-teams",
+ "visibility": "hidden",
+ "plan_ids": {
+  "Solo": "plan_5QLsP9GmlSHeu",
+  "Studio": "plan_zgIoAZRZu6LCl",
+  "Team": "plan_rddLxfuJL0Tkz",
+  "Studio Annual": "plan_5BE9rM9qvCo09"
+ },
+ "created_at": "2026-12-12T20:24:58Z"
+}

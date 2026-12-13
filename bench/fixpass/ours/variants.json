@@ -1,0 +1,69 @@
+{
+ "original": {
+  "product_id": "prod_VA2rfZGd3duey",
+  "route": "lt-3df40ac8",
+  "url": "https://whop.com/momentum-labs-57cd/lt-3df40ac8",
+  "plan_ids": {
+   "plan_5QLsP9GmlSHeu": "plan_3Egaj8Fn1ZiDp",
+   "plan_zgIoAZRZu6LCl": "plan_HBYqwpFCn5Jxo",
+   "plan_rddLxfuJL0Tkz": "plan_suPy53OwoPTIi",
+   "plan_5BE9rM9qvCo09": "plan_J26Vcpj78xbu9"
+  },
+  "edits": [],
+  "created_at": "2026-12-12T23:39:30Z",
+  "deleted_at": "2026-12-12T23:42:12Z",
+  "how": "deleted"
+ },
+ "fix": {
+  "product_id": "prod_CUSqhxOCz7P1P",
+  "route": "lt-1971433b",
+  "url": "https://whop.com/momentum-labs-57cd/lt-1971433b",
+  "plan_ids": {
+   "plan_5QLsP9GmlSHeu": "plan_kwDZ3ney4nFbv",
+   "plan_zgIoAZRZu6LCl": "plan_eDPYjS6FeVIrK",
+   "plan_rddLxfuJL0Tkz": "plan_C5yXz8O9uZDu9",
+   "plan_5BE9rM9qvCo09": "plan_XGvaHzsbsqqTS"
+  },
+  "edits": [
+   {
+    "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+    "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Team seats: Studio 3, Studio Annual 3, Team 10.",
+    "count": 6
+   }
+  ],
+  "created_at": "2026-12-12T23:39:32Z",
+  "deleted_at": "2026-12-12T23:42:12Z",
+  "how": "deleted"
+ },
+ "control": {
+  "product_id": "prod_zWCcvBepEXgq4",
+  "route": "lt-c2bbf66e",
+  "url": "https://whop.com/momentum-labs-57cd/lt-c2bbf66e",
+  "plan_ids": {
+   "plan_5QLsP9GmlSHeu": "plan_vjRIh9wO4j36l",
+   "plan_zgIoAZRZu6LCl": "plan_5Bsu5ZiEWgrjy",
+   "plan_rddLxfuJL0Tkz": "plan_dVU6ZOgXyrN2i",
+   "plan_5BE9rM9qvCo09": "plan_6aJM9AImjS0MP"
+  },
+  "edits": [
+   {
+    "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+    "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Every scan comes with ranked fixes for your store page.",
+    "count": 6
+   }
+  ],
+  "created_at": "2026-12-12T23:28:08Z",
+  "deleted_at": "2026-12-12T23:39:27Z",
+  "how": "deleted"
+ },
+ "orphan-2026-12-12T23:39Z": {
+  "product_id": "prod_S4cRIiGElmUoV",
+  "route": "lt-4a9d31b6",
+  "plan_ids": {},
+  "edits": [],
+  "created_at": "2026-12-12T23:39:32Z",
+  "note": "unedited copy left by the killed legible-8mo confirm",
+  "deleted_at": "2026-12-12T23:43:02Z",
+  "how": "deleted"
+ }
+}

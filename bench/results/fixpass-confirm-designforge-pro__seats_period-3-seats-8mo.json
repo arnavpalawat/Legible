@@ -1,0 +1,129 @@
+{
+ "original": [
+  8,
+  45
+ ],
+ "fix": [
+  0,
+  45
+ ],
+ "control": [
+  9,
+  45
+ ],
+ "p_fix": 0.005561549248707573,
+ "p_control": 1.0,
+ "batches": {
+  "original": [
+   "3/15",
+   "2/15",
+   "3/15"
+  ],
+  "fix": [
+   "0/15",
+   "0/15",
+   "0/15"
+  ],
+  "control": [
+   "3/15",
+   "3/15",
+   "3/15"
+  ]
+ },
+ "regression": [
+  {
+   "task_id": "designforge-pro/team-seats-upfront",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  },
+  {
+   "task_id": "designforge-pro/team-seats-year",
+   "original": [
+    4,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 0.08668730650154799,
+   "regression": false
+  },
+  {
+   "task_id": "designforge-pro/feature_period-commercial-use-license-1mo",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  },
+  {
+   "task_id": "designforge-pro/seats_period-10-seats-12mo",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    0,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  },
+  {
+   "task_id": "designforge-pro/feature_period-commercial-use-license-12mo",
+   "original": [
+    0,
+    10
+   ],
+   "fix": [
+    1,
+    10
+   ],
+   "p": 1.0,
+   "regression": false
+  }
+ ],
+ "model2": {
+  "original": [
+   5,
+   30
+  ],
+  "fix": [
+   2,
+   30
+  ],
+  "p": 0.4238099099829698
+ },
+ "live": [
+  5,
+  20
+ ],
+ "p_parity": 0.5170672679995136,
+ "parity_gap": false,
+ "checks": {
+  "fix_beats_original": true,
+  "control_not_significant": true,
+  "no_regression": true,
+  "model2_not_worse": true,
+  "planned_n_reached": true
+ },
+ "accepted": true,
+ "task_id": "designforge-pro/seats_period-3-seats-8mo",
+ "fix_sha256": "f297bdc1c2702624fde6875538742e2f4f1ec52732287f857b5e0c5cc0b734b5",
+ "infra_excluded": {},
+ "planned_n_short": []
+}

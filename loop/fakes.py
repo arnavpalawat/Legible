@@ -59,10 +59,16 @@ _FIXES = {
          [{"find": "Start your plan today.", "replace": "Start your plan today. Design files."}]),
         ([{"find": "Start your plan today.", "replace": "Start your plan today. Trial trial, 7 day."}],
          [{"find": "Start your plan today.", "replace": "Start your plan today. Shared files."}]),
-        ([{"find": "Start your plan today.", "replace": "Start your plan today. 7 day free trial."}],
+        ([{"find": "Start your plan today.", "replace": "Start your plan today. Solo: 7 day free trial."}],
          [{"find": "Start your plan today.", "replace": "Start your plan today. Shared design files."}]),
     ],
 }
+
+
+def _fails(i: int, k: int, m: int) -> bool:
+    """Whether scripted run i of m is one of its k failures, spread over the runs (i*7 mod m is a permutation for
+    every m the fakes use), so a replay does not show every failure first. Counts are exactly k."""
+    return (i * 7) % m < k if m % 7 else i < k
 
 
 class FakeEngine:
@@ -82,7 +88,7 @@ class FakeEngine:
         for t in tasks:
             fails, _ = _SCREEN[t["task_id"]]
             fails = round(fails * runs / 20)
-            rows += [{"task_id": t["task_id"], "success": i >= fails} for i in range(runs)]
+            rows += [{"task_id": t["task_id"], "success": not _fails(i, fails, runs)} for i in range(runs)]
             summaries.append({"task_id": t["task_id"], "runs": runs, "failures": fails,
                               "failure_rate": fails / runs if runs else 0.0, "kept": fails > 0,
                               "failure_classes": {"wrong_plan": fails} if fails else {}})
@@ -108,7 +114,7 @@ class FakeEngine:
         n = self.n_per_arm
 
         def rows(arm, base, k, m, model):
-            return [{"arm": arm, "base_task": base, "model": model, "repeat": i, "success": i >= k} for i in range(m)]
+            return [{"arm": arm, "base_task": base, "model": model, "repeat": i, "success": not _fails(i, k, m)} for i in range(m)]
 
         main = [r for a in ("original", "fix", "control") for r in rows(a, tid, fails[a], n, "claude-sonnet-5-5")]
         reg = [r for o in other_tasks or [] for a in ("original", "fix")

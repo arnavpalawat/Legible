@@ -1,0 +1,37 @@
+{
+ "task_id": "legible-teams/seats_period-3-seats-8mo",
+ "store": "legible-teams",
+ "fact_family": "seats",
+ "written": "2026-12-12 16:34",
+ "writer_model": "claude-opus-5-5",
+ "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (gave_up x2, lost x1) in 3 of 20 visits; the plan that fits them is Studio.",
+ "writer_saw": {
+  "failure_class": "Visitors who needed a plan that covers a certain number of team seats did not reach a checkout (gave_up x2, lost x1) in 3 of 20 visits; the plan that fits them is Studio.",
+  "page_outline_chars": 514,
+  "traces": 3,
+  "task_prompt": "never shown"
+ },
+ "page_sha256": "8d58dd6289153094420fff70c868591db7a723cfc318a2208c46f61368c88469",
+ "fix": [
+  {
+   "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+   "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Team seats: Studio 3, Studio Annual 3, Team 10.",
+   "count": 6
+  }
+ ],
+ "control": [
+  {
+   "find": "Each plan includes a set number of store scans a month and a set number of seats for people on your team.",
+   "replace": "Each plan includes a set number of store scans a month and a set number of seats for people on your team. Every scan comes with a ranked list of fixes.",
+   "count": 6
+  }
+ ],
+ "diagnosis": "Visitors who need a set number of team seats open the options list but only see plan names and prices; seat counts sit inside collapsed plan details, so they cannot confirm that Studio covers their team and give up.",
+ "why_visible_and_useful_to_people": "The visible product description now states each plan\u2019s team seat count from the catalog, so a visitor can match their team size to Studio without opening hidden plan details.",
+ "attempts": 2,
+ "checks": {
+  "fix": [],
+  "control": []
+ },
+ "accepted": true
+}
