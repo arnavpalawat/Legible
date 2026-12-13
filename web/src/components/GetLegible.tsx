@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import type { Affects, Report } from "../types";
 import { download, fetchFixPack, useWhopAccount, type FixPack } from "../whop";
 import CheckoutModal from "./CheckoutModal";
+import { LEGIBLE_STORE } from "../pay";
 import { AffectsChip, ExternalLink, Icon } from "./ui";
 
 const primary =
@@ -116,6 +117,7 @@ export default function GetLegible({ report }: { report: Report }) {
         theme={theme}
         environment={whop.config?.environment}
         metadata={user ? { legible_store: report.store.slug } : undefined}
+        bilt={whop.available ? { store: LEGIBLE_STORE } : undefined}
         onComplete={() => {
           if (!whop.available) return;
           setOpen(false);

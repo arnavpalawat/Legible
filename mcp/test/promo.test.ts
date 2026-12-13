@@ -149,3 +149,14 @@ test("refuses more points than the member's balance, when the agent passes it", 
   assert.equal(promo.posts.length, 0);
   assert.ok(!(await call(c, { plan_id: "plan_1", points: 200, available_points: 281 })).isError);
 });
+
+test("the per-process coupon cap holds across fresh servers (one per request, as handler.ts builds them)", async () => {
+  const f = fakePromo();
+  const results: boolean[] = [];
+  for (let i = 0; i < 30; i++) {
+    const c = await connect("acme", { stores: new Set(["acme"]), apiKey: KEY, fetchImpl: f.fetchImpl, base: "https://whop.test/api/v1", now: () => NOW });
+    results.push(!(await call(c, { plan_id: "plan_1", points: 400 })).isError);
+  }
+  assert.ok(results.filter(Boolean).length <= 25, "the cap is 25 per process");
+  assert.ok(!results.at(-1), "the 30th fresh server is still capped");
+});

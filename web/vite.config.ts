@@ -9,7 +9,12 @@ export default defineConfig({
   server: {
     port: 5199,
     strictPort: true,
-    proxy: { "/api": { target: process.env.LEGIBLE_API_PROXY ?? "http://localhost:8787", xfwd: true } },
+    proxy: {
+      "/api": { target: process.env.LEGIBLE_API_PROXY ?? "http://localhost:8787", xfwd: true },
+      // Pay with Bilt (staging) for people: mcp/src/pay-page.ts
+      "/pay": { target: process.env.LEGIBLE_API_PROXY ?? "http://localhost:8787", xfwd: true },
+      "/mcp": { target: process.env.LEGIBLE_API_PROXY ?? "http://localhost:8787", xfwd: true }, // the Bilt pay links
+    },
   },
   build: { outDir: "dist", sourcemap: false },
 });
