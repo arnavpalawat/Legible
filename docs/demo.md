@@ -2,6 +2,8 @@
 
 **Video:** 3 minutes, due Sunday 8am. **Live demo:** the same beats, run for real.
 
+**The thesis (open with it):** *"Every buyer on the web is now either a person or an AI agent. How do you make sure your store works for both?"*
+
 **The one-line story:** *"AI shoppers and people both fail on real store pages. We measure where, our loop fixes the page and proves the fix, and then the agent checks out with Bilt, including points and Bilt Cash."*
 
 Two demos run side by side and meet at the end:
@@ -9,6 +11,14 @@ Two demos run side by side and meet at the end:
 - **People:** DeskTangle. Real visitors from two ads, a broken page against a fixed one.
 
 Every number below has a source. Numbers marked **(measure on the day)** don't exist yet, so don't say them until they do.
+
+---
+
+## Beat 0: the thesis (≈15 s)
+
+**Say:** "Every buyer on the web is now either a person or an AI agent. Everyone optimizes their store for people. Nobody optimizes for both at once. Legible does."
+
+**Show:** one store page, two visitors: a person's predicted gaze on one side, an AI shopper's steps on the other.
 
 ---
 
@@ -147,6 +157,10 @@ Also on Whop: every store's MCP reads the Whop API (`/mcp/<store>`), promo codes
   - **Creators already in our benchmark:** we have scanned their stores, so we send them their report and their first fix.
 
 ## Beat 6: close (≈20 s)
+
+**Say:** "And does it actually work for agents? Every store that scans with Legible also gets its own MCP server, so any agent can browse it, check out, and pay with Bilt."
+
+**Show:** the scan result's agent-ready line (the store's MCP URL), then the checkout card in Claude.
 
 **Say:** "One loop: measure how agents and people shop, fix the page, prove it, and let the agent pay with Bilt. For Bilt, it puts points and Bilt Cash at every creator checkout, through the agents people already use."
 
