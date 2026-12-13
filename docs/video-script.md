@@ -7,42 +7,38 @@ Spoken lines are in quotes. **Show** is what's on screen. Every number has a sou
 **0:00 · Intro** (all three)
 "We're Krish, Arnav and Shah, from [schools]."
 
-**0:08 · Thesis**
-"Online buyers used to be people. Now more and more of them are AI agents shopping for people. Stores are built for only one of them."
+**0:06 · Thesis**
+"Online buyers used to be people. Now more and more are AI agents shopping for people. Stores are built for only one of them."
 
-**0:18 · What we built**
+**0:15 · What we built**
 "So we built a de facto reinforcement-learning environment for e-commerce conversion. Give Legible your Whop store: it finds where people and agents get stuck, rewrites the page, and keeps looping until no fix makes the numbers better."
 **Show:** paste a whop.site URL into legibleperi.netlify.app and hit Scan.
 
-**0:35 · How: people**
-"For people, two models run side by side. Foveacast, a saliency model, is the mechanical side: where the eye goes in the first seconds, and whether it ever finds your buy button. Meta's TRIBE v2 is the qualitative side: how an average viewer's brain responds as they scroll, so we see which copy, colors and placement hold attention. Every fact in a fix comes from your store through the Whop API."
+**0:30 · How: people**
+"For people, two models run side by side. Foveacast, a saliency model, shows where the eye goes and whether it ever finds your buy button. Meta's TRIBE v2 predicts how an average viewer's brain responds as they scroll: which copy, colors and placement hold attention. Every fact in a fix comes from your store through the Whop API."
 **Show:** the gaze heatmap over the page, then the TRIBE timeline as it scrolls.
 
-**1:00 · How: agents**
-"For agents, a swarm of AI shoppers does real buying tasks on your store, each with one right answer. They browse in real browsers built to run on String, seeing your store the way agents on the web do. We count right purchases, steps, tokens and time."
+**0:52 · How: agents**
+"For agents, a swarm of AI shoppers does real buying tasks on your store, each with one right answer, in browsers built to run on String. We count right purchases, steps, tokens and time."
 **Show:** the swarm dashboard filling in.
 
-**1:20 · The loop**
-"Both feed one loop. A model proposes a small, visible fix. It's kept only if it beats the original, a control doesn't move, and nothing else gets worse."
-**Show:** the loop page: screen → fix → confirm → accepted.
+**1:05 · Loop and output**
+"Both feed one loop. A model proposes a small, visible fix, kept only if it beats the original and nothing else gets worse. You get patches shipped to your Whop site through Whop's app-build API, each one a build you can roll back."
+**Show:** the loop page (screen → fix → confirm → accepted), then the build list.
 
-**1:35 · What you get**
-"What you get is patches to your Whop site, shipped through Whop's app-build API, each one a build you can roll back."
-**Show:** the before and after page, and the build list.
+**1:22 · Is it real?**
+"Fair question: are these changes real? Foveacast is trained on real eye-tracking from 62 people on almost 2,000 interfaces. TRIBE v2 is Meta's, trained on 450 hours of brain scans, and won the 2025 Algonauts competition. Brain response is known to predict which ads work better than people's own ratings. Whether it predicts sales, we tested ourselves."
 
-**1:45 · Is it real?**
-"Fair question: are these changes real? Foveacast is trained on real eye-tracking from 62 people on almost 2,000 interfaces. TRIBE v2 is from Meta, trained on 450 hours of brain scans, and won the 2025 Algonauts competition against 267 teams. Research shows brain response predicts which ads work better than people's own ratings. Nobody had shown it predicts sales, so we tested it."
-
-**2:05 · Proof**
-"People: $10 of Whop ads to each of two copies of a store, original and fixed, same ad and audience. On the fixed page three times as many visitors started buying, 13% to 39%, and bounce fell from 63% to 44%."
-"Agents: on DesignForge, a Claude shopper buying for a three-person team picked the wrong plan 8 times in 45, because the cards never said how many seats came with each plan. Our loop added 12 words. Wrong picks went to zero."
+**1:45 · Proof**
+"People: $10 of Whop ads to each of two copies of a store, original and fixed. On the fixed page three times as many visitors started buying, 13% to 39%."
+"Agents: on DesignForge, a Claude shopper picked the wrong plan 8 times in 45, because the cards never said how many seats each plan had. Our loop added 12 words. Wrong picks went to zero."
 **Show:** the ad results table, then the agent replay, before and after.
 
-**2:30 · What Whop was missing**
-"We also hit a gap in Whop: agents have no native way to talk to a Whop store and buy. So every store gets its own MCP server, hosted on Netlify. Against the browser it's twice as fast on a seventh of the tokens. At checkout, buyers pick Pay with Whop or Pay with Bilt, and can put Bilt points toward any Whop store."
+**2:15 · What Whop was missing**
+"We also hit a gap in Whop: agents have no native way to talk to a store and buy. So every store gets its own MCP server, hosted on Netlify: twice as fast as the browser, on a seventh of the tokens. At checkout, buyers pick Pay with Whop or Pay with Bilt, and can use Bilt points on any Whop store."
 **Show:** the MCP replay, then the checkout card with the Bilt points line.
 
-**2:50 · Close**
+**2:45 · Close**
 "Paste your Whop store into legibleperi.netlify.app. You get the fixes, the evidence behind each one, and a store agents can buy from."
 
 ---
