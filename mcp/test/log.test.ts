@@ -48,6 +48,11 @@ test("logged args mask emails and long numbers, and cap length", () => {
   assert.equal((logArgs({ query: "a".repeat(500) }).query as string).length, 201);
 });
 
+test("member balances the agent passes on (points, Bilt Cash, credit) never reach the log", () => {
+  assert.deepEqual(logArgs({ plan_id: "plan_1", points: 200, available_points: 5000, bilt_cash_usd: 5, available_bilt_cash_usd: 1234.56, card_available_usd: "$2,500" }),
+    { plan_id: "plan_1", points: 200, available_points: "[member]", bilt_cash_usd: "[member]", available_bilt_cash_usd: "[member]", card_available_usd: "[member]" });
+});
+
 test("every tool call writes one line: run id, store, tool, args, size, latency, error, time", async () => {
   const { lines, call } = await session("/mcp/acme", { "x-run-id": "run-7", authorization: "Bearer sk_secret", cookie: "s=1" });
   await call("search_products", { query: "video" });
