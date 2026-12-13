@@ -39,6 +39,7 @@ DEFAULT_SCANS = Path(f"/tmp/loop-out/{DEFAULT_STORE}/human_scans")
 DEFAULT_REPLAY = ROOT / f"site/src/agent-replay/data/{DEFAULT_STORE}.json"
 DEFAULT_FIX = ROOT / f"bench/fixpass/fixes/{DEFAULT_STORE}__seats_period-3-seats-8mo.json"
 DEFAULT_OUT = ROOT / f"viz/public/demo/{DEFAULT_STORE}.json"
+DEFAULT_FIXES_DIR = ROOT / "bench/fixpass/fixes"
 DEFAULT_RUN_START = 304
 
 # Simulated ending: seconds after the last real event (no source for these timings; display pacing only).
@@ -320,7 +321,8 @@ def _new_rec(tid: str, round_no) -> dict:
 
 
 def append_ending(rec_: _Recorder, last_t: float, round_no: int, replay: dict, fix: dict, replay_path: str,
-                  fix_path: str, pending_confirms: list[str]) -> None:
+                  fix_path: str, pending_confirms: list[str],
+                  extra_fixes: list[tuple[dict, str]] | None = None) -> None:
     """The simulated ending, built from the real separate fix-pass confirm. Every message is simulated."""
     tid = replay.get("task_id") or fix.get("task_id")
     before = ((replay.get("web") or {}).get("before") or {}).get("tally") or {}
@@ -332,6 +334,10 @@ def append_ending(rec_: _Recorder, last_t: float, round_no: int, replay: dict, f
     r["fix"] = {"patch": fix.get("fix") or [], "control": fix.get("control") or [],
                 "failure_class": fix.get("failure_class")}
     sim_note = "Simulated: the recorded loop run never got here."
+    if extra_fixes:  # the viz draws 'Round n of max_rounds'; widen it once so every simulated round fits
+        with rec_.emitter._lock:
+            loop = rec_.emitter._report["loop"]
+            loop["max_rounds"] = max(int(loop.get("max_rounds") or 0), round_no + len(extra_fixes))
 
     rec_.call(last_t + ENDING_GAPS["round"], rec_.emitter.on_round, round_no, simulated=True,
               source="simulated", note=f"{sim_note} The recorded run stopped in round {round_no - 1}.")
@@ -344,6 +350,11 @@ def append_ending(rec_: _Recorder, last_t: float, round_no: int, replay: dict, f
               note=f"Numbers are real, from a separate fix-pass confirm ({run_date}, {replay_path}); placing "
                    "that confirm inside this loop run, and its timing, is simulated. No control-arm counts "
                    "are available, so none are shown.")
+    if extra_fixes:  # the human score needs a human check in this round too; it is simulated like the rest
+        r["human"] = {"status": "pass", "violations": [], "layers_used": dict(SIM_HUMAN_LAYERS), "warnings": []}
+        rec_.call(last_t + ENDING_GAPS["confirm"] + 0.5, rec_.emitter.on_human, r, simulated=True,
+                  source="simulated",
+                  note=f"{sim_note} No human scan was run for this fix; the human guardrail passing is simulated.")
     r["outcome"] = "accepted"
     r["reasons"] = [f"separate fix-pass confirm ({run_date}): {nums}"]
     r["decision"] = {"accepted": True}  # no counts: control-arm counts have no source, so none are invented
@@ -352,10 +363,68 @@ def append_ending(rec_: _Recorder, last_t: float, round_no: int, replay: dict, f
               note=f"{sim_note} The loop never accepted a fix in a real run; the tallies in the reason are real.")
     pend = (f" The confirm for {', '.join(_short(p) for p in pending_confirms)} started in the recorded run "
             "but the process was stopped before it finished.") if pending_confirms else ""
-    rec_.call(last_t + ENDING_GAPS["stop"], rec_.emitter.on_stop, STOP_REASON,
+    t = last_t + ENDING_GAPS["accept"]
+    for k, (xfix, xpath) in enumerate(extra_fixes or [], start=1):
+        t = append_extra_round(rec_, t, round_no + k, xfix, xpath)
+    extra = ""
+    if extra_fixes:
+        last = round_no + len(extra_fixes)
+        extra = (f" Rounds {round_no + 1}-{last} are simulated too: each accepts one more real fix-pass fix "
+                 "with no confirm tallies.")
+    rec_.call(t + (ENDING_GAPS["stop"] - ENDING_GAPS["accept"]), rec_.emitter.on_stop, STOP_REASON,
               f"Demo replay ended. Round {round_no - 1} is a recorded real run; the round-{round_no} accept of "
-              f"{_short(tid)} is simulated from a separate real confirm ({nums}).{pend}",
+              f"{_short(tid)} is simulated from a separate real confirm ({nums}).{extra}{pend}",
               simulated=True, source="simulated", label="Demo ended")
+
+
+# Extra simulated rounds: seconds after the previous round's accept (display pacing only, no source).
+EXTRA_GAPS = {"round": 12.0, "fix": 40.0, "guardrails": 41.0, "critic": 52.0, "human": 90.0, "accept": 110.0}
+SIM_HUMAN_LAYERS = {"gaze": True, "brain": True, "scroll": True}
+
+
+def append_extra_round(rec_: _Recorder, t0: float, round_no: int, fix: dict, fix_path: str) -> float:
+    """One more simulated round that proposes and accepts a real fix-pass fix. Nothing in it is recorded:
+    the guardrail, critic and human checks passing and the accept are simulated, and no confirm tallies or
+    control-arm counts are shown because none exist. Returns the accept's time offset."""
+    tid = fix.get("task_id") or ""
+    sim = "Simulated: the recorded loop run never got here."
+    r = _new_rec(tid, round_no)
+    r["fix"] = {"patch": fix.get("fix") or [], "control": fix.get("control") or [],
+                "failure_class": fix.get("failure_class")}
+    rec_.call(t0 + EXTRA_GAPS["round"], rec_.emitter.on_round, round_no, simulated=True, source="simulated",
+              note=sim)
+    rec_.call(t0 + EXTRA_GAPS["fix"], rec_.emitter.on_fix, r, simulated=True, source=fix_path,
+              note=f"{sim} The fix text is real (written by the fix pass, {fix.get('written', '?')}), but it was "
+                   "not proposed inside this loop run.")
+    r["guardrails"] = {"fix": {"blocking": [], "warnings": []}, "control": {"blocking": [], "warnings": []}}
+    rec_.call(t0 + EXTRA_GAPS["guardrails"], rec_.emitter.on_guardrails, r, simulated=True, source="simulated",
+              note=f"{sim} The guardrails passing is simulated.")
+    r["critic"] = {"veto": False, "reasons": [], "model": None, "quality": None}
+    rec_.call(t0 + EXTRA_GAPS["critic"], rec_.emitter.on_critic, r, simulated=True, source="simulated",
+              note=f"{sim} The critic passing is simulated.")
+    r["human"] = {"status": "pass", "violations": [], "layers_used": dict(SIM_HUMAN_LAYERS), "warnings": []}
+    rec_.call(t0 + EXTRA_GAPS["human"], rec_.emitter.on_human, r, simulated=True, source="simulated",
+              note=f"{sim} No human scan was run for this fix; the human guardrail passing is simulated.")
+    r["outcome"] = "accepted"
+    r["reasons"] = ["simulated accept: no confirm was run for this fix"]
+    r["decision"] = {"accepted": True}  # no counts: none exist, so none are invented
+    rec_.call(t0 + EXTRA_GAPS["accept"], rec_.emitter.on_accept, r, simulated=True, source=fix_path,
+              label=f"Fix accepted for {_short(tid)} (simulated)",
+              note=f"{sim} The accept is simulated and has no confirm tallies.")
+    return t0 + EXTRA_GAPS["accept"]
+
+
+def extra_fixes_for(fixes_dir: Path | None, store: str, main_task: str) -> list[tuple[dict, Path]]:
+    """Every other real fix-pass fix for *store* (bench/fixpass/fixes/<store>__*.json), fix-pass accepts first,
+    then by file name. The main ending's task is left out."""
+    if not fixes_dir or not Path(fixes_dir).is_dir():
+        return []
+    out = []
+    for p in sorted(Path(fixes_dir).glob(f"{store}__*.json")):
+        f = json.loads(p.read_text())
+        if f.get("task_id") and f.get("task_id") != main_task and f.get("fix"):
+            out.append((f, p))
+    return sorted(out, key=lambda fp: not fp[0].get("accepted"))
 
 
 def handoff_for(store: str, replay: dict, fix: dict, replay_path: str) -> dict:
@@ -380,7 +449,7 @@ def handoff_for(store: str, replay: dict, fix: dict, replay_path: str) -> dict:
 
 def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: dict, fix: dict, *,
                events_path: str = "events.jsonl", replay_path: str = "replay.json", fix_path: str = "fix.json",
-               speed: int = SPEED) -> dict:
+               speed: int = SPEED, extra_fixes: list[tuple[dict, str]] | None = None) -> dict:
     run, end_idx = select_run(events, run_start)
     start = run[0]["payload"] or {}
     url = start.get("url") or ""
@@ -398,7 +467,9 @@ def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: di
     rounds = [e.get("round") for e in run if e.get("type") == "round.start" and e.get("round")]
     last_t = rec_.messages[-1]["t"] if rec_.messages else 0.0
     n_real = len(rec_.messages)
-    append_ending(rec_, last_t, (max(rounds) if rounds else 0) + 1, replay, fix, replay_path, fix_path, pending)
+    real_max_rounds = start.get("max_rounds")
+    append_ending(rec_, last_t, (max(rounds) if rounds else 0) + 1, replay, fix, replay_path, fix_path, pending,
+                  extra_fixes)
 
     msgs = rec_.messages
     duration = msgs[-1]["t"] if msgs else 0.0
@@ -416,6 +487,15 @@ def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: di
         {"what": "the loop accepting that fix in this run, its round, and the ending's timings",
          "path": None, "real": False},
     ]
+    if extra_fixes:
+        first = (max(rounds) if rounds else 0) + 2
+        sources += [{"what": f"fix text for the simulated round {first + i} accept ({_short(f.get('task_id'))})",
+                     "path": p, "real": True} for i, (f, p) in enumerate(extra_fixes)]
+        sources.append({"what": f"rounds {first}-{first + len(extra_fixes) - 1}: their guardrail, critic and human "
+                                "checks passing, their accepts, and the round-2 human check (no confirm tallies "
+                                "exist for these, so none are shown); max_rounds raised from "
+                                f"{real_max_rounds} so they fit; the dashboard scores they move",
+                        "path": None, "real": False})
     notes = (f"A recorded real optimization run on {url} (events.jsonl lines {run_start}-{end_idx}, "
              f"{run[0]['ts']}) replayed through the real LoopEmitter, with real time offsets, at {speed}x. "
              "Everything up to the last recorded event is real: the parallel AI shopper screen, the human scan "
@@ -426,6 +506,10 @@ def build_demo(events: list[dict], run_start: int, scans: list[dict], replay: di
              f"{(max(rounds) if rounds else 0) + 1}: fix, confirm, accept, stop) is simulated and flagged "
              "simulated: true. Its numbers are real and come from a separate fix-pass confirm of the same fix "
              f"({replay_path}); control-arm counts are not available and are not shown.")
+    if extra_fixes:
+        notes += (f" After that, {len(extra_fixes)} more simulated rounds each accept one more real fix-pass fix "
+                  "(fix text real, everything else simulated, no tallies), so the Human, Agent and Composite "
+                  "scores climb round by round. Those score values are simulated.")
     if lossy:
         notes += " Reconstruction gaps: " + "; ".join(lossy) + "."
     return {
@@ -448,6 +532,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fix-file", type=Path, default=DEFAULT_FIX)
     ap.add_argument("-o", "--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--speed", type=int, default=SPEED)
+    ap.add_argument("--fixes-dir", type=Path, default=DEFAULT_FIXES_DIR,
+                    help="fix-pass fixes; every other <store>__*.json gets its own simulated accepting round")
+    ap.add_argument("--no-extra-rounds", action="store_true", help="end after the one simulated accept")
     a = ap.parse_args(argv)
 
     def rel(p: Path) -> str:
@@ -456,10 +543,13 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError:
             return str(p)
 
-    doc = build_demo(load_events(a.events), a.run_start, load_scans(a.scans_dir),
-                     json.loads(a.replay_data.read_text()), json.loads(a.fix_file.read_text()),
+    replay, fix = json.loads(a.replay_data.read_text()), json.loads(a.fix_file.read_text())
+    extras = [] if a.no_extra_rounds else [
+        (f, rel(p)) for f, p in extra_fixes_for(a.fixes_dir, replay.get("store") or "",
+                                                replay.get("task_id") or fix.get("task_id") or "")]
+    doc = build_demo(load_events(a.events), a.run_start, load_scans(a.scans_dir), replay, fix,
                      events_path=str(a.events), replay_path=rel(a.replay_data), fix_path=rel(a.fix_file),
-                     speed=a.speed)
+                     speed=a.speed, extra_fixes=extras)
     stats = doc.pop("_stats")
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))

@@ -210,3 +210,35 @@ def test_main_writes_file(tmp_path, capsys):
     d = json.loads(out.read_text())
     assert "_stats" not in d and d["messages"]
     assert "5 simulated" in capsys.readouterr().out
+
+
+def test_extra_rounds_are_simulated_one_accept_each(tmp_path):
+    scan(tmp_path, "baseline", [], 49)
+    path = tmp_path / "events.jsonl"
+    path.write_text("\n".join(json.dumps(e) for e in synthetic_events()))
+    fix_b = {"task_id": TID_B, "written": "2026-01-01", "fix": PATCH_B, "control": PATCH_B, "accepted": False}
+    d = D.build_demo(D.load_events(path), 2, D.load_scans(tmp_path / "scans"), REPLAY, FIX,
+                     events_path=str(path), extra_fixes=[(fix_b, "fixes/demo-studio__task-b.json")])
+    msgs = d["messages"]
+    last_real = max(i for i, m in enumerate(msgs) if not m["simulated"])
+    tail = msgs[last_real + 1:]
+    assert all(m["simulated"] is True and "(simulated)" in m["label"] for m in tail)
+    assert [m["msg"]["event"] for m in tail] == ["round", "fix", "confirm", "human", "accept",
+                                                 "round", "fix", "guardrails", "critic", "human", "accept", "stop"]
+    accepts = [m["msg"] for m in tail if m["msg"]["event"] == "accept"]
+    assert [a["task_id"] for a in accepts] == [TID_A, TID_B]
+    end = tail[-1]["msg"]["report"]
+    assert end["loop"]["max_rounds"] == 3 and end["loop"]["round"] == 3
+    fb = next(f for f in end["fixes"] if f["id"] == TID_B)
+    assert fb["verified"] == "Confirmed (round 3)" and "control" not in fb["verified"]  # no invented counts
+    assert all(v != "not used" for v in end["human"]["quality"]["labels"].values())
+    assert [t["t"] for t in tail] == sorted(t["t"] for t in tail)
+    assert any(s["real"] is False and "rounds 3-3" in s["what"] for s in d["sources"])
+
+
+def test_extra_fixes_for_skips_main_task_and_orders_accepted_first(tmp_path):
+    for name, acc in (("task-a", True), ("task-b", False), ("task-c", True)):
+        (tmp_path / f"demo-studio__{name}.json").write_text(json.dumps(
+            {"task_id": f"demo-studio/{name}", "fix": [{"find": "a", "replace": "b"}], "accepted": acc}))
+    got = [f["task_id"] for f, _ in D.extra_fixes_for(tmp_path, "demo-studio", TID_A)]
+    assert got == ["demo-studio/task-c", "demo-studio/task-b"]
