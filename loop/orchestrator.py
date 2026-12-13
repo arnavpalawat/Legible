@@ -191,6 +191,29 @@ class Loop:
             self.emitter.on_stop(self.stop_reason or "unknown", self.stop_detail)
         return load_checkpoint(self.path)
 
+    def _parallel_collect(self, url: str, tasks: list[dict], patches: list[dict]) -> tuple:
+        """Phase 1: Run human scan + agent screen in parallel. Returns (scan_result, screened)."""
+        from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+        if self.emitter:
+            self.emitter.on_human_scan_start()
+
+        self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs,
+                                    "task_ids": [t["task_id"] for t in tasks],
+                                    "where": self._screen_where()})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            scan_fut = pool.submit(self.scanner.scan, url, patches)
+            screen_fut = pool.submit(self.engine.screen, url, tasks, runs=self.cfg.screen_runs)
+
+        scan_result = scan_fut.result()
+        screened = screen_fut.result()
+
+        if self.emitter:
+            self.emitter.on_human_scan_done(scan_result)
+
+        return scan_result, screened
+
     def _run(self) -> None:
         import os  # noqa: PLC0415
 
@@ -204,9 +227,10 @@ class Loop:
         ok, why = self.budget.can_afford(agent_runs=max(0, need - self.screen_rows_charged))
         if not ok:
             raise _Stop(STOP_BUDGET, f"before the screen: {why}")
-        self._emit("screen.start", {"runs_per_task": self.cfg.screen_runs, "task_ids": list(by_id),
-                                    "where": self._screen_where()})
-        screened = self.engine.screen(url, tasks, runs=self.cfg.screen_runs)
+
+        # Phase 1: parallel human scan + agent screen
+        scan_result, screened = self._parallel_collect(url, tasks, self.history.combined_patch())
+
         rows = screened.get("rows") or []
         for r in rows:  # the batch has returned: every run below already happened
             if isinstance(r, dict):
