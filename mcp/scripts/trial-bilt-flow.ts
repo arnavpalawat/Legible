@@ -2,7 +2,11 @@
 //   create_points_coupon -> check_affordability -> checkout_with_bilt(plan, coupon) -> bilt_checkout_status
 // against the real Whop API and a real Bilt Checkout STAGING session (test cards only, no real money moves).
 //
-//   node scripts/trial-bilt-flow.ts [plan_id] [points]
+//   node scripts/trial-bilt-flow.ts [plan_id] [points] [--live]
+//
+// --live: mint the pay link for the DEPLOYED server (legibleperi.netlify.app, store momentum-labs-57cd) and print it,
+// so a person can open it and pay on Bilt's staging page with a test account. The link is our server's URL; Bilt's
+// launch code is only minted when it is opened. Then: node scripts/trial-bilt-flow.ts --status <checkout_link>
 //
 // Reads WHOP_API_KEY, WHOP_COMPANY_ID and BILT_CHECKOUT_CLIENT_SECRET from ../.env.local (never printed). It prints
 // the amount Bilt was asked for (read from the session request our server sent) and never the launch code. The
@@ -27,7 +31,9 @@ for (const line of readFileSync(envFile, "utf8").split("\n")) {
 const key = process.env.WHOP_API_KEY, company = process.env.WHOP_COMPANY_ID, secret = process.env.BILT_CHECKOUT_CLIENT_SECRET;
 if (!key || !company || !secret) throw new Error("WHOP_API_KEY, WHOP_COMPANY_ID and BILT_CHECKOUT_CLIENT_SECRET must be set in .env.local");
 
-const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const live = process.argv.includes("--live");
+const statusOf = process.argv.indexOf("--status");
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--") && !/^https?:/.test(a));
 const planId = args[0] ?? "plan_zgIoAZRZu6LCl"; // Momentum Labs "Studio", $39.00 first payment
 const points = Number(args[1] ?? 1600);         // 1,600 points x 1.25c (dummy) = $20.00
 const API = "https://api.whop.com/api/v1";
@@ -45,16 +51,18 @@ const recordingFetch = (async (url: string | URL, init: RequestInit = {}) => {
 
 const whop = createWhop(fetch, key);
 const promo: PromoBackend = { apiKey: key, ownCompany: company, fetchImpl: fetch, base: API };
+const storeKey = live || statusOf > 0 ? "momentum-labs-57cd" : "momentum";
 const store = {
-  key: "momentum", linkBase: "http://localhost:8787/mcp",
+  key: storeKey,
+  linkBase: live || statusOf > 0 ? "https://legibleperi.netlify.app/mcp" : "http://localhost:8787/mcp",
   company: async () => ({ ...(await whop.company(company)), id: company }),
   ownPlan: async (id: string) => { const v = await whop.variant(id).catch(() => undefined); return v?.account?.id === company ? v : undefined; },
 };
 const server = new McpServer({ name: "momentum-trial", version: "0" });
-registerPromoTools(server, store, whop, { backend: promo, stores: new Set(["momentum"]) });
-registerOverdraftTool(server, store, { stores: new Set(["momentum"]), promo });
+registerPromoTools(server, store, whop, { backend: promo, stores: new Set([storeKey]) });
+registerOverdraftTool(server, store, { stores: new Set([storeKey]), promo });
 createBiltStoreCheckout({
-  stores: new Set(["momentum"]), secret, promo,
+  stores: new Set([storeKey]), secret, promo,
   provider: biltCheckout({ clientId: "partner-bilt-hackathon", clientSecret: secret, merchant: "Bilt Checkout staging", items: [], fetchImpl: recordingFetch }),
 }).register(server, store);
 const [a, b] = InMemoryTransport.createLinkedPair();
@@ -67,6 +75,11 @@ const call = async (name: string, args: Record<string, unknown>) => {
   return JSON.parse(r.content[0].text);
 };
 
+if (statusOf > 0) {
+  const st = await call("bilt_checkout_status", { checkout_link: process.argv[statusOf + 1] });
+  console.log(`bilt_checkout_status: ${st.status}, paid=${st.paid}`);
+  process.exit(0);
+}
 console.log("tools:", (await client.listTools()).tools.map((t) => t.name).join(", "));
 const coupon = await call("create_points_coupon", { plan_id: planId, points });
 console.log(`1. create_points_coupon: ${coupon.coupon_code} = ${coupon.discount} (${points} points, dummy rate); first payment ${coupon.first_payment}`);
@@ -78,6 +91,7 @@ console.log(`   line item: ${co.line_item}`);
 for (const li of asked) console.log(`   Bilt staging was asked for: ${(li.amountCents / 100).toFixed(2)} USD ("${li.title}")`);
 const st = await call("bilt_checkout_status", { checkout_link: co.checkout_link });
 console.log(`4. bilt_checkout_status: ${st.status}, paid=${st.paid}`);
+if (live) console.log(`\nPAY LINK (Bilt staging, test account only): ${co.checkout_link}`);
 
 // The coupon should now be archived on Whop (used up by the Bilt checkout). Delete it if it isn't.
 const list = await (await fetch(`${API}/promo_codes?account_id=${company}&first=50`, { headers: auth })).json() as
