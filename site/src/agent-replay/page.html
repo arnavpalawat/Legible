@@ -20,11 +20,11 @@
   <p id="none" hidden>No recorded replay for this store.</p>
 </main>
 <script type="module">
-  // The standalone page for the agent replay: agent-replay.html?store=<slug>[&open=1]. The same mount call works on any page.
+  // The standalone page for the agent replay: agent-replay.html?store=<slug>[&open=1][&tab=before|after|mcp]. The same mount call works on any page.
   import { mountAgentReplay } from './agent-replay/replay.js';
   const q = new URLSearchParams(location.search);
   const store = q.get('store') || '';
-  const opener = store && await mountAgentReplay(document.getElementById('mount'), { store, open: q.get('open') === '1', name: q.get('name') || '' });
+  const opener = store && await mountAgentReplay(document.getElementById('mount'), { store, open: q.get('open') === '1', name: q.get('name') || '', tab: q.get('tab') || undefined });
   if (!opener) document.getElementById('none').hidden = false;
 </script>
 </body>

@@ -30,7 +30,7 @@ type Discover = { site_url: string; endpoint: string; label: string; agents_md: 
 type McpRun = { run: RunMeta; steps: McpStep[]; final: string; card: Card | null; tally: { runs: number; wrong: number }; endpoint: string; discover?: Discover };
 export type Replay = { store: string; task_id: string; prompt: string; right: { plan_id: string; price: string; title: string; why: string };
                        web: { before: WebRun; after: WebRun }; mcp: McpRun; pay: { store: string; plan_id: string } };
-export type Options = { store: string; name?: string; open?: boolean; payBase?: string; label?: string };
+export type Options = { store: string; name?: string; open?: boolean; payBase?: string; label?: string; tab?: string };  // tab: 'before' | 'after' | 'mcp', the tab the player opens on (default 'before')
 
 const HERE = new URL('./', import.meta.url).href;
 export const tokens = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -158,7 +158,7 @@ export async function mountAgentReplay(el: HTMLElement, opts: Options): Promise<
 function open(R: Replay, opts: Options, opener: HTMLElement) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, disc = R.mcp.discover;
   const D = discoverBeats(disc, R.mcp.endpoint), pay$ = opts.payBase;
-  let mode: 'before' | 'after' | 'mcp' = 'before', at = 0, playing = false, speed = 1, timer: ReturnType<typeof setTimeout> | undefined;
+  let mode: 'before' | 'after' | 'mcp' = (['before', 'after', 'mcp'] as const).find(k => k === opts.tab) ?? 'before', at = 0, playing = false, speed = 1, timer: ReturnType<typeof setTimeout> | undefined;
   const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`), label = h('p', { className: 'k' });
   const close = h('button', { className: 'rp-x', type: 'button', ariaLabel: 'Close' }, '×');
   const tab = (key: typeof mode, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchTo(key)); return [key, b] as const; };
