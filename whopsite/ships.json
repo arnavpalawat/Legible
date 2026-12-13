@@ -371,5 +371,48 @@
   "build_status": "approved",
   "verify": [],
   "verified_at": "2026-12-13T11:58:18Z"
+ },
+ {
+  "kind": "accept",
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "accept legible-demo",
+  "edits": [
+   {
+    "find": "30 store scans a month, with ranked fixes for every scan.",
+    "replace": "30 store scans a month, with ranked fixes for every scan. Includes 3 team seats."
+   }
+  ],
+  "draft_created_at": "2026-12-13T11:57:31Z",
+  "before_build_id": "apbu_Z5JbQwCZwtvrv",
+  "after_build_id": "apbu_JEdtGMfe1eQUp",
+  "status": "live",
+  "created_at": "2026-12-13T12:05:32Z",
+  "promoted_at": "2026-12-13T12:05:33Z",
+  "rolled_back_at": null,
+  "promote_requested_at": "2026-12-13T12:05:33Z",
+  "promote_http": 200,
+  "promote_seconds": 0.6,
+  "build_status": "approved",
+  "verify": [],
+  "verified_at": "2026-12-13T12:06:04Z"
+ },
+ {
+  "kind": "revert",
+  "app_id": "app_ZRFOx5Bu8ZsCNR",
+  "company_id": "biz_fiPt4aSxJGWK7C",
+  "label": "revert to apbu_Z5JbQwCZwtvrv",
+  "reason": "revert from legible-demo",
+  "edits": [],
+  "before_build_id": "apbu_JEdtGMfe1eQUp",
+  "after_build_id": "apbu_Z5JbQwCZwtvrv",
+  "status": "promoted",
+  "created_at": "2026-12-13T12:06:34Z",
+  "promoted_at": "2026-12-13T12:06:35Z",
+  "rolled_back_at": null,
+  "promote_requested_at": "2026-12-13T12:06:34Z",
+  "promote_http": 200,
+  "promote_seconds": 0.9,
+  "build_status": "approved"
  }
 ]
