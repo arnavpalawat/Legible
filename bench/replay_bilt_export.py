@@ -4,7 +4,7 @@ Input is a recorded run only: a Bilt-channel benchmark run (bench/bilt_channel.p
 MCP and the Bilt Member MCP record-and-replay stand-in), its runs.jsonl row and its raw `claude -p` transcript.
 Every tool call becomes one step, in the order the agent made it, with its arguments and a summary of its result.
 
-The Bilt Member MCP reads in those runs are replays of a REAL member account (Krish's), and this file goes on the public
+The Bilt Member MCP reads in those runs are replays of a REAL member account (a team member's), and this file goes on the public
 site. So it is built from an allowlist, not by copying:
 - Bilt reads (get_loyalty_user, get_bilt_card_account_summary, ...) show only which fields the agent read, each value
   as "hidden". Nothing from their results is copied.
