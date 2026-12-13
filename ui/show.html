@@ -696,6 +696,7 @@
       const u = clamp((now - t0 - 2600) / 11000);
       scrollTo({ top: (xv.offsetHeight - innerHeight) * .94 * u, behavior: 'instant' });
       if (mine && u < 1) requestAnimationFrame(roll);
+      else if (mine) document.querySelector('.cmp')?.scrollIntoView({ behavior: 'smooth' });  // the replay ends on the before and after
     });
   }
   addEventListener('resize', () => { fit(); onScroll(); });
