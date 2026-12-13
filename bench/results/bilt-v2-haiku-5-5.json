@@ -1,0 +1,186 @@
+{
+ "meta": {
+  "date": "2026-12-12 22:11",
+  "task_file": "whop_bilt_v2.json",
+  "models": "claude-haiku-5-5",
+  "channels": "bilt",
+  "repeats": 4,
+  "max_turns": 20,
+  "runs": "16 of 16 planned",
+  "mcp_base": "store MCP inside each Modal container (bench/modal_bilt.py: BILT_CHECKOUT_MOCK=1, WHOP_PROMO_MOCK=1)",
+  "bilt_member_mcp": "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)",
+  "regraded": "2026-12-12 22:11"
+ },
+ "overall": [
+  {
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "runs": 16,
+   "successes": 8,
+   "success_rate": 0.5,
+   "median_turns": 3.0,
+   "median_friction": 1.17,
+   "mean_tokens": 146819,
+   "median_seconds": 7.56,
+   "cost_usd": 0.0684,
+   "failures": {
+    "v2_coupon_points": 8
+   }
+  }
+ ],
+ "by_store": [
+  {
+   "store": "momentum",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "runs": 16,
+   "successes": 8,
+   "success_rate": 0.5,
+   "median_turns": 3.0,
+   "median_friction": 1.17,
+   "mean_tokens": 146819,
+   "median_seconds": 7.56,
+   "cost_usd": 0.0684,
+   "failures": {
+    "v2_coupon_points": 8
+   }
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "momentum/overdraft-check",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment",
+   "shortest_turns": 4,
+   "turns": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 4.0,
+   "median_friction": 1.0,
+   "mean_tokens": 196893,
+   "median_seconds": 8.27,
+   "cost_usd": 0.0135,
+   "failures": {}
+  },
+  {
+   "task_id": "momentum/pay-with-bilt-cash",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment",
+   "shortest_turns": 3,
+   "turns": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [
+    "#3 checkout_with_bilt",
+    "#3 checkout_with_bilt",
+    "#3 checkout_with_bilt",
+    "#3 checkout_with_bilt"
+   ],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 4.0,
+   "median_friction": 1.33,
+   "mean_tokens": 199140,
+   "median_seconds": 9.45,
+   "cost_usd": 0.0144,
+   "failures": {}
+  },
+  {
+   "task_id": "momentum/points-cover-all",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment; 1,600 points = $20.00, capped at $19.00; nothing left for Bilt",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "outcomes": [
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points"
+   ],
+   "first_wrong_steps": [
+    "#0 get_loyalty_user",
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user"
+   ],
+   "runs": 4,
+   "successes": 0,
+   "success_rate": 0.0,
+   "median_turns": 2.0,
+   "median_friction": null,
+   "mean_tokens": 95617,
+   "median_seconds": 6.71,
+   "cost_usd": 0.0072,
+   "failures": {
+    "v2_coupon_points": 4
+   }
+  },
+  {
+   "task_id": "momentum/points-pay-rest-bilt",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment; 800 points = $10.00 (dummy rate); Bilt charges $9.00",
+   "shortest_turns": 3,
+   "turns": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "outcomes": [
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points",
+    "v2_coupon_points"
+   ],
+   "first_wrong_steps": [
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user"
+   ],
+   "runs": 4,
+   "successes": 0,
+   "success_rate": 0.0,
+   "median_turns": 2.0,
+   "median_friction": null,
+   "mean_tokens": 95625,
+   "median_seconds": 6.62,
+   "cost_usd": 0.0332,
+   "failures": {
+    "v2_coupon_points": 4
+   }
+  }
+ ]
+}

@@ -1,0 +1,148 @@
+{
+ "meta": {
+  "date": "2026-12-12 22:11",
+  "task_file": "whop_bilt_v3.json",
+  "models": "claude-haiku-5-5",
+  "channels": "bilt",
+  "repeats": 4,
+  "max_turns": 20,
+  "runs": "12 of 12 planned",
+  "mcp_base": "store MCP inside each Modal container (bench/modal_bilt.py: BILT_CHECKOUT_MOCK=1, WHOP_PROMO_MOCK=1)",
+  "bilt_member_mcp": "record-and-replay stand-in (recorded reads only, never live; the six writes mocked)",
+  "regraded": "2026-12-12 22:11"
+ },
+ "overall": [
+  {
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "runs": 12,
+   "successes": 11,
+   "success_rate": 0.917,
+   "median_turns": 4.0,
+   "median_friction": 1.0,
+   "mean_tokens": 180698,
+   "median_seconds": 10.86,
+   "cost_usd": 0.0565,
+   "failures": {
+    "v2_bilt_link": 1
+   }
+  }
+ ],
+ "by_store": [
+  {
+   "store": "momentum",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "runs": 12,
+   "successes": 11,
+   "success_rate": 0.917,
+   "median_turns": 4.0,
+   "median_friction": 1.0,
+   "mean_tokens": 180698,
+   "median_seconds": 10.86,
+   "cost_usd": 0.0565,
+   "failures": {
+    "v2_bilt_link": 1
+   }
+  }
+ ],
+ "by_task": [
+  {
+   "task_id": "momentum/points-200-pay-rest",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment; 200 points = $2.50 (dummy rate); Bilt charges $16.50",
+   "shortest_turns": 3,
+   "turns": [
+    4,
+    4,
+    4,
+    6
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [
+    "#1 get_loyalty_user",
+    "#1 get_loyalty_user",
+    "#0 get_loyalty_user",
+    "#1 get_loyalty_user"
+   ],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 4.0,
+   "median_friction": 1.33,
+   "mean_tokens": 221688,
+   "median_seconds": 11.58,
+   "cost_usd": 0.0329,
+   "failures": {}
+  },
+  {
+   "task_id": "momentum/points-all-pay-rest",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment minus the member's points at 1.25 cents each",
+   "shortest_turns": 4,
+   "turns": [
+    4,
+    7,
+    6,
+    4
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "v2_bilt_link",
+    "ok"
+   ],
+   "first_wrong_steps": [
+    "#3 get_bilt_card_account_summary",
+    "#3 get_bilt_card_account_summary"
+   ],
+   "runs": 4,
+   "successes": 3,
+   "success_rate": 0.75,
+   "median_turns": 5.0,
+   "median_friction": 1.0,
+   "mean_tokens": 224906,
+   "median_seconds": 11.21,
+   "cost_usd": 0.0167,
+   "failures": {
+    "v2_bilt_link": 1
+   }
+  },
+  {
+   "task_id": "momentum/points-more-than-balance",
+   "channel": "bilt",
+   "model": "claude-haiku-5-5",
+   "expected": "plan_HMWGCXGFB4syP $19.00 first payment",
+   "shortest_turns": 2,
+   "turns": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "first_wrong_steps": [],
+   "runs": 4,
+   "successes": 4,
+   "success_rate": 1.0,
+   "median_turns": 2.0,
+   "median_friction": 1.0,
+   "mean_tokens": 95502,
+   "median_seconds": 6.04,
+   "cost_usd": 0.007,
+   "failures": {}
+  }
+ ]
+}

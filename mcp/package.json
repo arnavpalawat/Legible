@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.ts",
     "smoke": "node test/live-smoke.ts",
     "smoke:resolve": "node test/live-resolve.ts",
-    "trial:coupon": "node scripts/trial-coupon.ts"
+    "trial:coupon": "node scripts/trial-coupon.ts",
+    "trial:bilt-flow": "node scripts/trial-bilt-flow.ts"
   },
   "engines": { "node": ">=23.6" },
   "dependencies": {

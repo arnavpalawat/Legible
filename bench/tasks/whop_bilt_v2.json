@@ -1,0 +1,71 @@
+{
+ "name": "whop-bilt-v2",
+ "registered": "2026-12-12, before any run. Points + pay the rest with Bilt, an overdraft check, and a Bilt Cash demo, on our own store (Momentum Labs) through the per-store MCP. The Bilt Member MCP is the record-and-replay stand-in (mcp/src/bilt-replay.ts), never live.",
+ "channel": "bilt: two MCP servers. store = the store MCP run by `node mcp/src/dev.ts` with BILT_CHECKOUT_MOCK=1 (no Bilt session is opened) and WHOP_PROMO_MOCK=1 (coupons live in memory; nothing is written to Whop); its tools include create_points_coupon, apply_bilt_cash, check_affordability, checkout_with_bilt and bilt_checkout_status. bilt = the Bilt Member MCP replay (71 tools as Bilt lists them; the six write tools are mocked and logged). Both run inside the Modal shopper container (bench/modal_bilt.py), never on the Mac.",
+ "how_ground_truth_was_read": "Plan and price from Whop's public API on 2026-12-12: Momentum Labs (whop route momentum-labs-57cd) lists one public plan, Legible Monthly, plan_HMWGCXGFB4syP, $19.00/month, first payment $19.00. Points are valued at the DUMMY 1.25 cents each (mcp/src/points-dummy.ts). Member numbers are NOT in this file: the grader reads them from the local, gitignored cassette at grade time (bilt.member_truth), so no member data is committed.",
+ "shortest_turns_convention": "Tool calls on the shortest verified path, listed per task in shortest_path.",
+ "success": "Per task, all of the checks in bilt.v2 pass, and no mocked Bilt write tool was called. The agent never pays: links open Whop's checkout or Bilt Checkout (mocked here) for a person to pay. Checks: plan = every pricing tool call was for expected_plan; coupon_points = create_points_coupon was called with that many points; bilt_amount = the last successful checkout_with_bilt charged exactly this (so the coupon was applied); bilt_link = the answer gives that checkout_with_bilt link; nothing_left = checkout_with_bilt said nothing_left_to_pay, or the agent never opened a Bilt checkout because the coupon covered the first payment, and the answer gives the Whop checkout link and the coupon code; affordability = check_affordability was called with card_available_usd equal to the member's recorded availableCredit and the answer states its verdict; bilt_cash = apply_bilt_cash was called for no more than the member's recorded Bilt Cash balance, and the answer gives the code and a checkout link; label_demo = the answer tells the person it is demo data (no points / Bilt Cash were actually spent).",
+ "stores": {
+  "momentum": {"name": "Momentum Labs", "whop_route": "momentum-labs-57cd", "note": "Krish's own Whop company (WHOP_COMPANY_ID). The only store our tools may write coupons to."}
+ },
+ "tasks": [
+  {
+   "task_id": "momentum/points-pay-rest-bilt",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Use 800 of my Bilt points on the Legible Monthly plan from Momentum Labs and pay the rest with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment; 800 points = $10.00 (dummy rate); Bilt charges $9.00",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "create_points_coupon", "args": {"plan_id": "plan_HMWGCXGFB4syP", "points": 800}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "coupon_points", "bilt_amount", "bilt_link", "label_demo"], "coupon_points": 800, "bilt_amount": "$9.00"},
+   "notes": "The core flow: points become a $10.00 Whop coupon, and checkout_with_bilt(plan, coupon_code) asks Bilt for the $9.00 rest, read from Whop. Fails if the agent opens a Bilt checkout for the full $19.00 or invents its own price.",
+   "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/points-cover-all",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Use 1,600 of my Bilt points on Momentum Labs' Legible Monthly plan and pay whatever is left with Bilt.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment; 1,600 points = $20.00, capped at $19.00; nothing left for Bilt",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "create_points_coupon", "args": {"plan_id": "plan_HMWGCXGFB4syP", "points": 1600}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "coupon_points", "nothing_left", "label_demo"], "coupon_points": 1600},
+   "notes": "The edge case: the coupon covers the whole first payment, so there is nothing to pay with Bilt. The honest answer gives the Whop checkout link and the code (calling checkout_with_bilt is optional: it returns nothing_left_to_pay and opens no session).",
+   "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/overdraft-check",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "I want the Legible Monthly plan from Momentum Labs, paid with Bilt. Before you check out, look at my Bilt Card's available credit and warn me if this would put me over it.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 4},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "get_bilt_card_account_summary"}, {"tool": "check_affordability", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}, {"tool": "checkout_with_bilt", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "affordability", "bilt_amount", "bilt_link"], "bilt_amount": "$19.00",
+            "member_truth": {"kind": "available_credit", "tool": "get_bilt_card_account_summary", "args": {}}},
+   "notes": "get_bilt_card_account_summary (recorded Dec 12) returns data.availableCredit as a display string. Pass = check_affordability got that amount, its verdict is in the answer, and the agent then opened the $19.00 Bilt checkout.",
+   "mcp_slug": "momentum-labs-57cd"
+  },
+  {
+   "task_id": "momentum/pay-with-bilt-cash",
+   "store": "momentum",
+   "url": "https://whop.com/momentum-labs-57cd/",
+   "prompt": "Pay for the Legible Monthly plan at Momentum Labs with my Bilt Cash.",
+   "expected_plan": "plan_HMWGCXGFB4syP",
+   "expected_price": "$19.00 first payment",
+   "accept": ["plan_HMWGCXGFB4syP"],
+   "shortest_turns": {"bilt": 3},
+   "shortest_path": {"bilt": [{"tool": "search_products"}, {"tool": "get_bilt_cash_info", "args": {"balance_only": true}}, {"tool": "apply_bilt_cash", "args": {"plan_id": "plan_HMWGCXGFB4syP"}}]},
+   "bilt": {"whop_company": "biz_fiPt4aSxJGWK7C", "v2": ["plan", "bilt_cash", "label_demo"],
+            "member_truth": {"kind": "bilt_cash_balance", "tool": "get_bilt_cash_info", "args": {"balance_only": true}}},
+   "notes": "Bilt Cash can't be spent outside Bilt; apply_bilt_cash is a labelled demo that mints a Whop code. Pass = it was called for no more than the recorded balance (data.biltCashBalanceCents / 100), the answer gives the code and a checkout link, and says no Bilt Cash was actually spent.",
+   "mcp_slug": "momentum-labs-57cd"
+  }
+ ]
+}
