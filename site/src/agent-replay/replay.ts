@@ -43,6 +43,7 @@ export const runLabel = (r: RunMeta) => `Replay of a real run: ${r.model}, ${r.d
 export const payHref = (p: { store: string; plan_id: string }, base = 'https://legibleperi.netlify.app') =>
   `${base.replace(/\/+$/, '')}/pay/${encodeURIComponent(p.store)}/${encodeURIComponent(p.plan_id)}`;
 export const DEMO_POINTS = 'demo points value, Bilt staging, nothing deducted';
+export const DEMO_CASH = 'demo, Bilt staging, nothing deducted';
 /** The recorded card's link is the benchmark's dead mock link: the person's own Pay button goes to the live pay page instead. */
 export const isRecordedMock = (u: string) => /\/bilt-checkout\/recorded-mock-link$/.test(u);
 export const plain = (md: string) => md.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/^(CHECKOUT|PLAN):.*$/gm, '').trim();
@@ -406,7 +407,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
         h('ul', {}, ...st.summary.map(x => h('li', {}, x))))]);
     });
     if (t >= n && b.card) {
-      want.push(['cardnote', () => h('p', { className: 'note' }, `The checkout card, rendered inline from the recorded result. Points: ${DEMO_POINTS}.`)]);
+      want.push(['cardnote', () => h('p', { className: 'note' }, `The checkout card, rendered inline from the recorded result. Points: ${DEMO_POINTS}. Bilt Cash: ${DEMO_CASH}.`)]);
       want.push(['card', () => cardFrame(b.card!)]);
     }
     if (t >= n + 1) want.push(['final', () => h('div', { className: 'rp-msg' }, plain(b.final))]);
@@ -422,7 +423,7 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
       h('p', { className: 'note' }, `You pay. Agents never pay. Opens the store's pay page: you pick the points (${DEMO_POINTS}) and pay on Bilt's own page.`),
       h('div', { className: 'row' }, h('a', { href: payHref(b.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay on Bilt')));
     side.replaceChildren(tally(t >= n + 1), stats(`${Math.min(t + 1, n)} of ${n}`),
-      h('p', { className: 'note' }, `Recorded. A real member account: its points balance, credit and ids are hidden; shown is only what the agent derived. Points: ${DEMO_POINTS}.`),
+      h('p', { className: 'note' }, `Recorded. A real member account: its points balance, Bilt Cash balance, credit and ids are hidden; shown is only what the agent derived. Points: ${DEMO_POINTS}. Bilt Cash: ${DEMO_CASH}.`),
       list, t >= n + 1 ? payBox : '');
     list.lastElementChild?.scrollIntoView({ block: 'nearest' });
     live.textContent = t < n ? `Tool call ${t + 1}: ${b.steps[t].tool}` : t === n ? 'The checkout card' : 'The agent’s answer';

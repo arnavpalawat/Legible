@@ -63,8 +63,10 @@ export const biltInstructions =
   "hosted page, never you. It is not paid until bilt_checkout_status says COMPLETED. If you have the member's " +
   "available credit from Bilt, call check_affordability first. To use Bilt points, read the member's balance from the " +
   "Bilt Member MCP (get_loyalty_user, data.availablePoints), ASK the member how many points to use, and pass points and " +
-  "available_points to checkout_with_bilt (demo points value, Bilt staging; points are not actually deducted). For Bilt " +
-  "Cash, get a coupon code with apply_bilt_cash (where offered) and pass it to checkout_with_bilt as coupon_code.";
+  "available_points to checkout_with_bilt (demo points value, Bilt staging; points are not actually deducted). To use " +
+  "Bilt Cash, read the balance from the Bilt Member MCP (get_bilt_cash_info {balance_only: true}, " +
+  "data.biltCashBalanceCents / 100), ASK how much to use, and pass bilt_cash_usd and available_bilt_cash_usd to " +
+  "checkout_with_bilt (alone or with points; demo, Bilt staging, not actually deducted).";
 
 export interface Store { company: Company; products: Product[] }
 

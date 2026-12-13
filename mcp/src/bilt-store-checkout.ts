@@ -21,6 +21,12 @@
 // no Whop promo code, no Whop key, so it works on any store's plan. Capped at 1,000 points per checkout, never the whole
 // first payment, and never more than the member's balance when the agent passes it. The points are NOT deducted from the
 // member's Bilt account (Bilt has no redemption API), and every result says so.
+//
+// Bilt Cash: checkout_with_bilt(bilt_cash_usd, available_bilt_cash_usd) takes Bilt Cash off the Bilt amount the same way
+// (no Whop write, any store), alone or together with points. Refused over the member's balance (which the agent must
+// pass, from the Bilt Member MCP's get_bilt_cash_info), over $50 per checkout, or if points and Bilt Cash together would
+// leave less than $1.00 for Bilt. Nothing is deducted from the member's Bilt Cash either (no Bilt API spends it outside
+// Bilt), and every result says so.
 // Credentials come from the server environment only: BILT_CHECKOUT_CLIENT_SECRET (+ optional BILT_CHECKOUT_CLIENT_ID).
 // Without the secret the tools fail closed with [NOT_CONFIGURED]. Only the local dev server has a mock
 // (BILT_CHECKOUT_MOCK=1, benchmark runs), which makes no Bilt call at all. Staging takes test cards only, so no real money moves. Prices come from Whop, never the model.
@@ -30,11 +36,16 @@ import { z } from "zod";
 import { BiltCheckoutError, biltCheckout, mockCheckout, type CartLine, type CheckoutProvider } from "../../assistant/src/checkout.ts";
 import type { Company, Variant } from "./whop.ts";
 import { archivePromo, checkPromo, findPromo, firstPaymentCents, promoBackend, promoGuard, type PromoBackend } from "./whop-promo.ts";
-import { BILT_POINTS_NOTE, DUMMY_CENTS_PER_POINT, DUMMY_LABEL, MAX_POINTS_PER_CHECKOUT, centsToPoints, pointsCapFor, pointsToCents } from "./points-dummy.ts";
+import { BILT_POINTS_NOTE, DUMMY_CENTS_PER_POINT, DUMMY_LABEL, MAX_POINTS_PER_CHECKOUT, MIN_LEFT_CENTS, centsToPoints, pointsCapFor, pointsToCents } from "./points-dummy.ts";
 import { BILT_CARD_URI, CARD_RESULT_KEY, cardToolMeta } from "./checkout-card.ts";
 
 export { firstPaymentCents };
 export const BILT_CASH_LABEL = "DEMO: no Bilt Cash was checked or spent; Bilt has no API to spend Bilt Cash outside Bilt yet.";
+/** Bilt Cash taken off the Bilt amount (checkout_with_bilt(bilt_cash_usd)): at most this much per checkout. */
+export const MAX_BILT_CASH_CENTS = 5000;
+/** What every checkout_with_bilt result says (points or Bilt Cash or neither): staging, and nothing is deducted. */
+export const NO_DEDUCTION = "Bilt staging: no points or Bilt Cash are actually deducted from the member's Bilt account.";
+export const BILT_CASH_NOTE = "demo, Bilt staging; Bilt Cash is not actually deducted (Bilt has no API to spend it outside Bilt)";
 
 export const BILT_NOT_CONFIGURED =
   "[NOT_CONFIGURED] Pay with Bilt is not configured on this server (it needs BILT_CHECKOUT_CLIENT_SECRET in the server " +
@@ -57,6 +68,7 @@ export const biltStores = (list = process.env.BILT_CHECKOUT_STORES, off = proces
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
+const failBilt = (text: string) => fail(`${text} ${NO_DEDUCTION}`);
 // The same text result, plus names for the checkout card on the result's _meta (hosts pass it to the card).
 const withCard = <T extends object>(result: T, card: { store: string; plan: string }) => ({ ...result, _meta: { [CARD_RESULT_KEY]: card } });
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -160,8 +172,12 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
         `minus the points at a demo value of ${DUMMY_CENTS_PER_POINT} cents per point (at most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")} points, and never the whole first ` +
         "payment); it works on any store and nothing is written to the store. Demo points value, Bilt staging: the points " +
         "are not actually deducted from the member's Bilt account (that needs Bilt's redemption API). Never pick the number " +
-        "of points yourself. A coupon_code from create_points_coupon or apply_bilt_cash also works (where offered), but not " +
-        "together with points. If you have the member's available credit, call check_affordability first. Demo: the payee " +
+        "of points yourself. Bilt Cash: read the member's balance from the Bilt Member MCP (get_bilt_cash_info " +
+        "{balance_only: true}, data.biltCashBalanceCents / 100), ask how much to use, and pass bilt_cash_usd with the " +
+        "balance as available_bilt_cash_usd (required). At most $50 of Bilt Cash, never more than the balance, and points " +
+        "plus Bilt Cash always leave at least $1.00 to pay with Bilt; it is also taken off the Bilt amount, works on any " +
+        "store and writes nothing to the store. Demo, Bilt staging: no Bilt Cash is actually deducted. A coupon_code from create_points_coupon or apply_bilt_cash also works (where offered), but not " +
+        "together with points or bilt_cash_usd. If you have the member's available credit, call check_affordability first. Demo: the payee " +
         "is Bilt's test merchant, so paying here does not start a Whop membership. Nothing is paid until " +
         "bilt_checkout_status reports COMPLETED. Use it when the person asks to pay with Bilt; otherwise use create_checkout_link.",
       inputSchema: {
@@ -170,13 +186,36 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           .describe(`Optional: Bilt points the member chose to put toward this plan (ask them; at most ${MAX_POINTS_PER_CHECKOUT.toLocaleString("en-US")}, demo value ${DUMMY_CENTS_PER_POINT} cents per point)`),
         available_points: z.number().int().min(0).max(100_000_000).optional()
           .describe("The member's points balance from the Bilt Member MCP (get_loyalty_user, data.availablePoints); the tool refuses to use more"),
-        coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan (not with points)"),
+        bilt_cash_usd: z.number().min(0.01).max(1_000_000).optional()
+          .describe("Optional: dollars of Bilt Cash the member chose to put toward this plan (ask them; at most $50, demo, nothing deducted)"),
+        available_bilt_cash_usd: z.number().min(0).max(10_000_000).optional()
+          .describe("Required with bilt_cash_usd: the member's Bilt Cash balance in dollars (get_bilt_cash_info data.biltCashBalanceCents / 100); the tool refuses to use more"),
+        coupon_code: z.string().max(64).optional().describe("Optional: a coupon code from create_points_coupon or apply_bilt_cash for this plan (not with points or bilt_cash_usd)"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       _meta: cardToolMeta(BILT_CARD_URI), // MCP Apps hosts show the checkout card; others ignore it
-    }, async ({ plan_id, points, available_points, coupon_code }) => {
+    }, async ({ plan_id, points, available_points, bilt_cash_usd, available_bilt_cash_usd, coupon_code }) => {
       if (!opts.provider) return fail(BILT_NOT_CONFIGURED);
       if (points !== undefined && coupon_code?.trim()) return fail("Pass points or coupon_code, not both.");
+      if (bilt_cash_usd !== undefined && coupon_code?.trim()) return failBilt("Pass bilt_cash_usd or coupon_code, not both. No checkout was opened.");
+      // Bilt Cash in whole cents. The balance is required: only the agent can see the member's Bilt account.
+      const cashCents = bilt_cash_usd === undefined ? undefined : Math.round(bilt_cash_usd * 100);
+      if (cashCents !== undefined) {
+        if (!Number.isSafeInteger(cashCents) || cashCents < 1 || Math.abs(cashCents - bilt_cash_usd! * 100) > 1e-6) {
+          return failBilt("bilt_cash_usd must be a dollar amount in whole cents, e.g. 5 or 5.25. No checkout was opened.");
+        }
+        if (available_bilt_cash_usd === undefined) {
+          return failBilt("[NEED_BILT_CASH_BALANCE] Pass available_bilt_cash_usd: the member's Bilt Cash balance from the Bilt Member MCP " +
+            "(get_bilt_cash_info {balance_only: true}, data.biltCashBalanceCents / 100). No checkout was opened.");
+        }
+        if (cashCents > Math.round(available_bilt_cash_usd * 100)) {
+          return failBilt(`[NOT_ENOUGH_BILT_CASH] The member's Bilt Cash balance is less than the ${usd(cashCents)} asked for. Tell the person, ` +
+            "and ask how much of the Bilt Cash they have to use. No checkout was opened.");
+        }
+        if (cashCents > MAX_BILT_CASH_CENTS) {
+          return failBilt(`[TOO_MUCH_BILT_CASH] At most ${usd(MAX_BILT_CASH_CENTS)} of Bilt Cash per checkout (demo). Ask the person to pick a smaller amount. No checkout was opened.`);
+        }
+      }
       if (points !== undefined && available_points !== undefined && points > available_points) {
         return fail(`[NOT_ENOUGH_POINTS] The member has ${available_points.toLocaleString("en-US")} points, fewer than the ` +
           `${points.toLocaleString("en-US")} asked for. Tell the person, and ask how many of the points they have to use. No checkout was opened.`);
@@ -199,21 +238,37 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       let suffix = " (first payment)";
       let coupon: { code: string; amount_off: string; kind: string; points?: number; dummy_data?: true; label?: string } | undefined;
       let pointsApplied: { points: number; amount_off: string; cents_per_point: number; dummy_data: true; label: string; note: string } | undefined;
-      if (points !== undefined) {
-        // Applied on the Bilt side: Bilt is asked for less. Nothing is written to the store, so any store's plan works.
-        const cap = pointsCapFor(cents);
-        if (cap < 1) {
-          return fail(`Points can't be used on this plan: its first payment is ${usd(cents)}, and points always leave at ` +
-            "least $1.00 to pay with Bilt. Call checkout_with_bilt without points.");
+      let cashApplied: { amount_off: string; dummy_data: true; label: string; note: string } | undefined;
+      if (points !== undefined || cashCents !== undefined) {
+        let pointsOff = 0;
+        if (points !== undefined) {
+          // Applied on the Bilt side: Bilt is asked for less. Nothing is written to the store, so any store's plan works.
+          const cap = pointsCapFor(cents);
+          if (cap < 1) {
+            return failBilt(`Points can't be used on this plan: its first payment is ${usd(cents)}, and points always leave at ` +
+              "least $1.00 to pay with Bilt. Call checkout_with_bilt without points.");
+          }
+          if (points > cap) {
+            return failBilt(`[TOO_MANY_POINTS] At most ${cap.toLocaleString("en-US")} points on this plan (its first payment is ` +
+              `${usd(cents)}, and points always leave at least $1.00 to pay with Bilt; demo points value). Ask the person to pick a smaller number. No checkout was opened.`);
+          }
+          pointsOff = pointsToCents(points);
+          pointsApplied = { points, amount_off: usd(pointsOff), cents_per_point: DUMMY_CENTS_PER_POINT, dummy_data: true, label: DUMMY_LABEL, note: BILT_POINTS_NOTE };
         }
-        if (points > cap) {
-          return fail(`[TOO_MANY_POINTS] At most ${cap.toLocaleString("en-US")} points on this plan (its first payment is ` +
-            `${usd(cents)}, and points always leave at least $1.00 to pay with Bilt; demo points value). Ask the person to pick a smaller number. No checkout was opened.`);
+        // Bilt Cash the same way, and points + Bilt Cash together always leave at least $1.00 for Bilt.
+        const cashOff = cashCents ?? 0;
+        if (cents - pointsOff - cashOff < MIN_LEFT_CENTS) {
+          return failBilt(`[TOO_LITTLE_LEFT] Points and Bilt Cash together must leave at least $1.00 to pay with Bilt. This plan's first payment is ` +
+            `${usd(cents)}${pointsOff ? `, the points are ${usd(pointsOff)}` : ""} and the Bilt Cash is ${usd(cashOff)}. Ask the person to use less. No checkout was opened.`);
         }
-        const off = pointsToCents(points);
-        price = cents - off;
-        pointsApplied = { points, amount_off: usd(off), cents_per_point: DUMMY_CENTS_PER_POINT, dummy_data: true, label: DUMMY_LABEL, note: BILT_POINTS_NOTE };
-        suffix = ` ${usd(cents)} − ${points.toLocaleString("en-US")} Bilt points (${usd(off)}, demo points value)`;
+        price = cents - pointsOff - cashOff;
+        if (cashCents !== undefined) cashApplied = { amount_off: usd(cashOff), dummy_data: true, label: BILT_CASH_LABEL, note: BILT_CASH_NOTE };
+        const pts = points !== undefined ? `− ${points.toLocaleString("en-US")} Bilt points (${usd(pointsOff)}, demo points value)` : "";
+        const cash = cashCents !== undefined ? `− ${usd(cashOff)} Bilt Cash (demo, nothing deducted)` : "";
+        // Both: a shorter form (one demo label for the two, no first payment) so the plan name still fits Bilt's 100 characters.
+        suffix = pts && cash
+          ? ` − ${points!.toLocaleString("en-US")} Bilt points (${usd(pointsOff)}) − ${usd(cashOff)} Bilt Cash (demo, nothing deducted)`
+          : ` ${usd(cents)} ${pts || cash}`;
       } else if (coupon_code?.trim()) {
         // The discount is whatever Whop says this code is worth, for this plan, right now. Never the model's number.
         const b = promo();
@@ -262,7 +317,7 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
       }
       // Bilt titles are capped at 100 characters, and the coupon label must survive: drop the store name first.
       const full = `${company.title}: ${what}`;
-      const head = full.length + suffix.length <= 100 ? full : what.length + suffix.length <= 100 ? what : `${what.slice(0, 99 - suffix.length)}…`;
+      const head = full.length + suffix.length <= 100 ? full : what.length + suffix.length <= 100 ? what : `${what.slice(0, Math.max(0, 99 - suffix.length))}…`;
       const title = head + suffix;
       const n = randomBytes(12).toString("base64url");
       const { order, customer } = orderKeys(n);
@@ -283,18 +338,23 @@ export function createBiltStoreCheckout(opts: BiltStoreOptions) {
           amount: usd(price),
           plan_price: v.formatted_price,
           ...(coupon ? { first_payment: usd(cents), coupon } : {}),
-          ...(pointsApplied ? { first_payment: usd(cents), points_applied: pointsApplied } : {}),
+          ...(pointsApplied || cashApplied ? { first_payment: usd(cents) } : {}),
+          ...(pointsApplied ? { points_applied: pointsApplied } : {}),
+          ...(cashApplied ? { bilt_cash_applied: cashApplied } : {}),
+          ...(pointsApplied || cashApplied ? { deducted: false } : {}),
           environment: s.mock ? MOCK_ENVIRONMENT : ENVIRONMENT,
           link_expires_at: new Date(e * 1000).toISOString(),
           status: "OPEN",
           paid: false,
           note: "Give this link to the person. They pay on Bilt's hosted page themselves; nothing has been paid yet. " +
-            (pointsApplied ? `Bilt was asked for the first payment minus ${pointsApplied.points.toLocaleString("en-US")} points ` +
-              `(${pointsApplied.amount_off}): ${BILT_POINTS_NOTE}. Nothing was written to the store. `
+            (pointsApplied || cashApplied ? "Bilt was asked for the first payment minus " +
+              [pointsApplied && `${pointsApplied.points.toLocaleString("en-US")} points (${pointsApplied.amount_off}): ${BILT_POINTS_NOTE}`,
+                cashApplied && `${cashApplied.amount_off} of Bilt Cash: ${BILT_CASH_NOTE}`].filter(Boolean).join("; and ") +
+              ". Nothing was written to the store. "
               : coupon ? `Only the first payment minus the coupon (${coupon.amount_off}) is in this checkout, and the coupon is now used up. ` +
               (coupon.label ? `${coupon.label} ` : "")
               : "Only the first payment is in this checkout, and no Bilt Cash or points are applied. ") +
-            "Call bilt_checkout_status with the link to see whether it was paid.",
+            `${NO_DEDUCTION} Call bilt_checkout_status with the link to see whether it was paid.`,
         }), { store: company.title, plan: what });
       } catch (err) {
         // No session opened: give the slot back, so a failing Bilt can't use up the cap.

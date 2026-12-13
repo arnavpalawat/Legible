@@ -222,6 +222,14 @@ def v2_checks(task: Task, answer: str, steps_full, cassette_loader=None) -> dict
             later = [d for d in bilt_opened if (d.get("coupon") or {}).get("code", "").lower() in {c.lower() for c in codes}]
             link_given = bool(whop_links) or any(_token(d["checkout_link"]) in answer for d in later)
             out[check] = bool(fine) and len(fine) == len(cash) and any(c and c.lower() in low for c in codes) and link_given
+        elif check == "bilt_cash_direct":
+            # Bilt Cash straight on checkout_with_bilt (since Dec 13): the last opened checkout took exactly the dollars
+            # asked for, and the balance the agent passed is the member's recorded one (so the tool's guard was real).
+            balance = member_value(b["bilt_cash_truth"], (cassette_loader or _load_cassette)())
+            last = [(a, d) for t, a, d in ok if t == "checkout_with_bilt" and d.get("checkout_link")]
+            a = last[-1][0] if last else {}
+            out[check] = bool(last) and money_cents(a.get("bilt_cash_usd")) == b["bilt_cash_cents"] \
+                and money_cents(a.get("available_bilt_cash_usd")) == balance and b["bilt_cash_cents"] <= balance
         elif check == "points_all":
             # Every point the member has (recorded availablePoints), and Bilt asked for the first payment minus their dummy value.
             pts = member_value(b["member_truth"], (cassette_loader or _load_cassette)())

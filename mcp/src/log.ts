@@ -36,9 +36,13 @@ const scrub = (s: string) => s
   .replace(/bilt-checkout\/[A-Za-z0-9_-]+/g, "bilt-checkout/[link]")
   .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]")
   .replace(/\+?\d[\d -]{7,}\d/g, "[number]");
+// Balances the agent copied from the member's Bilt account (check_affordability, checkout_with_bilt): never logged.
+// bilt_cash_usd is check_affordability's balance (on checkout_with_bilt it's the amount used); masked either way.
+const MEMBER_ARGS = new Set(["available_points", "available_bilt_cash_usd", "card_available_usd", "bilt_cash_usd"]);
 export function logArgs(args: unknown): Record<string, unknown> {
   if (!args || typeof args !== "object") return {};
   return Object.fromEntries(Object.entries(args).map(([k, v]) => {
+    if (MEMBER_ARGS.has(k)) return [k, "[member]"];
     if (typeof v !== "string") return [k, v];
     const s = scrub(v);
     return [k, s.length > MAX_ARG ? `${s.slice(0, MAX_ARG)}…` : s];

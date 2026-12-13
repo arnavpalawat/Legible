@@ -229,6 +229,10 @@ const PAGE = `<!DOCTYPE html>
     if (pa && typeof pa === "object" && pa.points) {
       line(Number(pa.points).toLocaleString("en-US") + " Bilt points", "\\u2212" + String(pa.amount_off || "") + " (demo points value)", "coupon");
     }
+    var ca = data.bilt_cash_applied;
+    if (ca && typeof ca === "object" && ca.amount_off) {
+      line("Bilt Cash", "\\u2212" + String(ca.amount_off) + " (demo, nothing deducted)", "coupon");
+    }
     if (data.nothing_left_to_pay) {
       line("Due with Bilt", data.amount_due_with_bilt || "$0.00", "due");
       show("lines", true);
@@ -243,6 +247,7 @@ const PAGE = `<!DOCTYPE html>
     setButton(link, "Pay with Bilt (staging)",
       "Opens Bilt's own checkout page (staging, test cards only). You pay there; the assistant never pays." +
       (pa && pa.points ? " Points: demo value; not actually deducted from your Bilt account." : "") +
+      (ca && ca.amount_off ? " Bilt Cash: demo; not actually deducted from your Bilt account." : "") +
       (data.link_expires_at ? " Link expires " + new Date(data.link_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : ""));
     if (link && !mock) { setStatus(data.status || "OPEN", !!data.paid); show("status", true); }
     if (data.plan_id) show("afford", true);
