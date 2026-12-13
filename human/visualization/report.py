@@ -374,6 +374,57 @@ def generate_report(
     return compilation
 
 
+def _postprocess_composites(
+    timeseries: CompositeTimeseries,
+    preds: TribePrediction,
+    masks: dict,
+    capture: CaptureResult,
+    brain_quality,
+) -> dict:
+    """Shared post-processing: section mapping, means, weak moments, report.
+
+    Deduplicates the logic that was identical in both the real-TRIBE and
+    synthetic paths.
+    """
+    from human.analysis.composites import compute_section_means
+    from human.analysis.section_mapper import map_timesteps_to_sections
+    from human.analysis.weak_moments import detect_weak_moments
+    from human.config import DataQuality, DataQualityInfo
+
+    section_assignments = map_timesteps_to_sections(preds, capture.scroll_log, capture.sections)
+    section_means = compute_section_means(timeseries, section_assignments)
+
+    wm_kwargs: dict = {}
+    if brain_quality != DataQuality.REAL_MODEL:
+        wm_kwargs["data_quality"] = brain_quality
+    weak_moments = detect_weak_moments(timeseries, section_assignments, **wm_kwargs)
+
+    report = None
+    try:
+        from human.analysis.consumer_behavior import analyze_consumer_behavior
+        report = analyze_consumer_behavior(
+            timeseries, section_means, capture.sections, capture.elements, weak_moments,
+        )
+    except Exception as e:
+        logger.warning("Consumer behavior analysis failed: %s", e)
+
+    quality_info = DataQualityInfo(
+        gaze=DataQuality.REAL_MODEL,
+        brain=brain_quality,
+        scroll=DataQuality.REAL_MODEL,
+    )
+    return {
+        "timeseries": timeseries,
+        "section_assignments": section_assignments,
+        "section_means": section_means,
+        "weak_moments": weak_moments,
+        "report": report,
+        "preds": preds,
+        "masks": masks,
+        "quality_info": quality_info,
+    }
+
+
 def _run_tribe(capture: CaptureResult, output_dir: Path,
                saliency_results=None) -> dict:
     """Run TRIBE pipeline or synthetic fallback. Returns tribe data dict.
@@ -381,19 +432,16 @@ def _run_tribe(capture: CaptureResult, output_dir: Path,
     When *saliency_results* are provided and TRIBE is unavailable, uses
     saliency-conditioned composites (SYNTHETIC_CALIBRATED).
     """
-    from human.analysis.composites import extract_composites, compute_section_means
-    from human.analysis.section_mapper import map_timesteps_to_sections
+    from human.analysis.composites import extract_composites
     from human.analysis.synthetic_brain import (
         generate_saliency_conditioned_composites,
         generate_random_fallback,
     )
-    from human.analysis.weak_moments import detect_weak_moments
-    from human.config import DataQuality, DataQualityInfo
+    from human.config import DataQuality
 
     # Try real TRIBE via Modal GPU.
     preds = None
     masks = None
-    used_real = False
     try:
         from human.analysis.atlas import load_atlas, build_composite_masks
         from human.inference.modal_tribe import predict_via_modal
@@ -439,65 +487,8 @@ def _run_tribe(capture: CaptureResult, output_dir: Path,
                 m[rng.choice(FSAVERAGE5_TOTAL_VERTICES, 500, replace=False)] = True
                 masks[name] = m
 
-        section_assignments = map_timesteps_to_sections(preds, capture.scroll_log, capture.sections)
-        section_means = compute_section_means(timeseries, section_assignments)
-        weak_moments = detect_weak_moments(
-            timeseries, section_assignments,
-            data_quality=brain_quality,
-        )
-
-        report = None
-        try:
-            from human.analysis.consumer_behavior import analyze_consumer_behavior
-            report = analyze_consumer_behavior(
-                timeseries, section_means, capture.sections, capture.elements, weak_moments,
-            )
-        except Exception as e:
-            logger.warning("Consumer behavior analysis failed: %s", e)
-
-        quality_info = DataQualityInfo(
-            gaze=DataQuality.REAL_MODEL,
-            brain=brain_quality,
-            scroll=DataQuality.REAL_MODEL,
-        )
-        return {
-            "timeseries": timeseries,
-            "section_assignments": section_assignments,
-            "section_means": section_means,
-            "weak_moments": weak_moments,
-            "report": report,
-            "preds": preds,
-            "masks": masks,
-            "quality_info": quality_info,
-        }
+        return _postprocess_composites(timeseries, preds, masks, capture, brain_quality)
 
     # Real TRIBE path.
     timeseries = extract_composites(preds, masks)
-    section_assignments = map_timesteps_to_sections(preds, capture.scroll_log, capture.sections)
-    section_means = compute_section_means(timeseries, section_assignments)
-    weak_moments = detect_weak_moments(timeseries, section_assignments)
-
-    report = None
-    try:
-        from human.analysis.consumer_behavior import analyze_consumer_behavior
-        report = analyze_consumer_behavior(
-            timeseries, section_means, capture.sections, capture.elements, weak_moments,
-        )
-    except Exception as e:
-        logger.warning("Consumer behavior analysis failed: %s", e)
-
-    quality_info = DataQualityInfo(
-        gaze=DataQuality.REAL_MODEL,
-        brain=DataQuality.REAL_MODEL,
-        scroll=DataQuality.REAL_MODEL,
-    )
-    return {
-        "timeseries": timeseries,
-        "section_assignments": section_assignments,
-        "section_means": section_means,
-        "weak_moments": weak_moments,
-        "report": report,
-        "preds": preds,
-        "masks": masks,
-        "quality_info": quality_info,
-    }
+    return _postprocess_composites(timeseries, preds, masks, capture, DataQuality.REAL_MODEL)

@@ -157,6 +157,25 @@ def generate_brain_points(seed: int = 11) -> tuple[NDArray, NDArray]:
     return np.array(pts, dtype=np.float32), np.array(regs, dtype=np.int32)
 
 
+# Module-level cache for geometry and links (expensive to recompute).
+_GEOM_CACHE: dict[int, tuple[NDArray, NDArray]] = {}
+_LINK_CACHE: dict[int, list[tuple[int, int]]] = {}
+
+
+def _cached_geometry(seed: int = 11) -> tuple[NDArray, NDArray]:
+    """Return cached brain points, generating on first call."""
+    if seed not in _GEOM_CACHE:
+        _GEOM_CACHE[seed] = generate_brain_points(seed)
+    return _GEOM_CACHE[seed]
+
+
+def _cached_links(pts: NDArray, seed: int = 11, k: int = 3) -> list[tuple[int, int]]:
+    """Return cached links, building on first call."""
+    if seed not in _LINK_CACHE:
+        _LINK_CACHE[seed] = _build_links(pts, k)
+    return _LINK_CACHE[seed]
+
+
 # ---------------------------------------------------------------------------
 # Nearest-neighbor links (port of show.html lines 379-401)
 # ---------------------------------------------------------------------------
@@ -272,21 +291,22 @@ def render_brain_network(
     """
     from PIL import Image, ImageDraw, ImageFont
 
-    # Build geometry (cached on first call).
-    pts, regions = generate_brain_points(seed)
+    # Build geometry (cached across calls).
+    pts, regions = _cached_geometry(seed)
+    n_pts = len(pts)
 
     # Resolve heat values per region from TRIBE timeseries.
-    region_heat = {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0}
+    heat_arr = np.zeros(5, dtype=np.float32)  # index 0 = unassigned, 1-4 = regions
     if heat is not None:
-        region_heat.update(heat)
+        for reg, val in heat.items():
+            heat_arr[reg + 1] = val
     elif timeseries is not None:
         t_idx = t if t is not None else 0
         for comp_name, reg_idx in COMPOSITE_TO_REGION.items():
             arr = np.asarray(getattr(timeseries, comp_name), dtype=np.float32)
             t_idx_clamped = max(0, min(t_idx, len(arr) - 1))
             val = float(arr[t_idx_clamped])
-            # Normalize z-score to [-1, 1] range (±2σ → ±1).
-            region_heat[reg_idx] = max(-1.0, min(1.0, val / 2.0))
+            heat_arr[reg_idx + 1] = max(-1.0, min(1.0, val / 2.0))
 
     # Project to screen space.
     screen, depth = _project(pts, yaw, pitch, scale=min(width, height) * 0.35,
@@ -295,58 +315,73 @@ def render_brain_network(
     # Sort by depth (back to front) for painter's algorithm.
     order = np.argsort(-depth)
 
-    # Compute per-point colours.
-    colors = np.zeros((len(pts), 3), dtype=np.float32)
-    for i in range(len(pts)):
-        reg = int(regions[i])
-        h = region_heat.get(reg, 0.0) if reg >= 0 else 0.0
-        colors[i] = _heat_color(h)
+    # --- Vectorized per-point colour, alpha, brightness ---
+    # Map region indices (-1..3) to heat_arr indices (0..4).
+    reg_lookup = np.clip(regions + 1, 0, 4)  # -1 → 0, 0 → 1, etc.
+    per_point_heat = heat_arr[reg_lookup]     # (N,)
 
-    # Per-point alpha: depth-based fade (matches show.html shader).
-    alpha = 0.3 + 0.7 * np.clip((depth + 1.1) / 2.2, 0, 1)
+    # Colour: blend grey→hot or grey→cold based on heat sign.
+    abs_heat = np.abs(per_point_heat)[:, None]  # (N, 1)
+    is_hot = (per_point_heat >= 0)[:, None]     # (N, 1)
+    target = np.where(is_hot, _HOT[None, :], _COLD[None, :])  # (N, 3)
+    colors = _GREY[None, :] + (target - _GREY[None, :]) * np.minimum(abs_heat, 1.0)  # (N, 3)
 
-    # Per-point brightness boost for active regions.
-    brightness = np.ones(len(pts), dtype=np.float32)
-    for i in range(len(pts)):
-        reg = int(regions[i])
-        if reg >= 0:
-            brightness[i] = 1.0 + 1.15 * abs(region_heat.get(reg, 0.0)) * 0.4
+    # Alpha: depth-based fade (matches show.html shader).
+    alpha = 0.3 + 0.7 * np.clip((depth + 1.1) / 2.2, 0, 1)  # (N,)
+
+    # Brightness boost for active regions.
+    brightness = np.where(
+        regions >= 0,
+        1.0 + 1.15 * np.abs(per_point_heat) * 0.4,
+        1.0,
+    )  # (N,)
+
+    # Pre-compute final RGB for all points (blend with bg).
+    bg_f = _BG.astype(np.float32)[None, :]  # (1, 3)
+    final_rgb = np.clip(
+        bg_f + (colors * brightness[:, None] - bg_f) * alpha[:, None],
+        0, 255,
+    ).astype(np.uint8)  # (N, 3)
+
+    # Per-point screen sizes.
+    base_size = max(1.5, min(width, height) / 500)
+    k_persp = 4.2 / np.maximum(1.0, 4.2 - depth)
+    sizes = base_size * k_persp * 0.9  # (N,)
 
     # Create image.
     img = Image.new("RGB", (width, height), tuple(_BG.tolist()))
     draw = ImageDraw.Draw(img)
 
-    # Draw links first (behind points).
+    # Draw links first (behind points) — use cached links.
     if show_links:
-        links = _build_links(pts, k=3)
-        for a, b in links:
+        links = _cached_links(pts, seed, k=3)
+        # Pre-compute link colours in bulk.
+        link_arr = np.array(links, dtype=np.int32)  # (E, 2)
+        la, lb = link_arr[:, 0], link_arr[:, 1]
+        link_alpha = 0.2 * np.minimum(alpha[la], alpha[lb])
+        link_rgb = np.clip(
+            bg_f + (_LINK.astype(np.float32)[None, :] - bg_f) * link_alpha[:, None],
+            0, 255,
+        ).astype(np.uint8)
+        for ei in range(len(links)):
+            a, b = links[ei]
             xa, ya = float(screen[a, 0]), float(screen[a, 1])
             xb, yb = float(screen[b, 0]), float(screen[b, 1])
-            # Skip links where either point is off-screen.
             if not (0 <= xa <= width and 0 <= ya <= height and
                     0 <= xb <= width and 0 <= yb <= height):
                 continue
-            link_alpha = 0.2 * min(alpha[a], alpha[b])
-            c = tuple(int(_BG[j] + (_LINK[j] - _BG[j]) * link_alpha) for j in range(3))
-            draw.line([(xa, ya), (xb, yb)], fill=c, width=1)
+            draw.line([(xa, ya), (xb, yb)], fill=tuple(link_rgb[ei]), width=1)
 
-    # Draw points (back to front).
-    base_size = max(1.5, min(width, height) / 500)
+    # Draw points (back to front) — the loop is unavoidable for PIL ellipse,
+    # but all per-point math is already vectorized above.
     for idx in order:
         sx, sy = float(screen[idx, 0]), float(screen[idx, 1])
         if not (0 <= sx <= width and 0 <= sy <= height):
             continue
-        a = float(alpha[idx])
-        b = float(brightness[idx])
-        c = colors[idx]
-        # Blend with background using alpha.
-        rgb = tuple(int(np.clip(_BG[j] + (c[j] * b - _BG[j]) * a, 0, 255)) for j in range(3))
-        # Size varies by depth (perspective).
-        k = 4.2 / max(1.0, 4.2 - float(depth[idx]))
-        sz = base_size * k * 0.9
+        sz = float(sizes[idx])
         draw.ellipse(
             [sx - sz, sy - sz, sx + sz, sy + sz],
-            fill=rgb,
+            fill=tuple(final_rgb[idx]),
         )
 
     # Title.

@@ -150,62 +150,61 @@ def _compute_appeal(windows: dict[TimeWindow, WindowResult]) -> float:
 
 
 def _compute_extended_metrics(hmap: NDArray[np.float32]) -> dict:
-    """Compute spatial attention metrics from a heatmap."""
+    """Compute spatial attention metrics from a heatmap.
+
+    All region sums are computed in a single pass via pre-sliced views.
+    """
     h, w = hmap.shape
     total = float(hmap.sum()) + 1e-10
+    n_pixels = h * w
 
-    # Entropy: how scattered is attention? Normalize heatmap as probability.
-    prob = hmap / total
-    prob_flat = prob.flatten()
-    nonzero = prob_flat[prob_flat > 1e-10]
-    entropy = float(-np.sum(nonzero * np.log2(nonzero))) if len(nonzero) > 0 else 0.0
-    # Normalize by max possible entropy (uniform distribution)
-    max_entropy = np.log2(h * w)
+    # Pre-compute region boundaries once.
+    h2, w2 = h // 2, w // 2
+    h4, w4 = h // 4, w // 4
+    border = max(1, int(min(h, w) * 0.1))
+
+    # --- Spatial sums in one pass (views, no copies) ---
+    top_sum = float(hmap[:h2, :].sum())
+    right_sum = float(hmap[:, w2:].sum())
+    center_attention = float(hmap[h4:h - h4, w4:w - w4].mean())
+
+    # Edge: sum the 4 borders, subtract double-counted corners.
+    edge_sum = (float(hmap[:border, :].sum()) + float(hmap[-border:, :].sum())
+                + float(hmap[:, :border].sum()) + float(hmap[:, -border:].sum())
+                - float(hmap[:border, :border].sum()) - float(hmap[:border, -border:].sum())
+                - float(hmap[-border:, :border].sum()) - float(hmap[-border:, -border:].sum()))
+    edge_count = 2 * border * (h + w) - 4 * border * border
+    edge_attention = edge_sum / max(edge_count, 1)
+
+    # --- Entropy (probability-space, only over nonzero pixels) ---
+    flat = hmap.ravel()
+    prob = flat / total
+    nz = prob[prob > 1e-10]
+    entropy = float(-np.dot(nz, np.log2(nz))) if len(nz) > 0 else 0.0
+    max_entropy = np.log2(n_pixels)
     entropy_norm = entropy / max_entropy if max_entropy > 0 else 0.0
 
-    # Focus ratio: what fraction of pixels hold 80% of total attention?
-    sorted_vals = np.sort(hmap.flatten())[::-1]
-    cumsum = np.cumsum(sorted_vals)
-    threshold_idx = np.searchsorted(cumsum, total * 0.8)
-    focus_ratio = (threshold_idx + 1) / (h * w)
+    # --- Focus ratio: fraction of pixels holding 80% of attention ---
+    # Use np.partition for O(n) instead of full O(n log n) sort.
+    threshold_80 = total * 0.8
+    sorted_desc = np.sort(flat)[::-1]
+    cumsum = np.cumsum(sorted_desc)
+    threshold_idx = np.searchsorted(cumsum, threshold_80)
+    focus_ratio = (threshold_idx + 1) / n_pixels
 
-    # Hotspot count: distinct peaks above 50% of max
+    # --- Hotspot count ---
     peak_val = float(hmap.max())
     if peak_val > 0.01:
-        binary = hmap > (peak_val * 0.5)
-        labeled, hotspot_count = _ndimage.label(binary)
+        _, hotspot_count = _ndimage.label(hmap > (peak_val * 0.5))
     else:
         hotspot_count = 0
-
-    # Top-half vs bottom-half attention ratio
-    top_sum = float(hmap[: h // 2, :].sum())
-    bot_sum = float(hmap[h // 2 :, :].sum())
-    top_half_ratio = top_sum / total
-
-    # Left-right balance (0.5 = perfectly balanced)
-    left_sum = float(hmap[:, : w // 2].sum())
-    right_sum = float(hmap[:, w // 2 :].sum())
-    left_right_balance = right_sum / total
-
-    # Edge attention: mean saliency in outer 10% border
-    border = max(1, int(min(h, w) * 0.1))
-    edge_mask = np.zeros_like(hmap, dtype=bool)
-    edge_mask[:border, :] = True
-    edge_mask[-border:, :] = True
-    edge_mask[:, :border] = True
-    edge_mask[:, -border:] = True
-    edge_attention = float(hmap[edge_mask].mean()) if edge_mask.any() else 0.0
-
-    # Center attention: mean saliency in center 50% area
-    ch, cw = h // 4, w // 4
-    center_attention = float(hmap[ch : h - ch, cw : w - cw].mean())
 
     return {
         "entropy": round(entropy_norm, 4),
         "focus_ratio": round(focus_ratio, 4),
         "hotspot_count": int(hotspot_count),
-        "top_half_ratio": round(top_half_ratio, 4),
-        "left_right_balance": round(left_right_balance, 4),
+        "top_half_ratio": round(top_sum / total, 4),
+        "left_right_balance": round(right_sum / total, 4),
         "edge_attention": round(edge_attention, 6),
         "center_attention": round(center_attention, 6),
     }

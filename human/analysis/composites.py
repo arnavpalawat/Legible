@@ -127,8 +127,13 @@ def extract_composites(
     if parcel_groups is None and masks is None:
         raise ValueError("Either parcel_groups or masks must be provided.")
 
-    vertices = np.asarray(preds.vertices, dtype=np.float32)  # (T, 20484)
-    timestamps = np.asarray(preds.timestamps, dtype=np.float32)  # (T,)
+    # Avoid copy when already the right dtype.
+    vertices = np.asarray(preds.vertices)
+    if vertices.dtype != np.float32:
+        vertices = vertices.astype(np.float32)
+    timestamps = np.asarray(preds.timestamps)
+    if timestamps.dtype != np.float32:
+        timestamps = timestamps.astype(np.float32)
     T = vertices.shape[0]
 
     # Decide extraction strategy.
@@ -377,6 +382,9 @@ def compute_section_means(
 ) -> dict[int, dict[CompositeName, float]]:
     """Compute per-section mean z-score for each composite.
 
+    Uses ``np.bincount`` for vectorized aggregation instead of per-section
+    masking loops (O(T) per composite instead of O(T * n_sections)).
+
     Parameters
     ----------
     timeseries:
@@ -393,26 +401,42 @@ def compute_section_means(
     -------
     Dict mapping section_idx -> {composite_name: mean_z_score}.
     """
-    unique_sections = np.unique(section_assignments)
+    sa = np.asarray(section_assignments, dtype=np.int32)
+    unique_sections = np.unique(sa)
+    if len(unique_sections) == 0:
+        return {}
+
+    max_idx = int(sa.max()) + 1
+
+    # Vectorized counts per section (single bincount for all composites).
+    if confidence is not None:
+        weights = np.asarray(confidence, dtype=np.float64)
+        counts = np.bincount(sa, weights=weights, minlength=max_idx)
+    else:
+        counts = np.bincount(sa, minlength=max_idx).astype(np.float64)
+
     result: dict[int, dict[CompositeName, float]] = {}
 
-    for sec_idx in unique_sections:
-        mask = section_assignments == sec_idx
-        if not mask.any():
-            continue
+    # Pre-fetch all 4 signals once (avoid repeated getattr + asarray).
+    signals = {
+        name: np.asarray(getattr(timeseries, name), dtype=np.float64)
+        for name in ("attention", "engagement", "reward", "decision")
+    }
 
-        sec_means: dict[CompositeName, float] = {}
-        for name in ("attention", "engagement", "reward", "decision"):
-            sig = np.asarray(getattr(timeseries, name), dtype=np.float32)[mask]
-            if confidence is not None:
-                w = confidence[mask]
-                w_sum = w.sum()
-                if w_sum > 1e-12:
-                    sec_means[name] = float((sig * w).sum() / w_sum)
-                else:
-                    sec_means[name] = float(sig.mean())
-            else:
-                sec_means[name] = float(sig.mean())
-        result[int(sec_idx)] = sec_means
+    # Vectorized weighted sums via bincount.
+    sums: dict[str, NDArray] = {}
+    for name, sig in signals.items():
+        w = sig * confidence if confidence is not None else sig
+        sums[name] = np.bincount(sa, weights=w, minlength=max_idx)
+
+    for sec_idx in unique_sections:
+        i = int(sec_idx)
+        c = counts[i]
+        if c < 1e-12:
+            continue
+        result[i] = {
+            name: float(sums[name][i] / c)
+            for name in ("attention", "engagement", "reward", "decision")
+        }
 
     return result
