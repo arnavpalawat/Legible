@@ -80,7 +80,7 @@ test("the Bilt tools and instructions appear only on opted-in stores", async () 
   const { connect } = setup({ stores: ["acme"], provider: fakeBilt().provider });
   const on = (await connect("acme")).client;
   const names = (await on.listTools()).tools.map((t) => t.name);
-  assert.ok(names.includes("checkout_with_bilt") && names.includes("bilt_checkout_status") && names.includes("create_checkout_link"));
+  assert.ok(names.includes("checkout_with_bilt") && names.includes("bilt_checkout_status") && names.includes("create_checkout_link") && names.includes("check_affordability"));
   assert.match(on.getInstructions() ?? "", /checkout_with_bilt/);
   const tool = (await on.listTools()).tools.find((t) => t.name === "checkout_with_bilt")!;
   for (const words of [/STAGING/, /test cards/, /hosted checkout page/, /never pay/, /not from you/, /COMPLETED/]) assert.match(tool.description!, words);
