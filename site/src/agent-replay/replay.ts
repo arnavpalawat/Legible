@@ -40,6 +40,8 @@ export const payHref = (p: { store: string; plan_id: string }, base = 'https://l
   `${base.replace(/\/+$/, '')}/pay/${encodeURIComponent(p.store)}/${encodeURIComponent(p.plan_id)}`;
 export const plain = (md: string) => md.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/^(CHECKOUT|PLAN):.*$/gm, '').trim();
 export const shownUrl = (u = '') => /^http:\/\/127\.0\.0\.1/.test(u) ? 'saved copy of the store page' : u.replace(/^https?:\/\//, '');
+/** A step in a few words: no parenthetical, no URL. The full text stays in its hover title. */
+export const brief = (action: string) => action.replace(/\s*\([^)]*\)/g, '').replace(/, which opened .*$/, '').trim();
 /** How long a beat stays on screen at 1x, in ms: long enough to read its caption and the agent's words. */
 export const beatMs = (text: string, kind = '') => (kind === 'browser_snapshot' || kind === 'doc' ? 2800 : 2000) + Math.min(3200, text.length * 22);
 /** Where the page image scrolls to (in image pixels) so a box sits in the middle of a view `view` tall. */
@@ -48,6 +50,7 @@ export const scrollFor = (box: Box | null | undefined, pageH: number, view: numb
 /** agents.md up to its install section: what an agent needs to connect. */
 export const agentsHead = (md: string) => md.split(/\n## /)[0].trim();
 /** One sentence on whether the store's live site has what agent_ready adds. */
+export const liveShort = (d: Discover) => d.live.footer_link && d.live.agents_md && d.live.ai_catalog ? 'Live on the store\'s site' : 'Illustration: not on the live site yet';
 export function liveNote(d: Discover): string {
   const on = [d.live.footer_link && 'the footer link', d.live.agents_md && '/agents.md', d.live.ai_catalog && '/.well-known/ai-catalog.json'].filter(Boolean);
   if (on.length === 3) return `Live on the store's site (checked ${d.live.checked}).`;
@@ -55,10 +58,10 @@ export function liveNote(d: Discover): string {
     `(checked ${d.live.checked}). The agents.md text is the real one Legible's MCP serves for this store. The recorded run that follows was given the MCP address directly.`;
 }
 export const discoverBeats = (d: Discover | undefined, runEndpoint: string) => !d ? [] : [
-  { tool: 'website', action: `An agent lands on the store website, ${shownUrl(d.site_url).replace(/\/$/, '')}.` },
-  { tool: 'website', action: `It can find the footer link “${d.label}”, which points to /agents.md.` },
-  { tool: 'agents.md', action: `/agents.md gives the store's MCP address. The same address is in /.well-known/ai-catalog.json.` },
-  { tool: 'connect', action: `The recorded run below connected to this address: ${shownUrl(runEndpoint)}` },
+  { tool: 'website', action: `Lands on ${shownUrl(d.site_url).replace(/\/$/, '')}` },
+  { tool: 'website', action: `Finds the footer link “${d.label}”` },
+  { tool: 'agents.md', action: `Reads the store's MCP address in /agents.md` },
+  { tool: 'connect', action: `Connects to ${shownUrl(runEndpoint)}` },
 ];
 
 const CSS = `
@@ -71,7 +74,16 @@ const CSS = `
 .rp-dlg { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(8 8 9 / .74); backdrop-filter: blur(6px); }
 .rp { width: min(1200px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
   padding: 20px 24px 24px; display: grid; gap: 14px; text-align: left; font: 14px/21px var(--sans); color: var(--text); }
-.rp [hidden] { display: none !important; } .rp p { margin: 0; } .rp h3 { margin: 0; font: 500 22px/28px var(--sans); letter-spacing: -.01em; } .rp .k { font: 12px/16px var(--mono); color: var(--muted); }
+.rp { animation: rp-in 400ms var(--ease); }
+.rp [hidden] { display: none !important; } .rp p { margin: 0; } .rp h3 { margin: 0; font: 500 20px/28px var(--sans); letter-spacing: -.01em; } .rp .k { font: 12px/16px var(--mono); color: var(--muted); }
+.rp-task { color: var(--text2); } .rp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rp-prog { height: 2px; border-radius: 1px; background: var(--line); overflow: hidden; } .rp-prog i { display: block; height: 100%; background: var(--accent); transition: width 600ms var(--ease); }
+/* The one number to read: how many recorded runs got it wrong. */
+.rp-tally { display: flex; align-items: baseline; gap: 12px; padding: 4px 0 8px; } .rp-tally b { font: 500 44px/48px var(--mono); font-variant-numeric: tabular-nums; }
+.rp-tally span { color: var(--text2); } .rp-tally.bad b { color: var(--bad); } .rp-tally.ok b { color: var(--ok); } .rp-tally.pop b { animation: rp-pop 700ms var(--ease); }
+@keyframes rp-pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes rp-pulse { 0%, 100% { outline-color: rgb(255 138 61 / .55); outline-offset: 0; } 50% { outline-color: rgb(255 138 61 / 0); outline-offset: 10px; } }
+.rp-go { justify-self: start; height: 38px; padding: 0 16px; border-radius: 99px; border: 0; background: var(--accent); color: #141415; font: 500 14px/20px var(--sans); cursor: pointer; animation: rp-pop 600ms var(--ease); }
 .rp-top { display: flex; gap: 16px; align-items: start; justify-content: space-between; }
 .rp-x { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text2); font-size: 20px; cursor: pointer; }
 .rp-tabs { display: flex; flex-wrap: wrap; gap: 8px; } .rp-tabs button { height: 34px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--text2); font: 13px/18px var(--sans); cursor: pointer; }
@@ -85,25 +97,26 @@ const CSS = `
 .rp-page { position: absolute; inset: 0 0 auto 0; transition: transform 800ms var(--ease); } .rp-page img { display: block; width: 100%; }
 .rp-hl { position: absolute; border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 9999px rgb(20 20 21 / .28); opacity: 0;
   transition: opacity 300ms var(--ease), left 800ms var(--ease), top 800ms var(--ease), width 800ms var(--ease), height 800ms var(--ease); pointer-events: none; }
-.rp-hl.on { opacity: 1; } .rp-hl.whole { box-shadow: none; border-style: dashed; } .rp-hl.bad { border-color: var(--bad); } .rp-hl.good { border-color: var(--ok); }
+.rp-hl.on { opacity: 1; outline: 2px solid transparent; animation: rp-pulse 1.6s ease-in-out infinite; } .rp-hl.whole { box-shadow: none; border-style: dashed; } .rp-hl.bad { border-color: var(--bad); } .rp-hl.good { border-color: var(--ok); }
 .rp-cur { position: absolute; width: 22px; height: 22px; margin: -3px 0 0 -3px; transition: left 800ms var(--ease), top 800ms var(--ease); pointer-events: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5)); }
 .rp-cur.click::after { content: ""; position: absolute; left: -11px; top: -11px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); animation: rp-ring 700ms var(--ease) forwards; }
 @keyframes rp-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .rp-read { position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); opacity: .7; top: 0; pointer-events: none; }
 .rp-end { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 12px 16px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; gap: 4px; }
-.rp-end b { font-weight: 600; } .rp-end.bad { border-color: var(--bad); } .rp-end.bad b { color: var(--bad); } .rp-end.ok { border-color: var(--ok); } .rp-end.ok b { color: var(--ok); }
+.rp-end { animation: rp-pop 600ms var(--ease); transform-origin: 50% 100%; } .rp-end b { font-weight: 600; } .rp-end.bad { border-color: var(--bad); } .rp-end.bad b { color: var(--bad); } .rp-end.ok { border-color: var(--ok); } .rp-end.ok b { color: var(--ok); }
 .rp-side { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .rp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .rp-stats div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .rp-stats b { display: block; font: 500 17px/24px var(--mono); }
 .rp-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: min(42vh, 400px); overflow: auto; }
 .rp-steps li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text2); }
-.rp-steps li.now { border-color: var(--accent); color: var(--text); } .rp-steps li .k { display: block; margin-bottom: 2px; }
+.rp-steps li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; opacity: .55; transition: opacity 300ms var(--ease); } .rp-steps li > div { flex-basis: 100%; }
+.rp-steps li.now { border-color: var(--accent); color: var(--text); opacity: 1; animation: rp-in 400ms var(--ease); }
 .rp-steps li.how { border-style: dashed; }
 .rp-say { margin-top: 6px; color: var(--text); font-style: italic; } .rp-say::before { content: "Agent: "; font-style: normal; color: var(--muted); }
 .rp-rev { margin-top: 6px; font-size: 13px; } .rp-rev span { display: inline-block; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 99px; background: var(--raised); }
 .rp-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .rp-ctl button, .rp-ctl select { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--raised); color: var(--text); font: 13px/18px var(--sans); cursor: pointer; } .rp-ctl .play { background: var(--accent); color: #141415; border-color: var(--accent); min-width: 84px; font-weight: 500; }
-.rp-ctl .grow { flex: 1; } .rp-ctl label { display: flex; align-items: center; gap: 6px; font: 12px/16px var(--mono); color: var(--muted); }
+.rp-ctl .grow { flex: 1; }
 .rp-mcp, .rp-doc { height: min(60vh, 560px); overflow: auto; padding: 14px; display: grid; align-content: start; gap: 10px; background: var(--bg); }
 .rp-doc pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font: 12px/19px var(--mono); color: var(--text2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rp-doc mark { background: rgb(255 138 61 / .18); color: var(--text); border-radius: 3px; outline: 1px solid rgb(255 138 61 / .5); }
@@ -117,13 +130,13 @@ const CSS = `
 .rp-pay { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); display: grid; gap: 8px; animation: rp-in 400ms var(--ease); }
 .rp-pay h4 { margin: 0; font: 500 16px/22px var(--sans); } .rp-pay .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .rp-pay a { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 500; }
-.rp-pay a:first-child { background: var(--text); color: var(--bg); border-color: var(--text); }
+.rp-pay a:first-child { background: var(--text); color: var(--bg); border-color: var(--text); } .rp-pay a { transition: transform 160ms var(--ease); } .rp-pay a:hover { transform: translateY(-1px); }
 .rp-cmp { width: 100%; border-collapse: collapse; font-size: 13px; } .rp-cmp th, .rp-cmp td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .rp-cmp th:first-child, .rp-cmp td:first-child { text-align: left; white-space: normal; } .rp-cmp td { font-family: var(--mono); } .rp-cmp th { font-weight: 500; color: var(--text2); }
 .rp-cmp tr.now td { color: var(--text); } .rp-cmp tr td { color: var(--text2); }
 .rp .note { font-size: 12px; line-height: 18px; color: var(--muted); }
 @media (max-width: 880px) { .rp { padding: 16px; } .rp-main { grid-template-columns: 1fr; } .rp-view, .rp-mcp, .rp-doc { height: 46vh; } .rp-steps { max-height: none; } }
-@media (prefers-reduced-motion: reduce) { .rp-page, .rp-hl, .rp-cur, .rp-call, .rp-msg, .rp-card, .rp-pay { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .rp, .rp-page, .rp-hl, .rp-cur, .rp-call, .rp-msg, .rp-card, .rp-pay, .rp-end, .rp-go, .rp-prog i, .rp-steps li, .rp-tally b { transition: none !important; animation: none !important; } }
 `;
 
 const h = (tag: string, props: Record<string, unknown> = {}, ...kids: (Node | string | null | false | undefined)[]): HTMLElement => {
@@ -162,20 +175,21 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   const title = h('h3', {}, `Watch an AI agent shop ${opts.name || R.mcp.card?.meta?.store || 'this store'}`), label = h('p', { className: 'k' });
   const close = h('button', { className: 'rp-x', type: 'button', ariaLabel: 'Close' }, '×');
   const tab = (key: typeof mode, text: string) => { const b = h('button', { type: 'button' }, text); b.addEventListener('click', () => switchTo(key)); return [key, b] as const; };
-  const tabs = [tab('before', 'Web page, before the fix'), tab('after', 'Web page, after the fix'), tab('mcp', "Same model and task, via the store's MCP")];
+  const tabs = [tab('before', 'Before the fix'), tab('after', 'After the fix'), tab('mcp', "Through the store's MCP")];
   const stage = h('div', { className: 'rp-stage' }), side = h('div', { className: 'rp-side' });
   const play = h('button', { className: 'play', type: 'button' }, 'Play') as HTMLButtonElement;
-  const back = h('button', { type: 'button', ariaLabel: 'Previous step' }, '‹ Back'), next = h('button', { type: 'button', ariaLabel: 'Next step' }, 'Step ›');
-  const again = h('button', { type: 'button' }, 'Restart');
+  const back = h('button', { type: 'button', ariaLabel: 'Previous step' }, '‹'), next = h('button', { type: 'button', ariaLabel: 'Next step' }, '›');
   const pace = h('select', { ariaLabel: 'Playback speed' }, ...[.5, 1, 2].map(v => h('option', { value: String(v), selected: v === 1 }, `${v}×`))) as HTMLSelectElement;
-  const live = h('p', { className: 'note', ariaLive: 'polite' });
+  const live = h('p', { className: 'rp-sr', ariaLive: 'polite' }), prog = h('i');  // each step is read out; the bar shows how far the replay is
   const panel = h('div', { className: 'rp', role: 'dialog', ariaModal: 'true', ariaLabel: title.textContent },
     h('div', { className: 'rp-top' }, h('div', {}, title, label), close),
-    h('p', {}, h('span', { className: 'k' }, 'Task given to the agent: '), `“${R.prompt}”`),
+    h('p', { className: 'rp-task' }, `“${R.prompt}”`),
     h('div', { className: 'rp-tabs' }, tabs[0][1], tabs[1][1], h('span', { className: 'gap' }), tabs[2][1]),
+    h('div', { className: 'rp-prog' }, prog),
     h('div', { className: 'rp-main' }, stage, side),
-    h('div', { className: 'rp-ctl' }, again, back, play, next, h('span', { className: 'grow' }), h('label', {}, 'Speed', pace)),
+    h('div', { className: 'rp-ctl' }, back, play, next, h('span', { className: 'grow' }), pace),
     live);
+  if (parent !== window) close.hidden = true;  // framed by another page (the loop dashboard), which has its own way out
   const dlg = h('div', { className: 'rp-dlg rp-root' }, panel);
   document.body.append(dlg);
   const prevOverflow = document.documentElement.style.overflow;
@@ -197,8 +211,14 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
     const r = run();
     return h('div', { className: 'rp-stats' },
       h('div', {}, h('span', { className: 'k' }, mode === 'mcp' ? 'Tool call' : 'Step'), h('b', {}, step)),
-      h('div', {}, h('span', { className: 'k' }, 'Recorded time'), h('b', {}, secs(r.seconds))),
-      h('div', {}, h('span', { className: 'k' }, 'Tokens in / out'), h('b', {}, `${tokens(r.input_tokens)} / ${tokens(r.output_tokens)}`)));
+      h('div', {}, h('span', { className: 'k' }, 'Time'), h('b', {}, secs(r.seconds))),
+      h('div', { title: `Tokens in / out: ${tokens(r.input_tokens)} / ${tokens(r.output_tokens)}` }, h('span', { className: 'k' }, 'Tokens'), h('b', {}, tokens(r.input_tokens + r.output_tokens))));
+  }
+  // The headline number for this tab, large; the full sentence is its hover title. It pops when the replay ends.
+  function tally(done: boolean): HTMLElement {
+    const t = mode === 'mcp' ? R.mcp.tally : R.web[mode].tally, right = mode === 'mcp';
+    return h('div', { className: `rp-tally ${right || !t.wrong ? 'ok' : 'bad'}${done ? ' pop' : ''}`, title: tallyNote() },
+      h('b', {}, String(right ? t.runs - t.wrong : t.wrong)), h('span', {}, right ? `of ${t.runs} runs chose ${R.right.title}` : `of ${t.runs} runs picked the wrong plan`));
   }
   function tallyNote(): string {
     if (mode === 'mcp') return `${R.mcp.tally.runs - R.mcp.tally.wrong} of ${R.mcp.tally.runs} recorded MCP runs of this task chose ${R.right.title}. This replay is the first of them.`;
@@ -212,8 +232,8 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   function pay(): HTMLElement {
     let whop = mode === 'mcp' ? '' : R.web[mode].run.checkout;
     if (mode === 'mcp') try { whop = JSON.parse(R.mcp.card?.result || '{}').checkout_url || ''; } catch { whop = ''; }
-    return h('div', { className: 'rp-pay' }, h('p', { className: 'k' }, 'After the replay: checkout (live, not part of the recording)'), h('h4', {}, 'How do you want to pay?'),
-      h('p', { className: 'note' }, `${R.right.title}, ${R.right.price}. The agent stopped at checkout and handed over the link. You pay; agents never pay.`),
+    return h('div', { className: 'rp-pay' }, h('p', { className: 'k' }, 'Live checkout, not recorded'), h('h4', {}, `${R.right.title}, ${R.right.price}`),
+      h('p', { className: 'note' }, 'You pay. Agents never pay.'),
       h('div', { className: 'row' },
         h('a', { href: /^https:\/\/whop\.com\//.test(whop) ? whop : payHref(R.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay with Whop'),
         h('a', { href: payHref(R.pay, pay$), target: '_blank', rel: 'noopener' }, 'Pay with Bilt (staging)')));
@@ -247,17 +267,17 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
     hl.classList.toggle('bad', last && !w.run.ok); hl.classList.toggle('good', last && w.run.ok);
     end.hidden = !last;
     end.className = 'rp-end ' + (w.run.ok ? 'ok' : 'bad');
-    if (last) end.replaceChildren(h('p', {}, h('b', {}, w.run.ok ? 'Right plan. ' : 'Wrong plan. '), `It picked: ${w.run.plan_line}`),
-      h('p', { className: 'note' }, w.run.ok ? `The right plan for this task: ${R.right.title} (${R.right.price}).`
-        : `The right plan for this task is ${R.right.title} (${R.right.price}).`));
+    if (last && end.dataset.for !== mode) end.replaceChildren(h('p', {}, h('b', {}, w.run.ok ? 'Right plan. ' : 'Wrong plan. '), w.run.plan_line),
+      w.run.ok ? '' : h('p', { className: 'note' }, `Right one: ${R.right.title} (${R.right.price})`));
+    end.dataset.for = last ? mode : '';  // built once per ending, so a resize does not replay its entrance
     const items = w.steps.slice(0, Math.min(at + 1, w.steps.length)).map((st, i) => h('li', { className: i === at ? 'now' : '' },
-      h('span', { className: 'k' }, `${String(i + 1).padStart(2, '0')} · ${st.tool}`), st.action,
-      st.revealed?.length ? h('div', { className: 'rp-rev' }, 'The page then showed: ', ...st.revealed.map(t => h('span', {}, t))) : null,
+      h('span', { className: 'k' }, String(i + 1).padStart(2, '0')), h('span', { title: `${st.tool}: ${st.action}` }, brief(st.action)),
+      st.revealed?.length ? h('div', { className: 'rp-rev' }, ...st.revealed.map(t => h('span', {}, t))) : null,
       st.say ? h('div', { className: 'rp-say' }, st.say) : null));
     const list = h('ol', { className: 'rp-steps' }, ...items);
-    side.replaceChildren(stats(`${Math.min(at + 1, w.steps.length)} of ${w.steps.length}`), list,
-      last ? (w.run.ok ? pay() : h('p', { className: 'note' }, 'Switch to “after the fix” to watch a run on the fixed page.')) : '',
-      h('p', { className: 'note' }, tallyNote()));
+    const fixed = h('button', { className: 'rp-go', type: 'button' }, 'Now watch it after the fix →');
+    fixed.addEventListener('click', () => switchTo('after'));
+    side.replaceChildren(tally(last), stats(`${Math.min(at + 1, w.steps.length)} of ${w.steps.length}`), list, last ? (w.run.ok ? pay() : fixed) : '');
     list.lastElementChild?.scrollIntoView({ block: 'nearest' });
     live.textContent = last ? `Ended: ${w.run.ok ? 'right' : 'wrong'} plan, ${w.run.plan_line}` : `Step ${at + 1}: ${s.action}`;
   }
@@ -334,18 +354,18 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
       want.slice(keep).forEach(([key, make]) => { const x = make(); x.dataset.key = key; mcpBox.append(x); });
       mcpBox.scrollTo({ top: mcpBox.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
     }
-    const how = D.slice(0, Math.min(at + 1, D.length)).map((b, i) => h('li', { className: 'how' + (i === at ? ' now' : '') }, h('span', { className: 'k' }, `${b.tool} · illustration, not recorded`), b.action));
+    const how = D.slice(0, Math.min(at + 1, D.length)).map((b, i) => h('li', { className: 'how' + (i === at ? ' now' : '') }, h('span', { className: 'k' }, 'illustration'), h('span', {}, b.action)));
     const calls = t < 0 ? [] : m.steps.slice(0, Math.min(t + 1, n)).map((st, i) => h('li', { className: i === t ? 'now' : '' },
-      h('span', { className: 'k' }, `${String(i + 1).padStart(2, '0')} · tool call`), st.tool));
+      h('span', { className: 'k' }, String(i + 1).padStart(2, '0')), h('span', {}, st.tool)));
     const list = h('ol', { className: 'rp-steps' }, ...how, ...calls);
-    const rows: [string, RunMeta, boolean][] = [['Web page, before the fix', R.web.before.run, false], ['Web page, after the fix', R.web.after.run, false], ["Store's MCP", m.run, true]];
-    side.replaceChildren(stats(t < 0 ? `0 of ${n}` : `${Math.min(t + 1, n)} of ${n}`),
-      disc && t < 0 ? h('p', { className: 'note' }, liveNote(disc)) : '', list,
-      t >= 0 ? h('table', { className: 'rp-cmp' }, h('thead', {}, h('tr', {}, ...['One recorded run each', 'Steps', 'Time', 'Tokens in / out', 'Plan'].map(x => h('th', {}, x)))),
+    const rows: [string, RunMeta, boolean][] = [['Before the fix', R.web.before.run, false], ['After the fix', R.web.after.run, false], ["Store's MCP", m.run, true]];
+    const cmpNote = `Each row is one run's own recorded numbers (input tokens include cached input), not an average and not a speed benchmark. ` +
+      `The web runs (${R.web.after.run.date}) used saved copies of the store page; the MCP run (${m.run.date}) used the live store MCP.`;
+    side.replaceChildren(tally(t >= n + 1), stats(t < 0 ? `0 of ${n}` : `${Math.min(t + 1, n)} of ${n}`),
+      disc && t < 0 ? h('p', { className: 'note', title: liveNote(disc) }, liveShort(disc)) : '', list,
+      t >= 0 ? h('table', { className: 'rp-cmp', title: cmpNote }, h('thead', {}, h('tr', {}, ...['One run each', 'Steps', 'Time', 'Tokens', 'Plan'].map(x => h('th', {}, x)))),
         h('tbody', {}, ...rows.map(([x, r, now]) => h('tr', { className: now ? 'now' : '' }, h('td', {}, x), h('td', {}, String(r.steps)), h('td', {}, secs(r.seconds)),
-          h('td', {}, `${tokens(r.input_tokens)} / ${tokens(r.output_tokens)}`), h('td', {}, r.ok ? 'right' : 'wrong'))))) : '',
-      t >= 0 ? h('p', { className: 'note' }, `Each row is one run's own recorded numbers (input tokens include cached input), not an average and not a speed benchmark. ` +
-        `The web runs (${R.web.after.run.date}) used saved copies of the store page; the MCP run (${m.run.date}) used the live store MCP. ` + tallyNote()) : '',
+          h('td', {}, tokens(r.input_tokens + r.output_tokens)), h('td', {}, r.ok ? 'right' : 'wrong'))))) : '',
       t >= n + 1 ? pay() : '');
     list.lastElementChild?.scrollIntoView({ block: 'nearest' });
     live.textContent = t < 0 ? D[at].action : t < n ? `Tool call ${t + 1}: ${m.steps[t].tool}` : t === n ? 'The checkout card' : 'The agent’s answer';
@@ -353,8 +373,10 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
 
   function render() {
     tabs.forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === mode)));
-    label.textContent = mode === 'mcp' && at < D.length ? `Illustration, not a recording: how an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}`
-      : runLabel(run()) + (mode === 'mcp' ? ', through the store MCP' : `, on the page ${mode === 'before' ? 'before' : 'after'} the fix`);
+    const illus = mode === 'mcp' && at < D.length;
+    label.textContent = illus ? 'Illustration, not recorded: how an agent finds the store MCP' : `Recorded run · ${run().model}`;
+    label.title = illus ? `How an agent would find the store's MCP with agent_ready on the site. Then: ${runLabel(run())}` : runLabel(run());
+    prog.style.width = `${(at / Math.max(1, beats() - 1)) * 100}%`;
     if (mode === 'mcp') renderMcp(); else renderWeb();
     play.textContent = playing ? 'Pause' : at >= beats() - 1 ? 'Replay' : 'Play';
   }
@@ -378,7 +400,6 @@ function open(R: Replay, opts: Options, opener: HTMLElement) {
   play.addEventListener('click', () => { if (!playing && at >= beats() - 1) at = 0; playing = !playing; render(); schedule(); });
   next.addEventListener('click', () => { playing = false; go(at + 1); });
   back.addEventListener('click', () => { playing = false; go(at - 1); });
-  again.addEventListener('click', () => { at = 0; playing = true; render(); schedule(); });
   pace.addEventListener('change', () => { speed = Number(pace.value) || 1; schedule(); });
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') shut();
