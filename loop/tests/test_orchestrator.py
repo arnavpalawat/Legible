@@ -171,7 +171,7 @@ def test_ship_is_opt_in_and_only_for_accepted_fixes(tmp_path):
     loop, engine, _, _ = make(tmp_path / "a")
     loop.run()
     assert not any(c.startswith("ship") for c in engine.calls)
-    loop, engine, _, _ = make(tmp_path / "b", ship=True)
+    loop, engine, _, _ = make(tmp_path / "b", ship=True, dry_run=True)  # dry run: the fake engine's ship
     t = loop.run()
     assert [c for c in engine.calls if c.startswith("ship")] == ["ship:demo-seats"]
     assert t["shipped"][0]["result"]["experiment_id"] == "exp_fake"

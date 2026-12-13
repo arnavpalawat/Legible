@@ -26,7 +26,7 @@ def test_dry_run_stream_is_well_formed_and_covers_every_step(tmp_path):
     for i, e in enumerate(evs):
         assert set(e) == {"seq", "type", "ts", "round", "task_id", "payload"}
         assert e["seq"] == i and e["type"] in EV.TYPES and isinstance(e["payload"], dict)
-    assert {e["type"] for e in evs} == set(EV.TYPES)  # every step type appears
+    assert {e["type"] for e in evs} == set(EV.TYPES) - set(EV.OWNER_TYPES)  # every step type of a run appears
     assert evs[0]["type"] == "loop.start" and evs[-1]["type"] == "loop.stop"
     assert evs[0]["payload"]["simulated"] is True
     assert "never shown" not in "\n".join(raw)  # task prompts are never in the stream
