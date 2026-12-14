@@ -10,6 +10,8 @@ Stores now have two kinds of visitors — humans and AI agents. Legible measures
 
 > EEG/HACK — Dec 11-13, 2026, Bilt NYC. "Legible" is a working name.
 
+🏆 **Results:** 1st place, Whop track · 2nd place overall · 2nd place, Vert track (Best UI/UX) · 4× finalist
+
 ## Three Deliverables
 
 | # | Deliverable | What it does | Status |
